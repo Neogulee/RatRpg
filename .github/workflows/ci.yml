@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  logic:
+    name: Logic tests + balance gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build simulator (compiles the Unity Core sources)
+        run: dotnet build sim -c Release
+      - name: Unit tests
+        run: dotnet run --project sim -c Release --no-build -- test
+      - name: Balance & fun metrics
+        id: balance
+        run: dotnet run --project sim -c Release --no-build -- balance
+      - name: Report to job summary
+        if: always()
+        run: |
+          if [ -f reports/latest.md ]; then cat reports/latest.md >> "$GITHUB_STEP_SUMMARY"; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: balance-report
+          path: reports/
+
+  unity:
+    name: Unity Windows build
+    needs: logic
+    runs-on: ubuntu-latest
+    env:
+      HAS_UNITY_LICENSE: ${{ secrets.UNITY_LICENSE != '' || secrets.UNITY_SERIAL != '' }}
+    steps:
+      - name: Skip notice
+        if: env.HAS_UNITY_LICENSE != 'true'
+        run: |
+          echo "Unity license secrets are not set; skipping the Unity build." >> "$GITHUB_STEP_SUMMARY"
+          echo "Add UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD (see README) to enable it." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: env.HAS_UNITY_LICENSE == 'true'
+      - uses: actions/cache@v4
+        if: env.HAS_UNITY_LICENSE == 'true'
+        with:
+          path: RatRpg/Library
+          key: Library-${{ hashFiles('RatRpg/Assets/**', 'RatRpg/Packages/**', 'RatRpg/ProjectSettings/**') }}
+          restore-keys: Library-
+      - uses: game-ci/unity-builder@v4
+        if: env.HAS_UNITY_LICENSE == 'true'
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+        with:
+          projectPath: RatRpg
+          targetPlatform: StandaloneWindows64
+          buildMethod: RatRpg.EditorTools.BuildScript.BuildFromCommandLine
+          buildName: BurrowBrigade
+      - uses: actions/upload-artifact@v4
+        if: env.HAS_UNITY_LICENSE == 'true'
+        with:
+          name: BurrowBrigade-Windows
+          path: build/StandaloneWindows64

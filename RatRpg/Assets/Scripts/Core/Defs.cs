@@ -1,0 +1,132 @@
+using System;
+
+namespace RatRpg.Core
+{
+    public enum HeroClass { Digger = 0, Slinger = 1, Herbalist = 2, EmberMage = 3 }
+
+    public sealed class HeroDef
+    {
+        public HeroClass Class;
+        public string Key;
+        public double BaseDmg;
+        public double BaseHp;
+        public double AttackInterval;
+        public int UnlockZone;
+        public double BaseCost;
+
+        public static readonly HeroDef[] All =
+        {
+            new HeroDef { Class = HeroClass.Digger,    Key = "digger",    BaseDmg = 4.0, BaseHp = 60, AttackInterval = 1.2, UnlockZone = 1, BaseCost = 5 },
+            new HeroDef { Class = HeroClass.Slinger,   Key = "slinger",   BaseDmg = 7.0, BaseHp = 26, AttackInterval = 0.9, UnlockZone = 2, BaseCost = 120 },
+            new HeroDef { Class = HeroClass.Herbalist, Key = "herbalist", BaseDmg = 2.5, BaseHp = 32, AttackInterval = 1.5, UnlockZone = 3, BaseCost = 1500 },
+            new HeroDef { Class = HeroClass.EmberMage, Key = "embermage", BaseDmg = 5.0, BaseHp = 22, AttackInterval = 2.0, UnlockZone = 5, BaseCost = 2.5e4 },
+        };
+
+        public static HeroDef Get(HeroClass c) { return All[(int)c]; }
+        public static int Count { get { return All.Length; } }
+    }
+
+    public sealed class EnemyDef
+    {
+        public string Key;
+        public string SpriteKey;
+        public double HpMult = 1;
+        public double AtkMult = 1;
+    }
+
+    public sealed class BiomeDef
+    {
+        public string Key;
+        public EnemyDef[] Enemies;
+        public EnemyDef Boss;
+
+        public static readonly BiomeDef[] All =
+        {
+            new BiomeDef { Key = "meadow",
+                Enemies = new[] { E("beetle", 1.0, 0.9), E("slug", 1.3, 0.7), E("sparrow", 0.8, 1.2) },
+                Boss = E("toad_chief", 1, 1) },
+            new BiomeDef { Key = "mushroom",
+                Enemies = new[] { E("shroomling", 1.1, 0.9), E("spider", 0.9, 1.2), E("mole_bandit", 1.2, 1.0) },
+                Boss = E("spider_queen", 1, 1) },
+            new BiomeDef { Key = "sewer",
+                Enemies = new[] { E("roach", 0.8, 1.1), E("sludge", 1.4, 0.8), E("trap_golem", 1.2, 1.1) },
+                Boss = E("sewer_croc", 1, 1) },
+            new BiomeDef { Key = "catcastle",
+                Enemies = new[] { E("cat_soldier", 1.1, 1.1), E("cat_archer", 0.85, 1.3), E("furball", 1.3, 0.8) },
+                Boss = E("cat_captain", 1, 1) },
+            new BiomeDef { Key = "owltower",
+                Enemies = new[] { E("bat", 0.8, 1.2), E("snake", 1.1, 1.1), E("owl_sage", 1.2, 1.0) },
+                Boss = E("great_owl", 1, 1) },
+        };
+
+        private static EnemyDef E(string key, double hp, double atk)
+        {
+            return new EnemyDef { Key = key, SpriteKey = key, HpMult = hp, AtkMult = atk };
+        }
+
+        public static BiomeDef ForZone(int zone)
+        {
+            int zonesPerBiome = Math.Max(1, Balance.FinalZone / All.Length);
+            int idx = (zone - 1) / zonesPerBiome;
+            if (idx >= All.Length) idx = (idx - All.Length) % All.Length; // endless loops biomes
+            return All[idx];
+        }
+    }
+
+    public enum Rarity { Common = 0, Uncommon = 1, Rare = 2, Epic = 3, Legendary = 4 }
+
+    public enum ItemSlot { Weapon = 0, Armor = 1, Charm = 2 }
+
+    public enum AffixType { DmgPct = 0, HpPct = 1, GoldPct = 2, CritChance = 3, AtkSpeedPct = 4, LifeSteal = 5 }
+
+    public enum LegendaryEffect
+    {
+        None = 0,
+        Chain = 1,      // attacks also hit one more enemy
+        Thorns = 2,     // reflect 50% of damage taken
+        Midas = 3,      // kills by this hero give double gold
+        SecondWind = 4, // once per party life, revive at 50% hp
+        Berserk = 5,    // +100% damage below 50% hp
+        Fortune = 6,    // +50% item drop chance for the party
+    }
+
+    public enum BuildingType { Forge = 0, TrainingHall = 1, Granary = 2, Treasury = 3 }
+
+    public enum TalentType { SharpTeeth = 0, GoldenWhiskers = 1, ThickFur = 2, LuckyTail = 3, HeadStart = 4, Thrift = 5, CartRegular = 6 }
+
+    public static class Enums
+    {
+        public static readonly int BuildingCount = Enum.GetValues(typeof(BuildingType)).Length;
+        public static readonly int TalentCount = Enum.GetValues(typeof(TalentType)).Length;
+        public static readonly int[] TalentMaxLevel = { 999, 999, 999, 20, 20, 10, 10 };
+    }
+
+    public enum AchievementKind { MaxZone, TotalKills, Prestiges, LegendariesFound, BossKills, HeroLevel }
+
+    public sealed class AchievementDef
+    {
+        public string Id;
+        public AchievementKind Kind;
+        public double Threshold;
+
+        public static readonly AchievementDef[] All = Build();
+
+        private static AchievementDef[] Build()
+        {
+            var list = new System.Collections.Generic.List<AchievementDef>();
+            foreach (var z in new[] { 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100 })
+                list.Add(new AchievementDef { Id = "zone_" + z, Kind = AchievementKind.MaxZone, Threshold = z });
+            foreach (var k in new[] { 100, 1000, 10000, 100000, 1000000 })
+                list.Add(new AchievementDef { Id = "kills_" + k, Kind = AchievementKind.TotalKills, Threshold = k });
+            foreach (var p in new[] { 1, 3, 5, 10, 25 })
+                list.Add(new AchievementDef { Id = "prestige_" + p, Kind = AchievementKind.Prestiges, Threshold = p });
+            foreach (var l in new[] { 1, 5, 20 })
+                list.Add(new AchievementDef { Id = "legend_" + l, Kind = AchievementKind.LegendariesFound, Threshold = l });
+            foreach (var b in new[] { 10, 50, 200, 1000 })
+                list.Add(new AchievementDef { Id = "boss_" + b, Kind = AchievementKind.BossKills, Threshold = b });
+            foreach (var h in new[] { 25, 50, 100, 200, 400 })
+                list.Add(new AchievementDef { Id = "herolv_" + h, Kind = AchievementKind.HeroLevel, Threshold = h });
+            return list.ToArray();
+        }
+    }
+}

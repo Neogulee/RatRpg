@@ -1,0 +1,290 @@
+using System;
+using System.Collections.Generic;
+using RatRpg.Core;
+
+namespace RatRpg.Sim
+{
+    /// <summary>A model of a player: how often they look, whether they click carts, how they spend.</summary>
+    public sealed class Persona
+    {
+        public string Name;
+        public double CheckInterval;        // seconds between player check-ins while the game runs
+        public double CartClickProb;        // chance the player notices and clicks a cart
+        public double OnlineHoursPerDay = 14; // desktop app open (game simulating live)
+        public bool RandomPlayer;           // buys random things, prestiges at random-ish times
+        public double[] HeroWeights;        // null = default. 0 weight = never level that hero (ablation)
+        public bool NoGear;                 // ablation: never equip items
+
+        public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8 }; }
+        public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15 }; }
+        public static Persona Idle() { return new Persona { Name = "idle", CheckInterval = 3600, CartClickProb = 0.02 }; }
+        public static Persona RandomActive() { return new Persona { Name = "random", CheckInterval = 60, CartClickProb = 0.8, RandomPlayer = true }; }
+    }
+
+    public sealed class Sample
+    {
+        public double Time;
+        public int Stage, MaxStage, BestStage, Prestiges;
+        public double Acorns, Gold, Dps;
+    }
+
+    public sealed class RunResult
+    {
+        public string Name;
+        public double Hours;
+        public double FirstLevelUpTime = -1;
+        public double FirstPrestigeTime = -1;
+        public double EndingTime = -1;
+        public int Prestiges;
+        public int BestStage;
+        public int BestZone { get { return Game.ZoneOf(BestStage); } }
+        public List<Sample> Samples = new List<Sample>();
+        public List<double> MeaningfulTimes = new List<double>();   // only while online
+        public List<(double start, double end)> OnlineWindows = new List<(double, double)>();
+        public List<double> PrestigeTimes = new List<double>();
+        public List<int> PrestigeZones = new List<int>();
+        public int BossFails, Wipes, CartsSeen, CartsClicked, Legendaries;
+        public double GearShare;
+        public double[] HeroLevelsAtEnd;
+        public Dictionary<int, int> RarityDrops = new Dictionary<int, int>();
+
+        public int BestStageAt(double hours)
+        {
+            int best = 1;
+            foreach (var s in Samples) { if (s.Time > hours * 3600) break; best = Math.Max(best, s.BestStage); }
+            return best;
+        }
+    }
+
+    public static class Runner
+    {
+        public static bool IsMeaningful(GameEvent e)
+        {
+            switch (e.Type)
+            {
+                case GameEventType.NewMaxStage:
+                case GameEventType.HeroHired:
+                case GameEventType.HeroMilestone:
+                case GameEventType.SkillUnlocked:
+                case GameEventType.Prestige:
+                case GameEventType.Achievement:
+                case GameEventType.BuildingUp:
+                case GameEventType.TalentUp:
+                case GameEventType.Ending:
+                case GameEventType.HeroUnlocked:
+                    return true;
+                case GameEventType.ItemEquipped:
+                    return e.V >= (int)Rarity.Rare;
+                case GameEventType.ItemDropped:
+                    return e.A >= (int)Rarity.Epic;
+            }
+            return false;
+        }
+
+        public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300)
+        {
+            var g = Game.NewGame(seed);
+            if (p.HeroWeights != null) g.S.HeroAutoWeights = (double[])p.HeroWeights.Clone();
+            g.RecordCombatEvents = false;
+            var rng = new Rng(seed * 7919 + 13);
+            var res = new RunResult { Name = p.Name, Hours = hours };
+            double end = hours * 3600;
+            double nextCheck = 0, nextSample = 0;
+            double lastProgressTime = 0;
+            int lastMax = 0;
+            double dayLen = 24 * 3600, onlineLen = p.OnlineHoursPerDay * 3600;
+            double windowStart = 0;
+            bool cartHandled = false;
+            bool cartWillClick = false;
+
+            while (g.S.PlayTime < end)
+            {
+                double t = g.S.PlayTime;
+                double dayT = t % dayLen;
+                if (dayT >= onlineLen)
+                {
+                    // the computer is off -> offline progress
+                    res.OnlineWindows.Add((windowStart, t));
+                    double off = dayLen - dayT;
+                    double before = g.S.PlayTime;
+                    g.SimulateOffline(off);
+                    // clock always advances by the real time away (cap only limits simulated progress)
+                    double simulated = g.S.PlayTime - before;
+                    g.S.PlayTime += off - simulated;
+                    Drain(g, res, false, ref lastMax, ref lastProgressTime);
+                    windowStart = g.S.PlayTime;
+                    nextCheck = g.S.PlayTime; // player looks when they come back
+                    continue;
+                }
+
+                g.Tick(dt);
+                if (p.NoGear) StripGear(g);
+
+                // cart: decide once per appearance whether this player clicks it
+                if (g.CartVisible)
+                {
+                    if (!cartHandled)
+                    {
+                        cartHandled = true;
+                        res.CartsSeen++;
+                        cartWillClick = rng.Chance(p.CartClickProb);
+                    }
+                    if (cartWillClick && g.CartVisibleTimer < Balance.CartVisibleTime - 3) { g.ClickCart(); res.CartsClicked++; }
+                }
+                else cartHandled = false;
+
+                Drain(g, res, true, ref lastMax, ref lastProgressTime);
+                if (res.FirstLevelUpTime < 0 && g.S.HeroLevels[0] > 1) res.FirstLevelUpTime = g.S.PlayTime;
+
+                if (g.S.PlayTime >= nextCheck)
+                {
+                    // everyone plays attentively during the first 15 minutes (onboarding)
+                    nextCheck = g.S.PlayTime + (g.S.PlayTime < 900 ? Math.Min(p.CheckInterval, 20) : p.CheckInterval);
+                    PlayerTurn(g, p, rng, g.S.PlayTime - lastProgressTime);
+                    Drain(g, res, true, ref lastMax, ref lastProgressTime);
+                }
+                if (g.S.PlayTime >= nextSample)
+                {
+                    nextSample += sampleEvery;
+                    res.Samples.Add(new Sample
+                    {
+                        Time = g.S.PlayTime, Stage = g.S.Stage, MaxStage = g.S.MaxStage, BestStage = g.S.BestStageEver,
+                        Prestiges = g.S.Prestiges, Acorns = g.S.Acorns, Gold = g.S.Gold, Dps = g.PartyDps(),
+                    });
+                }
+            }
+            res.OnlineWindows.Add((windowStart, g.S.PlayTime));
+            res.Prestiges = g.S.Prestiges;
+            res.BestStage = g.S.BestStageEver;
+            res.EndingTime = g.S.EndingReached ? g.S.EndingPlayTime : -1;
+            res.Legendaries = g.S.LegendariesFound;
+            res.GearShare = GearShare(g);
+            res.HeroLevelsAtEnd = Array.ConvertAll(g.S.HeroLevels, x => (double)x);
+            return res;
+        }
+
+        private static void Drain(Game g, RunResult res, bool online, ref int lastMax, ref double lastProgressTime)
+        {
+            foreach (var e in g.Events)
+            {
+                if (online && IsMeaningful(e)) res.MeaningfulTimes.Add(e.Time);
+                switch (e.Type)
+                {
+                    case GameEventType.Prestige:
+                        res.PrestigeTimes.Add(e.Time);
+                        if (res.FirstPrestigeTime < 0) res.FirstPrestigeTime = e.Time;
+                        break;
+                    case GameEventType.BossFailed: res.BossFails++; break;
+                    case GameEventType.PartyWiped: res.Wipes++; break;
+                    case GameEventType.ItemDropped:
+                        res.RarityDrops.TryGetValue(e.A, out var c);
+                        res.RarityDrops[e.A] = c + 1;
+                        break;
+                }
+            }
+            g.Events.Clear();
+            if (g.S.MaxStage > lastMax) { lastMax = g.S.MaxStage; lastProgressTime = g.S.PlayTime; }
+            if (g.S.MaxStage < lastMax) { lastMax = g.S.MaxStage; lastProgressTime = g.S.PlayTime; } // after prestige
+        }
+
+        private static void StripGear(Game g)
+        {
+            bool any = g.S.Inventory.Count > 0;
+            for (int i = 0; i < g.S.Equipped.Length; i++) if (g.S.Equipped[i] != null) { g.S.Equipped[i] = null; any = true; }
+            if (any) { g.S.Inventory.Clear(); g.RefreshHeroStats(false); }
+        }
+
+        private static void PlayerTurn(Game g, Persona p, Rng rng, double sinceProgress)
+        {
+            if (p.RandomPlayer)
+            {
+                // spends on random heroes, random buildings, random talents; prestiges at random-ish points
+                for (int k = 0; k < 400; k++)
+                {
+                    var h = (HeroClass)rng.Range(0, HeroDef.Count);
+                    if (!g.LevelUp(h) && rng.Chance(0.3)) break;
+                }
+                for (int k = 0; k < 20; k++) if (!g.BuyBuilding((BuildingType)rng.Range(0, Enums.BuildingCount))) break;
+                for (int k = 0; k < 20; k++) if (!g.BuyTalent((TalentType)rng.Range(0, Enums.TalentCount))) break;
+                if (g.CanPrestige() && sinceProgress > 600 && rng.Chance(0.3)) { g.Prestige(); }
+                return;
+            }
+            AutoPlayer.SpendGold(g, p.HeroWeights);
+            AutoPlayer.SpendOre(g);
+            AutoPlayer.TidyInventory(g);
+            if (AutoPlayer.ShouldPrestige(g, sinceProgress))
+            {
+                g.Prestige();
+                AutoPlayer.SpendAcorns(g);
+                AutoPlayer.SpendOre(g);
+                AutoPlayer.SpendGold(g, p.HeroWeights);
+            }
+            else AutoPlayer.SpendAcorns(g, 0.1);
+        }
+
+        /// <summary>Share of the damage multiplier (excluding hero levels) coming from gear, in log space.</summary>
+        public static double GearShare(Game g)
+        {
+            double gear = 0, total = 0; int n = 0;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var h = (HeroClass)i;
+                if (!g.S.IsHired(h)) continue;
+                double gm = 1 + g.GearSum(h, AffixType.DmgPct) / 100.0;
+                double tot = gm * g.GlobalDmgMult;
+                if (tot <= 1) continue;
+                gear += Math.Log(gm); total += Math.Log(tot); n++;
+            }
+            return total <= 0 ? 0 : gear / total;
+        }
+
+        /// <summary>Longest gap between meaningful events within online windows that fall inside [from,to).</summary>
+        public static double LongestDeadAir(RunResult r, double from, double to)
+        {
+            double longest = 0;
+            foreach (var w in r.OnlineWindows)
+            {
+                double ws = Math.Max(w.start, from), we = Math.Min(w.end, to);
+                if (we <= ws) continue;
+                double prev = ws;
+                foreach (var t in r.MeaningfulTimes)
+                {
+                    if (t < ws) continue;
+                    if (t >= we) break;
+                    longest = Math.Max(longest, t - prev);
+                    prev = t;
+                }
+                longest = Math.Max(longest, we - prev);
+            }
+            return longest;
+        }
+
+        /// <summary>Count of online stretches longer than `minutes` with no new max stage and no prestige.</summary>
+        public static int CountWalls(RunResult r, double minutes, double to)
+        {
+            // derive from samples: stuck if BestStage/MaxStage unchanged and prestige count unchanged
+            int walls = 0; double stuckStart = -1; int lastMax = -1, lastP = -1;
+            foreach (var s in r.Samples)
+            {
+                if (s.Time > to) break;
+                if (s.MaxStage != lastMax || s.Prestiges != lastP)
+                {
+                    lastMax = s.MaxStage; lastP = s.Prestiges; stuckStart = s.Time;
+                    continue;
+                }
+                if (stuckStart >= 0 && s.Time - stuckStart >= minutes * 60 && IsOnline(r, s.Time))
+                {
+                    walls++;
+                    stuckStart = s.Time; // count again only after another full stretch
+                }
+            }
+            return walls;
+        }
+
+        private static bool IsOnline(RunResult r, double t)
+        {
+            foreach (var w in r.OnlineWindows) if (t >= w.start && t < w.end) return true;
+            return false;
+        }
+    }
+}

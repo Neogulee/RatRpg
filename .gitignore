@@ -1,0 +1,20 @@
+# .NET simulator
+sim/bin/
+sim/obj/
+
+# Unity
+RatRpg/[Ll]ibrary/
+RatRpg/[Tt]emp/
+RatRpg/[Oo]bj/
+RatRpg/[Bb]uild/
+RatRpg/[Bb]uilds/
+RatRpg/[Ll]ogs/
+RatRpg/[Uu]ser[Ss]ettings/
+RatRpg/*.csproj
+RatRpg/*.sln
+RatRpg/.vs/
+RatRpg/.idea/
+*.pidb
+*.userprefs
+.DS_Store
+build/

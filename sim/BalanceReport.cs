@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using RatRpg.Core;
+
+namespace RatRpg.Sim
+{
+    public static class BalanceReport
+    {
+        public sealed class MetricResult
+        {
+            public Target T;
+            public double Value;
+            public bool Pass { get { return !double.IsNaN(Value) && Value >= T.Min && Value <= T.Max; } }
+        }
+
+        public static int Run(bool quick, bool noGate)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            ulong[] seeds = quick ? new ulong[] { 42 } : new ulong[] { 42, 7, 1234 };
+            double longH = 60;
+
+            var jobs = new List<(string key, Persona p, double hours, ulong seed)>();
+            ulong[] ablationSeeds = quick ? new ulong[] { 42, 7 } : new ulong[] { 42, 7, 1234, 99, 2024, 31337 };
+            foreach (var s in seeds)
+            {
+                jobs.Add(("active", Persona.Active(), longH, s));
+                jobs.Add(("casual", Persona.Casual(), longH, s));
+                jobs.Add(("idle", Persona.Idle(), longH, s));
+            }
+            foreach (var s in ablationSeeds)
+            {
+                jobs.Add(("active6", Persona.Active(), 6, s));
+                jobs.Add(("random", Persona.RandomActive(), 6, s));
+                jobs.Add(("nogear", new Persona { Name = "nogear", CheckInterval = 60, CartClickProb = 0.8, NoGear = true }, 6, s));
+                for (int h = 0; h < HeroDef.Count; h++)
+                {
+                    var w = (double[])AutoPlayer.HeroWeights.Clone();
+                    w[h] = 0;
+                    jobs.Add(("no_hero_" + h, new Persona { Name = "no_hero_" + h, CheckInterval = 60, CartClickProb = 0.8, HeroWeights = w }, 6, s));
+                }
+            }
+            var results = new RunResult[jobs.Count];
+            Parallel.For(0, jobs.Count, i =>
+            {
+                var j = jobs[i];
+                results[i] = Runner.Run(j.p, j.hours, j.seed);
+            });
+            var by = new Dictionary<string, List<RunResult>>();
+            for (int i = 0; i < jobs.Count; i++)
+            {
+                if (!by.TryGetValue(jobs[i].key, out var l)) by[jobs[i].key] = l = new List<RunResult>();
+                l.Add(results[i]);
+            }
+
+            double Med(IEnumerable<double> xs)
+            {
+                var a = xs.OrderBy(x => x).ToArray();
+                if (a.Length == 0) return double.NaN;
+                return a.Length % 2 == 1 ? a[a.Length / 2] : (a[a.Length / 2 - 1] + a[a.Length / 2]) / 2;
+            }
+            double EndH(RunResult r) { return r.EndingTime < 0 ? double.PositiveInfinity : r.EndingTime / 3600; }
+            double StageAt(string k, double h) { return Med(by[k].Select(r => (double)r.BestStageAt(h))); }
+            // robust 3~6h progress measure for comparisons (mean over seeds and over hourly checkpoints)
+            double Prog(string k) { return by[k].Average(r => (r.BestStageAt(3) + r.BestStageAt(4) + r.BestStageAt(5) + r.BestStageAt(6)) / 4.0); }
+
+            var values = new Dictionary<string, double>();
+            values["first_upgrade_s"] = Med(by["active"].Select(r => r.FirstLevelUpTime));
+            values["first_prestige_min"] = Med(by["active"].Select(r => r.FirstPrestigeTime < 0 ? double.PositiveInfinity : r.FirstPrestigeTime / 60));
+            values["ending_active_h"] = Med(by["active"].Select(EndH));
+            values["ending_casual_h"] = Med(by["casual"].Select(EndH));
+            values["ending_idle_h"] = Med(by["idle"].Select(EndH));
+            values["deadair_early_min"] = Med(by["active"].Select(r => Runner.LongestDeadAir(r, 0, 3600) / 60));
+            values["deadair_mid_min"] = Med(by["active"].Select(r => Runner.LongestDeadAir(r, 3600, 36000) / 60));
+            values["walls_active"] = Med(by["active"].Select(r => (double)Runner.CountWalls(r, 15, 36000)));
+            values["strategy_gap"] = Prog("active6") / Prog("random");
+            values["idle_vs_active"] = StageAt("idle", 20) / StageAt("active", 20);
+            double baseStage = Prog("active6");
+            double minImpact = double.MaxValue;
+            var classImpact = new double[HeroDef.Count];
+            for (int h = 0; h < HeroDef.Count; h++)
+            {
+                classImpact[h] = (1 - Prog("no_hero_" + h) / baseStage) * 100;
+                minImpact = Math.Min(minImpact, classImpact[h]);
+            }
+            values["class_min_impact"] = minImpact;
+            values["gear_impact"] = (1 - Prog("nogear") / baseStage) * 100;
+            values["gear_share"] = Med(by["active"].Select(r => GearShareAt(r)));
+            values["post_ending_zones"] = Med(by["active"].Select(r =>
+            {
+                if (r.EndingTime < 0) return 0.0;
+                double t = Math.Min(r.Hours, r.EndingTime / 3600 + 10);
+                return Game.ZoneOf(r.BestStageAt(t)) - Balance.FinalZone;
+            }));
+
+            var metrics = FunTargets.All.Select(t => new MetricResult { T = t, Value = values.TryGetValue(t.Id, out var v) ? v : double.NaN }).ToList();
+            int fails = metrics.Count(m => !m.Pass);
+
+            // ------------------------------------------------ write report
+            string outDir = FindReportsDir();
+            Directory.CreateDirectory(outDir);
+            var md = new StringBuilder();
+            md.AppendLine("# 밸런스 / 재미 리포트");
+            md.AppendLine();
+            md.AppendLine($"- 생성: {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC, 시드 {seeds.Length}개 중앙값, {(quick ? "quick" : "full")} 모드, {sw.Elapsed.TotalSeconds:0.0}s");
+            md.AppendLine($"- 결과: **{metrics.Count - fails}/{metrics.Count} 통과**");
+            md.AppendLine();
+            md.AppendLine("| 지표 | 값 | 목표 | 판정 |");
+            md.AppendLine("|---|---|---|---|");
+            foreach (var m in metrics)
+                md.AppendLine($"| {m.T.Label} | {Fmt(m.Value, m.T.Unit)} | {Fmt(m.T.Min, m.T.Unit)} ~ {Fmt(m.T.Max, m.T.Unit)} | {(m.Pass ? "✅" : "❌")} |");
+            md.AppendLine();
+            md.AppendLine("## 성향별 진행 (중앙값, 최고 지역)");
+            md.AppendLine();
+            md.AppendLine("| 성향 | 첫 이주 | 엔딩 | 1h | 2h | 5h | 10h | 20h | 40h | 이주 횟수 | 전멸 | 보스 실패 |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
+            foreach (var k in new[] { "active", "casual", "idle", "random" })
+            {
+                var rs = by[k];
+                string Z(double h) { return h > rs[0].Hours ? "-" : Game.ZoneOf((int)StageAt(k, h)).ToString(); }
+                md.AppendLine($"| {k} | {NumberFormat.Duration(Med(rs.Select(r => r.FirstPrestigeTime)))} | {(double.IsInfinity(Med(rs.Select(EndH))) ? "-" : Med(rs.Select(EndH)).ToString("0.0") + "h")} | {Z(1)} | {Z(2)} | {Z(5)} | {Z(10)} | {Z(20)} | {Z(40)} | {Med(rs.Select(r => (double)r.Prestiges))} | {Med(rs.Select(r => (double)r.Wipes))} | {Med(rs.Select(r => (double)r.BossFails))} |");
+            }
+            md.AppendLine();
+            md.AppendLine("## 영웅별 기여도 (해당 영웅을 키우지 않았을 때 3~6시간 평균 진행 감소)");
+            md.AppendLine();
+            for (int h = 0; h < HeroDef.Count; h++) md.AppendLine($"- {HeroDef.All[h].Key}: {classImpact[h]:0.0}%");
+            md.AppendLine();
+            var drops = new Dictionary<int, double>();
+            foreach (var r in by["active"]) foreach (var kv in r.RarityDrops) { drops.TryGetValue(kv.Key, out var c); drops[kv.Key] = c + kv.Value; }
+            double totalDrops = drops.Values.Sum();
+            md.AppendLine("## 장비 드랍 분포 (적극형, 전체 시드)");
+            md.AppendLine();
+            foreach (var kv in drops.OrderBy(k => k.Key)) md.AppendLine($"- {(Rarity)kv.Key}: {kv.Value} ({kv.Value / totalDrops * 100:0.0}%)");
+            File.WriteAllText(Path.Combine(outDir, "latest.md"), md.ToString());
+
+            var json = new StringBuilder();
+            json.Append("{\"pass\":").Append(fails == 0 ? "true" : "false").Append(",\"metrics\":{");
+            json.Append(string.Join(",", metrics.Select(m => "\"" + m.T.Id + "\":{\"value\":" + JsonNum(m.Value) + ",\"min\":" + JsonNum(m.T.Min) + ",\"max\":" + JsonNum(m.T.Max) + ",\"pass\":" + (m.Pass ? "true" : "false") + "}")));
+            json.Append("}}");
+            File.WriteAllText(Path.Combine(outDir, "latest.json"), json.ToString());
+
+            Console.WriteLine(md.ToString());
+            Console.WriteLine($"report written to {outDir}");
+            if (fails > 0 && !noGate)
+            {
+                Console.WriteLine($"BALANCE GATE: {fails} metric(s) out of range");
+                return 1;
+            }
+            return 0;
+        }
+
+        private static double GearShareAt(RunResult r) { return r.GearShare; }
+
+        private static string FindReportsDir()
+        {
+            var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
+            while (dir != null)
+            {
+                if (Directory.Exists(Path.Combine(dir.FullName, "RatRpg")) && Directory.Exists(Path.Combine(dir.FullName, "sim")))
+                    return Path.Combine(dir.FullName, "reports");
+                dir = dir.Parent;
+            }
+            return Path.Combine(Directory.GetCurrentDirectory(), "reports");
+        }
+
+        private static string JsonNum(double v)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v)) return "null";
+            return v.ToString("0.####", CultureInfo.InvariantCulture);
+        }
+
+        private static string Fmt(double v, string unit)
+        {
+            if (double.IsNaN(v)) return "n/a";
+            if (double.IsInfinity(v)) return "미도달";
+            switch (unit)
+            {
+                case "s": return v.ToString("0") + "초";
+                case "min": return v.ToString("0.0") + "분";
+                case "h": return v.ToString("0.0") + "시간";
+                case "%": return v.ToString("0.0") + "%";
+                case "count": return v.ToString("0");
+                default: return v.ToString("0.00");
+            }
+        }
+    }
+}

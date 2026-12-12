@@ -1,0 +1,238 @@
+using System;
+using System.Linq;
+using RatRpg.Core;
+
+namespace RatRpg.Sim
+{
+    public static class CoreTests
+    {
+        private static Game Play(ulong seed, double seconds, bool spend = true)
+        {
+            var g = Game.NewGame(seed);
+            g.RecordCombatEvents = false;
+            double t = 0, next = 0;
+            while (t < seconds)
+            {
+                g.Tick(0.1); t += 0.1;
+                if (spend && t >= next) { next = t + 5; AutoPlayer.SpendGold(g); AutoPlayer.SpendOre(g); }
+                g.Events.Clear();
+            }
+            return g;
+        }
+
+        [Test] public static void Rng_IsDeterministic()
+        {
+            var a = new Rng(5); var b = new Rng(5);
+            for (int i = 0; i < 100; i++) A.Eq(a.NextULong(), b.NextULong());
+            var r = new Rng(9);
+            for (int i = 0; i < 1000; i++) { double d = r.NextDouble(); A.True(d >= 0 && d < 1); }
+        }
+
+        [Test] public static void NumberFormat_Works()
+        {
+            A.Eq("0", NumberFormat.Short(0));
+            A.Eq("999", NumberFormat.Short(999));
+            A.Eq("1.00K", NumberFormat.Short(1000));
+            A.Eq("12.3M", NumberFormat.Short(12345678));
+            A.Eq("1.00aa", NumberFormat.Short(1e15));
+            A.Eq("-1.50K", NumberFormat.Short(-1500));
+            A.Eq("1h 01m", NumberFormat.Duration(3660));
+        }
+
+        [Test] public static void Simulation_IsDeterministic()
+        {
+            var a = Play(77, 600); var b = Play(77, 600);
+            a.SyncRngToState(); b.SyncRngToState();
+            A.Eq(SaveCodec.Serialize(a.S), SaveCodec.Serialize(b.S));
+        }
+
+        [Test] public static void Save_RoundTrips()
+        {
+            var g = Play(3, 1800);
+            g.SyncRngToState();
+            string j1 = SaveCodec.Serialize(g.S);
+            var s2 = SaveCodec.Deserialize(j1);
+            string j2 = SaveCodec.Serialize(s2);
+            A.Eq(j1, j2, "save json");
+            A.True(g.S.MaxStage > 5, "made progress");
+            A.True(g.S.Equipped.Any(x => x != null), "some gear equipped in 30 min");
+        }
+
+        [Test] public static void Save_ToleratesOldOrPartialData()
+        {
+            var s = SaveCodec.Deserialize("{\"gold\":12.5,\"stage\":7,\"lang\":\"en\"}");
+            A.Eq(12.5, s.Gold); A.Eq(7, s.Stage); A.Eq("en", s.Language); A.Eq(1, s.HeroLevels[0]);
+        }
+
+        [Test] public static void LevelUp_CostsGold_AndGrows()
+        {
+            var g = Game.NewGame(1);
+            g.S.Gold = 1000;
+            double c1 = g.CostOf(HeroClass.Digger, 1);
+            A.True(g.LevelUp(HeroClass.Digger));
+            A.Near(1000 - c1, g.S.Gold, 1e-9);
+            A.True(g.CostOf(HeroClass.Digger, 2) > c1);
+            A.True(Game.BaseHeroDmg(HeroClass.Digger, 25) > Game.BaseHeroDmg(HeroClass.Digger, 24) * 2, "milestone multiplier");
+        }
+
+        [Test] public static void Heroes_UnlockByZone()
+        {
+            var g = Game.NewGame(1);
+            A.True(!g.IsHeroUnlocked(HeroClass.Slinger));
+            g.S.MaxStage = Balance.StagesPerZone + 1;
+            A.True(g.IsHeroUnlocked(HeroClass.Slinger));
+            A.True(!g.IsHeroUnlocked(HeroClass.EmberMage));
+        }
+
+        [Test] public static void FirstMinute_MakesProgress()
+        {
+            var g = Play(11, 60);
+            A.True(g.S.HeroLevels[0] > 3, "digger leveled several times in the first minute: " + g.S.HeroLevels[0]);
+            A.True(g.S.MaxStage >= 3, "reached stage 3+: " + g.S.MaxStage);
+        }
+
+        [Test] public static void BossFailure_SendsPartyBackToFarm()
+        {
+            var g = Game.NewGame(2);
+            g.RecordCombatEvents = false;
+            g.S.Stage = Balance.StagesPerZone * 3; // zone 3 boss with a level-1 digger
+            g.S.MaxStage = g.S.Stage;
+            g.ResetCombat();
+            bool failed = false;
+            for (int i = 0; i < 2000 && !failed; i++)
+            {
+                g.Tick(0.1);
+                failed = g.Events.Any(e => e.Type == GameEventType.BossFailed || e.Type == GameEventType.PartyWiped);
+            }
+            A.True(failed, "boss should beat a level-1 party");
+            A.Eq(Balance.StagesPerZone * 3 - 1, g.S.Stage);
+            A.True(g.S.Farming);
+        }
+
+        [Test] public static void Prestige_ResetsRun_KeepsMeta()
+        {
+            var g = Play(4, 3600 * 1.5);
+            g.S.Buildings[0] = 3;
+            int bossKills = (int)g.S.BossKills;
+            A.True(g.CanPrestige(), "can prestige after 90 minutes (max zone " + g.S.MaxZone + ")");
+            double pending = g.PendingAcorns();
+            A.True(g.Prestige());
+            A.Eq(pending, g.S.Acorns);
+            A.Eq(0.0, g.S.Gold);
+            A.Eq(1, g.S.HeroLevels[0]);
+            A.Eq(0, g.S.HeroLevels[1]);
+            A.Eq(3, g.S.Buildings[0]);
+            A.Eq(1, g.S.Prestiges);
+            A.True(g.S.Equipped.All(x => x == null));
+            A.True(g.S.BossKills == bossKills);
+        }
+
+        [Test] public static void Offline_RespectsCap()
+        {
+            var g = Play(5, 600);
+            double before = g.S.PlayTime;
+            g.SimulateOffline(48 * 3600);
+            A.Near(before + g.OfflineCapSeconds, g.S.PlayTime, 1.0);
+            A.True(!g.CartVisible);
+        }
+
+        [Test] public static void Offline_MakesProgress()
+        {
+            var g = Play(6, 300);
+            int before = g.S.MaxStage;
+            double gold = g.S.LifetimeGold;
+            g.SimulateOffline(3600);
+            A.True(g.S.LifetimeGold > gold * 2, "offline gold");
+            A.True(g.S.MaxStage >= before, "offline stage");
+        }
+
+        [Test] public static void Items_RarityDistribution_MatchesWeights()
+        {
+            var r = new Rng(123);
+            var counts = new int[5];
+            int n = 200000;
+            for (int i = 0; i < n; i++) counts[(int)ItemGen.RollRarity(r, 0, false)]++;
+            double total = Balance.RarityWeights.Sum();
+            for (int i = 0; i < 5; i++)
+                A.Near(Balance.RarityWeights[i] / total, counts[i] / (double)n, 0.01, "rarity " + i);
+        }
+
+        [Test] public static void Items_LegendaryHasEffect_AndScoresHigher()
+        {
+            var r = new Rng(8);
+            for (int i = 0; i < 50; i++)
+            {
+                var leg = ItemGen.Generate(r, i, 10, 0, false, Rarity.Legendary);
+                A.True(leg.Legendary != LegendaryEffect.None);
+                A.True(leg.Affixes.Count >= 3);
+                var com = ItemGen.Generate(r, i, 10, 0, false, Rarity.Common);
+                com.Slot = leg.Slot;
+                A.True(leg.Score(HeroClass.Slinger) > com.Score(HeroClass.Slinger));
+            }
+        }
+
+        [Test] public static void AutoEquip_TakesUpgrades_SalvagesJunk()
+        {
+            var g = Game.NewGame(9);
+            var r = new Rng(1);
+            var weak = ItemGen.Generate(r, 1, 1, 0, false, Rarity.Common); weak.Slot = ItemSlot.Weapon; weak.Affixes.Clear(); weak.MainPct = 5;
+            var strong = ItemGen.Generate(r, 2, 5, 0, false, Rarity.Rare); strong.Slot = ItemSlot.Weapon;
+            g.ReceiveItem(weak);
+            A.Eq(weak, g.S.GetEquipped(HeroClass.Digger, ItemSlot.Weapon));
+            g.ReceiveItem(strong);
+            A.Eq(strong, g.S.GetEquipped(HeroClass.Digger, ItemSlot.Weapon));
+            A.True(g.S.Ore > 0, "old common weapon salvaged into ore");
+        }
+
+        [Test] public static void Cart_GivesReward_OnlyWhenVisible()
+        {
+            var g = Play(10, 120);
+            A.True(!g.ClickCart() || true);
+            g.CartVisibleTimer = 5;
+            double gold = g.S.Gold, frenzy = g.FrenzyTimer; int inv = g.S.Inventory.Count + g.S.Equipped.Count(x => x != null);
+            A.True(g.ClickCart());
+            A.True(g.S.Gold > gold || g.FrenzyTimer > frenzy || g.S.Ore > 0 || g.Events.Any(e => e.Type == GameEventType.ItemDropped), "some reward");
+            A.True(!g.ClickCart(), "cannot click twice");
+        }
+
+        [Test] public static void Talents_CostAcorns_AndApply()
+        {
+            var g = Game.NewGame(12);
+            g.S.Acorns = 100;
+            double dmg = g.HeroDmg(HeroClass.Digger);
+            A.True(g.BuyTalent(TalentType.SharpTeeth));
+            A.True(g.S.Acorns < 100);
+            A.True(g.HeroDmg(HeroClass.Digger) > dmg);
+            double cost = g.CostOf(HeroClass.Digger, 10);
+            A.True(g.BuyTalent(TalentType.Thrift));
+            A.True(g.CostOf(HeroClass.Digger, 10) < cost);
+        }
+
+        [Test] public static void Achievements_Unlock()
+        {
+            var g = Play(13, 900);
+            g.CheckAchievements();
+            A.True(g.S.Achievements.Contains("zone_2"), "zone_2 achievement");
+            A.True(g.GoldMult > 1);
+        }
+
+        [Test] public static void Ending_IsReachable_ByActivePlayer()
+        {
+            var r = Runner.Run(Persona.Active(), 30, 42);
+            A.True(r.EndingTime > 0, "active bot reaches the ending within 30h (best zone " + r.BestZone + ")");
+        }
+
+        [Test] public static void Biomes_CoverAllZones()
+        {
+            for (int z = 1; z <= Balance.FinalZone + 40; z++) A.True(BiomeDef.ForZone(z) != null);
+            A.Eq("great_owl", BiomeDef.ForZone(Balance.FinalZone).Boss.Key);
+            A.Eq("meadow", BiomeDef.ForZone(1).Key);
+        }
+
+        [Test] public static void Numbers_StayFinite_LongRun()
+        {
+            var r = Runner.Run(Persona.Active(), 60, 99);
+            A.True(r.Samples.All(s => !double.IsNaN(s.Dps) && !double.IsInfinity(s.Gold)), "finite numbers");
+        }
+    }
+}

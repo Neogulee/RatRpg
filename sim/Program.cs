@@ -1,0 +1,85 @@
+using System;
+using System.Globalization;
+using System.Linq;
+using RatRpg.Core;
+
+namespace RatRpg.Sim
+{
+    public static class Program
+    {
+        public static int Main(string[] args)
+        {
+            CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
+            string cmd = args.Length > 0 ? args[0] : "test";
+            bool quick = args.Contains("--quick");
+            // Balance overrides: Name=value (what-if experiments without editing Balance.cs)
+            foreach (var a in args)
+            {
+                int eq = a.IndexOf('=');
+                if (eq <= 0 || a.StartsWith("-")) continue;
+                var f = typeof(Balance).GetField(a.Substring(0, eq)) ?? typeof(AutoPlayer).GetField(a.Substring(0, eq));
+                if (f == null) { Console.WriteLine("unknown balance field " + a); return 2; }
+                if (f.DeclaringType == typeof(AutoPlayer)) { f.SetValue(null, double.Parse(a.Substring(eq + 1), CultureInfo.InvariantCulture)); continue; }
+                var v = a.Substring(eq + 1);
+                if (f.FieldType == typeof(int)) f.SetValue(null, int.Parse(v));
+                else f.SetValue(null, double.Parse(v, CultureInfo.InvariantCulture));
+            }
+            args = args.Where(a => a.IndexOf('=') <= 0).ToArray();
+            switch (cmd)
+            {
+                case "test": return TestRunner.RunAll();
+                case "balance": return BalanceReport.Run(quick, args.Contains("--no-gate"));
+                case "explore": return Explore(args.Length > 1 ? args[1] : "active", args.Length > 2 ? double.Parse(args[2]) : 10);
+                case "ablate":
+                {
+                    int h = int.Parse(args[1]);
+                    foreach (var w0 in new[] { false, true })
+                    {
+                        var p = Persona.Active();
+                        if (w0) { p.HeroWeights = (double[])AutoPlayer.HeroWeights.Clone(); p.HeroWeights[h] = 0; }
+                        var r = Runner.Run(p, 5, 42);
+                        Console.WriteLine($"ablate={w0} best={r.BestStage} wipes={r.Wipes} bossF={r.BossFails} P={r.Prestiges} levels={string.Join(",", r.HeroLevelsAtEnd)}");
+                    }
+                    return 0;
+                }
+                case "summary": return Summary(args.Length > 1 ? double.Parse(args[1]) : 40);
+                default:
+                    Console.WriteLine("usage: test | balance [--quick] [--no-gate] | explore <persona> <hours>");
+                    return 2;
+            }
+        }
+
+        private static int Summary(double hours)
+        {
+            foreach (var p in new[] { Persona.Active(), Persona.Casual(), Persona.Idle(), Persona.RandomActive() })
+            {
+                var r = Runner.Run(p, hours, 42);
+                Console.WriteLine($"{p.Name,-7} P1={NumberFormat.Duration(r.FirstPrestigeTime),8} end={(r.EndingTime < 0 ? "-" : NumberFormat.Duration(r.EndingTime)),8} " +
+                    $"z@2h={Game.ZoneOf(r.BestStageAt(2)),3} z@5h={Game.ZoneOf(r.BestStageAt(5)),3} z@10h={Game.ZoneOf(r.BestStageAt(10)),3} z@20h={Game.ZoneOf(r.BestStageAt(20)),3} z@end={r.BestZone,3} " +
+                    $"P={r.Prestiges,3} wipe={r.Wipes,4} bossF={r.BossFails,3} gear={r.GearShare:0.00} dead1h={NumberFormat.Duration(Runner.LongestDeadAir(r, 0, 3600))} dead10h={NumberFormat.Duration(Runner.LongestDeadAir(r, 3600, 36000))} walls={Runner.CountWalls(r, 15, 36000)}");
+            }
+            return 0;
+        }
+
+        private static int Explore(string persona, double hours)
+        {
+            Persona p = persona == "casual" ? Persona.Casual() : persona == "idle" ? Persona.Idle() : persona == "random" ? Persona.RandomActive() : Persona.Active();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var r = Runner.Run(p, hours, 42);
+            Console.WriteLine($"{p.Name}: {hours}h simulated in {sw.Elapsed.TotalSeconds:0.0}s");
+            Console.WriteLine($"first levelup {r.FirstLevelUpTime:0.0}s, first prestige {NumberFormat.Duration(r.FirstPrestigeTime)}, ending {(r.EndingTime < 0 ? "-" : NumberFormat.Duration(r.EndingTime))}");
+            Console.WriteLine($"best zone {r.BestZone} (stage {r.BestStage}), prestiges {r.Prestiges}, bossFails {r.BossFails}, wipes {r.Wipes}, legend {r.Legendaries}, gearShare {r.GearShare:0.00}");
+            Console.WriteLine($"carts {r.CartsClicked}/{r.CartsSeen}; hero levels {string.Join(",", r.HeroLevelsAtEnd)}");
+            Console.WriteLine($"deadair 0-1h {NumberFormat.Duration(Runner.LongestDeadAir(r, 0, 3600))}, 1-10h {NumberFormat.Duration(Runner.LongestDeadAir(r, 3600, 36000))}, walls15 {Runner.CountWalls(r, 15, hours * 3600)}");
+            for (int i = 0; i < r.PrestigeTimes.Count && i < 40; i++)
+                Console.WriteLine($"  prestige #{i + 1} at {NumberFormat.Duration(r.PrestigeTimes[i])}");
+            int step = Math.Max(1, r.Samples.Count / 40);
+            for (int i = 0; i < r.Samples.Count; i += step)
+            {
+                var s = r.Samples[i];
+                Console.WriteLine($"  t={NumberFormat.Duration(s.Time),9} stage={s.Stage,4} max={s.MaxStage,4} best={s.BestStage,4} P={s.Prestiges,2} acorns={NumberFormat.Short(s.Acorns),7} dps={NumberFormat.Short(s.Dps)}");
+            }
+            return 0;
+        }
+    }
+}

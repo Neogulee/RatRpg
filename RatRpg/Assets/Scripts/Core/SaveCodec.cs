@@ -1,0 +1,314 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace RatRpg.Core
+{
+    /// <summary>Dependency-free JSON save format (Unity's JsonUtility is not available in the simulator).</summary>
+    public static class SaveCodec
+    {
+        // ------------------------------------------------------------ public API
+
+        public static string Serialize(GameState s)
+        {
+            var o = new Dictionary<string, object>
+            {
+                ["v"] = s.Version,
+                ["gold"] = s.Gold, ["ore"] = s.Ore, ["acorns"] = s.Acorns, ["acornsTotal"] = s.TotalAcornsEarned,
+                ["runGold"] = s.RunGoldEarned, ["lifeGold"] = s.LifetimeGold,
+                ["stage"] = s.Stage, ["maxStage"] = s.MaxStage, ["best"] = s.BestStageEver,
+                ["farming"] = s.Farming, ["farmTimer"] = s.FarmTimer,
+                ["heroes"] = ToList(s.HeroLevels),
+                ["equipped"] = EquippedToList(s.Equipped),
+                ["inventory"] = ItemsToList(s.Inventory),
+                ["nextItem"] = (double)s.NextItemId,
+                ["buildings"] = ToList(s.Buildings),
+                ["talents"] = ToList(s.Talents),
+                ["ach"] = new List<object>(s.Achievements.ConvertAll(x => (object)x)),
+                ["kills"] = s.TotalKills, ["bossKills"] = s.BossKills, ["prestiges"] = s.Prestiges,
+                ["legends"] = s.LegendariesFound, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
+                ["ending"] = s.EndingReached, ["endingTime"] = s.EndingPlayTime,
+                ["autoWeights"] = new List<object>(Array.ConvertAll(s.HeroAutoWeights, x => (object)x)),
+                ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["keepRarity"] = s.KeepMinRarity,
+                ["lang"] = s.Language,
+                ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
+                ["saved"] = s.LastSaveUnix,
+            };
+            var sb = new StringBuilder();
+            Write(sb, o);
+            return sb.ToString();
+        }
+
+        public static GameState Deserialize(string json)
+        {
+            var o = (Dictionary<string, object>)new Parser(json).ParseValue();
+            var s = new GameState();
+            s.Version = I(o, "v", 1);
+            s.Gold = D(o, "gold"); s.Ore = D(o, "ore"); s.Acorns = D(o, "acorns"); s.TotalAcornsEarned = D(o, "acornsTotal");
+            s.RunGoldEarned = D(o, "runGold"); s.LifetimeGold = D(o, "lifeGold");
+            s.Stage = Math.Max(1, I(o, "stage", 1)); s.MaxStage = Math.Max(s.Stage, I(o, "maxStage", 1));
+            s.BestStageEver = Math.Max(s.MaxStage, I(o, "best", 1));
+            s.Farming = B(o, "farming"); s.FarmTimer = D(o, "farmTimer");
+            FillInts(o, "heroes", s.HeroLevels);
+            if (o.TryGetValue("equipped", out var eq) && eq is List<object> el)
+                for (int i = 0; i < el.Count && i < s.Equipped.Length; i++) s.Equipped[i] = el[i] == null ? null : ItemFrom((Dictionary<string, object>)el[i]);
+            if (o.TryGetValue("inventory", out var inv) && inv is List<object> il)
+                foreach (var x in il) if (x != null) s.Inventory.Add(ItemFrom((Dictionary<string, object>)x));
+            s.NextItemId = (long)D(o, "nextItem", 1);
+            FillInts(o, "buildings", s.Buildings);
+            FillInts(o, "talents", s.Talents);
+            if (o.TryGetValue("ach", out var ach) && ach is List<object> al) foreach (var a in al) if (a is string str) s.Achievements.Add(str);
+            s.TotalKills = D(o, "kills"); s.BossKills = D(o, "bossKills"); s.Prestiges = I(o, "prestiges", 0);
+            s.LegendariesFound = I(o, "legends", 0); s.PlayTime = D(o, "playTime"); s.RunTime = D(o, "runTime");
+            s.EndingReached = B(o, "ending"); s.EndingPlayTime = D(o, "endingTime");
+            if (o.TryGetValue("autoWeights", out var aw) && aw is List<object> awl)
+                for (int i = 0; i < awl.Count && i < s.HeroAutoWeights.Length; i++) s.HeroAutoWeights[i] = (double)awl[i];
+            s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
+            s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
+            if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;
+            s.LastSaveUnix = D(o, "saved");
+            if (s.HeroLevels[0] <= 0) s.HeroLevels[0] = 1;
+            return s;
+        }
+
+        // ------------------------------------------------------------ items
+
+        private static List<object> EquippedToList(Item[] arr)
+        {
+            var l = new List<object>();
+            foreach (var it in arr) l.Add(it == null ? null : ItemTo(it));
+            return l;
+        }
+
+        private static List<object> ItemsToList(List<Item> items)
+        {
+            var l = new List<object>();
+            foreach (var it in items) l.Add(ItemTo(it));
+            return l;
+        }
+
+        private static Dictionary<string, object> ItemTo(Item it)
+        {
+            var aff = new List<object>();
+            foreach (var a in it.Affixes) aff.Add(new List<object> { (int)a.Type, a.Value });
+            return new Dictionary<string, object>
+            {
+                ["id"] = (double)it.Id, ["slot"] = (int)it.Slot, ["r"] = (int)it.Rarity, ["z"] = it.Zone,
+                ["m"] = it.MainPct, ["a"] = aff, ["leg"] = (int)it.Legendary, ["n"] = it.NameSeed,
+            };
+        }
+
+        private static Item ItemFrom(Dictionary<string, object> o)
+        {
+            var it = new Item
+            {
+                Id = (long)D(o, "id"), Slot = (ItemSlot)I(o, "slot", 0), Rarity = (Rarity)I(o, "r", 0), Zone = I(o, "z", 1),
+                MainPct = D(o, "m"), Legendary = (LegendaryEffect)I(o, "leg", 0), NameSeed = I(o, "n", 0),
+            };
+            if (o.TryGetValue("a", out var a) && a is List<object> al)
+                foreach (var x in al)
+                    if (x is List<object> pair && pair.Count == 2)
+                        it.Affixes.Add(new Affix((AffixType)(int)(double)pair[0], (double)pair[1]));
+            return it;
+        }
+
+        // ------------------------------------------------------------ helpers
+
+        private static List<object> ToList(int[] arr)
+        {
+            var l = new List<object>();
+            foreach (var x in arr) l.Add(x);
+            return l;
+        }
+
+        private static void FillInts(Dictionary<string, object> o, string k, int[] target)
+        {
+            if (!o.TryGetValue(k, out var v) || !(v is List<object> l)) return;
+            for (int i = 0; i < l.Count && i < target.Length; i++) target[i] = (int)(double)l[i];
+        }
+
+        private static double D(Dictionary<string, object> o, string k, double def = 0)
+        {
+            return o.TryGetValue(k, out var v) && v is double d ? d : def;
+        }
+
+        private static int I(Dictionary<string, object> o, string k, int def)
+        {
+            return o.TryGetValue(k, out var v) && v is double d ? (int)d : def;
+        }
+
+        private static bool B(Dictionary<string, object> o, string k, bool def = false)
+        {
+            return o.TryGetValue(k, out var v) && v is bool b ? b : def;
+        }
+
+        // ------------------------------------------------------------ writer
+
+        private static void Write(StringBuilder sb, object v)
+        {
+            switch (v)
+            {
+                case null: sb.Append("null"); break;
+                case bool b: sb.Append(b ? "true" : "false"); break;
+                case string s: WriteString(sb, s); break;
+                case int i: sb.Append(i.ToString(CultureInfo.InvariantCulture)); break;
+                case long l: sb.Append(l.ToString(CultureInfo.InvariantCulture)); break;
+                case double d:
+                    if (double.IsNaN(d) || double.IsInfinity(d)) sb.Append("0");
+                    else sb.Append(d.ToString("R", CultureInfo.InvariantCulture));
+                    break;
+                case Dictionary<string, object> dict:
+                {
+                    sb.Append('{');
+                    bool first = true;
+                    foreach (var kv in dict)
+                    {
+                        if (!first) sb.Append(',');
+                        first = false;
+                        WriteString(sb, kv.Key);
+                        sb.Append(':');
+                        Write(sb, kv.Value);
+                    }
+                    sb.Append('}');
+                    break;
+                }
+                case List<object> list:
+                {
+                    sb.Append('[');
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        if (i > 0) sb.Append(',');
+                        Write(sb, list[i]);
+                    }
+                    sb.Append(']');
+                    break;
+                }
+                default: throw new ArgumentException("Unsupported type " + v.GetType());
+            }
+        }
+
+        private static void WriteString(StringBuilder sb, string s)
+        {
+            sb.Append('"');
+            foreach (char c in s)
+            {
+                switch (c)
+                {
+                    case '"': sb.Append("\\\""); break;
+                    case '\\': sb.Append("\\\\"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default:
+                        if (c < 0x20) sb.Append("\\u").Append(((int)c).ToString("x4"));
+                        else sb.Append(c);
+                        break;
+                }
+            }
+            sb.Append('"');
+        }
+
+        // ------------------------------------------------------------ parser
+
+        private sealed class Parser
+        {
+            private readonly string _s;
+            private int _p;
+
+            public Parser(string s) { _s = s; }
+
+            private void Ws() { while (_p < _s.Length && char.IsWhiteSpace(_s[_p])) _p++; }
+
+            public object ParseValue()
+            {
+                Ws();
+                if (_p >= _s.Length) throw new FormatException("Unexpected end");
+                char c = _s[_p];
+                if (c == '{') return ParseObject();
+                if (c == '[') return ParseArray();
+                if (c == '"') return ParseString();
+                if (c == 't') { Expect("true"); return true; }
+                if (c == 'f') { Expect("false"); return false; }
+                if (c == 'n') { Expect("null"); return null; }
+                return ParseNumber();
+            }
+
+            private void Expect(string w)
+            {
+                if (string.CompareOrdinal(_s, _p, w, 0, w.Length) != 0) throw new FormatException("Expected " + w + " at " + _p);
+                _p += w.Length;
+            }
+
+            private Dictionary<string, object> ParseObject()
+            {
+                var d = new Dictionary<string, object>();
+                _p++;
+                Ws();
+                if (_s[_p] == '}') { _p++; return d; }
+                while (true)
+                {
+                    Ws();
+                    string k = ParseString();
+                    Ws();
+                    if (_s[_p] != ':') throw new FormatException("Expected : at " + _p);
+                    _p++;
+                    d[k] = ParseValue();
+                    Ws();
+                    if (_s[_p] == ',') { _p++; continue; }
+                    if (_s[_p] == '}') { _p++; return d; }
+                    throw new FormatException("Expected , or } at " + _p);
+                }
+            }
+
+            private List<object> ParseArray()
+            {
+                var l = new List<object>();
+                _p++;
+                Ws();
+                if (_s[_p] == ']') { _p++; return l; }
+                while (true)
+                {
+                    l.Add(ParseValue());
+                    Ws();
+                    if (_s[_p] == ',') { _p++; continue; }
+                    if (_s[_p] == ']') { _p++; return l; }
+                    throw new FormatException("Expected , or ] at " + _p);
+                }
+            }
+
+            private string ParseString()
+            {
+                if (_s[_p] != '"') throw new FormatException("Expected string at " + _p);
+                _p++;
+                var sb = new StringBuilder();
+                while (_s[_p] != '"')
+                {
+                    char c = _s[_p++];
+                    if (c == '\\')
+                    {
+                        char e = _s[_p++];
+                        switch (e)
+                        {
+                            case 'n': sb.Append('\n'); break;
+                            case 'r': sb.Append('\r'); break;
+                            case 't': sb.Append('\t'); break;
+                            case 'u': sb.Append((char)Convert.ToInt32(_s.Substring(_p, 4), 16)); _p += 4; break;
+                            default: sb.Append(e); break;
+                        }
+                    }
+                    else sb.Append(c);
+                }
+                _p++;
+                return sb.ToString();
+            }
+
+            private double ParseNumber()
+            {
+                int start = _p;
+                while (_p < _s.Length && "+-0123456789.eE".IndexOf(_s[_p]) >= 0) _p++;
+                return double.Parse(_s.Substring(start, _p - start), NumberStyles.Float, CultureInfo.InvariantCulture);
+            }
+        }
+    }
+}

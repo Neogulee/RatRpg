@@ -1,0 +1,40 @@
+namespace RatRpg.Sim
+{
+    /// <summary>
+    /// Target bands for balance / fun metrics. The CI balance gate fails when a metric leaves its band.
+    /// Rationale for each band is in DESIGN.md §4 and NOTES.md.
+    /// </summary>
+    public sealed class Target
+    {
+        public string Id;
+        public string Label;
+        public double Min;
+        public double Max;
+        public string Unit;   // "min", "h", "x", "%", "count", "s"
+
+        public Target(string id, string label, double min, double max, string unit)
+        {
+            Id = id; Label = label; Min = min; Max = max; Unit = unit;
+        }
+    }
+
+    public static class FunTargets
+    {
+        public static readonly Target[] All =
+        {
+            new Target("first_upgrade_s",     "첫 업그레이드까지 (적극형)",               0, 30, "s"),
+            new Target("first_prestige_min",  "첫 이주까지 (적극형)",                    12, 45, "min"),
+            new Target("ending_active_h",     "엔딩 도달 (적극형)",                      5, 16, "h"),
+            new Target("ending_casual_h",     "엔딩 도달 (캐주얼)",                      8, 26, "h"),
+            new Target("ending_idle_h",       "엔딩 도달 (방치형)",                      12, 48, "h"),
+            new Target("deadair_early_min",   "최장 정체, 첫 1시간 (적극형)",             0, 4, "min"),
+            new Target("deadair_mid_min",     "최장 정체, 1~10시간 (적극형)",             0, 8, "min"),
+            new Target("walls_active",        "15분 이상 막힘 횟수, 10시간 (적극형)",      0, 2, "count"),
+            new Target("strategy_gap",        "최적/무작위 진행 비율 (3~6h 평균)",                1.1, 2.5, "x"),
+            new Target("idle_vs_active",      "방치형/적극형 진행 비율 @20h",              0.6, 1.0, "x"),
+            new Target("class_min_impact",    "영웅 1명 제외 시 최소 진행 감소 (3~6h)",        8, 80, "%"),
+            new Target("gear_impact",         "장비 없이 플레이 시 진행 감소 (3~6h)",          15, 85, "%"),
+            new Target("post_ending_zones",   "엔딩 후 10시간 추가 진행 지역 수 (적극형)",   3, 60, "count"),
+        };
+    }
+}

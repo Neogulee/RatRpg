@@ -1,0 +1,111 @@
+namespace RatRpg.Core
+{
+    /// <summary>
+    /// Every tunable number lives here. The balance simulator (sim/) measures the effect of changes.
+    /// Fields are static (not const) so the simulator can run what-if experiments.
+    /// </summary>
+    public static class Balance
+    {
+        // ---------- World ----------
+        public static int StagesPerZone = 10;
+        public static int FinalZone = 60;            // beating this zone's boss = "ending"
+        public static int KillsPerStage = 8;
+        public static int MaxConcurrentEnemies = 3;
+        public static double SpawnInterval = 0.6;
+        public static double StageTransitionTime = 1.2;
+        public static double BossTimeLimit = 30.0;
+        public static double PartyRespawnTime = 4.0;
+        public static double FarmRetrySeconds = 40.0;   // after a failure, auto-retry pushing after this long
+
+        // ---------- Enemies ----------
+        public static double EnemyHpBase = 12;
+        public static double EnemyHpGrowth = 1.21;      // per stage
+        public static double EnemyAtkBase = 1.6;
+        public static double EnemyAtkGrowth = 1.125;     // per stage
+        public static double EnemyAtkInterval = 1.6;
+        public static double BossHpMult = 9.0;
+        public static double BossAtkMult = 5.0;
+        public static double ZoneBossExtraPerTenZones = 1.5; // zone 10/20/.. bosses are tougher
+
+        // ---------- Rewards ----------
+        public static double GoldBase = 3.0;
+        public static double GoldGrowth = 1.15;        // per stage
+        public static double BossGoldMult = 8.0;
+        public static double OreChancePerKill = 0.05;
+        public static double ItemDropChance = 0.035;
+        public static double BossItemDropChance = 1.0;
+
+        // ---------- Heroes ----------
+        public static double HeroCostGrowth = 1.075;
+        public static int MilestoneEvery = 25;
+        public static double MilestoneDmgMult = 3.0;
+        public static double MilestoneHpMult = 2.6;
+        public static double HpPerLevel = 0.12;        // linear hp growth per level (fraction of base)
+        public static double CritChanceBase = 0.05;
+        public static double CritMult = 2.0;
+        public static int SkillUnlockLevel = 10;
+        public static int Skill2UnlockLevel = 50;
+        public static double HealPctOfMaxHp = 0.14;
+        public static double HealThreshold = 0.75;
+        public static double ReviveCooldown = 20;
+        public static double ReviveCooldownPerMilestone = 0.5;
+        public static double ReviveCooldownMin = 6;
+        public static double HerbHastePerMilestone = 0.04;
+        public static double HerbAuraBase = 0.10;          // party +max hp when the herbalist is hired
+        public static double HerbAuraPerMilestone = 0.4;   // + per herbalist milestone
+        public static double SlingerMarkBase = 0.10;       // enemies take more damage while the slinger is hired
+        public static double SlingerMarkPerMilestone = 0.2;
+        public static double EmberAuraBase = 0.10;         // party +damage when the ember mage is hired
+        public static double EmberAuraPerMilestone = 0.2;  // + per mage milestone
+        public static double SingeDuration = 4.0;          // ember mage: hit enemies deal less damage
+        public static double SingeReduction = 0.35;
+
+        // ---------- Items ----------
+        public static double[] RarityWeights = { 60, 26, 10, 3.4, 0.6 };
+        public static double[] RarityStatMult = { 1.0, 1.4, 2.0, 2.8, 4.0 };
+        public static int[] RarityAffixCount = { 0, 1, 2, 3, 3 };
+        public static double ItemMainBasePct = 15;       // weapon dmg% / armor hp% at zone 1
+        public static double ItemMainPerZonePct = 6;     // + per zone
+        public static double[] SalvageOre = { 1, 2, 5, 12, 30 };
+        public static int InventoryCap = 24;
+
+        // ---------- Village (ore) ----------
+        public static double BuildingCostBase = 8;
+        public static double BuildingCostGrowth = 1.6;
+        public static double ForgePerLevel = 0.10;       // +gear effect
+        public static double TrainingPerLevel = 0.15;    // +damage
+        public static double TreasuryPerLevel = 0.12;    // +gold
+        public static double GranaryHoursPerLevel = 1.0; // +offline cap hours
+        public static double BaseOfflineCapHours = 4.0;
+
+        // ---------- Prestige ----------
+        public static int PrestigeMinZone = 6;
+        public static double AcornGoldDivisor = 1.0e6;
+        public static double AcornExponent = 0.5;
+        public static double AcornDmgBonus = 0.03;       // per held acorn
+        public static double AcornGoldBonus = 0.0;       // per held acorn
+
+        // ---------- Talents (cost in acorns) ----------
+        public static double TalentCostBase = 1;
+        public static double TalentCostGrowth = 1.45;
+        public static double TalentDmgPerLevel = 0.25;
+        public static double TalentGoldPerLevel = 0.25;
+        public static double TalentHpPerLevel = 0.25;
+        public static double TalentLuckPerLevel = 0.15;
+        public static double ThriftDiscountPerLevel = 0.06;
+        public static int AutoLevelUnlockZone = 3;
+        public static int TalentHeadStartStagesPerLevel = 5;
+        public static double TalentHeadStartMaxFraction = 0.5;
+
+        // ---------- Cheese cart (attention reward) ----------
+        public static double CartIntervalMin = 120;
+        public static double CartIntervalMax = 300;
+        public static double CartVisibleTime = 15;
+        public static double CartGoldSeconds = 90;       // gold burst = this many seconds of income
+        public static double CartFrenzyMult = 3.0;
+        public static double CartFrenzyTime = 30;
+
+        // ---------- Achievements ----------
+        public static double AchievementGoldBonus = 0.02;
+    }
+}
