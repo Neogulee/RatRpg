@@ -166,7 +166,7 @@ namespace RatRpg.Core
             ["talentdesc_1"] = new[] { "골드 +25%/레벨", "Gold +25%/level" },
             ["talentdesc_2"] = new[] { "체력 +25%/레벨", "HP +25%/level" },
             ["talentdesc_3"] = new[] { "장비 드랍·등급 +15%/레벨", "Drops & rarity +15%/level" },
-            ["talentdesc_4"] = new[] { "이주 후 {0}스테이지 앞에서 시작", "Start {0} stages ahead after migrating" },
+            ["talentdesc_4"] = new[] { "이주 후 {0}스테이지부터 시작 (훈련 자금 지급)", "Start at stage {0} after migrating (with training funds)" },
             ["talentdesc_5"] = new[] { "영웅 레벨업 비용 -6%/레벨", "Hero level costs -6%/level" },
             ["talentdesc_6"] = new[] { "수레가 더 자주, 더 푸짐하게", "Carts come more often and carry more" },
             ["talent_buy"] = new[] { "배우기 ({0})", "Learn ({0})" },

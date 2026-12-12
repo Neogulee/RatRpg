@@ -76,8 +76,6 @@ namespace RatRpg.Core
                     double c = Game.TalentCost(t, lv);
                     double limit = maxFraction;
                     if (c > g.S.Acorns * limit) continue;
-                    // head start beyond half of best progress is useless
-                    if (t == TalentType.HeadStart && (lv + 1) * Balance.TalentHeadStartStagesPerLevel > g.S.BestStageEver * Balance.TalentHeadStartMaxFraction) continue;
                     if (g.BuyTalent(t)) { n++; any = true; }
                 }
                 if (!any) break;

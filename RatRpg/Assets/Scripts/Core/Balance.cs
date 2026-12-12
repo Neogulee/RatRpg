@@ -62,7 +62,7 @@ namespace RatRpg.Core
         public static double ReviveCooldown = 10;
         public static double ReviveCooldownPerMilestone = 0.5;
         public static double ReviveCooldownMin = 6;
-        public static double HerbHastePerMilestone = 0.05;
+        public static double HerbHastePerMilestone = 0.055;
         public static double HerbAuraBase = 0.10;          // party +max hp when the herbalist is hired
         public static double HerbAuraPerMilestone = 0.4;   // + per herbalist milestone
         public static double SlingerMarkBase = 0.10;       // enemies take more damage while the slinger is hired
@@ -106,8 +106,9 @@ namespace RatRpg.Core
         public static double TalentLuckPerLevel = 0.15;
         public static double ThriftDiscountPerLevel = 0.06;
         public static int AutoLevelUnlockZone = 3;
-        public static int TalentHeadStartStagesPerLevel = 5;
-        public static double TalentHeadStartMaxFraction = 0.5;
+        public static double TalentHeadStartFractionPerLevel = 0.04; // of best stage ever, per level
+        public static double TalentHeadStartMaxFraction = 0.4;
+        public static double HeadStartSupplyKills = 60;   // starting gold = this many kills' worth at the start stage
 
         // ---------- Cheese cart (attention reward) ----------
         public static double CartIntervalMin = 120;

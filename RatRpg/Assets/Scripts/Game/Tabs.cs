@@ -191,7 +191,7 @@ namespace RatRpg.Unity
                 var t = (TalentType)i;
                 int lv = g.S.Talents[i];
                 string desc = t == TalentType.HeadStart
-                    ? Loc.F("talentdesc_4", Math.Min(lv * Balance.TalentHeadStartStagesPerLevel, (int)(g.S.BestStageEver * Balance.TalentHeadStartMaxFraction)))
+                    ? Loc.F("talentdesc_4", g.HeadStartStages(lv))
                     : Loc.Get("talentdesc_" + i);
                 UiKit.SetText(_tText[i], Loc.Get("talent_" + i) + " " + UiKit.Rich(Loc.F("level", lv), UiKit.Accent) + "\n" + UiKit.Rich(desc, UiKit.TextDim));
                 bool maxed = lv >= Enums.TalentMaxLevel[i];

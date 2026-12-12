@@ -436,11 +436,16 @@ namespace RatRpg.Core
 
         public bool CanPrestige() { return PendingAcorns() >= 1; }
 
+        /// <summary>How many stages the Shortcut talent skips at a given level (scales with best progress).</summary>
+        public int HeadStartStages(int level)
+        {
+            double frac = Math.Min(Balance.TalentHeadStartMaxFraction, Balance.TalentHeadStartFractionPerLevel * level);
+            return (int)(S.BestStageEver * frac);
+        }
+
         public int HeadStartStage()
         {
-            int byTalent = S.Talents[(int)TalentType.HeadStart] * Balance.TalentHeadStartStagesPerLevel;
-            int cap = (int)(S.BestStageEver * Balance.TalentHeadStartMaxFraction);
-            int st = Math.Min(byTalent, cap);
+            int st = HeadStartStages(S.Talents[(int)TalentType.HeadStart]);
             // never start on a boss stage
             if (st > 0 && IsBossStage(st + 1)) st--;
             return Math.Max(1, st + 1);
@@ -467,6 +472,13 @@ namespace RatRpg.Core
             S.HeroLevels[0] = 1;
             S.Stage = HeadStartStage();
             S.MaxStage = S.Stage;
+            // skipping ahead comes with supplies, so the party can be trained for where it lands
+            if (S.Stage > 1)
+            {
+                double supplies = GoldPerKill(S.Stage) * GoldMult * Balance.HeadStartSupplyKills;
+                AddGold(supplies);
+                S.RunGoldEarned -= supplies; // not counted toward the next migration
+            }
             S.Farming = false;
             S.FailStreak = 0;
             _prestigeNotified = false;

@@ -43,7 +43,8 @@ namespace RatRpg.Sim
         public List<(double start, double end)> OnlineWindows = new List<(double, double)>();
         public List<double> PrestigeTimes = new List<double>();
         public List<int> PrestigeZones = new List<int>();
-        public List<int> RunMaxStages = new List<int>();   // max stage reached in each finished run
+        public List<int> RunMaxStages = new List<int>();
+        public List<double> FailTimes = new List<double>();   // max stage reached in each finished run
         public int BossFails, Wipes, CartsSeen, CartsClicked, Legendaries;
         public double GearShare;
         public double[] HeroLevelsAtEnd;
@@ -177,8 +178,8 @@ namespace RatRpg.Sim
                         if (res.FirstPrestigeTime < 0) res.FirstPrestigeTime = e.Time;
                         break;
                     // failures only count when the player could see them (not during offline fast-forward)
-                    case GameEventType.BossFailed: if (online) res.BossFails++; break;
-                    case GameEventType.PartyWiped: if (online) res.Wipes++; break;
+                    case GameEventType.BossFailed: if (online) { res.BossFails++; res.FailTimes.Add(e.Time); } break;
+                    case GameEventType.PartyWiped: if (online) { res.Wipes++; res.FailTimes.Add(e.Time); } break;
                     case GameEventType.ItemDropped:
                         res.RarityDrops.TryGetValue(e.A, out var c);
                         res.RarityDrops[e.A] = c + 1;

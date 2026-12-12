@@ -41,8 +41,9 @@ namespace RatRpg.Sim
             new Target("reclimb_fraction",    "최고 기록 절반 아래에서 보낸 시간 비율 (10h)",  0, 0.35, "x"),
             new Target("zone_gap_active_h",   "엔딩 전 최고 지역 갱신 최대 간격 (적극형)",    0, 1.5, "h"),
             new Target("zone_gap_casual_h",   "엔딩 전 최고 지역 갱신 최대 간격 (캐주얼)",    0, 3.0, "h"),
-            new Target("fails_per_hour",      "실패(전멸+보스 실패) 시간당 횟수 (적극형)",     0, 20, "count"),
+            new Target("fails_per_hour",      "실패(전멸+보스 실패) 시간당 횟수, 첫 10시간 (적극형)",     0, 20, "count"),
             new Target("ending_spread",       "시드별 엔딩 시간 편차 (최대/최소, 적극형)",     1.0, 1.6, "x"),
+            new Target("biome_wall",          "가장 오래 걸린 바이옴 / 중앙값 (적극형)",       1.0, 3.0, "x"),
             new Target("post_ending_zones",   "엔딩 후 10시간 추가 진행 지역 수 (적극형)",   3, 60, "count"),
         };
     }

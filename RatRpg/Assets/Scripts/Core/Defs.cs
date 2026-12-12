@@ -114,7 +114,7 @@ namespace RatRpg.Core
     {
         public static readonly int BuildingCount = Enum.GetValues(typeof(BuildingType)).Length;
         public static readonly int TalentCount = Enum.GetValues(typeof(TalentType)).Length;
-        public static readonly int[] TalentMaxLevel = { 999, 999, 999, 20, 20, 10, 10 };
+        public static readonly int[] TalentMaxLevel = { 999, 999, 999, 20, 10, 10, 10 };
     }
 
     public enum AchievementKind { MaxZone, TotalKills, Prestiges, LegendariesFound, BossKills, HeroLevel }

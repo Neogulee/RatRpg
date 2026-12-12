@@ -21,7 +21,7 @@ namespace RatRpg.Sim
         public static int Run(bool quick, bool noGate)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            ulong[] seeds = quick ? new ulong[] { 42 } : new ulong[] { 42, 7, 1234 };
+            ulong[] seeds = quick ? new ulong[] { 42 } : new ulong[] { 42, 7, 1234, 99, 2024 };
             double longH = 60;
 
             var jobs = new List<(string key, Persona p, double hours, ulong seed)>();
@@ -129,13 +129,31 @@ namespace RatRpg.Sim
             values["zone_gap_casual_h"] = Med(by["casual"].Select(ZoneGap));
             values["fails_per_hour"] = Med(by["active"].Select(r =>
             {
-                double online = r.OnlineWindows.Sum(w => w.end - w.start) / 3600;
-                return online <= 0 ? 0 : (r.Wipes + r.BossFails) / online;
+                double online = r.OnlineWindows.Sum(w => Math.Max(0, Math.Min(w.end, 36000) - w.start)) / 3600;
+                return online <= 0 ? 0 : r.FailTimes.Count(t => t <= 36000) / online;
             }));
             {
                 var ends = by["active"].Select(EndH).Where(x => !double.IsInfinity(x)).ToList();
                 values["ending_spread"] = ends.Count < 2 ? 1.0 : ends.Max() / ends.Min();
             }
+            var biomeHours = new List<double[]>();
+            foreach (var r in by["active"])
+            {
+                int nb = BiomeDef.All.Length, zpb = BiomeDef.ZonesPerBiome;
+                var firstReach = new double[nb + 1];
+                for (int b = 0; b <= nb; b++) firstReach[b] = -1;
+                foreach (var x in r.Samples)
+                {
+                    int z = Game.ZoneOf(x.BestStage);
+                    for (int b = 0; b <= nb; b++) if (firstReach[b] < 0 && z >= b * zpb + 1) firstReach[b] = x.Time;
+                }
+                if (r.EndingTime > 0) firstReach[nb] = r.EndingTime;
+                var d = new double[nb];
+                for (int b = 0; b < nb; b++) d[b] = firstReach[b + 1] < 0 ? double.NaN : (firstReach[b + 1] - firstReach[b]) / 3600;
+                biomeHours.Add(d);
+            }
+            var biomeMed = Enumerable.Range(0, BiomeDef.All.Length).Select(b => Med(biomeHours.Select(d => d[b]).Where(x => !double.IsNaN(x)))).ToArray();
+            values["biome_wall"] = biomeMed.Max() / Med(biomeMed);
             values["gear_share"] = Med(by["active"].Select(r => GearShareAt(r)));
             values["post_ending_zones"] = Med(by["active"].Select(r =>
             {
@@ -171,6 +189,10 @@ namespace RatRpg.Sim
                 string Z(double h) { return h > rs[0].Hours ? "-" : Game.ZoneOf((int)StageAt(k, h)).ToString(); }
                 md.AppendLine($"| {k} | {NumberFormat.Duration(Med(rs.Select(r => r.FirstPrestigeTime)))} | {(double.IsInfinity(Med(rs.Select(EndH))) ? "-" : Med(rs.Select(EndH)).ToString("0.0") + "h")} | {Z(1)} | {Z(2)} | {Z(5)} | {Z(10)} | {Z(20)} | {Z(40)} | {Med(rs.Select(r => (double)r.Prestiges))} | {Med(rs.Select(r => (double)r.Wipes))} | {Med(rs.Select(r => (double)r.BossFails))} |");
             }
+            md.AppendLine();
+            md.AppendLine("## 바이옴별 첫 돌파 시간 (적극형, 중앙값)");
+            md.AppendLine();
+            for (int b = 0; b < BiomeDef.All.Length; b++) md.AppendLine($"- {BiomeDef.All[b].Key}: {biomeMed[b]:0.00}h");
             md.AppendLine();
             md.AppendLine("## 영웅별 기여도 (해당 영웅을 키우지 않았을 때 3~6시간 평균 진행 감소)");
             md.AppendLine();
