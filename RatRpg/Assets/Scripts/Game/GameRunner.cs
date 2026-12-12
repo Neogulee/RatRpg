@@ -115,9 +115,10 @@ namespace RatRpg.Unity
                 RunOffline(dt);
                 dt = 0;
             }
-            _acc += Mathf.Min(dt, 1f);
+            // throttled background windows can deliver frames seconds apart: catch up in full
+            _acc += dt;
             int steps = 0;
-            while (_acc >= Step && steps < 40)
+            while (_acc >= Step && steps < 400)
             {
                 Game.Tick(Step);
                 _acc -= Step;
