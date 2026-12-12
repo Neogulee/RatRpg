@@ -532,6 +532,7 @@ namespace RatRpg.Unity
             UiKit.SetText(_header, head);
             string sub2 = s.Farming && s.AutoPush ? Loc.F("farming", NumberFormat.Duration(s.FarmTimer)) : "";
             if (!s.AutoPush) sub2 = Loc.Get("push_off");
+            if (sub2 == "") sub2 = Goals.Describe(G);
             UiKit.SetText(_sub, sub2);
             UiKit.SetText(_frenzy, G.FrenzyTimer > 0 ? Loc.F("frenzy", NumberFormat.Duration(G.FrenzyTimer)) : "");
             int subStage = (s.Stage - 1) % Balance.StagesPerZone; // 0-based

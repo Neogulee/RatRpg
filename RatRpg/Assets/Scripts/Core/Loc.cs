@@ -94,6 +94,8 @@ namespace RatRpg.Core
             ["biome_tip_sewer"] = new[] { "낡은 하수도: 단단한 적은 피해를 절반만 받아요. 불씨는 갑옷을 녹여요!", "Old Sewers: armored foes take half damage. Embers melt armor!" },
             ["biome_tip_catcastle"] = new[] { "고양이 성: 궁수는 굴착병을 무시하고 다친 영웅을 노려요.", "Cat Castle: archers ignore the digger and shoot the wounded." },
             ["biome_tip_owltower"] = new[] { "부엉이 탑: 현자 부엉이가 동료에게 보호막을 걸어요.", "Owl Tower: owl sages shield their allies." },
+            ["goal_hire"] = new[] { "다음 목표: {0} 고용  ({1})", "Next: hire {0}  ({1})" },
+            ["goal_awaken"] = new[] { "다음 목표: {0} Lv.{1} 각성  ({2})", "Next: {0} awakens at Lv.{1}  ({2})" },
             ["blocked"] = new[] { "막힘", "blocked" },
             ["boss_enraged"] = new[] { "{0}이(가) 분노했다! 공격력 상승!", "{0} is enraged! Attack up!" },
             ["boss_summoned"] = new[] { "{0}이(가) 부하를 불렀다!", "{0} called for help!" },

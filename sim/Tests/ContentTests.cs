@@ -131,5 +131,19 @@ namespace RatRpg.Sim
                 foreach (var e in b.Enemies.Concat(new[] { b.Boss })) A.True(PixelArt.Get("enemy_" + e.SpriteKey) != null, e.Key);
             foreach (var p in new[] { "cart", "crown", "acorn", "coin", "ore" }) A.True(PixelArt.Get("prop_" + p) != null, p);
         }
+
+        [Test] public static void Goals_PointAtHireThenCheapestAwakening()
+        {
+            var g = Game.NewGame(8);
+            var goal = Goals.Next(g);
+            A.True(goal.TargetLevel == 1 && !g.S.IsHired(goal.Hero), "first goal is a hire");
+            for (int i = 0; i < HeroDef.Count; i++) g.S.HeroLevels[i] = 30 + i;
+            g.RefreshHeroStats(true);
+            goal = Goals.Next(g);
+            A.True(goal.TargetLevel == 50, "next awakening is Lv.50, got " + goal.TargetLevel);
+            A.True(goal.Cost > 0 && goal.Cost < double.MaxValue);
+            Loc.Lang = "ko"; A.True(Goals.Describe(g).Contains("각성"));
+            Loc.Lang = "en"; A.True(Goals.Describe(g).Contains("awakens"));
+        }
     }
 }
