@@ -401,14 +401,25 @@ namespace UnityEngine
 
     public sealed class AudioClip : Object
     {
-        public static AudioClip Create(string name, int lengthSamples, int channels, int frequency, bool stream) { return new AudioClip(); }
-        public bool SetData(float[] data, int offsetSamples) { return true; }
+        public static readonly List<AudioClip> Created = new List<AudioClip>();
+        public float[] Data; public int Frequency;
+        public static AudioClip Create(string name, int lengthSamples, int channels, int frequency, bool stream)
+        {
+            var c = new AudioClip { name = name, Frequency = frequency };
+            Created.Add(c);
+            return c;
+        }
+        public bool SetData(float[] data, int offsetSamples) { Data = (float[])data.Clone(); return true; }
     }
 
     public sealed class AudioSource : Behaviour
     {
         public static int Plays;
         public bool playOnAwake { get; set; }
+        public bool loop { get; set; }
+        public float volume { get; set; }
+        public AudioClip clip { get; set; }
+        public void Play() { }
         public void PlayOneShot(AudioClip c, float volumeScale) { Plays++; }
     }
 

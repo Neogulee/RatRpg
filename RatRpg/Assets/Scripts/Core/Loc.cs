@@ -248,6 +248,7 @@ namespace RatRpg.Core
             ["size_compact"] = new[] { "작게", "Compact" },
             ["size_large"] = new[] { "크게", "Large" },
             ["set_uiscale"] = new[] { "글자·UI 크기: {0}%", "Text & UI size: {0}%" },
+            ["set_music"] = new[] { "음악: {0}/10", "Music: {0}/10" },
             ["set_volume"] = new[] { "효과음: {0}/10", "Sound: {0}/10" },
             ["set_keep"] = new[] { "보관 등급: {0}+", "Keep rarity: {0}+" },
             ["set_export"] = new[] { "세이브 내보내기 (클립보드로 복사)", "Export save (copy to clipboard)" },

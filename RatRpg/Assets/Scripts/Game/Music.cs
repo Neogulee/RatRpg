@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using RatRpg.Core;
+using UnityEngine;
+
+namespace RatRpg.Unity
+{
+    /// <summary>
+    /// Procedural chiptune background music: one calm loop per biome (bass + arpeggio + soft lead),
+    /// generated at startup. Quiet by default; desktop idle games are listened to for hours.
+    /// </summary>
+    public static class Music
+    {
+        private const int Rate = 22050;
+        private static AudioSource _src;
+        private static readonly Dictionary<string, AudioClip> Clips = new Dictionary<string, AudioClip>();
+        private static string _current;
+
+        public static float Volume
+        {
+            get { return PlayerPrefs.GetInt("music_volume", 2) / 10f; }
+            set
+            {
+                PlayerPrefs.SetInt("music_volume", Mathf.Clamp((int)Math.Round(value * 10), 0, 10));
+                PlayerPrefs.Save();
+                if (_src != null) _src.volume = Volume * 0.5f;
+            }
+        }
+
+        public static void Init(GameObject host)
+        {
+            _src = host.AddComponent<AudioSource>();
+            _src.playOnAwake = false;
+            _src.loop = true;
+            _src.volume = Volume * 0.5f;
+        }
+
+        /// <summary>Switch to the biome's loop (generated on first use).</summary>
+        public static void PlayBiome(string biome)
+        {
+            if (_src == null || biome == _current) return;
+            _current = biome;
+            AudioClip clip;
+            if (!Clips.TryGetValue(biome, out clip))
+            {
+                clip = Generate(biome);
+                Clips[biome] = clip;
+            }
+            _src.clip = clip;
+            _src.volume = Volume * 0.5f;
+            _src.Play();
+        }
+
+        public static void OnGameEvent(GameEvent e, Game g)
+        {
+            if (e.Type == GameEventType.NewZone || e.Type == GameEventType.Prestige || e.Type == GameEventType.BiomeEntered)
+                PlayBiome(BiomeDef.ForZone(g.S.Zone).Key);
+        }
+
+        // ------------------------------------------------------------ composition
+
+        private sealed class Style
+        {
+            public int Root;          // midi note of the key
+            public int[][] Chords;    // scale-degree triads as semitone offsets from root
+            public float Bpm;
+            public float Swing;
+        }
+
+        private static Style StyleFor(string biome)
+        {
+            // I-vi-IV-V style progressions, shifted per biome for a different mood
+            switch (biome)
+            {
+                case "mushroom": return new Style { Root = 57, Bpm = 84, Chords = new[] { new[] { 0, 3, 7 }, new[] { -4, 0, 3 }, new[] { -2, 2, 5 }, new[] { -5, -1, 2 } } }; // A minor, dreamy
+                case "sewer": return new Style { Root = 55, Bpm = 92, Chords = new[] { new[] { 0, 3, 7 }, new[] { 1, 5, 8 }, new[] { 0, 3, 7 }, new[] { -2, 2, 5 } } };   // G phrygian-ish, drippy
+                case "catcastle": return new Style { Root = 62, Bpm = 100, Chords = new[] { new[] { 0, 4, 7 }, new[] { 5, 9, 12 }, new[] { 7, 11, 14 }, new[] { 0, 4, 7 } } }; // D major, march
+                case "owltower": return new Style { Root = 59, Bpm = 76, Chords = new[] { new[] { 0, 3, 7 }, new[] { 5, 8, 12 }, new[] { 3, 7, 10 }, new[] { 7, 10, 14 } } }; // B minor, night
+                default: return new Style { Root = 60, Bpm = 90, Chords = new[] { new[] { 0, 4, 7 }, new[] { 9, 12, 16 }, new[] { 5, 9, 12 }, new[] { 7, 11, 14 } } }; // C major, sunny
+            }
+        }
+
+        private static float Hz(float midi) { return 440f * (float)Math.Pow(2, (midi - 69) / 12.0); }
+
+        private static AudioClip Generate(string biome)
+        {
+            var st = StyleFor(biome);
+            float beat = 60f / st.Bpm;
+            int beatsPerChord = 8, chords = st.Chords.Length;
+            float seconds = beat * beatsPerChord * chords;
+            int n = (int)(seconds * Rate);
+            var data = new float[n];
+            var rnd = new System.Random(biome.GetHashCode());
+            // a simple melody: one note per 2 beats drawn from the current chord, an octave up
+            var melody = new int[chords * beatsPerChord / 2];
+            for (int i = 0; i < melody.Length; i++) melody[i] = rnd.Next(0, 3);
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                float b = t / beat;
+                int chordIdx = Math.Min(chords - 1, (int)(b / beatsPerChord));
+                var chord = st.Chords[chordIdx];
+                float inBeat = b - (float)Math.Floor(b);
+
+                // bass: root on every beat, triangle wave, plucky envelope
+                float bassHz = Hz(st.Root - 24 + chord[0]);
+                float bass = Triangle(t * bassHz) * Env(inBeat, 0.9f) * 0.22f;
+
+                // arpeggio: chord tones in eighth notes, soft pulse
+                float eighth = b * 2;
+                int step = (int)eighth;
+                float inEighth = eighth - step;
+                float arpHz = Hz(st.Root + chord[step % 3] + (step % 6 >= 3 ? 12 : 0));
+                float arp = Pulse(t * arpHz, 0.25f) * Env(inEighth, 0.7f) * 0.07f;
+
+                // lead: long gentle notes
+                int mIdx = Math.Min(melody.Length - 1, (int)(b / 2));
+                float leadHz = Hz(st.Root + 12 + chord[melody[mIdx]]);
+                float inTwo = (b / 2) - (float)Math.Floor(b / 2);
+                float lead = Triangle(t * leadHz) * Env(inTwo, 1.6f) * 0.09f * (1 + 0.15f * Mathf.Sin(t * 6f));
+
+                data[i] = (bass + arp + lead) * FadeLoop(t, seconds);
+            }
+            var clip = AudioClip.Create("music_" + biome, n, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static float Triangle(float phase) { float p = phase - (float)Math.Floor(phase); return 4 * Math.Abs(p - 0.5f) - 1; }
+        private static float Pulse(float phase, float duty) { float p = phase - (float)Math.Floor(phase); return p < duty ? 1 : -1; }
+        private static float Env(float x, float decay) { return (float)Math.Exp(-x * 4 / decay) * Math.Min(1, x * 60); }
+        // tiny fades at the loop seam to avoid clicks
+        private static float FadeLoop(float t, float len) { return Math.Min(1, Math.Min(t, len - t) * 50); }
+    }
+}

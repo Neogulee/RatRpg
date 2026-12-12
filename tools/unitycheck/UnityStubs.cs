@@ -188,6 +188,10 @@ namespace UnityEngine
     public sealed class AudioSource : Behaviour
     {
         public bool playOnAwake { get; set; }
+        public bool loop { get; set; }
+        public float volume { get; set; }
+        public AudioClip clip { get; set; }
+        public void Play() { }
         public void PlayOneShot(AudioClip c, float volumeScale) { }
     }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }

@@ -319,7 +319,7 @@ namespace RatRpg.Unity
     public sealed class SettingsTab : ITab
     {
         private UiRoot _ui;
-        private Button _lang, _top, _size, _keep, _vol, _scale;
+        private Button _lang, _top, _size, _keep, _vol, _scale, _music;
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -332,6 +332,7 @@ namespace RatRpg.Unity
             _top = Option(list, () => _ui.Runner.AlwaysOnTop = !_ui.Runner.AlwaysOnTop);
             _scale = Option(list, () => _ui.UiScaleIndex = (_ui.UiScaleIndex + 1) % UiRoot.UiScales.Length);
             _vol = Option(list, () => { Sfx.Volume = Sfx.Volume >= 0.95f ? 0f : Sfx.Volume + 0.1f; Sfx.Play("coin"); });
+            _music = Option(list, () => Music.Volume = Music.Volume >= 0.95f ? 0f : Music.Volume + 0.1f);
             _keep = Option(list, () =>
             {
                 var s = _ui.Game.S;
@@ -372,6 +373,7 @@ namespace RatRpg.Unity
             UiKit.SetButton(_top, Loc.F("set_ontop", Loc.Get(_ui.Runner.AlwaysOnTop ? "on" : "off")), WindowTools.SupportsAlwaysOnTop);
             UiKit.SetButton(_scale, Loc.F("set_uiscale", Mathf.RoundToInt(UiRoot.UiScales[_ui.UiScaleIndex] * 100)), true);
             UiKit.SetButton(_vol, Loc.F("set_volume", Mathf.RoundToInt(Sfx.Volume * 10)), true);
+            UiKit.SetButton(_music, Loc.F("set_music", Mathf.RoundToInt(Music.Volume * 10)), true);
             UiKit.SetButton(_keep, Loc.F("set_keep", Loc.Get("rarity_" + _ui.Game.S.KeepMinRarity)), true);
         }
 

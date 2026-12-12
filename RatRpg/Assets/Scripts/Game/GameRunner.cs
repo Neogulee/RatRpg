@@ -57,10 +57,12 @@ namespace RatRpg.Unity
             Game = new Game(state);
 
             Sfx.Init(gameObject);
+            Music.Init(gameObject);
             _ui = gameObject.AddComponent<UiRoot>();
             _ui.Init(this);
 
             if (!fresh) ApplyOfflineProgress();
+            Music.PlayBiome(BiomeDef.ForZone(Game.S.Zone).Key);
             StartCoroutine(ApplyWindow());
         }
 

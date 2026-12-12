@@ -159,8 +159,33 @@ public static class PreviewProgram
         int early = counts.Take(5).Max(), late = counts.Skip(15).Max();
         if (late > early * 1.3 + 50) throw new Exception($"UI object leak: {early} -> {late}");
 
+        // render every music loop and sound effect to WAV; check levels
+        foreach (var b in BiomeDef.All) Music.PlayBiome(b.Key);
+        foreach (var clip in AudioClip.Created)
+        {
+            if (clip.Data == null) continue;
+            float peak = clip.Data.Max(v => Math.Abs(v));
+            double rms = Math.Sqrt(clip.Data.Average(v => (double)v * v));
+            Console.WriteLine($"[audio] {clip.name,-18} {clip.Data.Length / (double)clip.Frequency,5:0.0}s peak {peak:0.00} rms {rms:0.000}");
+            if (peak > 1.0f) throw new Exception("clipping in " + clip.name);
+            if (clip.name.StartsWith("music_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
+        }
+
         Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors, sfx plays {AudioSource.Plays}");
         return FakeRuntime.Exceptions.Count + Debug.Errors.Count == 0 ? 0 : 1;
+    }
+
+    private static void WriteWav(string path, float[] data, int rate)
+    {
+        using (var bw = new BinaryWriter(File.Create(path)))
+        {
+            int bytes = data.Length * 2;
+            bw.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); bw.Write(36 + bytes); bw.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
+            bw.Write(16); bw.Write((short)1); bw.Write((short)1); bw.Write(rate); bw.Write(rate * 2); bw.Write((short)2); bw.Write((short)16);
+            bw.Write(System.Text.Encoding.ASCII.GetBytes("data")); bw.Write(bytes);
+            // two loops so the seam can be heard
+            for (int rep = 0; rep < 2; rep++) foreach (var v in data) bw.Write((short)Math.Round(Math.Max(-1, Math.Min(1, v)) * 32000));
+        }
     }
 
     private static void Shot(string name)

@@ -168,6 +168,7 @@ namespace RatRpg.Unity
             bool tip = e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
             if (msg != null) Toast(msg, tip ? 8f : 3.2f);
             Sfx.OnGameEvent(e);
+            Music.OnGameEvent(e, Game);
             if (e.Type == GameEventType.Ending)
                 ShowPopup(Loc.Get("ending_title"), Loc.F("ending_body", NumberFormat.Duration(Game.S.EndingPlayTime)), Loc.Get("ok"), null, null, null);
             if (_panel != null) _panel.OnGameEvent(e);
