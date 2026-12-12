@@ -178,6 +178,26 @@ namespace RatRpg.Sim
             A.Eq(1, back.Traditions[0]); A.Eq(-1, back.Traditions[1]);
         }
 
+        [Test] public static void Cart_AfterMigration_PaysForTheNewRun()
+        {
+            var g = Play(4, 3600 * 1.5);
+            double oldIncome = g.GoldPerSecEma;
+            A.True(oldIncome > 0 && g.CanPrestige());
+            g.Prestige();
+            for (int i = 0; i < 50; i++) { g.Tick(0.1); g.Events.Clear(); }
+            bool sawGold = false;
+            for (int tries = 0; tries < 60 && !sawGold; tries++)
+            {
+                g.CartVisibleTimer = 5;
+                double before = g.S.Gold;
+                g.ClickCart();
+                sawGold = g.Events.Exists(e => e.Type == GameEventType.CartClicked && e.A == 0);
+                if (sawGold) A.True(g.S.Gold - before < oldIncome * Balance.CartGoldSeconds * 0.05, "cart gold sized to the new run, got " + (g.S.Gold - before));
+                g.Events.Clear();
+            }
+            A.True(sawGold, "a gold cart happened");
+        }
+
         [Test] public static void Prestige_ResetsRun_KeepsMeta()
         {
             var g = Play(4, 3600 * 1.5);

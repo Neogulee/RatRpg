@@ -513,6 +513,9 @@ namespace RatRpg.Core
             S.Farming = false;
             S.FailStreak = 0;
             _prestigeNotified = false;
+            // income average belongs to the old run; carrying it over made early carts absurdly rich
+            GoldPerSecEma = 0;
+            _goldThisSecond = 0;
             ResetCombat();
             RefreshHeroStats(true);
             Emit(GameEventType.Prestige, S.Prestiges, gain, prevMax.ToString());

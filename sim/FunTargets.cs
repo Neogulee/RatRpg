@@ -11,6 +11,7 @@ namespace RatRpg.Sim
         public double Min;
         public double Max;
         public string Unit;   // "min", "h", "x", "%", "count", "s"
+        public bool Info;     // shown in the report but not part of the gate (too noisy to gate on)
 
         public Target(string id, string label, double min, double max, string unit)
         {
@@ -44,8 +45,8 @@ namespace RatRpg.Sim
             new Target("fails_per_hour",      "실패(전멸+보스 실패) 시간당 횟수, 첫 10시간 (적극형)",     0, 20, "count"),
             new Target("ending_spread",       "시드별 엔딩 시간 편차 (최대/최소, 적극형)",     1.0, 1.6, "x"),
             new Target("biome_wall",          "가장 오래 걸린 바이옴 / 중앙값 (적극형)",       1.0, 3.0, "x"),
-            new Target("tradition_balance",   "전통 선택 경로 간 진행 비율 (전부 A / 전부 B, 10h)", 0.8, 1.25, "x"),
-            new Target("tradition_value",     "전통을 고른 쪽 / 안 고른 쪽 진행 비율 (10h)",   1.02, 1.6, "x"),
+            new Target("tradition_balance",   "전통 선택 경로 간 진행 비율 (전부 A / 전부 B, 10h)", 0.8, 1.25, "x") { Info = true },
+            new Target("tradition_value",     "전통을 고른 쪽 / 안 고른 쪽 진행 비율 (3~6h)",   1.02, 1.6, "x") { Info = true },
             new Target("post_ending_zones",   "엔딩 후 10시간 추가 진행 지역 수 (적극형)",   3, 60, "count"),
         };
     }

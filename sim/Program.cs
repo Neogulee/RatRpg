@@ -141,6 +141,15 @@ namespace RatRpg.Sim
                     System.IO.File.WriteAllText("../reports/sensitivity.md", sb.ToString());
                     return 0;
                 }
+                case "tradcheck":
+                {
+                    foreach (int pol in new[] { 0, 1, -2 })
+                    {
+                        var r = Runner.Run(new Persona { Name = "t", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = pol }, 6, 42);
+                        Console.WriteLine($"policy {pol}: stage@3h {r.BestStageAt(3)} @6h {r.BestStageAt(6)} prestiges {r.Prestiges} firstP {r.FirstPrestigeTime / 60:0}m P-times {string.Join(",", r.PrestigeTimes.Take(10).Select(t => (t / 60).ToString("0")))}");
+                    }
+                    return 0;
+                }
                 case "summary": return Summary(args.Length > 1 ? double.Parse(args[1]) : 40);
                 default:
                     Console.WriteLine("usage: test | balance [--quick] [--no-gate] | explore <persona> <hours>");

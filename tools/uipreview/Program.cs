@@ -95,6 +95,24 @@ public static class PreviewProgram
         FakeRuntime.Click("Party");
         FakeRuntime.Run(0.3f);
 
+        // cheese cart: appears, gets clicked, gives a reward toast
+        g.CartVisibleTimer = Balance.CartVisibleTime * 0.6;
+        FakeRuntime.Run(0.5f);
+        Shot("19_cart_visible");
+        var cartBtn = FakeRuntime.All<UnityEngine.UI.Button>().FirstOrDefault(b => b.gameObject.name == "Cart");
+        if (cartBtn == null) throw new Exception("cart button not shown");
+        cartBtn.onClick.Invoke();
+        FakeRuntime.Run(1f);
+        if (g.CartVisible) throw new Exception("cart still visible after click");
+        Shot("20_cart_clicked");
+
+        // coming back after 3 hours away
+        runner.RunOffline(3 * 3600);
+        FakeRuntime.Run(0.5f);
+        Shot("21_offline_popup");
+        FakeRuntime.Click(Loc.Get("ok"));
+        FakeRuntime.Run(0.3f);
+
         // visit every biome (and a named boss) to check decor, trait icons, shields, crowns
         Screen.width = 1600; Screen.height = 300;
         FakeRuntime.Click(Loc.Get("tab_party"));

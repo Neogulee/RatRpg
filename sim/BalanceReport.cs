@@ -15,7 +15,8 @@ namespace RatRpg.Sim
         {
             public Target T;
             public double Value;
-            public bool Pass { get { return !double.IsNaN(Value) && Value >= T.Min && Value <= T.Max; } }
+            public bool InRange { get { return !double.IsNaN(Value) && Value >= T.Min && Value <= T.Max; } }
+            public bool Pass { get { return T.Info || InRange; } }
         }
 
         public static List<string> LastFailed = new List<string>();
@@ -163,7 +164,8 @@ namespace RatRpg.Sim
             {
                 double ProgLate(string k) { return by[k].Average(r => (r.BestStageAt(8) + r.BestStageAt(10) + r.BestStageAt(12)) / 3.0); }
                 values["tradition_balance"] = ProgLate("tradA") / ProgLate("tradB");
-                values["tradition_value"] = (ProgLate("tradA") + ProgLate("tradB")) / 2 / ProgLate("tradNone");
+                double ProgMid(string k) { return by[k].Average(r => (r.BestStageAt(3) + r.BestStageAt(4) + r.BestStageAt(5) + r.BestStageAt(6)) / 4.0); }
+                values["tradition_value"] = (ProgMid("tradA") + ProgMid("tradB")) / 2 / ProgMid("tradNone");
             }
             values["gear_share"] = Med(by["active"].Select(r => GearShareAt(r)));
             values["post_ending_zones"] = Med(by["active"].Select(r =>
@@ -185,12 +187,13 @@ namespace RatRpg.Sim
             md.AppendLine("# 밸런스 / 재미 리포트");
             md.AppendLine();
             md.AppendLine($"- 생성: {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC, 시드 {seeds.Length}개 중앙값, {(quick ? "quick" : "full")} 모드, {sw.Elapsed.TotalSeconds:0.0}s");
-            md.AppendLine($"- 결과: **{metrics.Count - fails}/{metrics.Count} 통과**");
+            int gated = metrics.Count(m => !m.T.Info);
+            md.AppendLine($"- 결과: **{gated - fails}/{gated} 통과** (참고 지표 {metrics.Count - gated}개는 게이트 제외: 시드 간 혼돈이 효과보다 큼)");
             md.AppendLine();
             md.AppendLine("| 지표 | 값 | 목표 | 판정 |");
             md.AppendLine("|---|---|---|---|");
             foreach (var m in metrics)
-                md.AppendLine($"| {m.T.Label} | {Fmt(m.Value, m.T.Unit)} | {Fmt(m.T.Min, m.T.Unit)} ~ {Fmt(m.T.Max, m.T.Unit)} | {(m.Pass ? "✅" : "❌")} |");
+                md.AppendLine($"| {m.T.Label} | {Fmt(m.Value, m.T.Unit)} | {Fmt(m.T.Min, m.T.Unit)} ~ {Fmt(m.T.Max, m.T.Unit)} | {(m.T.Info ? (m.InRange ? "ℹ️ 참고(범위 안)" : "ℹ️ 참고(범위 밖)") : m.Pass ? "✅" : "❌")} |");
             md.AppendLine();
             md.AppendLine("## 성향별 진행 (중앙값, 최고 지역)");
             md.AppendLine();

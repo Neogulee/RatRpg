@@ -129,6 +129,41 @@ namespace RatRpg.Sim
             A.Eq(0, g.KillsThisStage, "minions are not stage kills");
         }
 
+        [Test] public static void Traditions_EachDoWhatTheySay()
+        {
+            // boss hunter: triple damage to bosses only
+            double Dealt(int tier, int choice, bool boss, EnemyTrait trait)
+            {
+                var g = Arena(10, 100, 0, 0, 0, seed: 9);
+                g.S.Traditions[tier] = choice;
+                var e = Add(g, trait);
+                e.IsBoss = boss;
+                g.BossSpawned = true;
+                g.BossTimer = 1e9;
+                for (int i = 0; i < 200; i++) { g.Tick(0.1); g.Events.Clear(); }
+                return e.MaxHp - e.Hp;
+            }
+            A.Near(Balance.TradBossHunter, Dealt(0, 0, true, EnemyTrait.None) / Dealt(0, 1, true, EnemyTrait.None), 0.05, "boss hunter vs bosses");
+            A.Near(Balance.TradArmorBreakAtk / (1 - Balance.ArmorReduction), Dealt(1, 0, false, EnemyTrait.Armored) / Dealt(1, 1, false, EnemyTrait.Armored), 0.08, "armor breakers");
+
+            var h = Game.NewGame(1);
+            double hp = h.HeroMaxHp(HeroClass.Digger);
+            h.S.Traditions[2] = 1;
+            A.Near(Balance.TradSturdyTailsHp, h.HeroMaxHp(HeroClass.Digger) / hp, 1e-9, "sturdy tails hp");
+            var c = Game.NewGame(1);
+            double crit = c.HeroCrit(HeroClass.Slinger);
+            c.S.Traditions[2] = 0;
+            A.Near(Balance.TradSharpEyesCrit, c.HeroCrit(HeroClass.Slinger) - crit, 1e-9, "sharp eyes crit");
+            A.Near(Balance.CritMult + 0.5, c.CritMult, 1e-9);
+
+            // antidote: no poison
+            var p = Arena(10, 100, 0, 0, 0);
+            p.S.Traditions[1] = 1;
+            Add(p, EnemyTrait.Poison, atk: 1, interval: 0.3);
+            for (int i = 0; i < 20; i++) { p.Tick(0.1); p.Events.Clear(); }
+            A.True(p.Heroes[0].PoisonTimer <= 0, "antidote prevents poison");
+        }
+
         [Test] public static void Biome_Entered_EventFires()
         {
             var g = Game.NewGame(6);
