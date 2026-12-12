@@ -176,8 +176,9 @@ namespace RatRpg.Sim
                         res.RunMaxStages.Add(int.Parse(e.S));
                         if (res.FirstPrestigeTime < 0) res.FirstPrestigeTime = e.Time;
                         break;
-                    case GameEventType.BossFailed: res.BossFails++; break;
-                    case GameEventType.PartyWiped: res.Wipes++; break;
+                    // failures only count when the player could see them (not during offline fast-forward)
+                    case GameEventType.BossFailed: if (online) res.BossFails++; break;
+                    case GameEventType.PartyWiped: if (online) res.Wipes++; break;
                     case GameEventType.ItemDropped:
                         res.RarityDrops.TryGetValue(e.A, out var c);
                         res.RarityDrops[e.A] = c + 1;

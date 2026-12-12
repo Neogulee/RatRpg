@@ -459,6 +459,7 @@ namespace RatRpg.Core
             S.Stage = HeadStartStage();
             S.MaxStage = S.Stage;
             S.Farming = false;
+            S.FailStreak = 0;
             _prestigeNotified = false;
             ResetCombat();
             RefreshHeroStats(true);
@@ -498,7 +499,7 @@ namespace RatRpg.Core
         public void SetPush(bool push)
         {
             S.AutoPush = push;
-            if (push) S.FarmTimer = 0;
+            if (push) { S.FarmTimer = 0; S.FailStreak = 0; }
         }
 
         // ============================================================== items
@@ -1008,6 +1009,7 @@ namespace RatRpg.Core
             S.Stage = Math.Max(1, stage);
             if (S.Stage > S.MaxStage)
             {
+                S.FailStreak = 0;
                 S.MaxStage = S.Stage;
                 Emit(GameEventType.NewMaxStage, S.Stage);
                 if (ZoneOf(S.Stage) > prevZone)
@@ -1028,11 +1030,18 @@ namespace RatRpg.Core
             TransitionTimer = Balance.StageTransitionTime;
         }
 
+        /// <summary>Retry delay grows with consecutive failures so a wall is not a spam of defeats.</summary>
+        private void StartFarming()
+        {
+            S.Farming = true;
+            S.FailStreak++;
+            S.FarmTimer = Math.Min(Balance.FarmRetryMaxSeconds, Balance.FarmRetrySeconds * Math.Pow(2, S.FailStreak - 1));
+        }
+
         private void FailBoss()
         {
             Emit(GameEventType.BossFailed, S.Stage);
-            S.Farming = true;
-            S.FarmTimer = Balance.FarmRetrySeconds;
+            StartFarming();
             GoToStage(S.Stage - 1);
             TransitionTimer = Balance.StageTransitionTime;
         }
@@ -1042,8 +1051,7 @@ namespace RatRpg.Core
             Emit(GameEventType.PartyWiped, S.Stage);
             Enemies.Clear();
             RespawnTimer = Balance.PartyRespawnTime;
-            S.Farming = true;
-            S.FarmTimer = Balance.FarmRetrySeconds;
+            StartFarming();
             int back = IsBossStage(S.Stage) ? S.Stage - 1 : Math.Max(1, S.Stage - 1);
             GoToStage(back);
             TransitionTimer = 0;

@@ -22,6 +22,7 @@ namespace RatRpg.Core
         public int BestStageEver = 1;
         public bool Farming;
         public double FarmTimer;
+        public int FailStreak;             // consecutive failures at the current wall (retry backs off)
 
         // party
         public int[] HeroLevels = new int[HeroDef.Count];

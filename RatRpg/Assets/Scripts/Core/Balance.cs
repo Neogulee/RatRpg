@@ -16,6 +16,7 @@ namespace RatRpg.Core
         public static double BossTimeLimit = 30.0;
         public static double PartyRespawnTime = 4.0;
         public static double FarmRetrySeconds = 40.0;   // after a failure, auto-retry pushing after this long
+        public static double FarmRetryMaxSeconds = 320.0; // doubles per consecutive failure up to this
 
         // ---------- Enemies ----------
         public static double EnemyHpBase = 9;

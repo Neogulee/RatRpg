@@ -18,7 +18,7 @@ namespace RatRpg.Core
                 ["gold"] = s.Gold, ["ore"] = s.Ore, ["acorns"] = s.Acorns, ["acornsTotal"] = s.TotalAcornsEarned,
                 ["runGold"] = s.RunGoldEarned, ["lifeGold"] = s.LifetimeGold,
                 ["stage"] = s.Stage, ["maxStage"] = s.MaxStage, ["best"] = s.BestStageEver,
-                ["farming"] = s.Farming, ["farmTimer"] = s.FarmTimer,
+                ["farming"] = s.Farming, ["farmTimer"] = s.FarmTimer, ["failStreak"] = s.FailStreak,
                 ["heroes"] = ToList(s.HeroLevels),
                 ["equipped"] = EquippedToList(s.Equipped),
                 ["inventory"] = ItemsToList(s.Inventory),
@@ -49,7 +49,7 @@ namespace RatRpg.Core
             s.RunGoldEarned = D(o, "runGold"); s.LifetimeGold = D(o, "lifeGold");
             s.Stage = Math.Max(1, I(o, "stage", 1)); s.MaxStage = Math.Max(s.Stage, I(o, "maxStage", 1));
             s.BestStageEver = Math.Max(s.MaxStage, I(o, "best", 1));
-            s.Farming = B(o, "farming"); s.FarmTimer = D(o, "farmTimer");
+            s.Farming = B(o, "farming"); s.FarmTimer = D(o, "farmTimer"); s.FailStreak = I(o, "failStreak", 0);
             FillInts(o, "heroes", s.HeroLevels);
             if (o.TryGetValue("equipped", out var eq) && eq is List<object> el)
                 for (int i = 0; i < el.Count && i < s.Equipped.Length; i++) s.Equipped[i] = el[i] == null ? null : ItemFrom((Dictionary<string, object>)el[i]);

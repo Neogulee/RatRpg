@@ -79,6 +79,31 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "wipes":
+                {
+                    var g = Game.NewGame(42);
+                    g.RecordCombatEvents = false;
+                    double next = 0, lastProgress = 0; int lastMax = 0;
+                    int atMax = 0, below = 0, early = 0, total = 0; var streaks = new int[10];
+                    double sinceP = 0;
+                    while (g.S.PlayTime < 6 * 3600)
+                    {
+                        g.Tick(0.2);
+                        if (g.S.MaxStage != lastMax) { lastMax = g.S.MaxStage; lastProgress = g.S.PlayTime; }
+                        if (g.S.PlayTime >= next) { next += 60; AutoPlayer.SpendGold(g); AutoPlayer.SpendOre(g); AutoPlayer.TidyInventory(g); if (AutoPlayer.ShouldPrestige(g, g.S.PlayTime - lastProgress)) { g.Prestige(); AutoPlayer.SpendAcorns(g); lastMax = 0; } }
+                        foreach (var e in g.Events)
+                        {
+                            if (e.Type != GameEventType.PartyWiped && e.Type != GameEventType.BossFailed) continue;
+                            total++;
+                            if (e.A >= g.S.MaxStage) atMax++; else below++;
+                            if (g.S.RunTime < 600) early++;
+                            streaks[Math.Min(9, g.S.FailStreak)]++;
+                        }
+                        g.Events.Clear();
+                    }
+                    Console.WriteLine($"fails={total} atMax={atMax} belowMax={below} first10minOfRun={early} streaks={string.Join(",", streaks)}");
+                    return 0;
+                }
                 case "summary": return Summary(args.Length > 1 ? double.Parse(args[1]) : 40);
                 default:
                     Console.WriteLine("usage: test | balance [--quick] [--no-gate] | explore <persona> <hours>");

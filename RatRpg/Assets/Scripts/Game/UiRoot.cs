@@ -21,6 +21,7 @@ namespace RatRpg.Unity
         private RectTransform _popupLayer;
         private readonly Queue<KeyValuePair<string, float>> _toastQueue = new Queue<KeyValuePair<string, float>>();
         private float _toastCooldown;
+        private float _lastFailToast = -999f;
 
         public void Init(GameRunner runner)
         {
@@ -165,8 +166,12 @@ namespace RatRpg.Unity
                 case GameEventType.SkillUnlocked: return Loc.F("skill_unlocked", Loc.HeroName((HeroClass)e.A));
                 case GameEventType.NewZone: return Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A);
                 case GameEventType.BossKilled: return Loc.F("boss_down", Loc.EnemyName(e.S));
-                case GameEventType.BossFailed: return Loc.Get("boss_failed");
-                case GameEventType.PartyWiped: return Loc.Get("wiped");
+                case GameEventType.BossFailed:
+                case GameEventType.PartyWiped:
+                    // a wall should be noticed, not nagged about
+                    if (Time.unscaledTime - _lastFailToast < 45f) return null;
+                    _lastFailToast = Time.unscaledTime;
+                    return Loc.Get(e.Type == GameEventType.BossFailed ? "boss_failed" : "wiped");
                 case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementName(e.S));
                 case GameEventType.Prestige: return Loc.F("migrated", NumberFormat.Short(e.V));
                 case GameEventType.CartAppeared: return Loc.Get("cart_hint");

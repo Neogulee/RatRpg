@@ -127,6 +127,11 @@ namespace RatRpg.Sim
             }
             values["zone_gap_active_h"] = Med(by["active"].Select(ZoneGap));
             values["zone_gap_casual_h"] = Med(by["casual"].Select(ZoneGap));
+            values["fails_per_hour"] = Med(by["active"].Select(r =>
+            {
+                double online = r.OnlineWindows.Sum(w => w.end - w.start) / 3600;
+                return online <= 0 ? 0 : (r.Wipes + r.BossFails) / online;
+            }));
             values["gear_share"] = Med(by["active"].Select(r => GearShareAt(r)));
             values["post_ending_zones"] = Med(by["active"].Select(r =>
             {
