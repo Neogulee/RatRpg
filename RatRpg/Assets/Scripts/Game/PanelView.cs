@@ -137,9 +137,9 @@ namespace RatRpg.Unity
                 r.Portrait = UiKit.Icon("Portrait", row, "hero_" + HeroDef.Get(h).Key, 2);
                 UiKit.PlaceAt(r.Portrait.rectTransform, 0, 0.5f, 26, -22, 40, 44, 0.5f, 0);
                 r.Name = UiKit.Text("Name", row, "", 13, TextAnchor.UpperLeft);
-                UiKit.Place(r.Name.rectTransform, 0, 0, 1, 1, 50, 30, 150, 3);
+                UiKit.Place(r.Name.rectTransform, 0, 0, 1, 1, 50, 30, 172, 3);
                 r.Stats = UiKit.Text("Stats", row, "", 10, TextAnchor.LowerLeft, UiKit.TextDim);
-                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, 50, 2, 150, 20);
+                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, 50, 2, 172, 20);
                 var hh = h;
                 r.B1 = UiKit.Button("B1", row, "", () => _ui.Runner.Act(() => _ui.Game.LevelUp(hh)), 11);
                 UiKit.PlaceAt(r.B1.GetComponent<RectTransform>(), 1, 0.5f, -104, 0, 64, 44, 1, 0.5f);
