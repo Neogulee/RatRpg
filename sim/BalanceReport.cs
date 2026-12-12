@@ -36,6 +36,9 @@ namespace RatRpg.Sim
             {
                 jobs.Add(("active6", Persona.Active(), 6, s));
                 jobs.Add(("random", Persona.RandomActive(), 6, s));
+                jobs.Add(("tradA", new Persona { Name = "tradA", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = 0 }, 12, s));
+                jobs.Add(("tradB", new Persona { Name = "tradB", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = 1 }, 12, s));
+                jobs.Add(("tradNone", new Persona { Name = "tradNone", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = -2 }, 12, s));
                 jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, CartClickProb = 0 }, 6, s));
                 jobs.Add(("nogear", new Persona { Name = "nogear", CheckInterval = 60, CartClickProb = 0.8, NoGear = true }, 6, s));
                 for (int h = 0; h < HeroDef.Count; h++)
@@ -154,6 +157,11 @@ namespace RatRpg.Sim
             }
             var biomeMed = Enumerable.Range(0, BiomeDef.All.Length).Select(b => Med(biomeHours.Select(d => d[b]).Where(x => !double.IsNaN(x)))).ToArray();
             values["biome_wall"] = biomeMed.Max() / Med(biomeMed);
+            {
+                double ProgLate(string k) { return by[k].Average(r => (r.BestStageAt(8) + r.BestStageAt(10) + r.BestStageAt(12)) / 3.0); }
+                values["tradition_balance"] = ProgLate("tradA") / ProgLate("tradB");
+                values["tradition_value"] = (ProgLate("tradA") + ProgLate("tradB")) / 2 / ProgLate("tradNone");
+            }
             values["gear_share"] = Med(by["active"].Select(r => GearShareAt(r)));
             values["post_ending_zones"] = Med(by["active"].Select(r =>
             {

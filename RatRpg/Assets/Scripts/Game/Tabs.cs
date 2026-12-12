@@ -134,6 +134,8 @@ namespace RatRpg.Unity
         private Text _info;
         private Button _migrate;
         private readonly Text[] _tText = new Text[Enums.TalentCount];
+        private readonly Text[] _tradText = new Text[3];
+        private readonly Button[,] _tradBtn = new Button[3, 2];
         private readonly Button[] _tBtn = new Button[Enums.TalentCount];
 
         public void Build(UiRoot ui, RectTransform area)
@@ -149,6 +151,24 @@ namespace RatRpg.Unity
             _migrate = UiKit.Button("Migrate", top, "", AskMigrate, 13, UiKit.Hex("8a6a2e"));
             UiKit.Place(_migrate.GetComponent<RectTransform>(), 0, 0, 1, 0, 8, 5, 8, -32);
 
+            var th = UiKit.Row("TradHead", list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var tht = UiKit.Text("T", th, Loc.Get("trad_title"), 11, TextAnchor.MiddleLeft, UiKit.Accent);
+            UiKit.Place(tht.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
+            for (int tier = 0; tier < 3; tier++)
+            {
+                int tt = tier;
+                var row = UiKit.Row("Tradition", list, 40, UiKit.PanelLight);
+                _tradText[tier] = UiKit.Text("Lock", row, "", 11, TextAnchor.MiddleCenter, UiKit.TextDim);
+                UiKit.Place(_tradText[tier].rectTransform, 0, 0, 1, 1);
+                for (int c = 0; c < 2; c++)
+                {
+                    int cc = c;
+                    var b = UiKit.Button("Choice", row, "", () => AskTradition(tt, cc), 10);
+                    UiKit.Place(b.GetComponent<RectTransform>(), c * 0.5f, 0, c * 0.5f + 0.5f, 1, 3, 3, 3, 3);
+                    _tradBtn[tier, c] = b;
+                }
+            }
+
             var hint = UiKit.Row("Hint", list, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
             var ht = UiKit.Text("T", hint, Loc.Get("talent_hint"), 10, TextAnchor.MiddleLeft, UiKit.TextDim);
             UiKit.Place(ht.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
@@ -162,6 +182,14 @@ namespace RatRpg.Unity
                 _tBtn[i] = UiKit.Button("Buy", row, "", () => _ui.Runner.Act(() => _ui.Game.BuyTalent((TalentType)t)), 11);
                 UiKit.PlaceAt(_tBtn[i].GetComponent<RectTransform>(), 1, 0.5f, -6, 0, 100, 28, 1, 0.5f);
             }
+        }
+
+        private void AskTradition(int tier, int choice)
+        {
+            var g = _ui.Game;
+            if (!g.CanChooseTradition(tier)) return;
+            string key = "trad_" + tier + "_" + choice;
+            _ui.ShowPopup(Loc.Get("trad_title"), Loc.Get(key) + "\n" + Loc.Get("trad" + "d_" + tier + "_" + choice), Loc.Get("ok"), () => g.ChooseTradition(tier, choice), Loc.Get("cancel"), null);
         }
 
         private void AskMigrate()
@@ -185,6 +213,22 @@ namespace RatRpg.Unity
                 sb.Append(UiKit.Rich(pending >= g.S.Acorns + 1 ? Loc.Get("migrate_advice_good") : Loc.Get("migrate_advice_wait"), pending >= g.S.Acorns + 1 ? UiKit.Good : UiKit.TextDim));
             UiKit.SetText(_info, sb.ToString());
             UiKit.SetButton(_migrate, Loc.F("migrate_btn", NumberFormat.Short(pending)), pending >= 1);
+
+            for (int tier = 0; tier < 3; tier++)
+            {
+                bool unlocked = g.TraditionUnlocked(tier);
+                int chosen = g.S.Traditions[tier];
+                UiKit.SetText(_tradText[tier], unlocked ? "" : Loc.F("trad_locked", Balance.TraditionUnlockPrestiges[tier]));
+                for (int c = 0; c < 2; c++)
+                {
+                    var b = _tradBtn[tier, c];
+                    if (b.gameObject.activeSelf != unlocked) b.gameObject.SetActive(unlocked);
+                    if (!unlocked) continue;
+                    string label = Loc.Get("trad_" + tier + "_" + c) + "\n" + UiKit.Rich(Loc.Get("tradd_" + tier + "_" + c), UiKit.TextDim);
+                    UiKit.SetButton(b, label, chosen < 0);
+                    b.GetComponent<Image>().color = chosen == c ? UiKit.Hex("6a8f4e") : chosen >= 0 ? UiKit.BtnOffColor : UiKit.BtnColor;
+                }
+            }
 
             for (int i = 0; i < Enums.TalentCount; i++)
             {

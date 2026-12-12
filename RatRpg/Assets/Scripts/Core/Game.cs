@@ -13,6 +13,7 @@ namespace RatRpg.Core
         Prestige, Achievement, BuildingUp, TalentUp, Ending, HeroUnlocked, HeroRevived,
         AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
         BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned, NewSpecies,
+        TraditionAvailable, TraditionChosen,
     }
 
     public struct GameEvent
@@ -88,6 +89,7 @@ namespace RatRpg.Core
         private long _spawnCounter;
         private bool _prestigeNotified;
         private bool _villageNotified;
+        private readonly bool[] _traditionNotified = new bool[3];
 
         public Game(GameState state, ulong? seed = null)
         {
@@ -203,11 +205,33 @@ namespace RatRpg.Core
                      * (1 + Balance.TrainingPerLevel * S.Buildings[(int)BuildingType.TrainingHall])
                      * EmberAura
                      * SlingerMark
+                     * (S.HasTradition(1, 0) ? Balance.TradArmorBreakAtk : 1)
                      * (FrenzyTimer > 0 ? Balance.CartFrenzyMult : 1);
             }
         }
 
-        public double GlobalHpMult { get { return 1 + Balance.TalentHpPerLevel * S.Talents[(int)TalentType.ThickFur]; } }
+        public double GlobalHpMult
+        {
+            get
+            {
+                return (1 + Balance.TalentHpPerLevel * S.Talents[(int)TalentType.ThickFur])
+                     * (S.HasTradition(2, 1) ? Balance.TradSturdyTailsHp : 1);
+            }
+        }
+
+        // ---------- burrow traditions
+        public bool TraditionUnlocked(int tier) { return S.Prestiges >= Balance.TraditionUnlockPrestiges[tier]; }
+
+        public bool CanChooseTradition(int tier) { return TraditionUnlocked(tier) && S.Traditions[tier] < 0; }
+
+        public bool ChooseTradition(int tier, int choice)
+        {
+            if (!CanChooseTradition(tier) || choice < 0 || choice > 1) return false;
+            S.Traditions[tier] = choice;
+            Emit(GameEventType.TraditionChosen, tier, choice);
+            RefreshHeroStats(false);
+            return true;
+        }
 
         public double GoldMult
         {
@@ -220,6 +244,7 @@ namespace RatRpg.Core
                      * (1 + Balance.TreasuryPerLevel * S.Buildings[(int)BuildingType.Treasury])
                      * (1 + Balance.AchievementGoldBonus * AchievementCount)
                      * (1 + Balance.BestiaryGoldBonus * S.Bestiary.Count)
+                     * (S.HasTradition(0, 1) ? Balance.TradHoarders : 1)
                      * (1 + gear / 100.0);
             }
         }
@@ -294,7 +319,12 @@ namespace RatRpg.Core
             return HeroDef.Get(h).AttackInterval / (1 + GearSum(h, AffixType.AtkSpeedPct) / 100.0) / HerbHaste;
         }
 
-        public double HeroCrit(HeroClass h) { return Math.Min(0.75, Balance.CritChanceBase + GearSum(h, AffixType.CritChance) / 100.0); }
+        public double HeroCrit(HeroClass h)
+        {
+            return Math.Min(0.75, Balance.CritChanceBase + GearSum(h, AffixType.CritChance) / 100.0 + (S.HasTradition(2, 0) ? Balance.TradSharpEyesCrit : 0));
+        }
+
+        public double CritMult { get { return Balance.CritMult + (S.HasTradition(2, 0) ? 0.5 : 0); } }
 
         /// <summary>Rough damage-per-second of the party (used for UI, bots and analytics).</summary>
         public double PartyDps()
@@ -304,7 +334,7 @@ namespace RatRpg.Core
             {
                 var h = (HeroClass)i;
                 if (!S.IsHired(h)) continue;
-                double d = HeroDmg(h) / HeroInterval(h) * (1 + HeroCrit(h) * (Balance.CritMult - 1));
+                double d = HeroDmg(h) / HeroInterval(h) * (1 + HeroCrit(h) * (CritMult - 1));
                 if (h == HeroClass.EmberMage) d *= 1.8; // aoe
                 if (h == HeroClass.Herbalist) d *= 0.5; // spends time healing
                 s += d;
@@ -726,6 +756,8 @@ namespace RatRpg.Core
                 CheckAchievements();
                 if (!_prestigeNotified && CanPrestige()) { _prestigeNotified = true; Emit(GameEventType.PrestigeAvailable); }
                 if (!_villageNotified && S.Ore >= BuildingCost(0) && TotalBuildingLevels() == 0) { _villageNotified = true; Emit(GameEventType.VillageAffordable); }
+                for (int t = 0; t < 3; t++)
+                    if (CanChooseTradition(t) && !_traditionNotified[t]) { _traditionNotified[t] = true; Emit(GameEventType.TraditionAvailable, t); }
             }
 
             if (AutoLevelUnlocked && S.AutoLevel)
@@ -870,7 +902,7 @@ namespace RatRpg.Core
             int L = S.HeroLevels[(int)h];
             bool skill1 = L >= Balance.SkillUnlockLevel, skill2 = L >= Balance.Skill2UnlockLevel;
             double dmg = HeroDmg(h);
-            if (Rng.Chance(HeroCrit(h))) dmg *= Balance.CritMult;
+            if (Rng.Chance(HeroCrit(h))) dmg *= CritMult;
 
             switch (h)
             {
@@ -932,7 +964,8 @@ namespace RatRpg.Core
         private void HitEnemy(Unit attacker, Unit target, double dmg, bool allowChain = true)
         {
             if (target == null || !target.Alive) return;
-            if (target.Trait == EnemyTrait.Armored && attacker.Class != HeroClass.EmberMage) dmg *= 1 - Balance.ArmorReduction;
+            if (target.Trait == EnemyTrait.Armored && attacker.Class != HeroClass.EmberMage && !S.HasTradition(1, 0)) dmg *= 1 - Balance.ArmorReduction;
+            if (target.IsBoss && S.HasTradition(0, 0)) dmg *= Balance.TradBossHunter;
             if (target.Shield > 0)
             {
                 double absorbed = Math.Min(target.Shield, dmg);
@@ -1027,9 +1060,10 @@ namespace RatRpg.Core
                 var target = e.Trait == EnemyTrait.BackRow ? MostWoundedHero() : EnemyTarget();
                 if (target == null) return;
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
+                if (e.Trait == EnemyTrait.BackRow && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
                 target.Hp -= dmg;
                 EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg);
-                if (e.Trait == EnemyTrait.Poison && target.Alive)
+                if (e.Trait == EnemyTrait.Poison && target.Alive && !S.HasTradition(1, 1))
                 {
                     target.PoisonDps = Math.Max(target.PoisonDps, dmg * Balance.PoisonFraction / Balance.PoisonDuration);
                     target.PoisonTimer = Balance.PoisonDuration;

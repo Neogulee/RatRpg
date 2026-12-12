@@ -125,7 +125,7 @@ namespace RatRpg.Unity
             }
             bool village = false;
             for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= Game.BuildingCost(g.S.Buildings[b])) village = true;
-            bool migrate = g.PendingAcorns() >= g.S.Acorns + 1;
+            bool migrate = g.PendingAcorns() >= g.S.Acorns + 1 || g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2);
             for (int t = 0; t < Enums.TalentCount && !migrate; t++) if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) migrate = true;
             bool[] on = { party, false, village, migrate, false, false };
             for (int i = 0; i < _badges.Length; i++)

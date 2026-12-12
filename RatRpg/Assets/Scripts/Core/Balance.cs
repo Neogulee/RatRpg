@@ -110,6 +110,15 @@ namespace RatRpg.Core
         public static double TalentHeadStartMaxFraction = 0.4;
         public static double HeadStartSupplyKills = 60;   // starting gold = this many kills' worth at the start stage
 
+        // ---------- Burrow traditions (pick one of two per tier) ----------
+        public static int[] TraditionUnlockPrestiges = { 2, 5, 9 };
+        public static double TradBossHunter = 3.0;      // T0-A: damage vs bosses
+        public static double TradHoarders = 2.5;        // T0-B: gold
+        public static double TradArmorBreakAtk = 1.5;   // T1-A: armor ignored + damage
+        public static double TradAntidoteBackRow = 0.5; // T1-B: poison immunity + back-row damage taken
+        public static double TradSharpEyesCrit = 0.25;  // T2-A: crit chance (+0.5 crit mult)
+        public static double TradSturdyTailsHp = 3.0;   // T2-B: party hp
+
         // ---------- Cheese cart (attention reward) ----------
         public static double CartIntervalMin = 120;
         public static double CartIntervalMax = 300;

@@ -164,6 +164,20 @@ namespace RatRpg.Sim
             A.True(slinger.Alive, "slinger is back on her feet");
         }
 
+        [Test] public static void Traditions_UnlockByMigrations_AndArePermanent()
+        {
+            var g = Game.NewGame(15);
+            A.True(!g.CanChooseTradition(0));
+            g.S.Prestiges = Balance.TraditionUnlockPrestiges[0];
+            A.True(g.CanChooseTradition(0) && !g.CanChooseTradition(1));
+            double gold = g.GoldMult;
+            A.True(g.ChooseTradition(0, 1));
+            A.Near(gold * Balance.TradHoarders, g.GoldMult, 1e-9, "hoarders gold");
+            A.True(!g.ChooseTradition(0, 0), "cannot change");
+            var back = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Eq(1, back.Traditions[0]); A.Eq(-1, back.Traditions[1]);
+        }
+
         [Test] public static void Prestige_ResetsRun_KeepsMeta()
         {
             var g = Play(4, 3600 * 1.5);

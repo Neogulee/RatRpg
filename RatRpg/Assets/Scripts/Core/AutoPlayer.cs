@@ -102,6 +102,18 @@ namespace RatRpg.Core
             return false;
         }
 
+        /// <summary>Policy: -1 = alternate A,B,A ; 0 = always A ; 1 = always B.</summary>
+        public static void ChooseTraditions(Game g, int policy = -1)
+        {
+            if (policy == -2) return; // never choose (ablation)
+            for (int t = 0; t < 3; t++)
+            {
+                if (!g.CanChooseTradition(t)) continue;
+                int c = policy >= 0 ? policy : t % 2;
+                g.ChooseTradition(t, c);
+            }
+        }
+
         /// <summary>Equip anything in the inventory that is an upgrade.</summary>
         public static void TidyInventory(Game g)
         {

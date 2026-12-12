@@ -14,6 +14,7 @@ namespace RatRpg.Sim
         public bool RandomPlayer;           // buys random things, prestiges at random-ish times
         public double[] HeroWeights;        // null = default. 0 weight = never level that hero (ablation)
         public bool NoGear;                 // ablation: never equip items
+        public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
 
         public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8 }; }
         public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15 }; }
@@ -211,12 +212,14 @@ namespace RatRpg.Sim
                 }
                 for (int k = 0; k < 20; k++) if (!g.BuyBuilding((BuildingType)rng.Range(0, Enums.BuildingCount))) break;
                 for (int k = 0; k < 20; k++) if (!g.BuyTalent((TalentType)rng.Range(0, Enums.TalentCount))) break;
+                for (int t = 0; t < 3; t++) if (g.CanChooseTradition(t)) g.ChooseTradition(t, rng.Range(0, 2));
                 if (g.CanPrestige() && sinceProgress > 600 && rng.Chance(0.3)) { g.Prestige(); }
                 return;
             }
             AutoPlayer.SpendGold(g, p.HeroWeights);
             AutoPlayer.SpendOre(g);
             AutoPlayer.TidyInventory(g);
+            AutoPlayer.ChooseTraditions(g, p.TraditionPolicy);
             if (AutoPlayer.ShouldPrestige(g, sinceProgress))
             {
                 g.Prestige();
