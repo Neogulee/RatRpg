@@ -113,6 +113,15 @@ def render(path, issues):
             ImageDraw.Draw(mask).rectangle([cx, cy, cx + cw - 1, cy + ch - 1], fill=255)
         layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", (W, H), 0), mask))
         img = Image.alpha_composite(img, layer)
+    # actors drawn on top of each other are a layout bug (e.g. two enemies in one slot)
+    actors = [op["r"] for op in d["ops"] if op["t"] == "img" and str(op.get("s", "")).startswith("enemy_") and op["c"][3] > 0.5]
+    for i in range(len(actors)):
+        for j in range(i + 1, len(actors)):
+            a, b = actors[i], actors[j]
+            ix = max(0, min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]))
+            iy = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
+            if ix * iy > 0.6 * min(a[2] * a[3], b[2] * b[3]):
+                issues.append(f"{os.path.basename(path)}: two enemies overlap at {[round(v) for v in a[:2]]}")
     out = path[:-5] + ".png"
     img.convert("RGB").save(out)
     return out

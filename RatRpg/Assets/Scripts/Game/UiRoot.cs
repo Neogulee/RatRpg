@@ -14,6 +14,20 @@ namespace RatRpg.Unity
         public Game Game { get { return Runner.Game; } }
 
         private Canvas _canvas;
+        private CanvasScaler _scaler;
+        public static readonly float[] UiScales = { 1f, 1.15f, 1.3f };
+
+        public int UiScaleIndex
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt("ui_scale", 0), 0, UiScales.Length - 1); }
+            set { PlayerPrefs.SetInt("ui_scale", value); PlayerPrefs.Save(); ApplyUiScale(); }
+        }
+
+        private void ApplyUiScale()
+        {
+            float k = UiScales[UiScaleIndex];
+            _scaler.referenceResolution = new Vector2(1280 / k, 300 / k);
+        }
         private RectTransform _root;
         private BattleView _battle;
         private PanelView _panel;
@@ -33,11 +47,13 @@ namespace RatRpg.Unity
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             _canvas.pixelPerfect = true;
             var scaler = go.AddComponent<CanvasScaler>();
+            _scaler = scaler;
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 300);
             // Expand: the logical canvas is never smaller than 1280x300, so nothing overlaps in any window size
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             go.AddComponent<GraphicRaycaster>();
+            ApplyUiScale();
             Runner.OnEvent += HandleEvent;
             Build();
             if (Game.S.PlayTime < 1) Toast(UiKit.Rich(Loc.Get("tip_start"), UiKit.Accent), 8f);

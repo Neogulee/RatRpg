@@ -319,7 +319,7 @@ namespace RatRpg.Unity
     public sealed class SettingsTab : ITab
     {
         private UiRoot _ui;
-        private Button _lang, _top, _size, _keep, _vol;
+        private Button _lang, _top, _size, _keep, _vol, _scale;
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -330,6 +330,7 @@ namespace RatRpg.Unity
             _lang = Option(list, () => _ui.Runner.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"));
             _size = Option(list, () => _ui.Runner.WindowPreset = (WindowTools.SizePreset)(((int)_ui.Runner.WindowPreset + 1) % 3));
             _top = Option(list, () => _ui.Runner.AlwaysOnTop = !_ui.Runner.AlwaysOnTop);
+            _scale = Option(list, () => _ui.UiScaleIndex = (_ui.UiScaleIndex + 1) % UiRoot.UiScales.Length);
             _vol = Option(list, () => { Sfx.Volume = Sfx.Volume >= 0.95f ? 0f : Sfx.Volume + 0.1f; Sfx.Play("coin"); });
             _keep = Option(list, () =>
             {
@@ -369,6 +370,7 @@ namespace RatRpg.Unity
             string size = _ui.Runner.WindowPreset == WindowTools.SizePreset.Bar ? Loc.Get("size_bar") : _ui.Runner.WindowPreset == WindowTools.SizePreset.Compact ? Loc.Get("size_compact") : Loc.Get("size_large");
             UiKit.SetButton(_size, Loc.F("set_size", size), true);
             UiKit.SetButton(_top, Loc.F("set_ontop", Loc.Get(_ui.Runner.AlwaysOnTop ? "on" : "off")), WindowTools.SupportsAlwaysOnTop);
+            UiKit.SetButton(_scale, Loc.F("set_uiscale", Mathf.RoundToInt(UiRoot.UiScales[_ui.UiScaleIndex] * 100)), true);
             UiKit.SetButton(_vol, Loc.F("set_volume", Mathf.RoundToInt(Sfx.Volume * 10)), true);
             UiKit.SetButton(_keep, Loc.F("set_keep", Loc.Get("rarity_" + _ui.Game.S.KeepMinRarity)), true);
         }

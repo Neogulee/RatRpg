@@ -81,6 +81,19 @@ public static class PreviewProgram
         Screen.width = 1000; Screen.height = 280;
         FakeRuntime.Run(1);
         Shot("13_compact_window");
+        Screen.width = 1600; Screen.height = 300;
+        FakeRuntime.Click("Settings");
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.Click("Text & UI size");
+        FakeRuntime.Click("Text & UI size");
+        FakeRuntime.Click("Party");
+        FakeRuntime.Run(0.5f);
+        Shot("13b_ui_scale_130");
+        FakeRuntime.Click("Settings");
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.Click("Text & UI size");
+        FakeRuntime.Click("Party");
+        FakeRuntime.Run(0.3f);
 
         // visit every biome (and a named boss) to check decor, trait icons, shields, crowns
         Screen.width = 1600; Screen.height = 300;

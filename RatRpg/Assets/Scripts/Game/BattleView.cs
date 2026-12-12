@@ -36,6 +36,7 @@ namespace RatRpg.Unity
             public float Dying;
             public float X;
             public bool Boss;
+            public int Slot;
             public Image Shield;
         }
 
@@ -157,10 +158,29 @@ namespace RatRpg.Unity
             return v;
         }
 
-        private EnemyView MakeEnemy(Unit u, int slot)
+        /// <summary>First screen slot not used by a living enemy view (slots beyond 2 squeeze in between).</summary>
+        private int FreeSlot()
+        {
+            for (int s = 0; s < 8; s++)
+            {
+                bool used = false;
+                foreach (var kv in _enemies) if (kv.Value.Dying <= 0 && !kv.Value.Boss && kv.Value.Slot == s) { used = true; break; }
+                if (!used) return s;
+            }
+            return 0;
+        }
+
+        private static float SlotX(int slot)
+        {
+            if (slot < EnemyX.Length) return EnemyX[slot];
+            return EnemyX[0] + 45 + 90 * ((slot - EnemyX.Length) % 2); // extra minions stand between the others
+        }
+
+        private EnemyView MakeEnemy(Unit u, int slotHint)
         {
             var v = new EnemyView { Id = u.SpawnId, Boss = u.IsBoss };
-            v.X = u.IsBoss ? 530 : EnemyX[Mathf.Clamp(slot, 0, EnemyX.Length - 1)];
+            v.Slot = u.IsBoss ? -1 : FreeSlot();
+            v.X = u.IsBoss ? 530 : SlotX(v.Slot);
             v.Root = UiKit.Rect("Enemy", _actors);
             float scale = u.IsBoss ? BossScale : u.IsMinion ? EnemyScale * 0.8f : EnemyScale;
             UiKit.PlaceAt(v.Root, 0, 0, v.X + 80, GroundY - 4, 16 * scale, 16 * scale + 20, 0.5f, 0);
