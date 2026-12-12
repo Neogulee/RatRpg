@@ -109,6 +109,18 @@ namespace RatRpg.Sim
             A.True(g.S.Farming);
         }
 
+        [Test] public static void AdvanceOff_StaysOnStage_AndResumes()
+        {
+            var g = Play(21, 120);
+            g.SetPush(false);
+            int stage = g.S.Stage;
+            for (int i = 0; i < 1200; i++) { g.Tick(0.1); g.Events.Clear(); }
+            A.Eq(stage, g.S.Stage, "stays while advance is off");
+            g.SetPush(true);
+            for (int i = 0; i < 600; i++) { g.Tick(0.1); g.Events.Clear(); }
+            A.True(g.S.Stage > stage, "advances again");
+        }
+
         [Test] public static void Prestige_ResetsRun_KeepsMeta()
         {
             var g = Play(4, 3600 * 1.5);

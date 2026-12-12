@@ -36,6 +36,7 @@ namespace RatRpg.Sim
             {
                 jobs.Add(("active6", Persona.Active(), 6, s));
                 jobs.Add(("random", Persona.RandomActive(), 6, s));
+                jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, CartClickProb = 0 }, 6, s));
                 jobs.Add(("nogear", new Persona { Name = "nogear", CheckInterval = 60, CartClickProb = 0.8, NoGear = true }, 6, s));
                 for (int h = 0; h < HeroDef.Count; h++)
                 {
@@ -89,6 +90,43 @@ namespace RatRpg.Sim
             }
             values["class_min_impact"] = minImpact;
             values["gear_impact"] = (1 - Prog("nogear") / baseStage) * 100;
+            values["cart_value"] = (Prog("active6") / Prog("nocart") - 1) * 100;
+            values["run_length_min"] = Med(by["active"].SelectMany(r =>
+            {
+                var ts = new List<double> { 0 };
+                ts.AddRange(r.PrestigeTimes.Where(t => t <= 36000));
+                return ts.Zip(ts.Skip(1), (a, b) => (b - a) / 60);
+            }));
+            values["prestige_payoff"] = Med(by["active"].Select(r =>
+            {
+                int better = 0, n = 0, best = 0;
+                for (int i = 0; i < r.RunMaxStages.Count && r.PrestigeTimes[i] <= 36000; i++)
+                {
+                    if (i > 0) { n++; if (r.RunMaxStages[i] > best) better++; }
+                    best = Math.Max(best, r.RunMaxStages[i]);
+                }
+                return n == 0 ? 0 : better / (double)n;
+            }));
+            values["early_events"] = Med(by["active"].Select(r => (double)r.MeaningfulTimes.Count(t => t <= 300)));
+            values["reclimb_fraction"] = Med(by["active"].Select(r =>
+            {
+                var ss = r.Samples.Where(x => x.Time <= 36000 && x.Time > 0).ToList();
+                return ss.Count == 0 ? 0 : ss.Count(x => x.MaxStage < 0.5 * x.BestStage) / (double)ss.Count;
+            }));
+            double ZoneGap(RunResult r)
+            {
+                double end = r.EndingTime > 0 ? r.EndingTime : r.Hours * 3600;
+                double last = 0, gap = 0; int bz = 1;
+                foreach (var x in r.Samples)
+                {
+                    if (x.Time > end) break;
+                    int z = Game.ZoneOf(x.BestStage);
+                    if (z > bz) { gap = Math.Max(gap, x.Time - last); last = x.Time; bz = z; }
+                }
+                return Math.Max(gap, end - last) / 3600;
+            }
+            values["zone_gap_active_h"] = Med(by["active"].Select(ZoneGap));
+            values["zone_gap_casual_h"] = Med(by["casual"].Select(ZoneGap));
             values["gear_share"] = Med(by["active"].Select(r => GearShareAt(r)));
             values["post_ending_zones"] = Med(by["active"].Select(r =>
             {

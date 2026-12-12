@@ -11,6 +11,7 @@ namespace RatRpg.Core
         ItemDropped, ItemEquipped, ItemSalvaged,
         CartAppeared, CartClicked, CartMissed, FrenzyStarted,
         Prestige, Achievement, BuildingUp, TalentUp, Ending, HeroUnlocked, HeroRevived,
+        AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
     }
 
     public struct GameEvent
@@ -75,6 +76,8 @@ namespace RatRpg.Core
         private double _achAcc;
         private double _autoAcc;
         private long _spawnCounter;
+        private bool _prestigeNotified;
+        private bool _villageNotified;
 
         public Game(GameState state, ulong? seed = null)
         {
@@ -408,6 +411,13 @@ namespace RatRpg.Core
             return true;
         }
 
+        public int TotalBuildingLevels()
+        {
+            int n = 0;
+            foreach (var b in S.Buildings) n += b;
+            return n;
+        }
+
         public double PendingAcorns()
         {
             if (S.MaxZone < Balance.PrestigeMinZone) return 0;
@@ -430,6 +440,7 @@ namespace RatRpg.Core
         {
             if (!CanPrestige()) return false;
             double gain = PendingAcorns();
+            int prevMax = S.MaxStage;
             S.Acorns += gain;
             S.TotalAcornsEarned += gain;
             S.Prestiges++;
@@ -447,9 +458,10 @@ namespace RatRpg.Core
             S.Stage = HeadStartStage();
             S.MaxStage = S.Stage;
             S.Farming = false;
+            _prestigeNotified = false;
             ResetCombat();
             RefreshHeroStats(true);
-            Emit(GameEventType.Prestige, S.Prestiges, gain);
+            Emit(GameEventType.Prestige, S.Prestiges, gain, prevMax.ToString());
             return true;
         }
 
@@ -683,7 +695,13 @@ namespace RatRpg.Core
                 _secondAcc = 0;
             }
             _achAcc += dt;
-            if (_achAcc >= 2.0) { _achAcc = 0; CheckAchievements(); }
+            if (_achAcc >= 2.0)
+            {
+                _achAcc = 0;
+                CheckAchievements();
+                if (!_prestigeNotified && CanPrestige()) { _prestigeNotified = true; Emit(GameEventType.PrestigeAvailable); }
+                if (!_villageNotified && S.Ore >= BuildingCost(0) && TotalBuildingLevels() == 0) { _villageNotified = true; Emit(GameEventType.VillageAffordable); }
+            }
 
             if (AutoLevelUnlocked && S.AutoLevel)
             {
@@ -974,7 +992,8 @@ namespace RatRpg.Core
 
             EmitCombat(GameEventType.StageCleared, S.Stage);
             // farming repeats the current stage until the retry timer runs out
-            int next = (boss || !S.Farming) ? S.Stage + 1 : S.Stage;
+            // with "advance" switched off the party keeps repeating the current stage
+            int next = (boss || (!S.Farming && S.AutoPush)) ? S.Stage + 1 : S.Stage;
             if (boss) S.Farming = false;
             GoToStage(next);
         }
@@ -990,6 +1009,7 @@ namespace RatRpg.Core
                 if (ZoneOf(S.Stage) > prevZone)
                 {
                     Emit(GameEventType.NewZone, ZoneOf(S.Stage));
+                    if (S.Prestiges == 0 && ZoneOf(S.Stage) == Balance.AutoLevelUnlockZone) Emit(GameEventType.AutoLevelUnlocked);
                     for (int i = 0; i < HeroDef.Count; i++)
                         if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i))
                             Emit(GameEventType.HeroUnlocked, i);

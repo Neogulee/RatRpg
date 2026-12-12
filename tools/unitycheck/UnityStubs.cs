@@ -111,9 +111,12 @@ namespace UnityEngine
         public static float Sin(float a) { return a; }
         public static float Lerp(float a, float b, float t) { return a; }
         public static float MoveTowards(float a, float b, float d) { return a; }
+        public static float Clamp(float v, float a, float b) { return v; }
+        public static int RoundToInt(float v) { return 0; }
+        public const float PI = 3.14159f;
     }
     public static class Random { public static float Range(float a, float b) { return a; } public static int Range(int a, int b) { return a; } }
-    public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; }
+    public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
     public static class Application
     {
         public static bool runInBackground; public static int targetFrameRate;
@@ -173,6 +176,16 @@ namespace UnityEngine
         public CameraClearFlags clearFlags { get; set; } public Color backgroundColor { get; set; } public bool orthographic { get; set; }
     }
     public sealed class Light : Behaviour { }
+    public sealed class AudioClip : Object
+    {
+        public static AudioClip Create(string name, int lengthSamples, int channels, int frequency, bool stream) { return null; }
+        public bool SetData(float[] data, int offsetSamples) { return true; }
+    }
+    public sealed class AudioSource : Behaviour
+    {
+        public bool playOnAwake { get; set; }
+        public void PlayOneShot(AudioClip c, float volumeScale) { }
+    }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
     public enum HorizontalWrapMode { Wrap, Overflow }
     public enum VerticalWrapMode { Truncate, Overflow }

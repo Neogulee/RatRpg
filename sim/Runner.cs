@@ -43,6 +43,7 @@ namespace RatRpg.Sim
         public List<(double start, double end)> OnlineWindows = new List<(double, double)>();
         public List<double> PrestigeTimes = new List<double>();
         public List<int> PrestigeZones = new List<int>();
+        public List<int> RunMaxStages = new List<int>();   // max stage reached in each finished run
         public int BossFails, Wipes, CartsSeen, CartsClicked, Legendaries;
         public double GearShare;
         public double[] HeroLevelsAtEnd;
@@ -172,6 +173,7 @@ namespace RatRpg.Sim
                 {
                     case GameEventType.Prestige:
                         res.PrestigeTimes.Add(e.Time);
+                        res.RunMaxStages.Add(int.Parse(e.S));
                         if (res.FirstPrestigeTime < 0) res.FirstPrestigeTime = e.Time;
                         break;
                     case GameEventType.BossFailed: res.BossFails++; break;

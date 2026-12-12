@@ -56,6 +56,7 @@ namespace RatRpg.Unity
             Loc.Lang = state.Language;
             Game = new Game(state);
 
+            Sfx.Init(gameObject);
             _ui = gameObject.AddComponent<UiRoot>();
             _ui.Init(this);
 

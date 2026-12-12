@@ -205,12 +205,19 @@ namespace RatRpg.Core
             ["size_bar"] = new[] { "바 (하단)", "Bar (bottom)" },
             ["size_compact"] = new[] { "작게", "Compact" },
             ["size_large"] = new[] { "크게", "Large" },
+            ["set_volume"] = new[] { "효과음: {0}/10", "Sound: {0}/10" },
             ["set_keep"] = new[] { "보관 등급: {0}+", "Keep rarity: {0}+" },
             ["set_reset"] = new[] { "처음부터 다시 (세이브 삭제)", "Reset save" },
             ["set_reset_confirm"] = new[] { "정말 모든 진행을 지울까요?", "Erase ALL progress?" },
             ["on"] = new[] { "켬", "ON" },
             ["off"] = new[] { "끔", "OFF" },
             ["saved"] = new[] { "저장됨", "Saved" },
+
+            // ---------- onboarding tips
+            ["tip_start"] = new[] { "원정대는 알아서 싸워요. 골드가 모이면 [원정대] 탭에서 레벨업!", "The brigade fights on its own. Spend gold in the Party tab!" },
+            ["tip_auto"] = new[] { "자동 훈련 해금! 이제 골드가 알아서 레벨업에 쓰여요. (영웅별 끄기 가능)", "Auto-training unlocked! Gold now levels heroes for you (toggle per hero)." },
+            ["tip_prestige"] = new[] { "[이주] 탭에서 이주할 수 있어요! 막히면 이주해서 더 강해지세요.", "You can migrate in the Migrate tab! When stuck, migrate to grow stronger." },
+            ["tip_village"] = new[] { "광석이 모였어요! [마을] 탭에서 건물을 지어보세요.", "Enough ore! Build something in the Village tab." },
         };
 
         public static string Get(string key)

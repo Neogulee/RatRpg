@@ -19,7 +19,7 @@ namespace RatRpg.Unity
         private PanelView _panel;
         private RectTransform _toastArea;
         private RectTransform _popupLayer;
-        private readonly Queue<string> _toastQueue = new Queue<string>();
+        private readonly Queue<KeyValuePair<string, float>> _toastQueue = new Queue<KeyValuePair<string, float>>();
         private float _toastCooldown;
 
         public void Init(GameRunner runner)
@@ -39,6 +39,7 @@ namespace RatRpg.Unity
             go.AddComponent<GraphicRaycaster>();
             Runner.OnEvent += HandleEvent;
             Build();
+            if (Game.S.PlayTime < 1) Toast(UiKit.Rich(Loc.Get("tip_start"), UiKit.Accent), 8f);
         }
 
         private static void EnsureEventSystem()
@@ -94,18 +95,19 @@ namespace RatRpg.Unity
             _toastCooldown -= Time.unscaledDeltaTime;
             if (_toastQueue.Count > 0 && _toastCooldown <= 0)
             {
-                ShowToastNow(_toastQueue.Dequeue());
+                var tq = _toastQueue.Dequeue();
+                ShowToastNow(tq.Key, tq.Value);
                 _toastCooldown = 0.35f;
             }
         }
 
-        public void Toast(string text)
+        public void Toast(string text, float life = 3.2f)
         {
             if (_toastQueue.Count > 6) _toastQueue.Dequeue();
-            _toastQueue.Enqueue(text);
+            _toastQueue.Enqueue(new KeyValuePair<string, float>(text, life));
         }
 
-        private void ShowToastNow(string text)
+        private void ShowToastNow(string text, float life)
         {
             if (_toastArea.childCount >= 4) Destroy(_toastArea.GetChild(0).gameObject);
             var bg = UiKit.Image("Toast", _toastArea, UiKit.WithAlpha(UiKit.Bg, 0.85f));
@@ -117,7 +119,7 @@ namespace RatRpg.Unity
             csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var t = UiKit.Text("T", bg.transform, text, 13);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
-            bg.gameObject.AddComponent<Fader>().Life = 3.2f;
+            bg.gameObject.AddComponent<Fader>().Life = life;
         }
 
         public void ShowPopup(string title, string body, string okLabel, Action onOk, string cancelLabel, Action onCancel)
@@ -145,7 +147,9 @@ namespace RatRpg.Unity
         {
             if (_battle != null) _battle.OnGameEvent(e);
             string msg = ToastFor(e);
-            if (msg != null) Toast(msg);
+            bool tip = e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
+            if (msg != null) Toast(msg, tip ? 8f : 3.2f);
+            Sfx.OnGameEvent(e);
             if (e.Type == GameEventType.Ending)
                 ShowPopup(Loc.Get("ending_title"), Loc.F("ending_body", NumberFormat.Duration(Game.S.EndingPlayTime)), Loc.Get("ok"), null, null, null);
             if (_panel != null) _panel.OnGameEvent(e);
@@ -166,6 +170,9 @@ namespace RatRpg.Unity
                 case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementName(e.S));
                 case GameEventType.Prestige: return Loc.F("migrated", NumberFormat.Short(e.V));
                 case GameEventType.CartAppeared: return Loc.Get("cart_hint");
+                case GameEventType.AutoLevelUnlocked: return UiKit.Rich(Loc.Get("tip_auto"), UiKit.Accent);
+                case GameEventType.PrestigeAvailable: return UiKit.Rich(Loc.Get("tip_prestige"), UiKit.Accent);
+                case GameEventType.VillageAffordable: return UiKit.Rich(Loc.Get("tip_village"), UiKit.Accent);
                 case GameEventType.CartClicked:
                     if (e.A == 0) return Loc.F("cart_gold", NumberFormat.Short(e.V));
                     if (e.A == 1) return Loc.F("cart_frenzy", Math.Round(e.V));

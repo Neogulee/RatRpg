@@ -34,6 +34,13 @@ namespace RatRpg.Sim
             new Target("idle_vs_active",      "방치형/적극형 진행 비율 @20h",              0.6, 1.0, "x"),
             new Target("class_min_impact",    "영웅 1명 제외 시 최소 진행 감소 (3~6h)",        8, 80, "%"),
             new Target("gear_impact",         "장비 없이 플레이 시 진행 감소 (3~6h)",          15, 85, "%"),
+            new Target("cart_value",          "치즈 수레 클릭의 진행 이득 (3~6h)",          3, 30, "%"),
+            new Target("run_length_min",      "이주 간격 중앙값, 첫 10시간 (적극형)",        10, 70, "min"),
+            new Target("prestige_payoff",     "이전 기록을 넘은 이주 비율, 첫 10시간",        0.5, 1.0, "x"),
+            new Target("early_events",        "첫 5분 동안 의미 있는 이벤트 수",            12, 400, "count"),
+            new Target("reclimb_fraction",    "최고 기록 절반 아래에서 보낸 시간 비율 (10h)",  0, 0.35, "x"),
+            new Target("zone_gap_active_h",   "엔딩 전 최고 지역 갱신 최대 간격 (적극형)",    0, 1.5, "h"),
+            new Target("zone_gap_casual_h",   "엔딩 전 최고 지역 갱신 최대 간격 (캐주얼)",    0, 3.0, "h"),
             new Target("post_ending_zones",   "엔딩 후 10시간 추가 진행 지역 수 (적극형)",   3, 60, "count"),
         };
     }
