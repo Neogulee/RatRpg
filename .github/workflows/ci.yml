@@ -33,6 +33,15 @@ jobs:
           name: balance-report
           path: reports/
 
+  unity-api-check:
+    name: Unity API type-check (real editor DLLs, no license)
+    runs-on: ubuntu-latest
+    container: unityci/editor:ubuntu-6000.3.8f1-base-3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile scripts against Unity 6.3 assemblies
+        run: bash tools/unitycheck/real_check.sh
+
   unity:
     name: Unity Windows build
     needs: logic
