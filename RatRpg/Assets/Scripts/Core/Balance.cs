@@ -15,6 +15,7 @@ namespace RatRpg.Core
         public static double StageTransitionTime = 1.2;
         public static double BossTimeLimit = 30.0;
         public static double PartyRespawnTime = 4.0;
+        public static double StageReviveHpFraction = 0.3; // fallen heroes rejoin at this hp when the stage changes
         public static double FarmRetrySeconds = 40.0;   // after a failure, auto-retry pushing after this long
         public static double FarmRetryMaxSeconds = 320.0; // doubles per consecutive failure up to this
 

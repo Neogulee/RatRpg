@@ -136,6 +136,18 @@ namespace RatRpg.Sim
             A.True(g.S.Stage > stage, "advances again");
         }
 
+        [Test] public static void FallenHero_RejoinsNextStage()
+        {
+            var g = Play(41, 600);
+            var slinger = g.Heroes[(int)HeroClass.Slinger];
+            A.True(g.S.IsHired(HeroClass.Slinger), "slinger hired after 10 min");
+            int stage = g.S.Stage;
+            slinger.Hp = 0;
+            for (int i = 0; i < 3000 && g.S.Stage == stage; i++) { g.Tick(0.1); g.Events.Clear(); }
+            A.True(g.S.Stage != stage, "stage changed");
+            A.True(slinger.Alive, "slinger is back on her feet");
+        }
+
         [Test] public static void Prestige_ResetsRun_KeepsMeta()
         {
             var g = Play(4, 3600 * 1.5);

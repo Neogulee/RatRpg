@@ -1028,6 +1028,12 @@ namespace RatRpg.Core
             SpawnTimer = 0.4;
             BossSpawned = false;
             TransitionTimer = Balance.StageTransitionTime;
+            // fallen heroes dust themselves off between stages
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (S.IsHired(u.Class) && !u.Alive && RespawnTimer <= 0) { u.Hp = u.MaxHp * Balance.StageReviveHpFraction; u.Cooldown = 0.5; }
+            }
         }
 
         /// <summary>Retry delay grows with consecutive failures so a wall is not a spam of defeats.</summary>
