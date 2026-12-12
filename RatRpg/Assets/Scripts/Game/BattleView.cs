@@ -312,7 +312,7 @@ namespace RatRpg.Unity
                     break;
                 }
                 case GameEventType.EnemyKilled:
-                    Float("+" + NumberFormat.Short(e.V) + "G", new Vector2(560, GroundY + 110), UiKit.Accent);
+                    Float("+" + NumberFormat.Short(e.V) + " G", new Vector2(560, GroundY + 110), UiKit.Accent);
                     break;
                 case GameEventType.NewZone:
                 case GameEventType.Prestige:
