@@ -37,6 +37,18 @@ namespace RatRpg.Sim
             foreach (var a in AchievementDef.All) A.True(!Loc.AchievementName(a).StartsWith("ach_"), a.Id);
         }
 
+        [Test] public static void Loc_KoreanParticles_FollowTheName()
+        {
+            A.Eq("대왕 부엉이가 분노했다!", Loc.Josa("대왕 부엉이이(가) 분노했다!"));
+            A.Eq("거미 여왕이 부하를 불렀다!", Loc.Josa("거미 여왕이(가) 부하를 불렀다!"));
+            A.Eq("투석꾼 체리를 고용할 수 있어요!", Loc.Josa("투석꾼 체리을(를) 고용할 수 있어요!"));
+            A.Eq("굴착병 도토를 고용", Loc.Josa("굴착병 도토을(를) 고용"));
+            A.Eq("고양이 기사단장이 분노", Loc.Josa("고양이 기사단장이(가) 분노"));
+            A.Eq("Owl이(가)", Loc.Josa("Owl이(가)"));
+            Loc.Lang = "ko";
+            A.True(!Loc.F("boss_enraged", Loc.EnemyName("great_owl")).Contains("("), Loc.F("boss_enraged", Loc.EnemyName("great_owl")));
+        }
+
         [Test] public static void Loc_ItemNames_BothLanguages()
         {
             var r = new Rng(3);

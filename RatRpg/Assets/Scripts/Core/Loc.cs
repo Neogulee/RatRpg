@@ -279,8 +279,36 @@ namespace RatRpg.Core
 
         public static string F(string key, params object[] args)
         {
-            try { return string.Format(Get(key), args); }
+            string s;
+            try { s = string.Format(Get(key), args); }
             catch (FormatException) { return Get(key); }
+            return Lang == "ko" ? Josa(s) : s;
+        }
+
+        private static readonly string[][] JosaPairs =
+        {
+            new[] { "이(가)", "이", "가" }, new[] { "을(를)", "을", "를" }, new[] { "은(는)", "은", "는" },
+            new[] { "과(와)", "과", "와" }, new[] { "아(야)", "아", "야" },
+        };
+
+        /// <summary>Pick the right Korean particle after an inserted name (받침 → 이/을/은, otherwise 가/를/는).</summary>
+        public static string Josa(string s)
+        {
+            if (s.IndexOf('(') < 0) return s;
+            foreach (var p in JosaPairs)
+            {
+                int i;
+                while ((i = s.IndexOf(p[0], StringComparison.Ordinal)) > 0)
+                {
+                    char prev = s[i - 1];
+                    string pick;
+                    if (prev >= 0xAC00 && prev <= 0xD7A3) pick = (prev - 0xAC00) % 28 != 0 ? p[1] : p[2];
+                    else if (char.IsDigit(prev)) pick = "136780".IndexOf(prev) >= 0 ? p[1] : p[2]; // 일 삼 육 칠 팔 영
+                    else break; // latin etc.: leave the neutral form
+                    s = s.Substring(0, i) + pick + s.Substring(i + p[0].Length);
+                }
+            }
+            return s;
         }
 
         public static bool Has(string key) { return T.ContainsKey(key); }
