@@ -334,7 +334,8 @@ namespace RatRpg.Sim
 
         [Test] public static void Numbers_StayFinite_LongRun()
         {
-            var r = Runner.Run(Persona.Active(), 60, 99);
+            // weeks of idling must never overflow to Infinity/NaN
+            var r = Runner.Run(Persona.Casual(), 400, 99, 0.25, 3600);
             A.True(r.Samples.All(s => !double.IsNaN(s.Dps) && !double.IsInfinity(s.Gold)), "finite numbers");
         }
     }

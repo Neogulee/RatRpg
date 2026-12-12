@@ -150,6 +150,17 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "longrun":
+                {
+                    double hours = args.Length > 1 ? double.Parse(args[1]) : 300;
+                    var r = Runner.Run(Persona.Casual(), hours, 5, 0.25, 3600);
+                    foreach (var smp in r.Samples.Where((x, i) => i % 24 == 0))
+                        Console.WriteLine($"t={smp.Time / 3600,6:0}h best zone {Game.ZoneOf(smp.BestStage),4} gold {smp.Gold:0.00e0} acorns {smp.Acorns:0.00e0} dps {smp.Dps:0.00e0}");
+                    var last = r.Samples.Last();
+                    bool finite = r.Samples.All(x => !double.IsNaN(x.Dps) && !double.IsInfinity(x.Dps) && !double.IsInfinity(x.Gold) && !double.IsInfinity(x.Acorns));
+                    Console.WriteLine("all finite: " + finite);
+                    return finite ? 0 : 1;
+                }
                 case "summary": return Summary(args.Length > 1 ? double.Parse(args[1]) : 40);
                 default:
                     Console.WriteLine("usage: test | balance [--quick] [--no-gate] | explore <persona> <hours>");
