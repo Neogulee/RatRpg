@@ -24,6 +24,7 @@ namespace RatRpg.Unity
             public float Hurt;
             public Image Hat;
             public int HatShown = -2;
+            public int LevelShown = -1;
         }
 
         private sealed class EnemyView
@@ -361,7 +362,7 @@ namespace RatRpg.Unity
                 UiKit.SetFill(hv.Hp, (float)u.HpFrac);
                 int hat = s.HeroHats[i];
                 if (hat != hv.HatShown) { hv.HatShown = hat; PartyTab.ShowHat(hv.Hat, hat, HeroScale); }
-                UiKit.SetText(hv.Level, Loc.F("level", s.HeroLevels[i]));
+                if (hv.LevelShown != s.HeroLevels[i]) { hv.LevelShown = s.HeroLevels[i]; UiKit.SetText(hv.Level, Loc.F("level", s.HeroLevels[i])); }
             }
 
             // enemies: sync views with the simulation

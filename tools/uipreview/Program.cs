@@ -131,6 +131,18 @@ public static class PreviewProgram
         }
 
         // offline popup on next launch
+        // soak: 20 minutes of real-time frames; live UI objects must stay bounded
+        FakeRuntime.Click(Loc.Get("tab_party"));
+        var counts = new System.Collections.Generic.List<int>();
+        for (int minute = 0; minute < 20; minute++)
+        {
+            FakeRuntime.Run(60, 20);
+            counts.Add(UnityEngine.Object.AllObjects.Count);
+        }
+        Console.WriteLine("[preview] live objects per minute: " + string.Join(",", counts));
+        int early = counts.Take(5).Max(), late = counts.Skip(15).Max();
+        if (late > early * 1.3 + 50) throw new Exception($"UI object leak: {early} -> {late}");
+
         Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors, sfx plays {AudioSource.Plays}");
         return FakeRuntime.Exceptions.Count + Debug.Errors.Count == 0 ? 0 : 1;
     }
