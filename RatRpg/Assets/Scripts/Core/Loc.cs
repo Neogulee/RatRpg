@@ -208,6 +208,7 @@ namespace RatRpg.Core
             // ---------- events / toasts
             ["new_zone"] = new[] { "새 지역! {0}", "New zone! {0}" },
             ["boss_down"] = new[] { "{0} 격파!", "{0} defeated!" },
+            ["wall_closer"] = new[] { "아깝다! 이번엔 {0}만 남았어요 (최고 기록)", "So close! Only {0} left this time (best try)" },
             ["boss_failed"] = new[] { "보스 실패... 잠시 훈련 후 재도전", "Boss failed... training before retrying" },
             ["wiped"] = new[] { "원정대 전멸! 후퇴해서 정비 중", "Party wiped! Regrouping" },
             ["achievement"] = new[] { "업적 달성: {0}", "Achievement: {0}" },

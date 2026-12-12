@@ -183,6 +183,9 @@ namespace RatRpg.Unity
                 case GameEventType.SkillUnlocked: return Loc.F("skill_unlocked", Loc.HeroName((HeroClass)e.A));
                 case GameEventType.NewZone: return Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A);
                 case GameEventType.BossKilled: return Loc.F("boss_down", Loc.EnemyName(e.S));
+                case GameEventType.WallCloser:
+                    _lastFailToast = Time.unscaledTime; // replaces the plain failure message
+                    return UiKit.Rich(Loc.F("wall_closer", NumberFormat.Pct(e.V)), UiKit.Good);
                 case GameEventType.BossFailed:
                 case GameEventType.PartyWiped:
                     // a wall should be noticed, not nagged about

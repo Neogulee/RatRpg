@@ -24,6 +24,8 @@ namespace RatRpg.Core
         public bool Farming;
         public double FarmTimer;
         public int FailStreak;             // consecutive failures at the current wall (retry backs off)
+        public int WallStage;              // stage of the current wall
+        public double WallBestHpFrac = 1;  // lowest boss/enemy hp fraction reached at that wall
 
         // party
         public int[] HeroLevels = new int[HeroDef.Count];
@@ -73,6 +75,7 @@ namespace RatRpg.Core
             Stage = Clamp(Stage, 1, MaxStageAllowed);
             MaxStage = Clamp(MaxStage, Stage, MaxStageAllowed);
             BestStageEver = Clamp(BestStageEver, MaxStage, MaxStageAllowed);
+            WallBestHpFrac = Math.Min(1, Num(WallBestHpFrac)); WallStage = Clamp(WallStage, 0, MaxStageAllowed);
             Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, 30);
             KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
             for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);

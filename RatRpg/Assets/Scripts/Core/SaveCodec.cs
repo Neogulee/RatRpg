@@ -18,7 +18,7 @@ namespace RatRpg.Core
                 ["gold"] = s.Gold, ["ore"] = s.Ore, ["acorns"] = s.Acorns, ["acornsTotal"] = s.TotalAcornsEarned,
                 ["runGold"] = s.RunGoldEarned, ["lifeGold"] = s.LifetimeGold,
                 ["stage"] = s.Stage, ["maxStage"] = s.MaxStage, ["best"] = s.BestStageEver,
-                ["farming"] = s.Farming, ["farmTimer"] = s.FarmTimer, ["failStreak"] = s.FailStreak,
+                ["farming"] = s.Farming, ["farmTimer"] = s.FarmTimer, ["failStreak"] = s.FailStreak, ["wallStage"] = s.WallStage, ["wallBest"] = s.WallBestHpFrac,
                 ["heroes"] = ToList(s.HeroLevels),
                 ["equipped"] = EquippedToList(s.Equipped),
                 ["inventory"] = ItemsToList(s.Inventory),
@@ -52,7 +52,7 @@ namespace RatRpg.Core
             s.RunGoldEarned = D(o, "runGold"); s.LifetimeGold = D(o, "lifeGold");
             s.Stage = Math.Max(1, I(o, "stage", 1)); s.MaxStage = Math.Max(s.Stage, I(o, "maxStage", 1));
             s.BestStageEver = Math.Max(s.MaxStage, I(o, "best", 1));
-            s.Farming = B(o, "farming"); s.FarmTimer = D(o, "farmTimer"); s.FailStreak = I(o, "failStreak", 0);
+            s.Farming = B(o, "farming"); s.FarmTimer = D(o, "farmTimer"); s.FailStreak = I(o, "failStreak", 0); s.WallStage = I(o, "wallStage", 0); s.WallBestHpFrac = D(o, "wallBest", 1);
             FillInts(o, "heroes", s.HeroLevels);
             if (o.TryGetValue("equipped", out var eq) && eq is List<object> el)
                 for (int i = 0; i < el.Count && i < s.Equipped.Length; i++) s.Equipped[i] = el[i] == null ? null : ItemFrom((Dictionary<string, object>)el[i]);

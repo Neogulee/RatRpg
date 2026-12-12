@@ -13,7 +13,7 @@ namespace RatRpg.Core
         Prestige, Achievement, BuildingUp, TalentUp, Ending, HeroUnlocked, HeroRevived,
         AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
         BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned, NewSpecies,
-        TraditionAvailable, TraditionChosen, HatUnlocked,
+        TraditionAvailable, TraditionChosen, HatUnlocked, WallCloser,
     }
 
     public struct GameEvent
@@ -1170,6 +1170,7 @@ namespace RatRpg.Core
             if (S.Stage > S.MaxStage)
             {
                 S.FailStreak = 0;
+                S.WallBestHpFrac = 1;
                 S.MaxStage = S.Stage;
                 Emit(GameEventType.NewMaxStage, S.Stage);
                 if (ZoneOf(S.Stage) > prevZone)
@@ -1205,8 +1206,21 @@ namespace RatRpg.Core
             S.FarmTimer = Math.Min(Balance.FarmRetryMaxSeconds, Balance.FarmRetrySeconds * Math.Pow(2, S.FailStreak - 1));
         }
 
+        /// <summary>At a wall, tell the player when an attempt got further than before.</summary>
+        private void RecordWallAttempt(double remainingFrac)
+        {
+            if (S.WallStage != S.Stage) { S.WallStage = S.Stage; S.WallBestHpFrac = 1; }
+            if (remainingFrac < S.WallBestHpFrac - 0.05)
+            {
+                bool first = S.WallBestHpFrac >= 1;
+                S.WallBestHpFrac = remainingFrac;
+                if (!first) Emit(GameEventType.WallCloser, S.Stage, remainingFrac);
+            }
+        }
+
         private void FailBoss()
         {
+            if (Enemies.Count > 0) RecordWallAttempt(Enemies[0].HpFrac);
             Emit(GameEventType.BossFailed, S.Stage);
             StartFarming();
             GoToStage(S.Stage - 1);
@@ -1215,6 +1229,9 @@ namespace RatRpg.Core
 
         private void PartyWipe()
         {
+            // how far through the stage the party got (kills, or the boss's remaining hp)
+            double remaining = IsBossStage(S.Stage) && Enemies.Count > 0 ? Enemies[0].HpFrac : 1 - Math.Min(1, KillsThisStage / (double)Balance.KillsPerStage);
+            RecordWallAttempt(remaining);
             Emit(GameEventType.PartyWiped, S.Stage);
             Enemies.Clear();
             RespawnTimer = Balance.PartyRespawnTime;

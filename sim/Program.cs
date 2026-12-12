@@ -104,6 +104,43 @@ namespace RatRpg.Sim
                     Console.WriteLine($"fails={total} atMax={atMax} belowMax={below} first10minOfRun={early} streaks={string.Join(",", streaks)}");
                     return 0;
                 }
+                case "sensitivity":
+                {
+                    string[] names = { "EnemyHpGrowth", "EnemyAtkGrowth", "GoldGrowth", "HeroCostGrowth", "MilestoneDmgMult", "MilestoneHpMult",
+                        "BossHpMult", "BossAtkMult", "BossTimeLimit", "AcornExponent", "AcornDmgBonus", "ItemDropChance", "ItemMainPerZonePct",
+                        "KillsPerStage", "FarmRetrySeconds", "TalentDmgPerLevel", "SlingerMarkPerMilestone", "EmberAuraPerMilestone", "HerbAuraPerMilestone", "HerbHastePerMilestone" };
+                    BalanceReport.Silent = true;
+                    var sb = new System.Text.StringBuilder();
+                    sb.AppendLine("# 밸런스 민감도 (각 값을 ±10% 바꿨을 때 벗어나는 지표)");
+                    sb.AppendLine();
+                    sb.AppendLine("| 값 | -10% | +10% |");
+                    sb.AppendLine("|---|---|---|");
+                    foreach (var n in names)
+                    {
+                        var f = typeof(Balance).GetField(n);
+                        object orig = f.GetValue(null);
+                        string[] res = new string[2];
+                        for (int k = 0; k < 2; k++)
+                        {
+                            double factor = k == 0 ? 0.9 : 1.1;
+                            if (f.FieldType == typeof(int)) f.SetValue(null, (int)Math.Max(1, Math.Round((int)orig * factor)));
+                            else
+                            {
+                                double v = (double)orig;
+                                // growth rates: perturb the rate part (1.216 -> 1.216 +-10% of 0.216)
+                                double nv = n.EndsWith("Growth") ? 1 + (v - 1) * factor : v * factor;
+                                f.SetValue(null, nv);
+                            }
+                            BalanceReport.Run(true, true);
+                            res[k] = BalanceReport.LastFailed.Count == 0 ? "OK" : string.Join(", ", BalanceReport.LastFailed);
+                            f.SetValue(null, orig);
+                        }
+                        sb.AppendLine($"| {n} | {res[0]} | {res[1]} |");
+                        Console.WriteLine($"{n,-26} -10%: {res[0]}\n{"",-26} +10%: {res[1]}");
+                    }
+                    System.IO.File.WriteAllText("../reports/sensitivity.md", sb.ToString());
+                    return 0;
+                }
                 case "summary": return Summary(args.Length > 1 ? double.Parse(args[1]) : 40);
                 default:
                     Console.WriteLine("usage: test | balance [--quick] [--no-gate] | explore <persona> <hours>");

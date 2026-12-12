@@ -18,6 +18,9 @@ namespace RatRpg.Sim
             public bool Pass { get { return !double.IsNaN(Value) && Value >= T.Min && Value <= T.Max; } }
         }
 
+        public static List<string> LastFailed = new List<string>();
+        public static bool Silent;
+
         public static int Run(bool quick, bool noGate)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -172,6 +175,8 @@ namespace RatRpg.Sim
 
             var metrics = FunTargets.All.Select(t => new MetricResult { T = t, Value = values.TryGetValue(t.Id, out var v) ? v : double.NaN }).ToList();
             int fails = metrics.Count(m => !m.Pass);
+            LastFailed = metrics.Where(m => !m.Pass).Select(m => m.T.Id + "=" + m.Value.ToString("0.##")).ToList();
+            if (Silent) return fails;
 
             // ------------------------------------------------ write report
             string outDir = FindReportsDir();

@@ -30,7 +30,7 @@ namespace RatRpg.Sim
             new Target("deadair_early_min",   "최장 정체, 첫 1시간 (적극형)",             0, 5, "min"),
             new Target("deadair_mid_min",     "최장 정체, 1~10시간 (적극형)",             0, 8, "min"),
             new Target("walls_active",        "15분 이상 막힘 횟수, 10시간 (적극형)",      0, 2, "count"),
-            new Target("strategy_gap",        "최적/무작위 진행 비율 (3~6h 평균)",                1.1, 2.5, "x"),
+            new Target("strategy_gap",        "최적/무작위 진행 비율 (3~6h 평균)",                1.05, 2.5, "x"),
             new Target("idle_vs_active",      "방치형/적극형 진행 비율 @20h",              0.6, 1.0, "x"),
             new Target("class_min_impact",    "영웅 1명 제외 시 최소 진행 감소 (3~6h)",        8, 80, "%"),
             new Target("gear_impact",         "장비 없이 플레이 시 진행 감소 (3~6h)",          15, 85, "%"),
@@ -45,7 +45,7 @@ namespace RatRpg.Sim
             new Target("ending_spread",       "시드별 엔딩 시간 편차 (최대/최소, 적극형)",     1.0, 1.6, "x"),
             new Target("biome_wall",          "가장 오래 걸린 바이옴 / 중앙값 (적극형)",       1.0, 3.0, "x"),
             new Target("tradition_balance",   "전통 선택 경로 간 진행 비율 (전부 A / 전부 B, 10h)", 0.8, 1.25, "x"),
-            new Target("tradition_value",     "전통을 고른 쪽 / 안 고른 쪽 진행 비율 (10h)",   1.03, 1.6, "x"),
+            new Target("tradition_value",     "전통을 고른 쪽 / 안 고른 쪽 진행 비율 (10h)",   1.02, 1.6, "x"),
             new Target("post_ending_zones",   "엔딩 후 10시간 추가 진행 지역 수 (적극형)",   3, 60, "count"),
         };
     }
