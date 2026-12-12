@@ -43,7 +43,8 @@ echo "== RatRpg.Core"
 csc -target:library -out:"$OUT/RatRpg.Core.dll" $(find "$ROOT/RatRpg/Assets/Scripts/Core" -name '*.cs')
 
 echo "== UnityEngine.UI (from the editor's built-in package)"
-csc -target:library -out:"$OUT/UnityEngine.UI.dll" "${ENGINE_REFS[@]}" $(find "$UGUI_SRC" -name '*.cs' -not -path '*/Editor/*' -not -path '*/Tests/*')
+UGUI_FILES=$(find "$UGUI_SRC" -name '*.cs' | sed "s|^$UGUI_SRC/||" | grep -v -E '(^|/)(Editor|Tests)/' | sed "s|^|$UGUI_SRC/|")
+csc -target:library -out:"$OUT/UnityEngine.UI.dll" "${ENGINE_REFS[@]}" $UGUI_FILES
 
 echo "== RatRpg.Game"
 csc -target:library -out:"$OUT/RatRpg.Game.dll" "${ENGINE_REFS[@]}" -r:"$OUT/RatRpg.Core.dll" -r:"$OUT/UnityEngine.UI.dll" $(find "$ROOT/RatRpg/Assets/Scripts/Game" -name '*.cs')
