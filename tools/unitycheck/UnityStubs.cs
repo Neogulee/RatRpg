@@ -292,6 +292,7 @@ namespace UnityEditor
     {
         public static void Refresh() { }
         public static UnityEngine.Object[] LoadAllAssetsAtPath(string path) { return null; }
+        public static T LoadAssetAtPath<T>(string path) where T : UnityEngine.Object { return null; }
     }
     public class SerializedProperty { public int intValue { get; set; } }
     public class SerializedObject
@@ -313,7 +314,16 @@ namespace UnityEditor
         public static bool runInBackground, resizableWindow, visibleInBackground, allowFullscreenSwitch;
         public static UnityEngine.FullScreenMode fullScreenMode;
         public static int defaultScreenWidth, defaultScreenHeight;
+        public static void SetIcons(UnityEditor.Build.NamedBuildTarget t, UnityEngine.Texture2D[] icons, IconKind kind) { }
     }
+}
+namespace UnityEditor
+{
+    public enum IconKind { Any = -1, Application = 0 }
+}
+namespace UnityEditor.Build
+{
+    public struct NamedBuildTarget { public static readonly NamedBuildTarget Unknown; public static readonly NamedBuildTarget Standalone; }
 }
 namespace UnityEditor.Build.Reporting
 {

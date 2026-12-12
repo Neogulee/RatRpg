@@ -67,6 +67,8 @@ namespace RatRpg.EditorTools
             PlayerSettings.visibleInBackground = true;
             PlayerSettings.allowFullscreenSwitch = true;
             EnsureLegacyInputEnabled();
+            var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/icon.png");
+            if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
         }
 
         /// <summary>
