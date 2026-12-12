@@ -74,6 +74,8 @@ namespace RatRpg.Unity
         private string _biomeKey;
         private float _walk;
         private float _uiTimer;
+        private float _shake;
+        private Image _flash;
         private readonly HashSet<long> _seen = new HashSet<long>();
         private readonly List<long> _remove = new List<long>();
 
@@ -106,6 +108,8 @@ namespace RatRpg.Unity
             UiKit.Place(_actors, 0, 0, 1, 1);
             _fx = UiKit.Rect("Fx", _rt);
             UiKit.Place(_fx, 0, 0, 1, 1);
+            _flash = UiKit.Image("Flash", _rt, new Color(1, 1, 1, 0));
+            UiKit.Place(_flash.rectTransform, 0, 0, 1, 1);
 
             for (int i = 0; i < Order.Length; i++) _heroes[(int)Order[i]] = MakeHero(Order[i], HeroX[i]);
 
@@ -293,6 +297,23 @@ namespace RatRpg.Unity
                 case GameEventType.Prestige:
                     ApplyBiome();
                     break;
+                case GameEventType.BossKilled:
+                    _shake = 0.35f;
+                    _flash.color = new Color(1, 1, 0.85f, 0.45f);
+                    break;
+                case GameEventType.HeroMilestone:
+                {
+                    var hv = _heroes[e.A];
+                    if (hv == null) break;
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float ang = k * Mathf.PI / 3f;
+                        var from = new Vector2(hv.BaseX, GroundY + 30);
+                        Shoot("prop_sparkle", from, from + new Vector2(Mathf.Sin(ang) * 40f, 30f + Mathf.Sin(ang + 1.57f) * 40f), 0.45f);
+                    }
+                    Float("★", new Vector2(hv.BaseX, GroundY + 90), UiKit.Accent);
+                    break;
+                }
             }
         }
 
@@ -327,6 +348,19 @@ namespace RatRpg.Unity
         {
             float dt = Time.unscaledDeltaTime;
             var s = G.S;
+
+            // boss-kill shake and flash
+            if (_shake > 0)
+            {
+                _shake -= dt;
+                float k = Mathf.Max(0, _shake) * 18f;
+                _actors.anchoredPosition = new Vector2(Random.Range(-k, k), Random.Range(-k, k) * 0.5f);
+                if (_shake <= 0) _actors.anchoredPosition = Vector2.zero;
+            }
+            if (_flash.color.a > 0)
+            {
+                var fc = _flash.color; fc.a = Mathf.Max(0, fc.a - dt * 1.8f); _flash.color = fc;
+            }
 
             // walking between stages: scroll the ground decor
             bool walking = G.TransitionTimer > 0;
