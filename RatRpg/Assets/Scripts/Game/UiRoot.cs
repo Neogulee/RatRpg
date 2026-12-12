@@ -163,7 +163,7 @@ namespace RatRpg.Unity
         {
             if (_battle != null) _battle.OnGameEvent(e);
             string msg = ToastFor(e);
-            bool tip = e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
+            bool tip = e.Type == GameEventType.AutoMigrateUnlocked || e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
             if (msg != null) Toast(msg, tip ? 8f : 3.2f);
             Sfx.OnGameEvent(e);
             Music.OnGameEvent(e, Game);
@@ -196,6 +196,7 @@ namespace RatRpg.Unity
                 case GameEventType.CartAppeared: return Loc.Get("cart_hint");
                 case GameEventType.BiomeEntered:
                     return Loc.Has("biome_tip_" + e.S) ? UiKit.Rich(Loc.Get("biome_tip_" + e.S), UiKit.Accent) : null;
+                case GameEventType.AutoMigrateUnlocked: return UiKit.Rich(Loc.Get("auto_migrate_unlocked"), UiKit.Accent);
                 case GameEventType.TraditionAvailable: return UiKit.Rich(Loc.Get("trad_available"), UiKit.Accent);
                 case GameEventType.TraditionChosen: return Loc.F("trad_chosen", Loc.Get("trad_" + e.A + "_" + (int)e.V));
                 case GameEventType.HatUnlocked: return UiKit.Rich(Loc.F("hat_unlocked", Loc.Get("hat_" + e.S)), UiKit.Accent);

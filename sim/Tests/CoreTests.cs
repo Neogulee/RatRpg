@@ -198,6 +198,20 @@ namespace RatRpg.Sim
             A.True(sawGold, "a gold cart happened");
         }
 
+        [Test] public static void AutoMigrate_UnlocksAndMigratesWhenStuck()
+        {
+            var g = Play(4, 3600 * 1.5);
+            A.True(!g.AutoMigrateUnlocked);
+            g.S.Prestiges = Balance.AutoMigrateUnlockPrestiges;
+            g.S.AutoMigrate = true;
+            int before = g.S.Prestiges;
+            // stall for a long while at the wall
+            for (int i = 0; i < 20 * 60 * 10 && g.S.Prestiges == before; i++) { g.Tick(0.1); g.Events.Clear(); }
+            A.True(g.S.Prestiges > before, "auto-migrated when stuck");
+            A.True(!SaveCodec.Deserialize(SaveCodec.Serialize(new GameState { AutoMigrate = false })).AutoMigrate);
+            A.True(SaveCodec.Deserialize(SaveCodec.Serialize(new GameState { AutoMigrate = true })).AutoMigrate);
+        }
+
         [Test] public static void Prestige_ResetsRun_KeepsMeta()
         {
             var g = Play(4, 3600 * 1.5);

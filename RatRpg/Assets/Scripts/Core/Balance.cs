@@ -110,6 +110,9 @@ namespace RatRpg.Core
         public static double TalentHeadStartMaxFraction = 0.4;
         public static double HeadStartSupplyKills = 60;   // starting gold = this many kills' worth at the start stage
 
+        // ---------- Automation ----------
+        public static int AutoMigrateUnlockPrestiges = 10;
+
         // ---------- Burrow traditions (pick one of two per tier) ----------
         public static int[] TraditionUnlockPrestiges = { 2, 5, 9 };
         public static double TradBossHunter = 3.0;      // T0-A: damage vs bosses

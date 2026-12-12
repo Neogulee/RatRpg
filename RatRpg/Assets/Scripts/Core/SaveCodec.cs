@@ -33,7 +33,7 @@ namespace RatRpg.Core
                 ["legends"] = s.LegendariesFound, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
                 ["ending"] = s.EndingReached, ["endingTime"] = s.EndingPlayTime,
                 ["autoWeights"] = new List<object>(Array.ConvertAll(s.HeroAutoWeights, x => (object)x)),
-                ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["keepRarity"] = s.KeepMinRarity,
+                ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
                 ["saved"] = s.LastSaveUnix,
@@ -71,7 +71,7 @@ namespace RatRpg.Core
             s.EndingReached = B(o, "ending"); s.EndingPlayTime = D(o, "endingTime");
             if (o.TryGetValue("autoWeights", out var aw) && aw is List<object> awl)
                 for (int i = 0; i < awl.Count && i < s.HeroAutoWeights.Length; i++) s.HeroAutoWeights[i] = (double)awl[i];
-            s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
+            s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
             s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
             if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;
             s.LastSaveUnix = D(o, "saved");

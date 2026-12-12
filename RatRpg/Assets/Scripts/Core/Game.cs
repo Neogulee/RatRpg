@@ -13,7 +13,7 @@ namespace RatRpg.Core
         Prestige, Achievement, BuildingUp, TalentUp, Ending, HeroUnlocked, HeroRevived,
         AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
         BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned, NewSpecies,
-        TraditionAvailable, TraditionChosen, HatUnlocked, WallCloser,
+        TraditionAvailable, TraditionChosen, HatUnlocked, WallCloser, AutoMigrateUnlocked,
     }
 
     public struct GameEvent
@@ -88,6 +88,7 @@ namespace RatRpg.Core
         private double _autoAcc;
         private long _spawnCounter;
         private bool _prestigeNotified;
+        private double _lastProgressTime;
         private bool _villageNotified;
         private readonly bool[] _traditionNotified = new bool[3];
 
@@ -459,6 +460,10 @@ namespace RatRpg.Core
             return n;
         }
 
+        public bool AutoMigrateUnlocked { get { return S.Prestiges >= Balance.AutoMigrateUnlockPrestiges; } }
+
+        public double SecondsSinceProgress { get { return S.PlayTime - _lastProgressTime; } }
+
         public double PendingAcorns()
         {
             if (S.MaxZone < Balance.PrestigeMinZone) return 0;
@@ -519,6 +524,8 @@ namespace RatRpg.Core
             ResetCombat();
             RefreshHeroStats(true);
             Emit(GameEventType.Prestige, S.Prestiges, gain, prevMax.ToString());
+            if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) Emit(GameEventType.AutoMigrateUnlocked);
+            _lastProgressTime = S.PlayTime;
             return true;
         }
 
@@ -761,6 +768,7 @@ namespace RatRpg.Core
                 if (!_villageNotified && S.Ore >= BuildingCost(0) && TotalBuildingLevels() == 0) { _villageNotified = true; Emit(GameEventType.VillageAffordable); }
                 for (int t = 0; t < 3; t++)
                     if (CanChooseTradition(t) && !_traditionNotified[t]) { _traditionNotified[t] = true; Emit(GameEventType.TraditionAvailable, t); }
+                if (AutoMigrateUnlocked && S.AutoMigrate && AutoPlayer.ShouldPrestige(this, SecondsSinceProgress)) Prestige();
             }
 
             if (AutoLevelUnlocked && S.AutoLevel)
@@ -1172,6 +1180,7 @@ namespace RatRpg.Core
             S.Stage = Math.Max(1, stage);
             if (S.Stage > S.MaxStage)
             {
+                _lastProgressTime = S.PlayTime;
                 S.FailStreak = 0;
                 S.WallBestHpFrac = 1;
                 S.MaxStage = S.Stage;

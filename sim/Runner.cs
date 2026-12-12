@@ -217,6 +217,7 @@ namespace RatRpg.Sim
                 if (g.CanPrestige() && sinceProgress > 600 && rng.Chance(0.3)) { g.Prestige(); }
                 return;
             }
+            if (g.AutoMigrateUnlocked && !p.RandomPlayer) g.S.AutoMigrate = true;
             AutoPlayer.SpendGold(g, p.HeroWeights);
             AutoPlayer.SpendOre(g);
             AutoPlayer.TidyInventory(g);

@@ -54,6 +54,7 @@ namespace RatRpg.Core
         // settings
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
         public bool AutoPush = true;
+        public bool AutoMigrate;           // unlocked after AutoMigrateUnlockPrestiges migrations
         public double[] HeroAutoWeights = (double[])AutoPlayer.HeroWeights.Clone(); // 0 = auto-training skips this hero
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged
         public string Language = "ko";
