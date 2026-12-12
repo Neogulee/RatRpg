@@ -51,6 +51,21 @@ namespace RatRpg.Unity
             }
         }
 
+        /// <summary>Save as a single copy-pasteable line (backup or moving to another PC).</summary>
+        public static string Export(Game g)
+        {
+            g.SyncRngToState();
+            g.S.LastSaveUnix = NowUnix();
+            return SaveCodec.ToShareString(g.S);
+        }
+
+        /// <summary>Parse an exported line; returns null if it is not a valid save.</summary>
+        public static GameState Import(string text)
+        {
+            try { return SaveCodec.FromShareString(text); }
+            catch (Exception) { return null; }
+        }
+
         public static void Delete()
         {
             try

@@ -72,6 +72,26 @@ namespace RatRpg.Core
             return s;
         }
 
+        public const string SharePrefix = "RATRPG1:";
+
+        /// <summary>One copy-pasteable line (backup / moving to another PC).</summary>
+        public static string ToShareString(GameState s)
+        {
+            return SharePrefix + Convert.ToBase64String(Encoding.UTF8.GetBytes(Serialize(s)));
+        }
+
+        /// <summary>Returns null when the text is not a valid exported save.</summary>
+        public static GameState FromShareString(string text)
+        {
+            try
+            {
+                text = (text ?? "").Trim();
+                if (!text.StartsWith(SharePrefix, StringComparison.Ordinal)) return null;
+                return Deserialize(Encoding.UTF8.GetString(Convert.FromBase64String(text.Substring(SharePrefix.Length))));
+            }
+            catch (Exception) { return null; } // any malformed input means "not a save"
+        }
+
         // ------------------------------------------------------------ items
 
         private static List<object> EquippedToList(Item[] arr)

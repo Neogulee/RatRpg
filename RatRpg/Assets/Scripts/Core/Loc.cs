@@ -191,6 +191,9 @@ namespace RatRpg.Core
             ["ending_body"] = new[] { "작은 쥐들의 원정대가 마침내 부엉이 탑 꼭대기에 올랐어요. 이제 굴은 안전해요.\n플레이 시간 {0}. 원정은 끝없이 계속할 수 있어요!", "The little brigade reached the top of the Owl Tower. The burrow is safe at last.\nPlay time {0}. The expedition can go on forever!" },
             ["offline_title"] = new[] { "다녀오셨어요!", "Welcome back!" },
             ["offline_body"] = new[] { "{0} 동안 원정대가 활약했어요.\n골드 +{1}, 광석 +{2}, 처치 {3}, 최고 지역 {4}", "Your brigade worked for {0}.\nGold +{1}, Ore +{2}, Kills {3}, Best zone {4}" },
+            ["offline_levels"] = new[] { "영웅 레벨 +{0}", "Hero levels +{0}" },
+            ["offline_newbest"] = new[] { "새 최고 기록: 지역 {0}!", "New best: zone {0}!" },
+            ["offline_legends"] = new[] { "전설 장비 {0}개 발견!", "{0} legendary item(s) found!" },
             ["offline_capped"] = new[] { "(곡물 창고 한도 {0}시간까지만 진행)", "(capped at {0}h by the Granary)" },
 
             // ---------- records
@@ -217,6 +220,11 @@ namespace RatRpg.Core
             ["size_large"] = new[] { "크게", "Large" },
             ["set_volume"] = new[] { "효과음: {0}/10", "Sound: {0}/10" },
             ["set_keep"] = new[] { "보관 등급: {0}+", "Keep rarity: {0}+" },
+            ["set_export"] = new[] { "세이브 내보내기 (클립보드로 복사)", "Export save (copy to clipboard)" },
+            ["set_import"] = new[] { "세이브 가져오기 (클립보드에서)", "Import save (from clipboard)" },
+            ["save_exported"] = new[] { "세이브를 클립보드에 복사했어요", "Save copied to the clipboard" },
+            ["save_import_bad"] = new[] { "클립보드에 올바른 세이브가 없어요", "No valid save in the clipboard" },
+            ["save_import_confirm"] = new[] { "지금 진행을 이 세이브로 바꿀까요?\n최고 지역 {0}, 플레이 {1}", "Replace current progress with this save?\nBest zone {0}, played {1}" },
             ["set_reset"] = new[] { "처음부터 다시 (세이브 삭제)", "Reset save" },
             ["set_reset_confirm"] = new[] { "정말 모든 진행을 지울까요?", "Erase ALL progress?" },
             ["on"] = new[] { "켬", "ON" },

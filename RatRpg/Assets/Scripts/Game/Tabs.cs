@@ -273,6 +273,20 @@ namespace RatRpg.Unity
                 var s = _ui.Game.S;
                 s.KeepMinRarity = s.KeepMinRarity >= (int)Rarity.Legendary ? (int)Rarity.Uncommon : s.KeepMinRarity + 1;
             });
+            var export = Option(list, () =>
+            {
+                GUIUtility.systemCopyBuffer = SaveSystem.Export(_ui.Game);
+                _ui.Toast(Loc.Get("save_exported"));
+            });
+            UiKit.SetButton(export, Loc.Get("set_export"), true);
+            var import = Option(list, () =>
+            {
+                var st = SaveSystem.Import(GUIUtility.systemCopyBuffer);
+                if (st == null) { _ui.Toast(UiKit.Rich(Loc.Get("save_import_bad"), UiKit.Bad)); return; }
+                _ui.ShowPopup(Loc.Get("set_import"), Loc.F("save_import_confirm", Game.ZoneOf(st.BestStageEver), NumberFormat.Duration(st.PlayTime)),
+                    Loc.Get("ok"), () => _ui.Runner.LoadState(st), Loc.Get("cancel"), null);
+            });
+            UiKit.SetButton(import, Loc.Get("set_import"), true);
             var reset = Option(list, () => _ui.ShowPopup(Loc.Get("set_reset"), Loc.Get("set_reset_confirm"), Loc.Get("ok"), () => _ui.Runner.ResetSave(), Loc.Get("cancel"), null));
             UiKit.SetButton(reset, Loc.Get("set_reset"), true);
             reset.GetComponent<Image>().color = UiKit.Hex("7a4a4a");

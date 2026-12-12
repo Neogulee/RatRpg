@@ -19,6 +19,7 @@ namespace RatRpg.Unity
         private Text _gold, _ore, _acorns;
         private RectTransform _content;
         private Button[] _tabButtons;
+        private Image[] _badges;
         private ITab _tab;
         private int _tabIndex = -1;
         private float _refresh;
@@ -44,12 +45,17 @@ namespace RatRpg.Unity
             var tabs = UiKit.Rect("Tabs", rt);
             UiKit.Place(tabs, 0, 1, 1, 1, 4, -54, 4, 28);
             _tabButtons = new Button[TabKeys.Length];
+            _badges = new Image[TabKeys.Length];
             for (int i = 0; i < TabKeys.Length; i++)
             {
                 int idx = i;
                 var b = UiKit.Button("Tab" + i, tabs, Loc.Get(TabKeys[i]), () => Select(idx), 12);
                 UiKit.Place(b.GetComponent<RectTransform>(), i / (float)TabKeys.Length, 0, (i + 1) / (float)TabKeys.Length, 1, 1, 0, 1, 0);
                 _tabButtons[i] = b;
+                var dot = UiKit.Image("Badge", b.transform, UiKit.Accent);
+                UiKit.PlaceAt(dot.rectTransform, 1, 1, -4, -4, 7, 7, 1, 1);
+                dot.enabled = false;
+                _badges[i] = dot;
             }
 
             _content = UiKit.Rect("Content", rt);
@@ -104,8 +110,29 @@ namespace RatRpg.Unity
             UiKit.SetText(_gold, NumberFormat.Short(g.S.Gold) + UiKit.Rich("  +" + NumberFormat.Short(g.GoldPerSecEma) + Loc.Get("per_sec"), UiKit.TextDim));
             UiKit.SetText(_ore, NumberFormat.Short(g.S.Ore));
             UiKit.SetText(_acorns, NumberFormat.Short(g.S.Acorns));
-            // tiny notification dot: something affordable in migrate tab
+            UpdateBadges(g);
             if (_tab != null) _tab.Refresh();
+        }
+
+        /// <summary>A small dot on a tab means there is something worth doing there.</summary>
+        private void UpdateBadges(Game g)
+        {
+            bool party = false;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var h = (HeroClass)i;
+                if (g.IsHeroUnlocked(h) && !g.S.IsHired(h) && g.S.Gold >= g.CostOf(h, 0)) party = true;
+            }
+            bool village = false;
+            for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= Game.BuildingCost(g.S.Buildings[b])) village = true;
+            bool migrate = g.PendingAcorns() >= g.S.Acorns + 1;
+            for (int t = 0; t < Enums.TalentCount && !migrate; t++) if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) migrate = true;
+            bool[] on = { party, false, village, migrate, false, false };
+            for (int i = 0; i < _badges.Length; i++)
+            {
+                bool show = on[i] && i != _tabIndex;
+                if (_badges[i].enabled != show) _badges[i].enabled = show;
+            }
         }
     }
 

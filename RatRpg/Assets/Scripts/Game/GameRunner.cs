@@ -86,6 +86,8 @@ namespace RatRpg.Unity
         public void RunOffline(double seconds)
         {
             double gold = Game.S.LifetimeGold, ore = Game.S.Ore, kills = Game.S.TotalKills;
+            int legends = Game.S.LegendariesFound, levels = 0, best = Game.S.BestStageEver;
+            foreach (var l in Game.S.HeroLevels) levels += l;
             Game.Events.Clear();
             Game.SimulateOffline(seconds);
             // keep only the notable events from the offline period
@@ -94,6 +96,11 @@ namespace RatRpg.Unity
             double cap = Game.OfflineCapSeconds;
             string body = Loc.F("offline_body", NumberFormat.Duration(seconds), NumberFormat.Short(Game.S.LifetimeGold - gold),
                 NumberFormat.Short(Math.Max(0, Game.S.Ore - ore)), NumberFormat.Short(Game.S.TotalKills - kills), Game.ZoneOf(Game.S.BestStageEver));
+            int levelsAfter = 0;
+            foreach (var l in Game.S.HeroLevels) levelsAfter += l;
+            if (levelsAfter > levels) body += "\n" + Loc.F("offline_levels", levelsAfter - levels);
+            if (Game.S.BestStageEver > best) body += "\n" + Loc.F("offline_newbest", Game.ZoneOf(Game.S.BestStageEver));
+            if (Game.S.LegendariesFound > legends) body += "\n" + UiKit.Rich(Loc.F("offline_legends", Game.S.LegendariesFound - legends), UiKit.RarityColors[4]);
             if (seconds > cap) body += "\n" + Loc.F("offline_capped", (cap / 3600).ToString("0"));
             _ui.ShowPopup(Loc.Get("offline_title"), body, Loc.Get("ok"), null, null, null);
             foreach (var e in notable) Dispatch(e);
@@ -149,6 +156,16 @@ namespace RatRpg.Unity
         {
             Game.S.Language = lang;
             Loc.Lang = lang;
+            _ui.Rebuild();
+        }
+
+        public void LoadState(GameState state)
+        {
+            Game = new Game(state);
+            Loc.Lang = state.Language;
+            SaveSystem.Save(Game);
+            var r = OnReset;
+            if (r != null) r();
             _ui.Rebuild();
         }
 

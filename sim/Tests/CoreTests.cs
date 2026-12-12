@@ -58,6 +58,22 @@ namespace RatRpg.Sim
             A.True(g.S.Equipped.Any(x => x != null), "some gear equipped in 30 min");
         }
 
+        [Test] public static void Save_ShareString_RoundTrips_AndRejectsJunk()
+        {
+            var g = Play(8, 900);
+            g.SyncRngToState();
+            var line = SaveCodec.ToShareString(g.S);
+            A.True(line.StartsWith("RATRPG1:") && !line.Contains("\n"));
+            var back = SaveCodec.FromShareString("  " + line + "\n");
+            A.Eq(SaveCodec.Serialize(g.S), SaveCodec.Serialize(back));
+            A.True(SaveCodec.FromShareString("hello") == null);
+            A.True(SaveCodec.FromShareString("RATRPG1:!!!notbase64") == null);
+            A.True(SaveCodec.FromShareString("RATRPG1:" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("{broken"))) == null);
+            A.True(SaveCodec.FromShareString(null) == null);
+            A.True(SaveCodec.FromShareString("RATRPG1:" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("null"))) == null);
+            A.True(SaveCodec.FromShareString("RATRPG1:" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes("[1,2]"))) == null);
+        }
+
         [Test] public static void Save_ToleratesOldOrPartialData()
         {
             var s = SaveCodec.Deserialize("{\"gold\":12.5,\"stage\":7,\"lang\":\"en\"}");
