@@ -28,6 +28,7 @@ namespace RatRpg.Unity
             Clips["milestone"] = Make(0.45f, t => Square(t, Arp(t, new[] { 523f, 659f, 784f, 1047f }, 0.09f)) * Env(t, 0.45f) * 0.3f);
             Clips["boss"] = Make(0.6f, t => Square(t, Arp(t, new[] { 392f, 523f, 659f, 784f, 1047f }, 0.1f)) * Env(t, 0.6f) * 0.35f);
             Clips["fail"] = Make(0.4f, t => Square(t, 300 - 400 * t) * Env(t, 0.4f) * 0.3f);
+            Clips["slam"] = Make(0.35f, t => (Noise(t) * 0.6f + Square(t, 90 - t * 120) * 0.5f) * Env(t, 0.35f) * 0.45f);
             Clips["cart"] = Make(0.3f, t => Square(t, Arp(t, new[] { 784f, 988f, 1175f }, 0.08f)) * Env(t, 0.3f) * 0.3f);
             Clips["legend"] = Make(0.8f, t => (Square(t, Arp(t, new[] { 659f, 784f, 988f, 1319f, 1568f }, 0.12f)) * 0.25f + Sine(t, 1319) * 0.1f) * Env(t, 0.8f));
         }
@@ -56,6 +57,7 @@ namespace RatRpg.Unity
                 case GameEventType.HeroMilestone: case GameEventType.SkillUnlocked: case GameEventType.NewZone: Play("milestone"); break;
                 case GameEventType.BossKilled: case GameEventType.Prestige: case GameEventType.Ending: Play("boss"); break;
                 case GameEventType.BossFailed: case GameEventType.PartyWiped: Play("fail", 0.7f); break;
+                case GameEventType.BossSlam: Play("slam", 0.8f); break;
                 case GameEventType.CartAppeared: case GameEventType.CartClicked: Play("cart"); break;
                 case GameEventType.ItemDropped:
                     if (e.A >= (int)Rarity.Epic) Play("legend");

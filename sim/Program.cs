@@ -218,6 +218,22 @@ namespace RatRpg.Sim
                     return finite ? 0 : 1;
                 }
                 case "summary": return Summary(args.Length > 1 ? double.Parse(args[1]) : 40);
+                case "endings":
+                {
+                    // ending time per seed for a persona: tells real shifts from seed chaos
+                    string pn = args.Length > 1 ? args[1] : "idle";
+                    int n = args.Length > 2 ? int.Parse(args[2]) : 12;
+                    var times = new System.Collections.Generic.List<double>();
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        Persona p = pn == "casual" ? Persona.Casual() : pn == "idle" ? Persona.Idle() : Persona.Active();
+                        var r = Runner.Run(p, 40, (ulong)(1000 + i));
+                        lock (times) times.Add(r.EndingTime < 0 ? 40 * 3600 : r.EndingTime);
+                    });
+                    times.Sort();
+                    Console.WriteLine(pn + " endings (h): " + string.Join(" ", times.ConvertAll(t => (t / 3600).ToString("0.0"))) + "  median " + (times[n / 2] / 3600).ToString("0.0"));
+                    return 0;
+                }
                 default:
                     Console.WriteLine("usage: test | balance [--quick] [--no-gate] | explore <persona> <hours>");
                     return 2;

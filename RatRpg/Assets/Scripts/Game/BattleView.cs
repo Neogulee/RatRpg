@@ -41,6 +41,7 @@ namespace RatRpg.Unity
             public bool Boss;
             public int Slot;
             public Image Shield;
+            public float LastBlocked = -9f;
         }
 
         private sealed class Projectile
@@ -280,7 +281,11 @@ namespace RatRpg.Unity
                             Shoot(cls == HeroClass.Slinger ? "prop_pebble" : "prop_fireball",
                                 new Vector2(hv.BaseX + 20, GroundY + 40), new Vector2(ev.X, GroundY + (ev.Boss ? 40 : 24)), cls == HeroClass.Slinger ? 0.15f : 0.25f);
                         // jitter so rapid hits do not stack into an unreadable blob
-                        Float(NumberFormat.Short(e.V), new Vector2(ev.X + Random.Range(-22f, 22f), GroundY + (ev.Boss ? 90 : 56) + Random.Range(-6f, 14f)), Color.white);
+                        bool blocked = e.V <= 0; // all of it went into a shield
+                        if (blocked && Time.unscaledTime - ev.LastBlocked < 0.6f) break; // one "blocked" at a time, not a pile
+                        if (blocked) ev.LastBlocked = Time.unscaledTime;
+                        Float(blocked ? Loc.Get("blocked") : NumberFormat.Short(e.V), new Vector2(ev.X + Random.Range(-22f, 22f), GroundY + (ev.Boss ? 90 : 56) + Random.Range(-6f, 14f)),
+                            blocked ? new Color(0.6f, 0.85f, 1f) : Color.white);
                     }
                     break;
                 }
@@ -312,6 +317,22 @@ namespace RatRpg.Unity
                 case GameEventType.NewZone:
                 case GameEventType.Prestige:
                     ApplyBiome();
+                    break;
+                case GameEventType.BossSlamWindup:
+                {
+                    EnemyView ev;
+                    long id;
+                    if (long.TryParse(e.S, out id) && _enemies.TryGetValue(id, out ev))
+                        Float("!", new Vector2(ev.X, GroundY + 118), UiKit.Accent);
+                    break;
+                }
+                case GameEventType.BossSlam:
+                    _shake = Mathf.Max(_shake, 0.25f);
+                    for (int k = 0; k < 4; k++)
+                    {
+                        float x = 120 + k * 90;
+                        Shoot("prop_sparkle", new Vector2(x + 30, GroundY + 4), new Vector2(x - 10, GroundY + 26), 0.3f);
+                    }
                     break;
                 case GameEventType.BossKilled:
                     _shake = 0.35f;
@@ -439,6 +460,10 @@ namespace RatRpg.Unity
                 ev.Root.anchoredPosition = p;
                 Color tint = Color.white;
                 if (u.Enraged) tint = Color.Lerp(Color.white, new Color(1f, 0.35f, 0.35f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f));
+                float wind = (float)u.SlamWindupFrac;
+                if (wind > 0) tint = Color.Lerp(tint, new Color(1f, 0.85f, 0.3f), 0.3f + 0.5f * wind); // charging up
+                float sy = 1f + 0.18f * wind, sx = 1f - 0.06f * wind;                                     // squash & rear up
+                ev.Sprite.rectTransform.localScale = new Vector3(ev.Sprite.rectTransform.localScale.x < 0 ? -sx : sx, sy, 1);
                 ev.Sprite.color = ev.Hurt > 0 ? new Color(1f, 0.6f, 0.6f) : tint;
                 UiKit.SetFill(ev.Hp, (float)u.HpFrac);
                 UiKit.SetFill(ev.Shield, (float)(u.Shield / u.MaxHp / Balance.ShieldFraction));

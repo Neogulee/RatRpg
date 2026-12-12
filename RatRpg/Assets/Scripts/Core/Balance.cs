@@ -38,6 +38,10 @@ namespace RatRpg.Core
         public static double ShieldFraction = 0.15;       // of the shielder's max hp
         public static double EnrageAtFraction = 0.4;      // boss enrages when this fraction of the time limit remains
         public static double EnrageAtkMult = 1.5;
+        // Named biome bosses wind up a slam that hits the whole party (telegraphed; no normal attacks while winding up).
+        public static double BossSlamInterval = 9.0;
+        public static double BossSlamWindup = 1.6;
+        public static double BossSlamMult = 0.6;   // per hero, x boss attack
         public static double SummonAtHpFraction = 0.5;    // named bosses call two minions once
 
         // ---------- Rewards ----------

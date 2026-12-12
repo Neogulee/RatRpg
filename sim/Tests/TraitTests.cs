@@ -105,6 +105,38 @@ namespace RatRpg.Sim
             A.True(g.Enemies[0].Enraged, "boss enraged");
         }
 
+        [Test] public static void NamedBoss_TelegraphsThenSlamsWholeParty()
+        {
+            var g = Game.NewGame(5);
+            int zone = BiomeDef.ZonesPerBiome;
+            g.S.Stage = g.S.MaxStage = zone * Balance.StagesPerZone;
+            for (int i = 0; i < HeroDef.Count; i++) g.S.HeroLevels[i] = 300;
+            g.RefreshHeroStats(true);
+            g.ResetCombat();
+            for (int i = 0; i < 10 && g.Enemies.Count == 0; i++) g.Tick(0.05);
+            var boss = g.Enemies.Single(x => x.IsBoss);
+            A.True(boss.Named, "zone boss is named");
+            boss.Hp = boss.MaxHp = 1e30;
+            boss.SlamTimer = 0.01;
+            g.Events.Clear();
+            g.Tick(0.05);
+            A.True(boss.SlamWindup > 0 && g.Events.Any(x => x.Type == GameEventType.BossSlamWindup), "telegraph first");
+            boss.Cooldown = 0; // would attack now, but winding up blocks it
+            var hp = g.Heroes.Select(h => h.Hp).ToArray();
+            g.Events.Clear();
+            g.Tick(Balance.BossSlamWindup * 0.5);
+            A.True(!g.Events.Any(x => x.Type == GameEventType.HeroHurt), "no normal attacks while winding up");
+            g.Tick(Balance.BossSlamWindup);
+            A.True(g.Events.Any(x => x.Type == GameEventType.BossSlam), "slam lands");
+            int hurt = g.Events.Count(x => x.Type == GameEventType.HeroHurt);
+            A.True(hurt >= 4, "every hero is hit by the slam, got " + hurt);
+            // elites (unnamed bosses) never slam
+            g.S.Stage = g.S.MaxStage = (zone - 1) * Balance.StagesPerZone;
+            g.ResetCombat();
+            for (int i = 0; i < 10 && g.Enemies.Count == 0; i++) g.Tick(0.05);
+            A.True(g.Enemies.All(x => !x.Named), "elites are not named");
+        }
+
         [Test] public static void NamedBoss_SummonsMinions_ThatDoNotCount()
         {
             var g = Game.NewGame(4);

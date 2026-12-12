@@ -155,6 +155,24 @@ public static class PreviewProgram
             FakeRuntime.Run(shot.Contains("boss") ? 6 : 1.5f);
             Shot(shot);
         }
+        // the named boss rearing up for its slam (telegraph must be visible)
+        FakeRuntime.Click(Loc.Get("ok")); // the ending popup from the shot above
+        g.S.Stage = 5 * zpb * Balance.StagesPerZone;
+        for (int i = 0; i < HeroDef.Count; i++) g.S.HeroLevels[i] = 25 * 5 * zpb; // weak enough that the boss stands
+        g.RefreshHeroStats(true);
+        g.ResetCombat();
+        for (int i = 0; i < 10 && g.Enemies.Count == 0; i++) g.Tick(0.05);
+        foreach (var u in g.Enemies) if (u.Named) u.SlamTimer = 0.01;
+        bool caught = false;
+        for (int i = 0; i < 40 && !caught; i++)
+        {
+            foreach (var u in g.Enemies) if (u.Named) u.Hp = u.MaxHp * 0.8; // keep it standing for the shot
+            FakeRuntime.Run(0.1f);
+            foreach (var u in g.Enemies) if (u.Named && u.SlamWindupFrac > 0.7) caught = true;
+        }
+        if (!caught) throw new Exception("named boss never wound up a slam: " + string.Join(", ", g.Enemies.Select(u => u.Key + (u.Named ? "*" : ""))));
+        Shot("18b_boss_slam_windup");
+        FakeRuntime.Run(1f);
 
         // offline popup on next launch
         // soak: 20 minutes of real-time frames; live UI objects must stay bounded

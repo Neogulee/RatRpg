@@ -14,6 +14,7 @@ namespace RatRpg.Core
         AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
         BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned, NewSpecies,
         TraditionAvailable, TraditionChosen, HatUnlocked, WallCloser, AutoMigrateUnlocked, RelicFound, WorldEnd,
+        BossSlamWindup, BossSlam,
     }
 
     public struct GameEvent
@@ -46,6 +47,10 @@ namespace RatRpg.Core
         public bool Enraged;
         public bool Summoned;        // boss already called minions
         public bool IsMinion;        // summoned: does not count toward stage kills
+        public bool Named;           // biome's named boss: has a signature slam
+        public double SlamTimer;
+        public double SlamWindup;    // > 0 while winding up (telegraph)
+        public double SlamWindupFrac { get { return SlamWindup > 0 ? 1 - SlamWindup / Balance.BossSlamWindup : 0; } }
         public double PoisonDps;     // heroes: damage per second from poison
         public double PoisonTimer;
         public int AttackCount;
@@ -837,6 +842,7 @@ namespace RatRpg.Core
                 Interval = Balance.EnemyAtkInterval * (boss ? 1.1 : Rng.Range(0.9, 1.1)),
                 Cooldown = Balance.EnemyAtkInterval * Rng.Range(0.5, 1.0),
                 SpawnId = ++_spawnCounter,
+                Named = named, SlamTimer = Balance.BossSlamInterval * 0.6,
             };
             Enemies.Add(u);
             SpawnedThisStage++;
@@ -1078,6 +1084,23 @@ namespace RatRpg.Core
                     e.Enraged = true;
                     Emit(GameEventType.BossEnraged, 0, 0, e.Key);
                 }
+                if (e.Named)
+                {
+                    if (e.SlamWindup > 0)
+                    {
+                        e.SlamWindup -= dt;
+                        if (e.SlamWindup <= 0) { e.SlamWindup = 0; BossSlam(e); }
+                        continue; // busy winding up
+                    }
+                    e.SlamTimer -= dt;
+                    if (e.SlamTimer <= 0)
+                    {
+                        e.SlamTimer = Balance.BossSlamInterval;
+                        e.SlamWindup = Balance.BossSlamWindup;
+                        EmitCombat(GameEventType.BossSlamWindup, 0, 0, e.SpawnId.ToString());
+                        continue;
+                    }
+                }
                 e.Cooldown -= dt;
                 if (e.Cooldown > 0) continue;
                 e.Cooldown += e.Interval;
@@ -1112,6 +1135,22 @@ namespace RatRpg.Core
             bool anyAlive = false;
             for (int i = 0; i < HeroDef.Count; i++) if (S.IsHired(Heroes[i].Class) && Heroes[i].Alive) { anyAlive = true; break; }
             if (!anyAlive) PartyWipe();
+        }
+
+        private void BossSlam(Unit e)
+        {
+            double dmg = e.Atk * Balance.BossSlamMult * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
+            EmitCombat(GameEventType.BossSlam, 0, dmg, e.SpawnId.ToString());
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var h = Heroes[i];
+                if (!S.IsHired(h.Class) || !h.Alive) continue;
+                h.Hp -= dmg;
+                EmitCombat(GameEventType.HeroHurt, (int)h.Class, dmg);
+                if (h.Alive) continue;
+                if (!h.SecondWindUsed && HasLegendary(h.Class, LegendaryEffect.SecondWind)) { h.SecondWindUsed = true; h.Hp = h.MaxHp * 0.5; }
+                else h.Hp = 0;
+            }
         }
 
         private Unit PoisonedHero()
