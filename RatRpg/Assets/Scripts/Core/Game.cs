@@ -755,7 +755,8 @@ namespace RatRpg.Core
                 double freq = 1 + 0.2 * S.Talents[(int)TalentType.CartRegular];
                 CartTimer = Rng.Range(Balance.CartIntervalMin, Balance.CartIntervalMax) / freq;
                 CartVisibleTimer = Balance.CartVisibleTime;
-                Emit(GameEventType.CartAppeared);
+                S.CartsSeen++;
+                Emit(GameEventType.CartAppeared, S.CartsSeen);
             }
         }
 

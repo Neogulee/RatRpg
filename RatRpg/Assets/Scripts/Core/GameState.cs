@@ -47,6 +47,7 @@ namespace RatRpg.Core
         public double BossKills;
         public int Prestiges;
         public int LegendariesFound;
+        public int CartsSeen;
         public double PlayTime;            // seconds the game simulated in total (online + offline)
         public double RunTime;             // seconds since last prestige
         public bool EndingReached;

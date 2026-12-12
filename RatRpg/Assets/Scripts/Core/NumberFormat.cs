@@ -5,10 +5,16 @@ namespace RatRpg.Core
 {
     public static class NumberFormat
     {
-        private static readonly string[] Suffixes =
+        // "", K, M, B, T, then aa..zz (enough for 1e2000)
+        private static readonly string[] Suffixes = BuildSuffixes();
+
+        private static string[] BuildSuffixes()
         {
-            "", "K", "M", "B", "T", "aa", "ab", "ac", "ad", "ae", "af", "ag", "ah", "ai", "aj", "ak", "al", "am", "an", "ao", "ap"
-        };
+            var l = new System.Collections.Generic.List<string> { "", "K", "M", "B", "T" };
+            for (char a = 'a'; a <= 'z'; a++)
+                for (char b = 'a'; b <= 'z'; b++) l.Add(a.ToString() + b);
+            return l.ToArray();
+        }
 
         /// <summary>Short human number: 999, 1.23K, 45.6M, 7.89aa ...</summary>
         public static string Short(double v)

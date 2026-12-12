@@ -193,7 +193,7 @@ namespace RatRpg.Unity
                     return Loc.Get(e.Type == GameEventType.BossFailed ? "boss_failed" : "wiped");
                 case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementName(e.S));
                 case GameEventType.Prestige: return Loc.F("migrated", NumberFormat.Short(e.V));
-                case GameEventType.CartAppeared: return Loc.Get("cart_hint");
+                case GameEventType.CartAppeared: return e.A <= 3 ? Loc.Get("cart_hint") : null; // teach it, then stop nagging
                 case GameEventType.BiomeEntered:
                     return Loc.Has("biome_tip_" + e.S) ? UiKit.Rich(Loc.Get("biome_tip_" + e.S), UiKit.Accent) : null;
                 case GameEventType.WorldEnd: return UiKit.Rich(Loc.Get("world_end"), UiKit.Accent);

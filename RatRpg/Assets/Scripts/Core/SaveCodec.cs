@@ -30,7 +30,7 @@ namespace RatRpg.Core
                 ["ach"] = new List<object>(s.Achievements.ConvertAll(x => (object)x)),
                 ["bestiary"] = BestiaryTo(s.Bestiary),
                 ["kills"] = s.TotalKills, ["bossKills"] = s.BossKills, ["prestiges"] = s.Prestiges,
-                ["legends"] = s.LegendariesFound, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
+                ["legends"] = s.LegendariesFound, ["carts"] = s.CartsSeen, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
                 ["ending"] = s.EndingReached, ["worldEnd"] = s.WorldEndReached, ["endingTime"] = s.EndingPlayTime,
                 ["autoWeights"] = new List<object>(Array.ConvertAll(s.HeroAutoWeights, x => (object)x)),
                 ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
@@ -67,7 +67,7 @@ namespace RatRpg.Core
             if (o.TryGetValue("bestiary", out var bo) && bo is Dictionary<string, object> bd)
                 foreach (var kv in bd) if (kv.Value is double bv) s.Bestiary[kv.Key] = bv;
             s.TotalKills = D(o, "kills"); s.BossKills = D(o, "bossKills"); s.Prestiges = I(o, "prestiges", 0);
-            s.LegendariesFound = I(o, "legends", 0); s.PlayTime = D(o, "playTime"); s.RunTime = D(o, "runTime");
+            s.LegendariesFound = I(o, "legends", 0); s.CartsSeen = I(o, "carts", 0); s.PlayTime = D(o, "playTime"); s.RunTime = D(o, "runTime");
             s.EndingReached = B(o, "ending"); s.WorldEndReached = B(o, "worldEnd"); s.EndingPlayTime = D(o, "endingTime");
             if (o.TryGetValue("autoWeights", out var aw) && aw is List<object> awl)
                 for (int i = 0; i < awl.Count && i < s.HeroAutoWeights.Length; i++) s.HeroAutoWeights[i] = (double)awl[i];

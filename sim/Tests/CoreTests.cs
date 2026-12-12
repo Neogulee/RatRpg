@@ -35,6 +35,8 @@ namespace RatRpg.Sim
             A.Eq("1.00K", NumberFormat.Short(1000));
             A.Eq("12.3M", NumberFormat.Short(12345678));
             A.Eq("1.00aa", NumberFormat.Short(1e15));
+            A.Eq("1.00ba", NumberFormat.Short(1e93));
+            A.True(!NumberFormat.Short(1e250).Contains("e"), "suffix even at 1e250: " + NumberFormat.Short(1e250));
             A.Eq("-1.50K", NumberFormat.Short(-1500));
             A.Eq("1h 01m", NumberFormat.Duration(3660));
         }
