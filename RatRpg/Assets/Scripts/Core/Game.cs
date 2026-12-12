@@ -874,10 +874,11 @@ namespace RatRpg.Core
                 case HeroClass.EmberMage:
                 {
                     double aoe = dmg * (skill1 ? 1.3 : 1.0);
-                    // Ember Burst hits every enemy; skill 2 adds extra damage to bosses
-                    var targets = new List<Unit>(Enemies);
-                    foreach (var e in targets)
+                    // Ember Burst hits every enemy; skill 2 adds extra damage to bosses.
+                    // (killing does not remove from Enemies until CheckStageState, so index iteration is safe)
+                    for (int ei = 0; ei < Enemies.Count; ei++)
                     {
+                        var e = Enemies[ei];
                         if (!e.Alive) continue;
                         e.WeakenTimer = Balance.SingeDuration;
                         HitEnemy(u, e, e.IsBoss && skill2 ? aoe * 1.5 : aoe, false);

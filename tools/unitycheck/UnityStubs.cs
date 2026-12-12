@@ -288,7 +288,18 @@ namespace UnityEditor
     [AttributeUsage(AttributeTargets.Class)] public sealed class InitializeOnLoadAttribute : Attribute { }
     [AttributeUsage(AttributeTargets.Method)] public sealed class MenuItem : Attribute { public MenuItem(string p) { } }
     public static class EditorApplication { public static Action delayCall; public static void Exit(int code) { } }
-    public static class AssetDatabase { public static void Refresh() { } }
+    public static class AssetDatabase
+    {
+        public static void Refresh() { }
+        public static UnityEngine.Object[] LoadAllAssetsAtPath(string path) { return null; }
+    }
+    public class SerializedProperty { public int intValue { get; set; } }
+    public class SerializedObject
+    {
+        public SerializedObject(UnityEngine.Object o) { }
+        public SerializedProperty FindProperty(string name) { return null; }
+        public bool ApplyModifiedProperties() { return true; }
+    }
     public sealed class EditorBuildSettingsScene { public EditorBuildSettingsScene(string path, bool enabled) { this.path = path; } public string path; }
     public static class EditorBuildSettings { public static EditorBuildSettingsScene[] scenes; }
     public enum BuildTarget { StandaloneWindows64, StandaloneLinux64, StandaloneOSX }

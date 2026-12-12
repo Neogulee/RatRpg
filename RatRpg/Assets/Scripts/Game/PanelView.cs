@@ -137,9 +137,9 @@ namespace RatRpg.Unity
                 r.Portrait = UiKit.Icon("Portrait", row, "hero_" + HeroDef.Get(h).Key, 2);
                 UiKit.PlaceAt(r.Portrait.rectTransform, 0, 0.5f, 26, -22, 40, 44, 0.5f, 0);
                 r.Name = UiKit.Text("Name", row, "", 13, TextAnchor.UpperLeft);
-                UiKit.Place(r.Name.rectTransform, 0, 0, 1, 1, 50, 26, 150, 4);
-                r.Stats = UiKit.Text("Stats", row, "", 11, TextAnchor.LowerLeft, UiKit.TextDim);
-                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, 50, 3, 150, 24);
+                UiKit.Place(r.Name.rectTransform, 0, 0, 1, 1, 50, 30, 150, 3);
+                r.Stats = UiKit.Text("Stats", row, "", 10, TextAnchor.LowerLeft, UiKit.TextDim);
+                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, 50, 2, 150, 20);
                 var hh = h;
                 r.B1 = UiKit.Button("B1", row, "", () => _ui.Runner.Act(() => _ui.Game.LevelUp(hh)), 11);
                 UiKit.PlaceAt(r.B1.GetComponent<RectTransform>(), 1, 0.5f, -104, 0, 64, 44, 1, 0.5f);
@@ -151,6 +151,17 @@ namespace RatRpg.Unity
                 UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0.5f, -4, 0, 62, 44, 1, 0.5f);
                 _rows[(int)h] = r;
             }
+        }
+
+        private static string PartyBuff(Game g, HeroClass h)
+        {
+            switch (h)
+            {
+                case HeroClass.Slinger: return Loc.F("buff_slinger", g.SlingerMark.ToString("0.00"));
+                case HeroClass.EmberMage: return Loc.F("buff_mage", g.EmberAura.ToString("0.00"));
+                case HeroClass.Herbalist: return Loc.F("buff_herb", g.HerbAura.ToString("0.00"), g.HerbHaste.ToString("0.00"));
+            }
+            return null;
         }
 
         private void ToggleAuto(HeroClass h)
@@ -176,6 +187,8 @@ namespace RatRpg.Unity
                 {
                     int next = (L / Balance.MilestoneEvery + 1) * Balance.MilestoneEvery;
                     stats = Loc.F("dps", NumberFormat.Short(g.HeroDmg(r.H))) + "  " + Loc.F("hp", NumberFormat.Short(g.HeroMaxHp(r.H))) + "  " + Loc.F("next_milestone", next);
+                    string buff = PartyBuff(g, r.H);
+                    if (buff != null) stats += "\n" + UiKit.Rich(buff, UiKit.Good);
                 }
                 UiKit.SetText(r.Stats, stats);
                 r.Portrait.color = unlocked ? Color.white : new Color(0.2f, 0.2f, 0.25f, 1);

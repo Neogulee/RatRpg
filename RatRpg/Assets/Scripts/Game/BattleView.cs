@@ -61,6 +61,8 @@ namespace RatRpg.Unity
         private string _biomeKey;
         private float _walk;
         private float _uiTimer;
+        private readonly HashSet<long> _seen = new HashSet<long>();
+        private readonly List<long> _remove = new List<long>();
 
         // order on screen from the back (left) to the front (right)
         private static readonly HeroClass[] Order = { HeroClass.Herbalist, HeroClass.EmberMage, HeroClass.Slinger, HeroClass.Digger };
@@ -288,7 +290,8 @@ namespace RatRpg.Unity
             }
 
             // enemies: sync views with the simulation
-            var seen = new HashSet<long>();
+            var seen = _seen;
+            seen.Clear();
             for (int i = 0; i < G.Enemies.Count; i++)
             {
                 var u = G.Enemies[i];
@@ -306,7 +309,8 @@ namespace RatRpg.Unity
                 ev.Sprite.color = ev.Hurt > 0 ? new Color(1f, 0.6f, 0.6f) : Color.white;
                 UiKit.SetFill(ev.Hp, (float)u.HpFrac);
             }
-            var remove = new List<long>();
+            var remove = _remove;
+            remove.Clear();
             foreach (var kv in _enemies)
             {
                 if (seen.Contains(kv.Key)) continue;

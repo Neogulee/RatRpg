@@ -66,6 +66,24 @@ namespace RatRpg.EditorTools
             PlayerSettings.defaultScreenHeight = 300;
             PlayerSettings.visibleInBackground = true;
             PlayerSettings.allowFullscreenSwitch = true;
+            EnsureLegacyInputEnabled();
+        }
+
+        /// <summary>
+        /// The UI uses StandaloneInputModule (legacy input). If the project was set to "Input System only"
+        /// without that package installed, switch to "Both" so clicks keep working. Takes effect after an editor restart.
+        /// </summary>
+        private static void EnsureLegacyInputEnabled()
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (assets == null || assets.Length == 0) return;
+            var so = new SerializedObject(assets[0]);
+            var prop = so.FindProperty("activeInputHandler");
+            if (prop == null || prop.intValue != 1) return;
+            if (Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem") != null) return;
+            prop.intValue = 2;
+            so.ApplyModifiedProperties();
+            Debug.LogWarning("RatRpg: enabled legacy input (Active Input Handling = Both). Restart the editor if clicks do not register.");
         }
 
         [MenuItem("RatRpg/Build Windows")]
