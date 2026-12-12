@@ -52,7 +52,7 @@ namespace RatRpg.Unity
         {
             switch (enemyKey)
             {
-                case "sparrow": case "bat": case "owl_sage": case "great_owl": case "sewer_croc": case "snake":
+                case "sparrow": case "sewer_croc": case "snake":
                     return true;
             }
             return false;

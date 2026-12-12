@@ -90,6 +90,12 @@ namespace RatRpg.Core
             ["enemy_snake"] = new[] { "독사", "Viper" },
             ["enemy_owl_sage"] = new[] { "부엉이 현자", "Owl Sage" },
             ["enemy_great_owl"] = new[] { "대왕 부엉이", "The Great Owl" },
+            ["biome_tip_mushroom"] = new[] { "버섯 숲: 독 공격 주의! 약초사의 치유가 독을 씻어내요.", "Mushroom Grove: poison! The herbalist's healing cleanses it." },
+            ["biome_tip_sewer"] = new[] { "낡은 하수도: 단단한 적은 피해를 절반만 받아요. 불씨는 갑옷을 녹여요!", "Old Sewers: armored foes take half damage. Embers melt armor!" },
+            ["biome_tip_catcastle"] = new[] { "고양이 성: 궁수는 굴착병을 무시하고 다친 영웅을 노려요.", "Cat Castle: archers ignore the digger and shoot the wounded." },
+            ["biome_tip_owltower"] = new[] { "부엉이 탑: 현자 부엉이가 동료에게 보호막을 걸어요.", "Owl Tower: owl sages shield their allies." },
+            ["boss_enraged"] = new[] { "{0}이(가) 분노했다! 공격력 상승!", "{0} is enraged! Attack up!" },
+            ["boss_summoned"] = new[] { "{0}이(가) 부하를 불렀다!", "{0} called for help!" },
             ["elite_name"] = new[] { "우두머리 {0}", "Elite {0}" },
 
             // ---------- items

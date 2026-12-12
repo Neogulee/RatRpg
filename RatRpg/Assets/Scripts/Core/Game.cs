@@ -12,6 +12,7 @@ namespace RatRpg.Core
         CartAppeared, CartClicked, CartMissed, FrenzyStarted,
         Prestige, Achievement, BuildingUp, TalentUp, Ending, HeroUnlocked, HeroRevived,
         AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
+        BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned,
     }
 
     public struct GameEvent
@@ -38,6 +39,14 @@ namespace RatRpg.Core
         public double Cooldown;
         public bool SecondWindUsed;
         public double WeakenTimer;   // singed by embers: deals less damage
+        public EnemyTrait Trait;
+        public double Shield;        // absorbs damage first
+        public double ShieldTimer;
+        public bool Enraged;
+        public bool Summoned;        // boss already called minions
+        public bool IsMinion;        // summoned: does not count toward stage kills
+        public double PoisonDps;     // heroes: damage per second from poison
+        public double PoisonTimer;
         public int AttackCount;
         public long SpawnId;
         public bool Alive { get { return Hp > 0; } }
@@ -341,7 +350,7 @@ namespace RatRpg.Core
                 double frac = u.MaxHp > 0 ? u.Hp / u.MaxHp : 1;
                 u.MaxHp = HeroMaxHp(h);
                 u.Interval = HeroInterval(h);
-                if (fullHeal) u.Hp = u.MaxHp;
+                if (fullHeal) { u.Hp = u.MaxHp; u.PoisonTimer = 0; u.PoisonDps = 0; }
                 else if (frac > 0) u.Hp = Math.Max(1e-9, frac * u.MaxHp);
                 // dead heroes stay dead until respawn
             }
@@ -663,6 +672,7 @@ namespace RatRpg.Core
             TickSpawning(dt);
             TickRevive(dt);
             TickHeroes(dt);
+            TickPoison(dt);
             TickEnemies(dt);
             CheckStageState();
         }
@@ -756,13 +766,27 @@ namespace RatRpg.Core
             }
             var u = new Unit
             {
-                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Hp = hp, MaxHp = hp, Atk = atk,
+                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Trait = def.Trait, Hp = hp, MaxHp = hp, Atk = atk,
                 Interval = Balance.EnemyAtkInterval * (boss ? 1.1 : Rng.Range(0.9, 1.1)),
                 Cooldown = Balance.EnemyAtkInterval * Rng.Range(0.5, 1.0),
                 SpawnId = ++_spawnCounter,
             };
             Enemies.Add(u);
             SpawnedThisStage++;
+        }
+
+        private void SpawnMinion(Unit boss)
+        {
+            var biome = BiomeDef.ForZone(S.Zone);
+            var def = biome.Enemies[Rng.Range(0, biome.Enemies.Length)];
+            double hp = EnemyHp(S.Stage) * def.HpMult * 1.5;
+            var u = new Unit
+            {
+                IsHero = false, Key = def.Key, SpriteKey = def.SpriteKey, Trait = def.Trait, IsMinion = true,
+                Hp = hp, MaxHp = hp, Atk = EnemyAtk(S.Stage) * def.AtkMult,
+                Interval = Balance.EnemyAtkInterval, Cooldown = Balance.EnemyAtkInterval * 0.8, SpawnId = ++_spawnCounter,
+            };
+            Enemies.Add(u);
         }
 
         private Unit FrontEnemy()
@@ -856,10 +880,13 @@ namespace RatRpg.Core
                 {
                     var low = LowestHero();
                     double threshold = Balance.HealThreshold;
-                    if (low != null && low.HpFrac < threshold)
+                    var poisoned = PoisonedHero();
+                    if (poisoned != null && (low == null || low.HpFrac >= threshold)) low = poisoned;
+                    if (low != null && (low.HpFrac < threshold || low.PoisonTimer > 0))
                     {
                         double heal = low.MaxHp * Math.Min(0.5, Balance.HealPctOfMaxHp + (skill1 ? 0.06 : 0) + (skill2 ? 0.06 : 0) + 0.02 * (L / Balance.MilestoneEvery));
                         low.Hp = Math.Min(low.MaxHp, low.Hp + heal);
+                        low.PoisonTimer = 0; low.PoisonDps = 0; // herbs cleanse poison
                         EmitCombat(GameEventType.HeroHealed, (int)low.Class, heal);
                         // Skill 2: Spore Burst — small heal to everyone
                         if (skill2)
@@ -892,12 +919,26 @@ namespace RatRpg.Core
         private void HitEnemy(Unit attacker, Unit target, double dmg, bool allowChain = true)
         {
             if (target == null || !target.Alive) return;
+            if (target.Trait == EnemyTrait.Armored && attacker.Class != HeroClass.EmberMage) dmg *= 1 - Balance.ArmorReduction;
+            if (target.Shield > 0)
+            {
+                double absorbed = Math.Min(target.Shield, dmg);
+                target.Shield -= absorbed;
+                dmg -= absorbed;
+            }
             target.Hp -= dmg;
             EmitCombat(GameEventType.HeroAttack, (int)attacker.Class, dmg, target.SpawnId.ToString());
             var h = attacker.Class;
             double ls = GearSum(h, AffixType.LifeSteal);
             if (ls > 0 && attacker.Alive) attacker.Hp = Math.Min(attacker.MaxHp, attacker.Hp + attacker.MaxHp * ls / 100.0 * 0.3);
             if (!target.Alive) OnEnemyKilled(target, attacker);
+            else if (target.IsBoss && !target.Summoned && BiomeDef.IsNamedBossZone(S.Zone) && target.HpFrac < Balance.SummonAtHpFraction)
+            {
+                target.Summoned = true;
+                SpawnMinion(target);
+                SpawnMinion(target);
+                Emit(GameEventType.BossSummoned, 0, 0, target.Key);
+            }
             if (allowChain && HasLegendary(h, LegendaryEffect.Chain))
             {
                 for (int i = 0; i < Enemies.Count; i++)
@@ -910,7 +951,7 @@ namespace RatRpg.Core
 
         private void OnEnemyKilled(Unit e, Unit killer)
         {
-            KillsThisStage++;
+            if (!e.IsMinion) KillsThisStage++;
             S.TotalKills++;
             double g = GoldPerKill(S.Stage) * (e.IsBoss ? Balance.BossGoldMult : 1) * GoldMult;
             if (killer != null && HasLegendary(killer.Class, LegendaryEffect.Midas)) g *= 2;
@@ -944,14 +985,38 @@ namespace RatRpg.Core
                 var e = Enemies[i];
                 if (!e.Alive) continue;
                 if (e.WeakenTimer > 0) e.WeakenTimer -= dt;
+                if (e.Trait == EnemyTrait.Shielder)
+                {
+                    e.ShieldTimer -= dt;
+                    if (e.ShieldTimer <= 0)
+                    {
+                        e.ShieldTimer = Balance.ShieldInterval;
+                        Unit ally = e;
+                        for (int k = 0; k < Enemies.Count; k++)
+                            if (Enemies[k].Alive && Enemies[k].HpFrac < ally.HpFrac) ally = Enemies[k];
+                        ally.Shield = Math.Max(ally.Shield, e.MaxHp * Balance.ShieldFraction);
+                        EmitCombat(GameEventType.EnemyShielded, 0, ally.Shield, ally.SpawnId.ToString());
+                    }
+                }
+                if (e.IsBoss && !e.Enraged && BossTimer < Balance.BossTimeLimit * Balance.EnrageAtFraction)
+                {
+                    e.Enraged = true;
+                    Emit(GameEventType.BossEnraged, 0, 0, e.Key);
+                }
                 e.Cooldown -= dt;
                 if (e.Cooldown > 0) continue;
                 e.Cooldown += e.Interval;
-                var target = EnemyTarget();
+                var target = e.Trait == EnemyTrait.BackRow ? MostWoundedHero() : EnemyTarget();
                 if (target == null) return;
-                double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1);
+                double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
                 target.Hp -= dmg;
                 EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg);
+                if (e.Trait == EnemyTrait.Poison && target.Alive)
+                {
+                    target.PoisonDps = Math.Max(target.PoisonDps, dmg * Balance.PoisonFraction / Balance.PoisonDuration);
+                    target.PoisonTimer = Balance.PoisonDuration;
+                    EmitCombat(GameEventType.HeroPoisoned, (int)target.Class);
+                }
                 if (HasLegendary(target.Class, LegendaryEffect.Thorns))
                 {
                     e.Hp -= dmg * 0.5 * Math.Max(1, HeroDmg(target.Class) / Math.Max(1, e.Atk) * 0.1);
@@ -971,6 +1036,48 @@ namespace RatRpg.Core
             bool anyAlive = false;
             for (int i = 0; i < HeroDef.Count; i++) if (S.IsHired(Heroes[i].Class) && Heroes[i].Alive) { anyAlive = true; break; }
             if (!anyAlive) PartyWipe();
+        }
+
+        private Unit PoisonedHero()
+        {
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (S.IsHired(u.Class) && u.Alive && u.PoisonTimer > 0) return u;
+            }
+            return null;
+        }
+
+        private Unit MostWoundedHero()
+        {
+            Unit best = null;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (!S.IsHired(u.Class) || !u.Alive) continue;
+                if (best == null || u.HpFrac < best.HpFrac) best = u;
+            }
+            return best;
+        }
+
+        /// <summary>Poison ticks; a hero killed by poison can still use Second Wind.</summary>
+        private void TickPoison(double dt)
+        {
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (u.PoisonTimer <= 0) continue;
+                u.PoisonTimer -= dt;
+                if (!u.Alive) { u.PoisonTimer = 0; continue; }
+                u.Hp -= u.PoisonDps * dt;
+                if (u.PoisonTimer <= 0) u.PoisonDps = 0;
+                if (!u.Alive)
+                {
+                    if (!u.SecondWindUsed && HasLegendary(u.Class, LegendaryEffect.SecondWind)) { u.SecondWindUsed = true; u.Hp = u.MaxHp * 0.5; }
+                    else u.Hp = 0;
+                    u.PoisonTimer = 0; u.PoisonDps = 0;
+                }
+            }
         }
 
         private Unit EnemyTarget()
@@ -1015,6 +1122,7 @@ namespace RatRpg.Core
                 if (ZoneOf(S.Stage) > prevZone)
                 {
                     Emit(GameEventType.NewZone, ZoneOf(S.Stage));
+                    if (BiomeDef.ForZone(ZoneOf(S.Stage)) != BiomeDef.ForZone(prevZone)) Emit(GameEventType.BiomeEntered, ZoneOf(S.Stage), 0, BiomeDef.ForZone(ZoneOf(S.Stage)).Key);
                     if (S.Prestiges == 0 && ZoneOf(S.Stage) == Balance.AutoLevelUnlockZone) Emit(GameEventType.AutoLevelUnlocked);
                     for (int i = 0; i < HeroDef.Count; i++)
                         if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i))

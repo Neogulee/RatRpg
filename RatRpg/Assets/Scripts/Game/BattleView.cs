@@ -34,6 +34,14 @@ namespace RatRpg.Unity
             public float Dying;
             public float X;
             public bool Boss;
+            public Image Shield;
+        }
+
+        private sealed class Projectile
+        {
+            public Image Img;
+            public Vector2 From, To;
+            public float T, Dur;
         }
 
         private sealed class Floater
@@ -56,6 +64,7 @@ namespace RatRpg.Unity
         private readonly HeroView[] _heroes = new HeroView[HeroDef.Count];
         private readonly Dictionary<long, EnemyView> _enemies = new Dictionary<long, EnemyView>();
         private readonly List<Floater> _floaters = new List<Floater>();
+        private readonly List<Projectile> _projectiles = new List<Projectile>();
         private readonly Stack<Text> _floaterPool = new Stack<Text>();
         private RectTransform _actors, _fx;
         private string _biomeKey;
@@ -79,11 +88,12 @@ namespace RatRpg.Unity
             _ground = UiKit.Image("Ground", _rt, Color.green);
             UiKit.Place(_ground.rectTransform, 0, 0, 1, 0, 0, 0, 0, -GroundY);
             var rng = new System.Random(5);
-            for (int i = 0; i < 14; i++)
+            for (int i = 0; i < 16; i++)
             {
-                var d = UiKit.Image("Decor", _rt, Color.black).rectTransform;
-                float w = 6 + rng.Next(0, 3) * 6;
-                UiKit.PlaceAt(d, 0, 0, rng.Next(0, 760), GroundY - 8 - rng.Next(0, 50), w, 6, 0, 0);
+                var d = UiKit.Image("Decor", _rt, Color.white).rectTransform;
+                // first half on the ground strip, second half in the sky (stars/banners/drips)
+                bool sky = i >= 10;
+                UiKit.PlaceAt(d, 0, 0, rng.Next(0, 780), sky ? GroundY + 120 + rng.Next(0, 90) : GroundY - 10 - rng.Next(0, 55), 16, 16, 0, 0);
                 _decor.Add(d);
             }
 
@@ -146,7 +156,7 @@ namespace RatRpg.Unity
             var v = new EnemyView { Id = u.SpawnId, Boss = u.IsBoss };
             v.X = u.IsBoss ? 530 : EnemyX[Mathf.Clamp(slot, 0, EnemyX.Length - 1)];
             v.Root = UiKit.Rect("Enemy", _actors);
-            float scale = u.IsBoss ? BossScale : EnemyScale;
+            float scale = u.IsBoss ? BossScale : u.IsMinion ? EnemyScale * 0.8f : EnemyScale;
             UiKit.PlaceAt(v.Root, 0, 0, v.X + 80, GroundY - 4, 16 * scale, 16 * scale + 20, 0.5f, 0);
             v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey, scale);
             var srt = v.Sprite.rectTransform;
@@ -165,6 +175,14 @@ namespace RatRpg.Unity
             UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, u.IsBoss ? 90 : 44, 6);
             v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Bad);
             UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
+            v.Shield = UiKit.Image("Shield", hpBg.transform, UiKit.Hex("6fb6ff"));
+            UiKit.Place(v.Shield.rectTransform, 0, 0.5f, 0, 1);
+            string icon = u.Trait == EnemyTrait.Armored ? "prop_armor" : u.Trait == EnemyTrait.Poison ? "prop_poison" : null;
+            if (icon != null)
+            {
+                var ic = UiKit.Icon("Trait", hpBg.transform, icon, 2);
+                UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8, 0, 12, 12);
+            }
             return v;
         }
 
@@ -173,18 +191,28 @@ namespace RatRpg.Unity
             var b = BiomeDef.ForZone(G.S.Zone);
             if (b.Key == _biomeKey) return;
             _biomeKey = b.Key;
-            string sky, ground, decor;
+            string sky, ground;
+            string[] groundDeco, skyDeco;
             switch (b.Key)
             {
-                case "mushroom": sky = "4b3b6b"; ground = "4f6a34"; decor = "c94f6a"; break;
-                case "sewer": sky = "2a3436"; ground = "46544a"; decor = "6a8a6a"; break;
-                case "catcastle": sky = "6f5f8f"; ground = "8a7a6a"; decor = "6a5a4a"; break;
-                case "owltower": sky = "1c2444"; ground = "3a3a58"; decor = "ffd75e"; break;
-                default: sky = "8fcff0"; ground = "6aa84f"; decor = "4f8a3a"; break;
+                case "mushroom": sky = "4b3b6b"; ground = "4f6a34"; groundDeco = new[] { "deco_mushroom", "deco_grass", "deco_mushroom" }; skyDeco = new[] { "deco_star" }; break;
+                case "sewer": sky = "2a3436"; ground = "46544a"; groundDeco = new[] { "deco_rock", "deco_pipe" }; skyDeco = new[] { "deco_drip", "deco_pipe" }; break;
+                case "catcastle": sky = "6f5f8f"; ground = "8a7a6a"; groundDeco = new[] { "deco_brick", "deco_rock" }; skyDeco = new[] { "deco_banner", "deco_brick" }; break;
+                case "owltower": sky = "1c2444"; ground = "3a3a58"; groundDeco = new[] { "deco_brick", "deco_rock" }; skyDeco = new[] { "deco_star", "deco_star", "deco_moon" }; break;
+                default: sky = "8fcff0"; ground = "6aa84f"; groundDeco = new[] { "deco_grass", "deco_flower", "deco_rock" }; skyDeco = null; break;
             }
             _sky.color = UiKit.Hex(sky);
             _ground.color = UiKit.Hex(ground);
-            foreach (var d in _decor) d.GetComponent<Image>().color = UiKit.Hex(decor);
+            for (int i = 0; i < _decor.Count; i++)
+            {
+                var img = _decor[i].GetComponent<Image>();
+                bool skySlot = i >= 10;
+                string key = skySlot ? (skyDeco == null ? null : skyDeco[i % skyDeco.Length]) : groundDeco[i % groundDeco.Length];
+                img.enabled = key != null;
+                if (key == null) continue;
+                img.sprite = SpriteFactory.Get("prop_" + key);
+                if (img.sprite != null) _decor[i].sizeDelta = new Vector2(img.sprite.rect.width * 3, img.sprite.rect.height * 3);
+            }
         }
 
         public void OnGameEvent(GameEvent e)
@@ -200,6 +228,10 @@ namespace RatRpg.Unity
                     if (long.TryParse(e.S, out id) && _enemies.TryGetValue(id, out ev))
                     {
                         ev.Hurt = 0.1f;
+                        var cls = (HeroClass)e.A;
+                        if (hv != null && (cls == HeroClass.Slinger || cls == HeroClass.EmberMage))
+                            Shoot(cls == HeroClass.Slinger ? "prop_pebble" : "prop_fireball",
+                                new Vector2(hv.BaseX + 20, GroundY + 40), new Vector2(ev.X, GroundY + (ev.Boss ? 40 : 24)), cls == HeroClass.Slinger ? 0.15f : 0.25f);
                         Float(NumberFormat.Short(e.V), new Vector2(ev.X + Random.Range(-12f, 12f), GroundY + (ev.Boss ? 90 : 56)), Color.white);
                     }
                     break;
@@ -213,7 +245,11 @@ namespace RatRpg.Unity
                 case GameEventType.HeroHealed:
                 {
                     var hv = _heroes[e.A];
-                    if (hv != null) Float("+" + NumberFormat.Short(e.V), new Vector2(hv.BaseX, GroundY + 72), UiKit.Good);
+                    if (hv != null)
+                    {
+                        Float("+" + NumberFormat.Short(e.V), new Vector2(hv.BaseX, GroundY + 72), UiKit.Good);
+                        Shoot("prop_sparkle", new Vector2(_heroes[(int)HeroClass.Herbalist].BaseX, GroundY + 60), new Vector2(hv.BaseX, GroundY + 50), 0.3f);
+                    }
                     break;
                 }
                 case GameEventType.HeroRevived:
@@ -230,6 +266,15 @@ namespace RatRpg.Unity
                     ApplyBiome();
                     break;
             }
+        }
+
+        private void Shoot(string sprite, Vector2 from, Vector2 to, float dur)
+        {
+            if (_projectiles.Count > 24) return;
+            var img = UiKit.Icon("Proj", _fx, sprite, 3);
+            img.rectTransform.anchorMin = img.rectTransform.anchorMax = Vector2.zero;
+            img.rectTransform.anchoredPosition = from;
+            _projectiles.Add(new Projectile { Img = img, From = from, To = to, Dur = dur });
         }
 
         private void Float(string text, Vector2 pos, Color c)
@@ -283,7 +328,8 @@ namespace RatRpg.Unity
                 float lunge = hv.Lunge > 0 ? 10f : 0f;
                 hv.Root.anchoredPosition = new Vector2(hv.BaseX + lunge, GroundY - 4 + bob);
                 bool alive = u.Alive;
-                hv.Sprite.color = !u.Alive ? new Color(0.4f, 0.4f, 0.45f, 0.7f) : hv.Hurt > 0 ? new Color(1f, 0.55f, 0.55f) : Color.white;
+                hv.Sprite.color = !u.Alive ? new Color(0.4f, 0.4f, 0.45f, 0.7f) : hv.Hurt > 0 ? new Color(1f, 0.55f, 0.55f)
+                    : u.PoisonTimer > 0 ? new Color(0.7f, 1f, 0.6f) : Color.white;
                 hv.Sprite.rectTransform.localEulerAngles = new Vector3(0, 0, alive ? 0 : 80);
                 UiKit.SetFill(hv.Hp, (float)u.HpFrac);
                 UiKit.SetText(hv.Level, Loc.F("level", s.HeroLevels[i]));
@@ -306,8 +352,11 @@ namespace RatRpg.Unity
                 var p = ev.Root.anchoredPosition;
                 p.x = Mathf.MoveTowards(p.x, ev.X, 260 * dt); // walk in from the right
                 ev.Root.anchoredPosition = p;
-                ev.Sprite.color = ev.Hurt > 0 ? new Color(1f, 0.6f, 0.6f) : Color.white;
+                Color tint = Color.white;
+                if (u.Enraged) tint = Color.Lerp(Color.white, new Color(1f, 0.35f, 0.35f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f));
+                ev.Sprite.color = ev.Hurt > 0 ? new Color(1f, 0.6f, 0.6f) : tint;
                 UiKit.SetFill(ev.Hp, (float)u.HpFrac);
+                UiKit.SetFill(ev.Shield, (float)(u.Shield / u.MaxHp / Balance.ShieldFraction));
             }
             var remove = _remove;
             remove.Clear();
@@ -335,6 +384,18 @@ namespace RatRpg.Unity
                     _floaterPool.Push(f.Text);
                     _floaters.RemoveAt(i);
                 }
+            }
+
+            // projectiles fly in a small arc and vanish
+            for (int i = _projectiles.Count - 1; i >= 0; i--)
+            {
+                var p = _projectiles[i];
+                p.T += dt;
+                float k = Mathf.Clamp01(p.T / p.Dur);
+                var pos = Vector2.Lerp(p.From, p.To, k);
+                pos.y += Mathf.Sin(k * Mathf.PI) * 18f;
+                p.Img.rectTransform.anchoredPosition = pos;
+                if (k >= 1f) { Destroy(p.Img.gameObject); _projectiles.RemoveAt(i); }
             }
 
             // cart

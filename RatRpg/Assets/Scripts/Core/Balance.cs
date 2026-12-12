@@ -29,6 +29,16 @@ namespace RatRpg.Core
         public static double BossAtkMult = 5.0;
         public static double ZoneBossExtraPerTenZones = 1.5; // zone 10/20/.. bosses are tougher
 
+        // ---------- Biome traits & boss patterns ----------
+        public static double PoisonFraction = 0.4;        // of the hit dealt again over PoisonDuration
+        public static double PoisonDuration = 4.0;
+        public static double ArmorReduction = 0.5;        // armored enemies take this much less (not from embers)
+        public static double ShieldInterval = 6.0;
+        public static double ShieldFraction = 0.15;       // of the shielder's max hp
+        public static double EnrageAtFraction = 0.4;      // boss enrages when this fraction of the time limit remains
+        public static double EnrageAtkMult = 1.5;
+        public static double SummonAtHpFraction = 0.5;    // named bosses call two minions once
+
         // ---------- Rewards ----------
         public static double GoldBase = 3.0;
         public static double GoldGrowth = 1.15;        // per stage

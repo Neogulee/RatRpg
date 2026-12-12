@@ -26,12 +26,23 @@ namespace RatRpg.Core
         public static int Count { get { return All.Length; } }
     }
 
+    /// <summary>Biome mechanics carried by individual enemy kinds.</summary>
+    public enum EnemyTrait
+    {
+        None = 0,
+        Poison = 1,   // hits leave a damage-over-time; healing cleanses it
+        Armored = 2,  // halves incoming damage, except embers which melt armor
+        BackRow = 3,  // ignores the digger's taunt and shoots the most wounded hero
+        Shielder = 4, // periodically shields an ally
+    }
+
     public sealed class EnemyDef
     {
         public string Key;
         public string SpriteKey;
         public double HpMult = 1;
         public double AtkMult = 1;
+        public EnemyTrait Trait;
     }
 
     public sealed class BiomeDef
@@ -46,22 +57,22 @@ namespace RatRpg.Core
                 Enemies = new[] { E("beetle", 1.0, 0.9), E("slug", 1.3, 0.7), E("sparrow", 0.8, 1.2) },
                 Boss = E("toad_chief", 1, 1) },
             new BiomeDef { Key = "mushroom",
-                Enemies = new[] { E("shroomling", 1.1, 0.9), E("spider", 0.9, 1.2), E("mole_bandit", 1.2, 1.0) },
-                Boss = E("spider_queen", 1, 1) },
+                Enemies = new[] { E("shroomling", 1.1, 0.9, EnemyTrait.Poison), E("spider", 0.9, 1.2, EnemyTrait.Poison), E("mole_bandit", 1.2, 1.0) },
+                Boss = E("spider_queen", 1, 1, EnemyTrait.Poison) },
             new BiomeDef { Key = "sewer",
-                Enemies = new[] { E("roach", 0.8, 1.1), E("sludge", 1.4, 0.8), E("trap_golem", 1.2, 1.1) },
-                Boss = E("sewer_croc", 1, 1) },
+                Enemies = new[] { E("roach", 0.8, 1.1), E("sludge", 1.4, 0.8, EnemyTrait.Armored), E("trap_golem", 1.2, 1.1, EnemyTrait.Armored) },
+                Boss = E("sewer_croc", 1, 1, EnemyTrait.Armored) },
             new BiomeDef { Key = "catcastle",
-                Enemies = new[] { E("cat_soldier", 1.1, 1.1), E("cat_archer", 0.85, 1.3), E("furball", 1.3, 0.8) },
-                Boss = E("cat_captain", 1, 1) },
+                Enemies = new[] { E("cat_soldier", 1.1, 1.1), E("cat_archer", 0.85, 1.3, EnemyTrait.BackRow), E("furball", 1.3, 0.8) },
+                Boss = E("cat_captain", 1, 1, EnemyTrait.BackRow) },
             new BiomeDef { Key = "owltower",
-                Enemies = new[] { E("bat", 0.8, 1.2), E("snake", 1.1, 1.1), E("owl_sage", 1.2, 1.0) },
-                Boss = E("great_owl", 1, 1) },
+                Enemies = new[] { E("bat", 0.8, 1.2, EnemyTrait.BackRow), E("snake", 1.1, 1.1, EnemyTrait.Poison), E("owl_sage", 1.2, 1.0, EnemyTrait.Shielder) },
+                Boss = E("great_owl", 1, 1, EnemyTrait.Shielder) },
         };
 
-        private static EnemyDef E(string key, double hp, double atk)
+        private static EnemyDef E(string key, double hp, double atk, EnemyTrait trait = EnemyTrait.None)
         {
-            return new EnemyDef { Key = key, SpriteKey = key, HpMult = hp, AtkMult = atk };
+            return new EnemyDef { Key = key, SpriteKey = key, HpMult = hp, AtkMult = atk, Trait = trait };
         }
 
         public static int ZonesPerBiome { get { return Math.Max(1, Balance.FinalZone / All.Length); } }

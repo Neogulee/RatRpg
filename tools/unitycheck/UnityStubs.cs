@@ -70,6 +70,7 @@ namespace UnityEngine
         public Vector2(float x, float y) { this.x = x; this.y = y; }
         public static Vector2 zero { get { return new Vector2(0, 0); } }
         public static Vector2 operator +(Vector2 a, Vector2 b) { return new Vector2(a.x + b.x, a.y + b.y); }
+        public static Vector2 Lerp(Vector2 a, Vector2 b, float t) { return a; }
     }
     public struct Vector3
     {
@@ -85,6 +86,7 @@ namespace UnityEngine
         public static Color black { get { return new Color(0, 0, 0, 1); } }
         public static Color gray { get { return new Color(.5f, .5f, .5f, 1); } }
         public static Color green { get { return new Color(0, 1, 0, 1); } }
+        public static Color Lerp(Color a, Color b, float t) { return a; }
     }
     public struct Color32
     {
