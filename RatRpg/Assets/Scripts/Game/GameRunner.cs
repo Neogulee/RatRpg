@@ -102,6 +102,7 @@ namespace RatRpg.Unity
             if (Game.S.BestStageEver > best) body += "\n" + Loc.F("offline_newbest", Game.ZoneOf(Game.S.BestStageEver));
             if (Game.S.LegendariesFound > legends) body += "\n" + UiKit.Rich(Loc.F("offline_legends", Game.S.LegendariesFound - legends), UiKit.RarityColors[4]);
             if (seconds > cap) body += "\n" + Loc.F("offline_capped", (cap / 3600).ToString("0"));
+            if (seconds < 60) { foreach (var e in notable) Dispatch(e); return; } // short hitch: no popup
             _ui.ShowPopup(Loc.Get("offline_title"), body, Loc.Get("ok"), null, null, null);
             foreach (var e in notable) Dispatch(e);
         }
