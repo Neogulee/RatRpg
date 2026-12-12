@@ -149,7 +149,7 @@ namespace RatRpg.Core
         private static AchievementDef[] Build()
         {
             var list = new System.Collections.Generic.List<AchievementDef>();
-            foreach (var z in new[] { 2, 5, 10, 15, 20, 25, 30, 40, 50, 75, 100 })
+            foreach (var z in new[] { 2, 5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 150, 200, 300 })
                 list.Add(new AchievementDef { Id = "zone_" + z, Kind = AchievementKind.MaxZone, Threshold = z });
             foreach (var k in new[] { 100, 1000, 10000, 100000, 1000000 })
                 list.Add(new AchievementDef { Id = "kills_" + k, Kind = AchievementKind.TotalKills, Threshold = k });
