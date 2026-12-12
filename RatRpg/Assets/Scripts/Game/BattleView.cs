@@ -25,6 +25,8 @@ namespace RatRpg.Unity
             public Image Hat;
             public int HatShown = -2;
             public int LevelShown = -1;
+            public Sprite Idle, Attack;
+            public bool ShowingAttack;
         }
 
         private sealed class EnemyView
@@ -149,6 +151,8 @@ namespace RatRpg.Unity
             v.Root = UiKit.Rect("Hero_" + h, _actors);
             UiKit.PlaceAt(v.Root, 0, 0, x, GroundY - 4, 70, 90, 0.5f, 0);
             v.Sprite = UiKit.Icon("Sprite", v.Root, "hero_" + HeroDef.Get(h).Key, HeroScale);
+            v.Idle = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key);
+            v.Attack = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_atk") ?? v.Idle;
             var srt = v.Sprite.rectTransform;
             srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
             srt.pivot = new Vector2(0.5f, 0);
@@ -388,6 +392,8 @@ namespace RatRpg.Unity
                 hv.Hurt = Mathf.Max(0, hv.Hurt - dt);
                 float bob = walking ? Mathf.Abs(Mathf.Sin((_walk * 9f) + i)) * 5f : 0f;
                 float lunge = hv.Lunge > 0 ? 10f : 0f;
+                bool atk = hv.Lunge > 0 && u.Alive;
+                if (atk != hv.ShowingAttack) { hv.ShowingAttack = atk; hv.Sprite.sprite = atk ? hv.Attack : hv.Idle; }
                 hv.Root.anchoredPosition = new Vector2(hv.BaseX + lunge, GroundY - 4 + bob);
                 bool alive = u.Alive;
                 hv.Sprite.color = !u.Alive ? new Color(0.4f, 0.4f, 0.45f, 0.7f) : hv.Hurt > 0 ? new Color(1f, 0.55f, 0.55f)

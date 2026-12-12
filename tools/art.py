@@ -440,6 +440,20 @@ PROPS = {
  ], {}),
 }
 
+# attack poses: weapon swung forward / raised with a flash
+WEAPONS_ATK = {
+ 'digger': line(14, 15, 19, 10, 'G') + [(19,9,'m'),(18,9,'m'),(19,10,'m'),(19,11,'m'),(18,8,'w')],
+ 'slinger': line(15, 14, 19, 12, 'G') + [(19,11,'g'),(19,12,'M'),(18,11,'w')],
+ 'herbalist': line(17, 4, 17, 20, 'g') + [(16,3,'l'),(17,2,'l'),(18,3,'l'),(17,3,'w'),(15,2,'l'),(19,2,'l')],
+ 'embermage': line(17, 5, 17, 20, 'G') + [(17,3,'o'),(16,4,'o'),(18,4,'o'),(17,4,'y'),(17,2,'r'),(16,2,'y'),(18,2,'y'),(15,3,'o'),(19,3,'o')],
+}
+
+def hero_grid_atk(key):
+    g = [list(r) for r in HERO_BASE]
+    for (x, y, ch) in WEAPONS_ATK[key]:
+        if 0 <= y < len(g) and 0 <= x < len(g[0]): g[y][x] = ch
+    return [''.join(r) for r in g]
+
 def hero_grid(key):
     g = [list(r) for r in HERO_BASE]
     for (x, y, ch) in WEAPONS[key]:
@@ -456,6 +470,7 @@ def enemy_pal(key):
 
 sprites = []
 for k in HEROES: sprites.append(('hero_'+k, hero_grid(k), hero_pal(k)))
+for k in HEROES: sprites.append(('hero_'+k+'_atk', hero_grid_atk(k), hero_pal(k)))
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k, SHAPES[v[0]], enemy_pal(k)))
 for k, (rows, extra) in PROPS.items():
     p = dict(PAL_COMMON); p.update(extra); sprites.append(('prop_'+k, rows, p))
