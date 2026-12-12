@@ -174,7 +174,7 @@ namespace RatRpg.Unity
         private static float SlotX(int slot)
         {
             if (slot < EnemyX.Length) return EnemyX[slot];
-            return EnemyX[0] + 45 + 90 * ((slot - EnemyX.Length) % 2); // extra minions stand between the others
+            return EnemyX[EnemyX.Length - 1] + 70 + 60 * (slot - EnemyX.Length); // extras queue up behind
         }
 
         private EnemyView MakeEnemy(Unit u, int slotHint)
@@ -365,13 +365,15 @@ namespace RatRpg.Unity
                 if (hv.LevelShown != s.HeroLevels[i]) { hv.LevelShown = s.HeroLevels[i]; UiKit.SetText(hv.Level, Loc.F("level", s.HeroLevels[i])); }
             }
 
-            // enemies: sync views with the simulation
+            // enemies: sync views with the simulation.
+            // Mark departed enemies as dying FIRST so their slots are free for this frame's newcomers.
             var seen = _seen;
             seen.Clear();
+            for (int i = 0; i < G.Enemies.Count; i++) seen.Add(G.Enemies[i].SpawnId);
+            foreach (var kv in _enemies) if (!seen.Contains(kv.Key) && kv.Value.Dying <= 0) kv.Value.Dying = 0.0001f;
             for (int i = 0; i < G.Enemies.Count; i++)
             {
                 var u = G.Enemies[i];
-                seen.Add(u.SpawnId);
                 EnemyView ev;
                 if (!_enemies.TryGetValue(u.SpawnId, out ev))
                 {
