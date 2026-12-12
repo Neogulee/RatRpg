@@ -68,7 +68,7 @@ namespace RatRpg.Core
             s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
             if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;
             s.LastSaveUnix = D(o, "saved");
-            if (s.HeroLevels[0] <= 0) s.HeroLevels[0] = 1;
+            s.Sanitize();
             return s;
         }
 

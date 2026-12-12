@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace RatRpg.Core
@@ -55,6 +56,59 @@ namespace RatRpg.Core
         // bookkeeping
         public ulong RngState = 0x1234567UL;
         public double LastSaveUnix;
+
+        public const int MaxStageAllowed = 100000;
+        public const int MaxHeroLevel = 1000000;
+
+        /// <summary>Clamp anything a damaged or hand-edited save could contain into a playable state.</summary>
+        public void Sanitize()
+        {
+            Gold = Num(Gold); Ore = Num(Ore); Acorns = Num(Acorns); TotalAcornsEarned = Num(TotalAcornsEarned);
+            RunGoldEarned = Num(RunGoldEarned); LifetimeGold = Num(LifetimeGold);
+            TotalKills = Num(TotalKills); BossKills = Num(BossKills); PlayTime = Num(PlayTime); RunTime = Num(RunTime);
+            EndingPlayTime = Num(EndingPlayTime); FarmTimer = Math.Min(Num(FarmTimer), 3600); LastSaveUnix = Num(LastSaveUnix);
+            Stage = Clamp(Stage, 1, MaxStageAllowed);
+            MaxStage = Clamp(MaxStage, Stage, MaxStageAllowed);
+            BestStageEver = Clamp(BestStageEver, MaxStage, MaxStageAllowed);
+            Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, 30);
+            KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
+            for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);
+            for (int i = 0; i < Buildings.Length; i++) Buildings[i] = Clamp(Buildings[i], 0, 10000);
+            for (int i = 0; i < Talents.Length; i++) Talents[i] = Clamp(Talents[i], 0, Enums.TalentMaxLevel[i]);
+            for (int i = 0; i < HeroAutoWeights.Length; i++) HeroAutoWeights[i] = Math.Min(10, Num(HeroAutoWeights[i]));
+            for (int i = 0; i < Equipped.Length; i++)
+            {
+                var it = Equipped[i];
+                if (it == null) continue;
+                SanitizeItem(it);
+                if ((int)it.Slot != i % 3) Equipped[i] = null; // item in the wrong slot
+            }
+            foreach (var it in Inventory) SanitizeItem(it);
+            Inventory.RemoveAll(x => x == null);
+            while (Inventory.Count > Balance.InventoryCap) Inventory.RemoveAt(Inventory.Count - 1);
+            if (NextItemId < 1) NextItemId = 1;
+            if (Language != "ko" && Language != "en") Language = "ko";
+        }
+
+        private static void SanitizeItem(Item it)
+        {
+            it.Slot = (ItemSlot)Clamp((int)it.Slot, 0, 2);
+            it.Rarity = (Rarity)Clamp((int)it.Rarity, 0, 4);
+            it.Legendary = (LegendaryEffect)Clamp((int)it.Legendary, 0, 6);
+            it.Zone = Clamp(it.Zone, 1, MaxStageAllowed);
+            it.MainPct = Math.Min(Num(it.MainPct), 1e9);
+            it.NameSeed = Math.Max(0, it.NameSeed);
+            for (int i = 0; i < it.Affixes.Count; i++)
+            {
+                var a = it.Affixes[i];
+                a.Type = (AffixType)Clamp((int)a.Type, 0, 5);
+                a.Value = Math.Min(Num(a.Value), a.Type == AffixType.CritChance || a.Type == AffixType.LifeSteal || a.Type == AffixType.AtkSpeedPct ? 100 : 1e9);
+                it.Affixes[i] = a;
+            }
+        }
+
+        private static double Num(double v) { return double.IsNaN(v) || double.IsInfinity(v) || v < 0 ? 0 : v; }
+        private static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
         public Item GetEquipped(HeroClass h, ItemSlot s) { return Equipped[(int)h * 3 + (int)s]; }
         public void SetEquipped(HeroClass h, ItemSlot s, Item it) { Equipped[(int)h * 3 + (int)s] = it; }
