@@ -16,7 +16,7 @@ namespace RatRpg.Core
 
         public static readonly HeroDef[] All =
         {
-            new HeroDef { Class = HeroClass.Digger,    Key = "digger",    BaseDmg = 4.0, BaseHp = 60, AttackInterval = 1.2, UnlockZone = 1, BaseCost = 5 },
+            new HeroDef { Class = HeroClass.Digger,    Key = "digger",    BaseDmg = 5.0, BaseHp = 70, AttackInterval = 1.2, UnlockZone = 1, BaseCost = 5 },
             new HeroDef { Class = HeroClass.Slinger,   Key = "slinger",   BaseDmg = 7.0, BaseHp = 26, AttackInterval = 0.9, UnlockZone = 2, BaseCost = 120 },
             new HeroDef { Class = HeroClass.Herbalist, Key = "herbalist", BaseDmg = 2.5, BaseHp = 32, AttackInterval = 1.5, UnlockZone = 3, BaseCost = 1500 },
             new HeroDef { Class = HeroClass.EmberMage, Key = "embermage", BaseDmg = 5.0, BaseHp = 22, AttackInterval = 2.0, UnlockZone = 5, BaseCost = 2.5e4 },
@@ -64,9 +64,14 @@ namespace RatRpg.Core
             return new EnemyDef { Key = key, SpriteKey = key, HpMult = hp, AtkMult = atk };
         }
 
+        public static int ZonesPerBiome { get { return Math.Max(1, Balance.FinalZone / All.Length); } }
+
+        /// <summary>The biome's named boss guards its last zone; other zones end with an elite.</summary>
+        public static bool IsNamedBossZone(int zone) { return zone % ZonesPerBiome == 0; }
+
         public static BiomeDef ForZone(int zone)
         {
-            int zonesPerBiome = Math.Max(1, Balance.FinalZone / All.Length);
+            int zonesPerBiome = ZonesPerBiome;
             int idx = (zone - 1) / zonesPerBiome;
             if (idx >= All.Length) idx = (idx - All.Length) % All.Length; // endless loops biomes
             return All[idx];

@@ -87,6 +87,7 @@ namespace RatRpg.Core
             ["enemy_snake"] = new[] { "독사", "Viper" },
             ["enemy_owl_sage"] = new[] { "부엉이 현자", "Owl Sage" },
             ["enemy_great_owl"] = new[] { "대왕 부엉이", "The Great Owl" },
+            ["elite_name"] = new[] { "우두머리 {0}", "Elite {0}" },
 
             // ---------- items
             ["rarity_0"] = new[] { "일반", "Common" },
@@ -239,7 +240,11 @@ namespace RatRpg.Core
         public static IEnumerable<KeyValuePair<string, string[]>> Entries { get { return T; } }
 
         public static string HeroName(HeroClass h) { return Get("hero_" + HeroDef.Get(h).Key); }
-        public static string EnemyName(string key) { return Get("enemy_" + key); }
+        public static string EnemyName(string key)
+        {
+            if (key != null && key.StartsWith("elite:")) return F("elite_name", Get("enemy_" + key.Substring(6)));
+            return Get("enemy_" + key);
+        }
         public static string BiomeName(int zone) { return Get("biome_" + BiomeDef.ForZone(zone).Key); }
 
         public static string ItemName(Item it)

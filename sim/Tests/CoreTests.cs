@@ -84,6 +84,21 @@ namespace RatRpg.Sim
             A.True(!g.IsHeroUnlocked(HeroClass.EmberMage));
         }
 
+        [Test] public static void NewGame_WithoutInput_DoesNotWipe()
+        {
+            // a player who has not clicked anything yet must not see their party die
+            var g = Game.NewGame(31);
+            bool wiped = false;
+            while (g.S.PlayTime < 45)
+            {
+                g.Tick(0.1);
+                wiped |= g.Events.Exists(e => e.Type == GameEventType.PartyWiped);
+                g.Events.Clear();
+            }
+            A.True(!wiped, "no wipe in the first 45s without input");
+            A.True(g.S.MaxStage >= 2, "cleared stage 1 without input");
+        }
+
         [Test] public static void FirstMinute_MakesProgress()
         {
             var g = Play(11, 60);

@@ -146,12 +146,12 @@ namespace RatRpg.Unity
             v.Root = UiKit.Rect("Enemy", _actors);
             float scale = u.IsBoss ? BossScale : EnemyScale;
             UiKit.PlaceAt(v.Root, 0, 0, v.X + 80, GroundY - 4, 16 * scale, 16 * scale + 20, 0.5f, 0);
-            v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.Key, scale);
+            v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey, scale);
             var srt = v.Sprite.rectTransform;
             srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
             srt.pivot = new Vector2(0.5f, 0);
             srt.anchoredPosition = Vector2.zero;
-            if (SpriteFactory.FacesRight(u.Key)) srt.localScale = new Vector3(-1, 1, 1);
+            if (SpriteFactory.FacesRight(u.SpriteKey)) srt.localScale = new Vector3(-1, 1, 1);
             if (u.IsBoss)
             {
                 var crown = UiKit.Icon("Crown", v.Root, "prop_crown", 4);

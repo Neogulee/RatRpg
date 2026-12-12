@@ -53,6 +53,23 @@ namespace RatRpg.Sim
             Loc.Lang = "ko";
         }
 
+        [Test] public static void Bosses_NamedOnBiomeFinale_ElitesElsewhere()
+        {
+            A.True(BiomeDef.IsNamedBossZone(BiomeDef.ZonesPerBiome));
+            A.True(BiomeDef.IsNamedBossZone(Balance.FinalZone));
+            A.True(!BiomeDef.IsNamedBossZone(1));
+            Loc.Lang = "ko";
+            A.Eq("우두머리 풍뎅이", Loc.EnemyName("elite:beetle"));
+            Loc.Lang = "en";
+            A.Eq("Elite Beetle", Loc.EnemyName("elite:beetle"));
+            Loc.Lang = "ko";
+            var g = Game.NewGame(1);
+            g.S.Stage = Balance.StagesPerZone; g.S.MaxStage = g.S.Stage; g.ResetCombat();
+            g.Tick(0.1);
+            A.True(g.Enemies.Count == 1 && g.Enemies[0].Key.StartsWith("elite:") && g.Enemies[0].IsBoss, "zone 1 boss is an elite");
+            A.True(PixelArt.Get("enemy_" + g.Enemies[0].SpriteKey) != null, "elite sprite");
+        }
+
         [Test] public static void PixelArt_AllSpritesValid()
         {
             foreach (var kv in PixelArt.All)

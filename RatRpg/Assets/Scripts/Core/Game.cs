@@ -30,6 +30,7 @@ namespace RatRpg.Core
         public bool IsHero;
         public HeroClass Class;
         public string Key;
+        public string SpriteKey;
         public bool IsBoss;
         public double Hp, MaxHp;
         public double Atk;
@@ -741,18 +742,20 @@ namespace RatRpg.Core
         {
             int zone = S.Zone;
             var biome = BiomeDef.ForZone(zone);
-            var def = boss ? biome.Boss : biome.Enemies[Rng.Range(0, biome.Enemies.Length)];
+            bool named = boss && BiomeDef.IsNamedBossZone(zone);
+            var def = named ? biome.Boss
+                : boss ? biome.Enemies[zone % biome.Enemies.Length]
+                : biome.Enemies[Rng.Range(0, biome.Enemies.Length)];
             double hp = EnemyHp(S.Stage) * def.HpMult;
             double atk = EnemyAtk(S.Stage) * def.AtkMult;
             if (boss)
             {
-                double extra = zone % 10 == 0 ? Balance.ZoneBossExtraPerTenZones : 1;
-                hp *= Balance.BossHpMult * extra;
-                atk *= Balance.BossAtkMult * (zone % 10 == 0 ? 1.2 : 1);
+                hp *= Balance.BossHpMult * (named ? Balance.ZoneBossExtraPerTenZones : 1);
+                atk *= Balance.BossAtkMult * (named ? 1.2 : 1);
             }
             var u = new Unit
             {
-                IsHero = false, Key = def.Key, IsBoss = boss, Hp = hp, MaxHp = hp, Atk = atk,
+                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Hp = hp, MaxHp = hp, Atk = atk,
                 Interval = Balance.EnemyAtkInterval * (boss ? 1.1 : Rng.Range(0.9, 1.1)),
                 Cooldown = Balance.EnemyAtkInterval * Rng.Range(0.5, 1.0),
                 SpawnId = ++_spawnCounter,

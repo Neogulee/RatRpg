@@ -42,6 +42,43 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "timeline":
+                {
+                    double mins = args.Length > 1 ? double.Parse(args[1]) : 40;
+                    var g = Game.NewGame(42);
+                    g.RecordCombatEvents = false;
+                    double next = 0;
+                    while (g.S.PlayTime < mins * 60)
+                    {
+                        g.Tick(0.1);
+                        if (g.S.PlayTime >= next) { next += 20; AutoPlayer.SpendGold(g); AutoPlayer.SpendOre(g); if (AutoPlayer.ShouldPrestige(g, 9999) && g.S.MaxZone >= 8) { g.Prestige(); AutoPlayer.SpendAcorns(g); } }
+                        if (g.CartVisible && g.CartVisibleTimer < 10) g.ClickCart();
+                        foreach (var e in g.Events)
+                        {
+                            if (e.Type == GameEventType.NewMaxStage && e.A % 5 != 0) continue;
+                            if (e.Type == GameEventType.ItemEquipped && e.V < 2) continue;
+                            if (e.Type == GameEventType.ItemDropped && e.A < 3) continue;
+                            if (e.Type == GameEventType.CartAppeared || e.Type == GameEventType.CartMissed) continue;
+                            Console.WriteLine($"{NumberFormat.Duration(e.Time),8}  {e.Type,-18} A={e.A} V={NumberFormat.Short(e.V)} {e.S}  | stage {g.S.Stage} gold {NumberFormat.Short(g.S.Gold)} lv {string.Join("/", g.S.HeroLevels)}");
+                        }
+                        g.Events.Clear();
+                    }
+                    return 0;
+                }
+                case "debugstart":
+                {
+                    var g = Game.NewGame(42);
+                    g.RecordCombatEvents = true;
+                    while (g.S.PlayTime < 40)
+                    {
+                        g.Tick(0.1);
+                        foreach (var e in g.Events)
+                            if (e.Type == GameEventType.HeroHurt || e.Type == GameEventType.PartyWiped || e.Type == GameEventType.StageCleared)
+                                Console.WriteLine($"{g.S.PlayTime:0.0} {e.Type} dmg={e.V:0.0} hp={g.Heroes[0].Hp:0.0}/{g.Heroes[0].MaxHp:0} stage={g.S.Stage} enemies={g.Enemies.Count} lv={g.S.HeroLevels[0]}");
+                        g.Events.Clear();
+                    }
+                    return 0;
+                }
                 case "summary": return Summary(args.Length > 1 ? double.Parse(args[1]) : 40);
                 default:
                     Console.WriteLine("usage: test | balance [--quick] [--no-gate] | explore <persona> <hours>");

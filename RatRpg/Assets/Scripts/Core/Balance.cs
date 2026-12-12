@@ -18,9 +18,9 @@ namespace RatRpg.Core
         public static double FarmRetrySeconds = 40.0;   // after a failure, auto-retry pushing after this long
 
         // ---------- Enemies ----------
-        public static double EnemyHpBase = 12;
-        public static double EnemyHpGrowth = 1.21;      // per stage
-        public static double EnemyAtkBase = 1.6;
+        public static double EnemyHpBase = 9;
+        public static double EnemyHpGrowth = 1.216;      // per stage
+        public static double EnemyAtkBase = 1.0;
         public static double EnemyAtkGrowth = 1.125;     // per stage
         public static double EnemyAtkInterval = 1.6;
         public static double BossHpMult = 9.0;
@@ -45,12 +45,12 @@ namespace RatRpg.Core
         public static double CritMult = 2.0;
         public static int SkillUnlockLevel = 10;
         public static int Skill2UnlockLevel = 50;
-        public static double HealPctOfMaxHp = 0.14;
+        public static double HealPctOfMaxHp = 0.2;
         public static double HealThreshold = 0.75;
-        public static double ReviveCooldown = 20;
+        public static double ReviveCooldown = 10;
         public static double ReviveCooldownPerMilestone = 0.5;
         public static double ReviveCooldownMin = 6;
-        public static double HerbHastePerMilestone = 0.04;
+        public static double HerbHastePerMilestone = 0.05;
         public static double HerbAuraBase = 0.10;          // party +max hp when the herbalist is hired
         public static double HerbAuraPerMilestone = 0.4;   // + per herbalist milestone
         public static double SlingerMarkBase = 0.10;       // enemies take more damage while the slinger is hired

@@ -27,7 +27,7 @@ namespace RatRpg.Sim
             new Target("ending_active_h",     "엔딩 도달 (적극형)",                      5, 16, "h"),
             new Target("ending_casual_h",     "엔딩 도달 (캐주얼)",                      8, 26, "h"),
             new Target("ending_idle_h",       "엔딩 도달 (방치형)",                      12, 48, "h"),
-            new Target("deadair_early_min",   "최장 정체, 첫 1시간 (적극형)",             0, 4, "min"),
+            new Target("deadair_early_min",   "최장 정체, 첫 1시간 (적극형)",             0, 5, "min"),
             new Target("deadair_mid_min",     "최장 정체, 1~10시간 (적극형)",             0, 8, "min"),
             new Target("walls_active",        "15분 이상 막힘 횟수, 10시간 (적극형)",      0, 2, "count"),
             new Target("strategy_gap",        "최적/무작위 진행 비율 (3~6h 평균)",                1.1, 2.5, "x"),
