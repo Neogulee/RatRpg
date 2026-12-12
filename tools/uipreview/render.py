@@ -66,7 +66,7 @@ def render(path, issues):
     for op in d["ops"]:
         x, y, w, h = op["r"]
         cx, cy, cw, ch = op["clip"]
-        if w <= 0 or h <= 0: continue
+        if w < 1 or h < 1: continue
         layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
         col = rgba(op["c"])
         if op["t"] == "img":
@@ -109,7 +109,8 @@ def render(path, issues):
                 issues.append(f"{os.path.basename(path)}: text wider than its box ({maxw:.0f}>{w:.0f}px) at {op['name']}: {op['s'][:40]!r}")
         # clip
         mask = Image.new("L", (W, H), 0)
-        ImageDraw.Draw(mask).rectangle([cx, cy, cx + cw - 1, cy + ch - 1], fill=255)
+        if cw >= 1 and ch >= 1:
+            ImageDraw.Draw(mask).rectangle([cx, cy, cx + cw - 1, cy + ch - 1], fill=255)
         layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", (W, H), 0), mask))
         img = Image.alpha_composite(img, layer)
     out = path[:-5] + ".png"

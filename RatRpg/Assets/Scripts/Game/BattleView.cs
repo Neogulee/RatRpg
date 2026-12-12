@@ -234,7 +234,8 @@ namespace RatRpg.Unity
                         if (hv != null && (cls == HeroClass.Slinger || cls == HeroClass.EmberMage))
                             Shoot(cls == HeroClass.Slinger ? "prop_pebble" : "prop_fireball",
                                 new Vector2(hv.BaseX + 20, GroundY + 40), new Vector2(ev.X, GroundY + (ev.Boss ? 40 : 24)), cls == HeroClass.Slinger ? 0.15f : 0.25f);
-                        Float(NumberFormat.Short(e.V), new Vector2(ev.X + Random.Range(-12f, 12f), GroundY + (ev.Boss ? 90 : 56)), Color.white);
+                        // jitter so rapid hits do not stack into an unreadable blob
+                        Float(NumberFormat.Short(e.V), new Vector2(ev.X + Random.Range(-22f, 22f), GroundY + (ev.Boss ? 90 : 56) + Random.Range(-6f, 14f)), Color.white);
                     }
                     break;
                 }
