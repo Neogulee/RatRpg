@@ -132,6 +132,10 @@ namespace RatRpg.Sim
                 double online = r.OnlineWindows.Sum(w => w.end - w.start) / 3600;
                 return online <= 0 ? 0 : (r.Wipes + r.BossFails) / online;
             }));
+            {
+                var ends = by["active"].Select(EndH).Where(x => !double.IsInfinity(x)).ToList();
+                values["ending_spread"] = ends.Count < 2 ? 1.0 : ends.Max() / ends.Min();
+            }
             values["gear_share"] = Med(by["active"].Select(r => GearShareAt(r)));
             values["post_ending_zones"] = Med(by["active"].Select(r =>
             {

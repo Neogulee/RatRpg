@@ -22,10 +22,12 @@ dotnet run -c Release -- test                 # 단위 테스트
 dotnet run -c Release -- balance              # 재미/밸런스 리포트 → reports/latest.md
 dotnet run -c Release -- summary 40           # 성향별 40시간 진행 요약
 dotnet run -c Release -- summary 40 EnemyHpGrowth=1.22   # Balance 값 바꿔서 실험
+dotnet run -c Release -- timeline 45          # 초반 45분 이벤트 타임라인
 ```
 
 ## CI
-- `logic` 잡: Unity 스크립트 타입 체크 → 단위 테스트 → 밸런스 게이트(목표 범위 밖이면 실패). 리포트는 잡 요약과 아티팩트로 올라감.
+- `logic` 잡: Unity 스크립트 스텁 타입 체크 → 단위 테스트 → 밸런스 게이트(22개 재미/밸런스 지표 중 하나라도 목표 범위 밖이면 실패). 리포트는 잡 요약과 아티팩트로 올라감.
+- `unity-api-check` 잡: GameCI 에디터 도커 이미지의 **실제 Unity 6.3 DLL**로 모든 스크립트를 컴파일 (라이선스 불필요).
 - `unity` 잡: 레포 Secrets에 Unity 라이선스가 있으면 GameCI로 Windows 빌드 후 아티팩트 업로드.
   - Personal 라이선스: `UNITY_LICENSE`(Unity Hub로 활성화한 `.ulf` 파일 내용), `UNITY_EMAIL`, `UNITY_PASSWORD`
   - Pro 라이선스: `UNITY_SERIAL`, `UNITY_EMAIL`, `UNITY_PASSWORD`
