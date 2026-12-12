@@ -1,0 +1,309 @@
+// Minimal API surface of UnityEngine / UnityEngine.UI / UnityEditor used by RatRpg,
+// so the Unity-side scripts can be type-checked with plain dotnet (no Unity install).
+// Signatures mirror Unity 6; bodies are empty. This does NOT replace a real Unity build.
+#pragma warning disable CS0067, CS0108, CS0114, CS0649, CS0626
+using System;
+using System.Collections;
+using System.Collections.Generic;
+
+namespace UnityEngine
+{
+    public class Object
+    {
+        public string name { get; set; }
+        public static void Destroy(Object o) { }
+        public static void DestroyImmediate(Object o) { }
+        public static void DontDestroyOnLoad(Object o) { }
+        public static T FindAnyObjectByType<T>() where T : Object { return null; }
+        public static T[] FindObjectsByType<T>(FindObjectsSortMode m) where T : Object { return new T[0]; }
+        public static implicit operator bool(Object o) { return o != null; }
+    }
+    public enum FindObjectsSortMode { None, InstanceID }
+    public class Component : Object
+    {
+        public GameObject gameObject { get { return null; } }
+        public Transform transform { get { return null; } }
+        public T GetComponent<T>() { return default(T); }
+        public T GetComponentInChildren<T>() { return default(T); }
+    }
+    public class Behaviour : Component { public bool enabled { get; set; } }
+    public class MonoBehaviour : Behaviour
+    {
+        public Coroutine StartCoroutine(IEnumerator r) { return null; }
+    }
+    public sealed class Coroutine { }
+    public sealed class GameObject : Object
+    {
+        public GameObject() { }
+        public GameObject(string name) { }
+        public GameObject(string name, params Type[] components) { }
+        public T AddComponent<T>() where T : Component { return null; }
+        public Component AddComponent(Type t) { return null; }
+        public T GetComponent<T>() { return default(T); }
+        public void SetActive(bool v) { }
+        public bool activeSelf { get { return true; } }
+        public Transform transform { get { return null; } }
+    }
+    public class Transform : Component, IEnumerable
+    {
+        public void SetParent(Transform p, bool worldPositionStays) { }
+        public int childCount { get { return 0; } }
+        public Transform GetChild(int i) { return null; }
+        public void SetAsFirstSibling() { }
+        public Vector3 localScale { get; set; }
+        public Vector3 localEulerAngles { get; set; }
+        public IEnumerator GetEnumerator() { yield break; }
+    }
+    public sealed class RectTransform : Transform
+    {
+        public Vector2 anchorMin { get; set; }
+        public Vector2 anchorMax { get; set; }
+        public Vector2 offsetMin { get; set; }
+        public Vector2 offsetMax { get; set; }
+        public Vector2 pivot { get; set; }
+        public Vector2 sizeDelta { get; set; }
+        public Vector2 anchoredPosition { get; set; }
+    }
+    public struct Vector2
+    {
+        public float x, y;
+        public Vector2(float x, float y) { this.x = x; this.y = y; }
+        public static Vector2 zero { get { return new Vector2(0, 0); } }
+        public static Vector2 operator +(Vector2 a, Vector2 b) { return new Vector2(a.x + b.x, a.y + b.y); }
+    }
+    public struct Vector3
+    {
+        public float x, y, z;
+        public Vector3(float x, float y, float z) { this.x = x; this.y = y; this.z = z; }
+    }
+    public struct Color
+    {
+        public float r, g, b, a;
+        public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; }
+        public Color(float r, float g, float b) { this.r = r; this.g = g; this.b = b; a = 1; }
+        public static Color white { get { return new Color(1, 1, 1, 1); } }
+        public static Color black { get { return new Color(0, 0, 0, 1); } }
+        public static Color gray { get { return new Color(.5f, .5f, .5f, 1); } }
+        public static Color green { get { return new Color(0, 1, 0, 1); } }
+    }
+    public struct Color32
+    {
+        public byte r, g, b, a;
+        public Color32(byte r, byte g, byte b, byte a) { this.r = r; this.g = g; this.b = b; this.a = a; }
+    }
+    public static class ColorUtility { public static string ToHtmlStringRGB(Color c) { return ""; } }
+    public struct Rect
+    {
+        public Rect(float x, float y, float w, float h) { width = w; height = h; }
+        public float width, height;
+    }
+    public struct RectOffset2 { }
+    public class RectOffset { public RectOffset(int l, int r, int t, int b) { } }
+    public static class Mathf
+    {
+        public static float Clamp01(float v) { return v; }
+        public static int Clamp(int v, int a, int b) { return v; }
+        public static float Max(float a, float b) { return a; }
+        public static int Max(int a, int b) { return a; }
+        public static float Min(float a, float b) { return a; }
+        public static int Min(int a, int b) { return a; }
+        public static float Abs(float a) { return a; }
+        public static float Sin(float a) { return a; }
+        public static float Lerp(float a, float b, float t) { return a; }
+        public static float MoveTowards(float a, float b, float d) { return a; }
+    }
+    public static class Random { public static float Range(float a, float b) { return a; } public static int Range(int a, int b) { return a; } }
+    public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; }
+    public static class Application
+    {
+        public static bool runInBackground; public static int targetFrameRate;
+        public static string persistentDataPath { get { return ""; } }
+        public static bool isBatchMode { get { return false; } }
+    }
+    public static class QualitySettings { public static int vSyncCount; }
+    public static class PlayerPrefs
+    {
+        public static int GetInt(string k, int d) { return d; }
+        public static void SetInt(string k, int v) { }
+        public static void Save() { }
+    }
+    public enum FullScreenMode { ExclusiveFullScreen, FullScreenWindow, MaximizedWindow, Windowed }
+    public struct Resolution { public int width, height; }
+    public static class Screen
+    {
+        public static void SetResolution(int w, int h, FullScreenMode m) { }
+        public static Resolution currentResolution { get { return new Resolution(); } }
+        public static int width, height;
+    }
+    public static class Debug
+    {
+        public static void Log(object o) { }
+        public static void LogWarning(object o) { }
+        public static void LogException(Exception e) { }
+    }
+    public sealed class Font : Object
+    {
+        public static Font CreateDynamicFontFromOSFont(string[] names, int size) { return null; }
+    }
+    public static class Resources { public static T GetBuiltinResource<T>(string path) where T : Object { return null; } }
+    public enum TextureFormat { RGBA32 }
+    public enum FilterMode { Point, Bilinear }
+    public enum TextureWrapMode { Repeat, Clamp }
+    public class Texture : Object { public FilterMode filterMode { get; set; } public TextureWrapMode wrapMode { get; set; } }
+    public sealed class Texture2D : Texture
+    {
+        public Texture2D(int w, int h, TextureFormat f, bool mip) { }
+        public void SetPixels32(Color32[] px) { }
+        public void Apply(bool updateMipmaps, bool makeNoLongerReadable) { }
+    }
+    public sealed class Sprite : Object
+    {
+        public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu) { return null; }
+        public Rect rect { get { return new Rect(); } }
+    }
+    public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad }
+    [AttributeUsage(AttributeTargets.Method)] public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t) { } }
+    public sealed class CanvasGroup : Component { public float alpha { get; set; } public bool blocksRaycasts { get; set; } }
+    public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
+    public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } }
+    public enum CameraClearFlags { Skybox, SolidColor }
+    public sealed class Camera : Behaviour
+    {
+        public static Camera main { get { return null; } }
+        public CameraClearFlags clearFlags { get; set; } public Color backgroundColor { get; set; } public bool orthographic { get; set; }
+    }
+    public sealed class Light : Behaviour { }
+    public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
+    public enum HorizontalWrapMode { Wrap, Overflow }
+    public enum VerticalWrapMode { Truncate, Overflow }
+}
+
+namespace UnityEngine.Events
+{
+    public class UnityEvent { public void AddListener(Action a) { } }
+}
+
+namespace UnityEngine.EventSystems
+{
+    public class UIBehaviour : MonoBehaviour { }
+    public class EventSystem : UIBehaviour { }
+    public class BaseInputModule : UIBehaviour { }
+    public class StandaloneInputModule : BaseInputModule { }
+}
+
+namespace UnityEngine.UI
+{
+    using UnityEngine.EventSystems;
+    public class Graphic : UIBehaviour
+    {
+        public Color color { get; set; }
+        public bool raycastTarget { get; set; }
+        public RectTransform rectTransform { get { return null; } }
+    }
+    public class MaskableGraphic : Graphic { }
+    public class Image : MaskableGraphic
+    {
+        public Sprite sprite { get; set; }
+        public bool preserveAspect { get; set; }
+        public enum Type { Simple, Sliced, Tiled, Filled }
+    }
+    public class Text : MaskableGraphic
+    {
+        public Font font { get; set; }
+        public string text { get; set; }
+        public int fontSize { get; set; }
+        public TextAnchor alignment { get; set; }
+        public HorizontalWrapMode horizontalOverflow { get; set; }
+        public VerticalWrapMode verticalOverflow { get; set; }
+        public bool supportRichText { get; set; }
+    }
+    public struct ColorBlock { public Color highlightedColor, pressedColor, disabledColor, normalColor; }
+    public class Selectable : UIBehaviour
+    {
+        public Graphic targetGraphic { get; set; }
+        public ColorBlock colors { get; set; }
+        public bool interactable { get; set; }
+    }
+    public class Button : Selectable
+    {
+        public class ButtonClickedEvent : UnityEngine.Events.UnityEvent { }
+        public ButtonClickedEvent onClick { get { return null; } }
+    }
+    public class ScrollRect : UIBehaviour
+    {
+        public enum MovementType { Unrestricted, Elastic, Clamped }
+        public bool horizontal { get; set; } public bool vertical { get; set; }
+        public MovementType movementType { get; set; } public float scrollSensitivity { get; set; }
+        public RectTransform viewport { get; set; } public RectTransform content { get; set; }
+    }
+    public class RectMask2D : UIBehaviour { }
+    public abstract class LayoutGroup : UIBehaviour { public RectOffset padding { get; set; } public TextAnchor childAlignment { get; set; } }
+    public abstract class HorizontalOrVerticalLayoutGroup : LayoutGroup
+    {
+        public float spacing { get; set; }
+        public bool childControlHeight { get; set; } public bool childControlWidth { get; set; }
+        public bool childForceExpandHeight { get; set; } public bool childForceExpandWidth { get; set; }
+    }
+    public class VerticalLayoutGroup : HorizontalOrVerticalLayoutGroup { }
+    public class HorizontalLayoutGroup : HorizontalOrVerticalLayoutGroup { }
+    public class ContentSizeFitter : UIBehaviour
+    {
+        public enum FitMode { Unconstrained, MinSize, PreferredSize }
+        public FitMode verticalFit { get; set; } public FitMode horizontalFit { get; set; }
+    }
+    public class LayoutElement : UIBehaviour { public float minHeight { get; set; } public float preferredHeight { get; set; } }
+    public class CanvasScaler : UIBehaviour
+    {
+        public enum ScaleMode { ConstantPixelSize, ScaleWithScreenSize, ConstantPhysicalSize }
+        public enum ScreenMatchMode { MatchWidthOrHeight, Expand, Shrink }
+        public ScaleMode uiScaleMode { get; set; } public Vector2 referenceResolution { get; set; }
+        public ScreenMatchMode screenMatchMode { get; set; } public float matchWidthOrHeight { get; set; }
+    }
+    public class GraphicRaycaster : UIBehaviour { }
+    public class BaseMeshEffect : UIBehaviour { }
+    public class Shadow : BaseMeshEffect { public Color effectColor { get; set; } }
+    public class Outline : Shadow { }
+}
+
+namespace UnityEngine.SceneManagement
+{
+    public struct Scene { }
+}
+
+namespace UnityEditor
+{
+    [AttributeUsage(AttributeTargets.Class)] public sealed class InitializeOnLoadAttribute : Attribute { }
+    [AttributeUsage(AttributeTargets.Method)] public sealed class MenuItem : Attribute { public MenuItem(string p) { } }
+    public static class EditorApplication { public static Action delayCall; public static void Exit(int code) { } }
+    public static class AssetDatabase { public static void Refresh() { } }
+    public sealed class EditorBuildSettingsScene { public EditorBuildSettingsScene(string path, bool enabled) { this.path = path; } public string path; }
+    public static class EditorBuildSettings { public static EditorBuildSettingsScene[] scenes; }
+    public enum BuildTarget { StandaloneWindows64, StandaloneLinux64, StandaloneOSX }
+    [Flags] public enum BuildOptions { None = 0 }
+    public struct BuildPlayerOptions { public string[] scenes; public string locationPathName; public BuildTarget target; public BuildOptions options; }
+    public static class BuildPipeline { public static Build.Reporting.BuildReport BuildPlayer(BuildPlayerOptions o) { return null; } }
+    public static class EditorUserBuildSettings { public static BuildTarget activeBuildTarget; }
+    public static class PlayerSettings
+    {
+        public static string companyName, productName;
+        public static bool runInBackground, resizableWindow, visibleInBackground, allowFullscreenSwitch;
+        public static UnityEngine.FullScreenMode fullScreenMode;
+        public static int defaultScreenWidth, defaultScreenHeight;
+    }
+}
+namespace UnityEditor.Build.Reporting
+{
+    public enum BuildResult { Unknown, Succeeded, Failed, Cancelled }
+    public struct BuildSummary { public BuildResult result; public ulong totalSize; }
+    public sealed class BuildReport { public BuildSummary summary; }
+}
+namespace UnityEditor.SceneManagement
+{
+    public enum NewSceneSetup { EmptyScene, DefaultGameObjects }
+    public enum NewSceneMode { Single, Additive }
+    public static class EditorSceneManager
+    {
+        public static UnityEngine.SceneManagement.Scene NewScene(NewSceneSetup s, NewSceneMode m) { return new UnityEngine.SceneManagement.Scene(); }
+        public static bool SaveScene(UnityEngine.SceneManagement.Scene s, string path) { return true; }
+    }
+}

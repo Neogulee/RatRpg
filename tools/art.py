@@ -1,0 +1,314 @@
+# Generates RatRpg/Assets/Scripts/Core/PixelArt.cs and a preview PNG.
+import sys
+from PIL import Image
+
+PAL_COMMON = {
+ '.': None, 'k': '2b1d24', 'f': 'f6dcc8', 's': 'e2b9a0', 'e': 'b8aeb8', 'E': '8d8390', 'p': 'f2a0b0',
+ 'w': 'ffffff', 'b': '1a1220', 'r': 'd9475a', 't': 'e8a8b4', 'm': 'b8c4d0', 'M': '7d8a99', 'g': '9a6a3c', 'G': '6b4423',
+ 'y': 'ffd75e', 'o': 'f08a3c', 'l': '7fd06a', 'L': '3e8f4a', 'u': '6fb6ff',
+}
+
+# ---- rat-folk heroes (20x22), facing right. h=hair, c=cloth, d=cloth dark, x=accent
+HERO_BASE = [
+"....................",
+"..kkk.........kkk...",
+".keeek.......keeek..",
+".kepek.......kepek..",
+".kepeekkkkkkkeepek..",
+"..keekhhhhhhhkeek...",
+"...khhhhhhhhhhhk....",
+"..khhhffffffhhhhk...",
+"..khhffffffffffhk...",
+"..khfffffffffffk....",
+"..kffbwffffbwfffk...",
+"..kffbbffffbbfffk...",
+"..kfpfffffffffpfk...",
+"...kfffffkffffk.....",
+"....kkfffffffkk.....",
+"....kcccxxxccck.....",
+"...kfcccccccccfk....",
+"...kfkccdddcckfk....",
+"....kcccccccccktt...",
+"....kddkkkkkddk..t..",
+"....kssk...kssk.t...",
+"....kkkk...kkkk.....",
+]
+
+HEROES = {
+ # key: (hair, cloth, clothDark, accent, extra overlay rows)
+ 'digger':    ('8a5a3a', 'a8743c', '6e4a24', 'ffd75e'),
+ 'slinger':   ('c94f4f', '4f8a52', '2f5a34', 'e8e0c0'),
+ 'herbalist': ('f0e6d0', '7fb6d9', '4a7fa3', 'f2a0b0'),
+ 'embermage': ('3c3550', '8a4fb0', '5a2f7a', 'ff8a3c'),
+}
+
+# weapon overlays drawn on top: list of (x, y, char)
+def line(x0, y0, x1, y1, ch):
+    pts = []
+    n = max(abs(x1-x0), abs(y1-y0))
+    for i in range(n+1):
+        x = round(x0 + (x1-x0)*i/max(1,n)); y = round(y0 + (y1-y0)*i/max(1,n))
+        pts.append((x, y, ch))
+    return pts
+
+WEAPONS = {
+ 'digger': line(17, 9, 17, 19, 'G') + [(15,8,'m'),(16,8,'m'),(17,8,'m'),(18,8,'m'),(19,9,'m'),(14,9,'m')],  # shovel/pick
+ 'slinger': line(16, 13, 18, 10, 'G') + [(19,9,'g'),(18,9,'g'),(19,10,'M')],
+ 'herbalist': line(17, 7, 17, 20, 'g') + [(16,6,'l'),(17,5,'l'),(18,6,'l'),(17,6,'L'),(16,7,'L'),(18,7,'L')],
+ 'embermage': line(17, 8, 17, 20, 'G') + [(17,6,'o'),(16,7,'o'),(18,7,'o'),(17,7,'y'),(17,5,'r')],
+}
+
+# ---- enemies 16x16 shapes. a=main, A=dark, z=detail
+SHAPES = {
+ 'bug': [
+  "................",
+  "................",
+  "....k......k....",
+  ".....k....k.....",
+  "......kkkk......",
+  "....kkAAAAkk....",
+  "...kAaaaaaaAk...",
+  "..kAaazaazaaAk..",
+  "..kaaaaaaaaaak..",
+  "..kAaaazzaaaAk..",
+  "..kaaaaaaaaaak..",
+  "...kAaaaaaaAk...",
+  "..k.kkkkkkkk.k..",
+  ".k..k..k..k...k.",
+  "................",
+  "................"],
+ 'blob': [
+  "................",
+  "................",
+  "................",
+  "......kkkk......",
+  "....kkaaaakk....",
+  "...kaaaaaaaak...",
+  "..kaazaaaazaak..",
+  "..kawbaaaawbak..",
+  ".kaaaaaaaaaaaak.",
+  ".kaaaaakkaaaaak.",
+  ".kAaaaaaaaaaaAk.",
+  ".kAAaaaaaaaaAAk.",
+  "..kAAAAAAAAAAk..",
+  "...kkkkkkkkkk...",
+  "................",
+  "................"],
+ 'bird': [
+  "................",
+  "................",
+  "......kkkk......",
+  ".....kaaaak.....",
+  "....kawbaaak....",
+  "....kaaaaaakyy..",
+  "...kAaaaaaaky...",
+  "..kAAaazzaaak...",
+  ".kAAAazzzaaak...",
+  ".kAAaaazzaaak...",
+  "..kkAaaaaaak....",
+  "....kaaaaak.....",
+  ".....kkkkk......",
+  "......y.y.......",
+  ".....yy.yy......",
+  "................"],
+ 'beast': [
+  "................",
+  "..kk......kk....",
+  "..kak....kak....",
+  "..kaakkkkaak....",
+  "..kaaaaaaaak....",
+  ".kaawbaaawbak...",
+  ".kaaaaazaaaak...",
+  ".kaaaazzzaaak...",
+  "..kaaaaaaaak..k.",
+  "..kzzzzzzzzk.kak",
+  ".kazzzzzzzzakak.",
+  ".kAzzzzzzzzAk...",
+  "..kzzzzzzzzk....",
+  "..kAAk..kAAk....",
+  "..kkkk..kkkk....",
+  "................"],
+ 'snake': [
+  "................",
+  "................",
+  "..........kkk...",
+  ".........kaaak..",
+  "........kawbak..",
+  "........kaaaakrr",
+  "........kaaak...",
+  "....kkkkkaak....",
+  "...kaazzaaak....",
+  "..kaak.kkkk.....",
+  "..kaak..........",
+  "..kaazkkkkkkk...",
+  "...kaazzaazzak..",
+  "....kkkkkkkkk...",
+  "................",
+  "................"],
+ 'golem': [
+  "................",
+  "....kkkkkkkk....",
+  "...kAAAAAAAAk...",
+  "...kAyAAAAyAk...",
+  "...kAAAAAAAAk...",
+  "..kkkkkkkkkkkk..",
+  ".kaaaaaaaaaaaak.",
+  ".kaAaaazzaaaAak.",
+  ".kaAaazzzzaaAak.",
+  ".kkkaaaaaaaakkk.",
+  "...kaaAAAAaak...",
+  "...kaak..kaak...",
+  "...kAAk..kAAk...",
+  "...kkkk..kkkk...",
+  "................",
+  "................"],
+}
+
+ENEMIES = {
+ # key: (shape, main, dark, detail)
+ 'beetle':      ('bug',   '4f7a3a', '2e4a22', '9fd06a'),
+ 'slug':        ('blob',  'c8b25a', '8a7a30', 'f0e090'),
+ 'sparrow':     ('bird',  'a07850', '6a4a2a', 'f0e0c0'),
+ 'toad_chief':  ('blob',  '6aa04a', '3a6a2a', 'f0d060'),
+ 'shroomling':  ('blob',  'd9475a', '8a2a36', 'ffffff'),
+ 'spider':      ('bug',   '5a4a6a', '332a40', 'd04a6a'),
+ 'mole_bandit': ('beast', '6a5a50', '40342c', '3a3a5a'),
+ 'spider_queen':('bug',   '7a3a8a', '4a1a5a', 'ffd75e'),
+ 'roach':       ('bug',   '7a4a2a', '4a2a12', 'c08a5a'),
+ 'sludge':      ('blob',  '6a9a6a', '3a5a3a', 'a0d0a0'),
+ 'trap_golem':  ('golem', '8a8a9a', '5a5a6a', 'd0a040'),
+ 'sewer_croc':  ('snake', '4a8a5a', '2a5a3a', 'f0f0d0'),
+ 'cat_soldier': ('beast', 'e0a060', 'a06a30', '7d8a99'),
+ 'cat_archer':  ('beast', '606070', '3a3a48', '4f8a52'),
+ 'furball':     ('blob',  'f0e6d0', 'c0b090', 'f2a0b0'),
+ 'cat_captain': ('beast', 'f0f0f0', 'b0b0b8', 'd9475a'),
+ 'bat':         ('bird',  '4a3a5a', '2a1a3a', 'd04a6a'),
+ 'snake':       ('snake', '8a9a3a', '5a6a1a', 'f0e060'),
+ 'owl_sage':    ('bird',  '9a7a5a', '6a4a2a', '6fb6ff'),
+ 'great_owl':   ('bird',  'c8b8a0', '8a7a60', 'ffd75e'),
+}
+
+# props
+PROPS = {
+ 'cart': ([
+  "....................",
+  "......kkkkkk........",
+  ".....kyyyyyyk.......",
+  "....kyyoyyyoyk......",
+  "...kyyyyyyyyyyk.....",
+  "..kkkkkkkkkkkkkk.kk.",
+  "..kgggggggggggggkGk.",
+  "..kgGGgggggggGGgkk..",
+  "..kggggggggggggggk..",
+  "...kkkkkkkkkkkkkk...",
+  "...kmk.......kmk....",
+  "..kmMmk.....kmMmk...",
+  "...kmk.......kmk....",
+  "....k.........k.....",
+  ], {}),
+ 'crown': ([
+  "k.k.k.k",
+  "kykykyk",
+  "kyyyyyk",
+  "kyryryk",
+  "kkkkkkk",
+ ], {}),
+ 'acorn': ([
+  "...kk...",
+  "..kGGk..",
+  ".kGGGGk.",
+  ".kkkkkk.",
+  ".kgggok.",
+  ".kggggk.",
+  "..kggk..",
+  "...kk...",
+ ], {}),
+ 'coin': ([
+  "..kkkk..",
+  ".kyyyyk.",
+  "kyyoyyyk",
+  "kyoyyyyk",
+  "kyyyyoyk",
+  "kyyyoyyk",
+  ".kyyyyk.",
+  "..kkkk..",
+ ], {}),
+ 'ore': ([
+  "...kk...",
+  "..kmmk..",
+  ".kmMmuk.",
+  "kmMmmmuk",
+  "kMmmuMmk",
+  ".kMmmMk.",
+  "..kkkk..",
+  "........",
+ ], {}),
+}
+
+def hero_grid(key):
+    g = [list(r) for r in HERO_BASE]
+    for (x, y, ch) in WEAPONS[key]:
+        if 0 <= y < len(g) and 0 <= x < len(g[0]): g[y][x] = ch
+    return [''.join(r) for r in g]
+
+def hero_pal(key):
+    h, c, d, x = HEROES[key]
+    p = dict(PAL_COMMON); p.update({'h': h, 'c': c, 'd': d, 'x': x}); return p
+
+def enemy_pal(key):
+    shape, a, A, z = ENEMIES[key]
+    p = dict(PAL_COMMON); p.update({'a': a, 'A': A, 'z': z}); return p
+
+sprites = []
+for k in HEROES: sprites.append(('hero_'+k, hero_grid(k), hero_pal(k)))
+for k, v in ENEMIES.items(): sprites.append(('enemy_'+k, SHAPES[v[0]], enemy_pal(k)))
+for k, (rows, extra) in PROPS.items():
+    p = dict(PAL_COMMON); p.update(extra); sprites.append(('prop_'+k, rows, p))
+
+# validate
+for name, rows, pal in sprites:
+    w = len(rows[0])
+    for i, r in enumerate(rows):
+        assert len(r) == w, (name, i, len(r), w)
+        for ch in r:
+            assert ch in pal, (name, ch)
+
+# ---- emit C#
+out = []
+out.append('// <auto-generated> by tools/art.py — placeholder pixel art (original rat-folk designs). Do not edit by hand.')
+out.append('using System.Collections.Generic;\n\nnamespace RatRpg.Core\n{')
+out.append('    public sealed class PixelSprite\n    {\n        public string Name;\n        public string[] Rows;\n        public Dictionary<char, string> Palette; // hex RGB, null = transparent\n        public int Width { get { return Rows[0].Length; } }\n        public int Height { get { return Rows.Length; } }\n    }\n')
+out.append('    public static class PixelArt\n    {')
+out.append('        public static readonly Dictionary<string, PixelSprite> All = new Dictionary<string, PixelSprite>();\n')
+out.append('        static PixelArt()\n        {')
+for name, rows, pal in sprites:
+    used = sorted(set(''.join(rows)))
+    pal_entries = ', '.join("{'%s', %s}" % (c, 'null' if pal[c] is None else '"%s"' % pal[c]) for c in used)
+    out.append('            Add("%s", new Dictionary<char, string> { %s }, new[]' % (name, pal_entries))
+    out.append('            {')
+    for r in rows: out.append('                "%s",' % r)
+    out.append('            });')
+out.append('        }\n')
+out.append('        private static void Add(string name, Dictionary<char, string> pal, string[] rows)\n        {\n            All[name] = new PixelSprite { Name = name, Rows = rows, Palette = pal };\n        }\n')
+out.append('        public static PixelSprite Get(string name)\n        {\n            PixelSprite s;\n            return All.TryGetValue(name, out s) ? s : null;\n        }\n    }\n}')
+open(sys.argv[1], 'w', encoding='utf-8').write('\n'.join(out) + '\n')
+
+# ---- preview
+scale = 6
+cols = 8
+cell = 26 * scale
+n = len(sprites)
+rowsN = (n + cols - 1) // cols
+img = Image.new('RGBA', (cols * cell, rowsN * cell), (70, 90, 80, 255))
+for i, (name, rows, pal) in enumerate(sprites):
+    ox, oy = (i % cols) * cell + scale, (i // cols) * cell + scale
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            c = pal[ch]
+            if c is None: continue
+            rgb = tuple(int(c[j:j+2], 16) for j in (0, 2, 4))
+            for dy in range(scale):
+                for dx in range(scale):
+                    img.putpixel((ox + x*scale + dx, oy + y*scale + dy), rgb + (255,))
+img.save(sys.argv[2])
+print(len(sprites), 'sprites')

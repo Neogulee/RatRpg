@@ -18,3 +18,5 @@ RatRpg/.idea/
 *.userprefs
 .DS_Store
 build/
+tools/unitycheck/bin/
+tools/unitycheck/obj/

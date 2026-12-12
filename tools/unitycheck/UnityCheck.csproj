@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Type-checks the Unity scripts against tools/unitycheck/UnityStubs.cs. Not a substitute for a Unity build. -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);UNITY_STANDALONE_WIN</DefineConstants>
+    <NoWarn>CS0618;CS0162;CS0414</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../RatRpg/Assets/Scripts/**/*.cs" Link="Game/%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="../../RatRpg/Assets/Editor/**/*.cs" Link="Editor/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

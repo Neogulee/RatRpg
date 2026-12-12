@@ -1,0 +1,17 @@
+{
+    "name": "RatRpg.Game",
+    "rootNamespace": "RatRpg.Unity",
+    "references": [
+        "RatRpg.Core",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

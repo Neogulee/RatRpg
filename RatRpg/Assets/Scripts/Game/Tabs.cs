@@ -1,0 +1,299 @@
+using System;
+using System.Text;
+using RatRpg.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RatRpg.Unity
+{
+    // ======================================================================== Gear
+
+    public sealed class GearTab : ITab
+    {
+        private UiRoot _ui;
+        private RectTransform _list;
+        private Text _detail;
+        private RectTransform _actions;
+        private string _signature;
+        private Item _selected;
+        private bool _selectedInStash;
+
+        public void Build(UiRoot ui, RectTransform area)
+        {
+            _ui = ui;
+            ScrollRect sr;
+            _list = UiKit.ScrollList("List", area, out sr, 2);
+            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1, 0, 88, 0, 0);
+            var detailBg = UiKit.Image("Detail", area, UiKit.PanelLight);
+            UiKit.Place(detailBg.rectTransform, 0, 0, 1, 0, 0, 0, 0, -84);
+            _detail = UiKit.Text("Text", detailBg.transform, "", 11, TextAnchor.UpperLeft);
+            UiKit.Place(_detail.rectTransform, 0, 0, 1, 1, 6, 28, 6, 4);
+            _actions = UiKit.Rect("Actions", detailBg.transform);
+            UiKit.Place(_actions, 0, 0, 1, 0, 4, 3, 4, -25);
+            var hl = _actions.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 3; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true;
+        }
+
+        private string Signature()
+        {
+            var sb = new StringBuilder();
+            foreach (var it in _ui.Game.S.Equipped) sb.Append(it == null ? 0 : it.Id).Append(',');
+            sb.Append('|');
+            foreach (var it in _ui.Game.S.Inventory) sb.Append(it.Id).Append(',');
+            for (int i = 0; i < HeroDef.Count; i++) sb.Append(_ui.Game.S.IsHired((HeroClass)i) ? 'h' : '-');
+            return sb.ToString();
+        }
+
+        public void Refresh()
+        {
+            var sig = Signature();
+            if (sig != _signature)
+            {
+                _signature = sig;
+                RebuildList();
+                ShowDetail();
+            }
+        }
+
+        private void RebuildList()
+        {
+            UiKit.Clear(_list);
+            var g = _ui.Game;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var h = (HeroClass)i;
+                if (!g.S.IsHired(h)) continue;
+                var row = UiKit.Row("Hero", _list, 26, UiKit.PanelLight);
+                var name = UiKit.Text("Name", row, Loc.HeroName(h), 11);
+                UiKit.Place(name.rectTransform, 0, 0, 0.34f, 1, 6, 0, 0, 0);
+                for (int s = 0; s < 3; s++)
+                {
+                    var it = g.S.GetEquipped(h, (ItemSlot)s);
+                    var item = it;
+                    string label = it == null ? Loc.Get("slot_" + s) : UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]);
+                    var b = UiKit.Button("Slot", row, label, () => Select(item, false), 10, it == null ? UiKit.BtnOffColor : UiKit.BtnColor);
+                    UiKit.Place(b.GetComponent<RectTransform>(), 0.34f + s * 0.22f, 0, 0.34f + (s + 1) * 0.22f, 1, 1, 2, 1, 2);
+                }
+            }
+            var head = UiKit.Row("StashHead", _list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var ht = UiKit.Text("T", head, Loc.F("inventory", g.S.Inventory.Count, Balance.InventoryCap) + "   " +
+                UiKit.Rich(Loc.F("keep_rarity", Loc.Get("rarity_" + g.S.KeepMinRarity)), UiKit.TextDim), 11);
+            UiKit.Place(ht.rectTransform, 0, 0, 1, 1, 6, 0, 0, 0);
+            foreach (var it in g.S.Inventory)
+            {
+                var item = it;
+                var row = UiKit.Row("Item", _list, 22, UiKit.Panel);
+                var b = UiKit.Button("Item", row, UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]) + "  " +
+                    UiKit.Rich(Loc.F("item_zone", it.Zone), UiKit.TextDim), () => Select(item, true), 11);
+                UiKit.Place(b.GetComponent<RectTransform>(), 0, 0, 1, 1);
+                UiKit.Label(b).alignment = TextAnchor.MiddleLeft;
+            }
+        }
+
+        private void Select(Item it, bool inStash)
+        {
+            _selected = it;
+            _selectedInStash = inStash;
+            ShowDetail();
+        }
+
+        private void ShowDetail()
+        {
+            var g = _ui.Game;
+            UiKit.Clear(_actions);
+            if (_selected == null || (_selectedInStash && !g.S.Inventory.Contains(_selected)))
+            {
+                _selected = null;
+                UiKit.SetText(_detail, UiKit.Rich(Loc.Get("tab_gear"), UiKit.TextDim));
+                return;
+            }
+            UiKit.SetText(_detail, UiKit.Rich(Loc.ItemDescription(_selected, g.ForgeMult), UiKit.TextColor));
+            if (!_selectedInStash) return;
+            var it = _selected;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var h = (HeroClass)i;
+                if (!g.S.IsHired(h)) continue;
+                var cur = g.S.GetEquipped(h, it.Slot);
+                double delta = it.Score(h) - (cur == null ? 0 : cur.Score(h));
+                string arrow = delta >= 0 ? UiKit.Rich("▲", UiKit.Good) : UiKit.Rich("▼", UiKit.Bad);
+                string shortName = Loc.HeroName(h).Split(' ')[Loc.HeroName(h).Split(' ').Length - 1];
+                UiKit.Button("Equip", _actions, arrow + shortName, () => { _ui.Runner.Act(() => g.Equip(h, it)); _selected = null; }, 10);
+            }
+            UiKit.Button("Salvage", _actions, Loc.F("salvage", ItemGen.SalvageValue(it)), () => { _ui.Runner.Act(() => g.SalvageFromInventory(it)); _selected = null; }, 10, UiKit.Hex("7a4a4a"));
+        }
+
+        public void OnGameEvent(GameEvent e) { }
+    }
+
+    // ======================================================================== Migrate (prestige + talents)
+
+    public sealed class MigrateTab : ITab
+    {
+        private UiRoot _ui;
+        private Text _info;
+        private Button _migrate;
+        private readonly Text[] _tText = new Text[Enums.TalentCount];
+        private readonly Button[] _tBtn = new Button[Enums.TalentCount];
+
+        public void Build(UiRoot ui, RectTransform area)
+        {
+            _ui = ui;
+            ScrollRect sr;
+            var list = UiKit.ScrollList("List", area, out sr);
+            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1);
+
+            var top = UiKit.Row("Top", list, 100, UiKit.PanelLight);
+            _info = UiKit.Text("Info", top, "", 11, TextAnchor.UpperLeft);
+            UiKit.Place(_info.rectTransform, 0, 0, 1, 1, 8, 36, 8, 4);
+            _migrate = UiKit.Button("Migrate", top, "", AskMigrate, 13, UiKit.Hex("8a6a2e"));
+            UiKit.Place(_migrate.GetComponent<RectTransform>(), 0, 0, 1, 0, 8, 5, 8, -32);
+
+            var hint = UiKit.Row("Hint", list, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var ht = UiKit.Text("T", hint, Loc.Get("talent_hint"), 10, TextAnchor.MiddleLeft, UiKit.TextDim);
+            UiKit.Place(ht.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
+
+            for (int i = 0; i < Enums.TalentCount; i++)
+            {
+                int t = i;
+                var row = UiKit.Row("Talent", list, 36, UiKit.PanelLight);
+                _tText[i] = UiKit.Text("T", row, "", 11, TextAnchor.MiddleLeft);
+                UiKit.Place(_tText[i].rectTransform, 0, 0, 1, 1, 8, 0, 112, 0);
+                _tBtn[i] = UiKit.Button("Buy", row, "", () => _ui.Runner.Act(() => _ui.Game.BuyTalent((TalentType)t)), 11);
+                UiKit.PlaceAt(_tBtn[i].GetComponent<RectTransform>(), 1, 0.5f, -6, 0, 100, 28, 1, 0.5f);
+            }
+        }
+
+        private void AskMigrate()
+        {
+            var g = _ui.Game;
+            if (!g.CanPrestige()) return;
+            _ui.ShowPopup(Loc.Get("migrate_title"), Loc.F("migrate_confirm", NumberFormat.Short(g.PendingAcorns())) + "\n\n" + Loc.Get("migrate_desc"),
+                Loc.Get("ok"), () => g.Prestige(), Loc.Get("cancel"), null);
+        }
+
+        public void Refresh()
+        {
+            var g = _ui.Game;
+            double pending = g.PendingAcorns();
+            var sb = new StringBuilder();
+            sb.Append(UiKit.Rich(Loc.Get("migrate_title"), UiKit.Accent)).Append('\n');
+            double mult = 1 + Balance.AcornDmgBonus * g.S.Acorns;
+            sb.Append(Loc.F("acorn_bonus", Math.Round(Balance.AcornDmgBonus * 100), NumberFormat.Short(mult))).Append('\n');
+            if (g.S.MaxZone < Balance.PrestigeMinZone) sb.Append(UiKit.Rich(Loc.F("migrate_need", Balance.PrestigeMinZone), UiKit.TextDim));
+            else if (pending >= 1)
+                sb.Append(UiKit.Rich(pending >= g.S.Acorns + 1 ? Loc.Get("migrate_advice_good") : Loc.Get("migrate_advice_wait"), pending >= g.S.Acorns + 1 ? UiKit.Good : UiKit.TextDim));
+            UiKit.SetText(_info, sb.ToString());
+            UiKit.SetButton(_migrate, Loc.F("migrate_btn", NumberFormat.Short(pending)), pending >= 1);
+
+            for (int i = 0; i < Enums.TalentCount; i++)
+            {
+                var t = (TalentType)i;
+                int lv = g.S.Talents[i];
+                string desc = t == TalentType.HeadStart
+                    ? Loc.F("talentdesc_4", Math.Min(lv * Balance.TalentHeadStartStagesPerLevel, (int)(g.S.BestStageEver * Balance.TalentHeadStartMaxFraction)))
+                    : Loc.Get("talentdesc_" + i);
+                UiKit.SetText(_tText[i], Loc.Get("talent_" + i) + " " + UiKit.Rich(Loc.F("level", lv), UiKit.Accent) + "\n" + UiKit.Rich(desc, UiKit.TextDim));
+                bool maxed = lv >= Enums.TalentMaxLevel[i];
+                UiKit.SetButton(_tBtn[i], maxed ? Loc.Get("talent_max") : Loc.F("talent_buy", NumberFormat.Short(Game.TalentCost(t, lv))), !maxed && g.CanBuyTalent(t));
+            }
+        }
+
+        public void OnGameEvent(GameEvent e) { }
+    }
+
+    // ======================================================================== Records
+
+    public sealed class RecordsTab : ITab
+    {
+        private UiRoot _ui;
+        private Text _stats;
+        private RectTransform _list;
+        private int _achCount = -1;
+
+        public void Build(UiRoot ui, RectTransform area)
+        {
+            _ui = ui;
+            ScrollRect sr;
+            _list = UiKit.ScrollList("List", area, out sr, 1);
+            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1);
+            var top = UiKit.Row("Stats", _list, 84, UiKit.PanelLight);
+            _stats = UiKit.Text("T", top, "", 11, TextAnchor.UpperLeft);
+            UiKit.Place(_stats.rectTransform, 0, 0, 1, 1, 8, 4, 8, 4);
+        }
+
+        public void Refresh()
+        {
+            var g = _ui.Game;
+            var s = g.S;
+            var sb = new StringBuilder();
+            sb.Append(Loc.Get("stat_playtime")).Append(": ").Append(NumberFormat.Duration(s.PlayTime)).Append("    ");
+            sb.Append(Loc.Get("stat_best")).Append(": ").Append(Game.ZoneOf(s.BestStageEver)).Append('\n');
+            sb.Append(Loc.Get("stat_kills")).Append(": ").Append(NumberFormat.Short(s.TotalKills)).Append("    ");
+            sb.Append(Loc.Get("stat_bosses")).Append(": ").Append(NumberFormat.Short(s.BossKills)).Append('\n');
+            sb.Append(Loc.Get("stat_prestiges")).Append(": ").Append(s.Prestiges).Append("    ");
+            sb.Append(Loc.Get("stat_legends")).Append(": ").Append(s.LegendariesFound).Append('\n');
+            sb.Append(Loc.F("stat_achievements", s.Achievements.Count, AchievementDef.All.Length, Math.Round(Balance.AchievementGoldBonus * 100 * s.Achievements.Count)));
+            UiKit.SetText(_stats, sb.ToString());
+
+            if (_achCount == s.Achievements.Count) return;
+            _achCount = s.Achievements.Count;
+            for (int i = _list.childCount - 1; i >= 1; i--) UnityEngine.Object.Destroy(_list.GetChild(i).gameObject);
+            foreach (var a in AchievementDef.All)
+            {
+                bool done = s.Achievements.Contains(a.Id);
+                var row = UiKit.Row("Ach", _list, 18, done ? UiKit.PanelLight : UiKit.Panel);
+                var t = UiKit.Text("T", row, (done ? "★ " : "☆ ") + Loc.AchievementName(a), 11, TextAnchor.MiddleLeft, done ? UiKit.Accent : UiKit.TextDim);
+                UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
+            }
+        }
+
+        public void OnGameEvent(GameEvent e) { }
+    }
+
+    // ======================================================================== Settings
+
+    public sealed class SettingsTab : ITab
+    {
+        private UiRoot _ui;
+        private Button _lang, _top, _size, _keep;
+
+        public void Build(UiRoot ui, RectTransform area)
+        {
+            _ui = ui;
+            ScrollRect sr;
+            var list = UiKit.ScrollList("List", area, out sr);
+            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1);
+            _lang = Option(list, () => _ui.Runner.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"));
+            _size = Option(list, () => _ui.Runner.WindowPreset = (WindowTools.SizePreset)(((int)_ui.Runner.WindowPreset + 1) % 3));
+            _top = Option(list, () => _ui.Runner.AlwaysOnTop = !_ui.Runner.AlwaysOnTop);
+            _keep = Option(list, () =>
+            {
+                var s = _ui.Game.S;
+                s.KeepMinRarity = s.KeepMinRarity >= (int)Rarity.Legendary ? (int)Rarity.Uncommon : s.KeepMinRarity + 1;
+            });
+            var reset = Option(list, () => _ui.ShowPopup(Loc.Get("set_reset"), Loc.Get("set_reset_confirm"), Loc.Get("ok"), () => _ui.Runner.ResetSave(), Loc.Get("cancel"), null));
+            UiKit.SetButton(reset, Loc.Get("set_reset"), true);
+            reset.GetComponent<Image>().color = UiKit.Hex("7a4a4a");
+        }
+
+        private Button Option(RectTransform list, Action a)
+        {
+            var row = UiKit.Row("Opt", list, 32, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var b = UiKit.Button("B", row, "", a, 12);
+            UiKit.Place(b.GetComponent<RectTransform>(), 0, 0, 1, 1, 4, 2, 4, 2);
+            return b;
+        }
+
+        public void Refresh()
+        {
+            UiKit.SetButton(_lang, Loc.Get("set_language"), true);
+            string size = _ui.Runner.WindowPreset == WindowTools.SizePreset.Bar ? Loc.Get("size_bar") : _ui.Runner.WindowPreset == WindowTools.SizePreset.Compact ? Loc.Get("size_compact") : Loc.Get("size_large");
+            UiKit.SetButton(_size, Loc.F("set_size", size), true);
+            UiKit.SetButton(_top, Loc.F("set_ontop", Loc.Get(_ui.Runner.AlwaysOnTop ? "on" : "off")), WindowTools.SupportsAlwaysOnTop);
+            UiKit.SetButton(_keep, Loc.F("set_keep", Loc.Get("rarity_" + _ui.Game.S.KeepMinRarity)), true);
+        }
+
+        public void OnGameEvent(GameEvent e) { }
+    }
+}

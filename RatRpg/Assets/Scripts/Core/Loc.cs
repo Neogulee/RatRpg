@@ -1,0 +1,278 @@
+using System;
+using System.Collections.Generic;
+
+namespace RatRpg.Core
+{
+    /// <summary>Korean / English strings. Use {0}, {1} placeholders.</summary>
+    public static class Loc
+    {
+        public static string Lang = "ko";
+        public static readonly string[] Languages = { "ko", "en" };
+
+        private static readonly Dictionary<string, string[]> T = new Dictionary<string, string[]>
+        {
+            // ---------- title / general
+            ["title"] = new[] { "쥐굴 원정대", "Burrow Brigade" },
+            ["zone_stage"] = new[] { "지역 {0}-{1}", "Zone {0}-{1}" },
+            ["boss"] = new[] { "보스", "BOSS" },
+            ["farming"] = new[] { "훈련 중 (재도전 {0})", "Training (retry in {0})" },
+            ["push_on"] = new[] { "전진: 켬", "Advance: ON" },
+            ["push_off"] = new[] { "전진: 끔", "Advance: OFF" },
+            ["gold"] = new[] { "골드", "Gold" },
+            ["ore"] = new[] { "광석", "Ore" },
+            ["acorns"] = new[] { "유산 도토리", "Heirloom Acorns" },
+            ["per_sec"] = new[] { "/초", "/s" },
+            ["level"] = new[] { "Lv.{0}", "Lv.{0}" },
+            ["hire"] = new[] { "합류 {0}", "Hire {0}" },
+            ["levelup"] = new[] { "+{0} {1}", "+{0} {1}" },
+            ["locked_zone"] = new[] { "지역 {0}에서 합류", "Joins at zone {0}" },
+            ["dps"] = new[] { "피해 {0}", "DMG {0}" },
+            ["hp"] = new[] { "체력 {0}", "HP {0}" },
+            ["auto"] = new[] { "자동", "Auto" },
+            ["auto_locked"] = new[] { "자동 훈련은 지역 {0}에서 해금", "Auto-training unlocks at zone {0}" },
+            ["buy_x1"] = new[] { "x1", "x1" },
+            ["buy_x10"] = new[] { "x10", "x10" },
+            ["buy_max"] = new[] { "최대", "Max" },
+            ["close"] = new[] { "닫기", "Close" },
+            ["ok"] = new[] { "확인", "OK" },
+            ["cancel"] = new[] { "취소", "Cancel" },
+            ["next_milestone"] = new[] { "다음 각성 Lv.{0}", "Next awakening Lv.{0}" },
+
+            // ---------- tabs
+            ["tab_party"] = new[] { "원정대", "Party" },
+            ["tab_gear"] = new[] { "장비", "Gear" },
+            ["tab_village"] = new[] { "마을", "Village" },
+            ["tab_migrate"] = new[] { "이주", "Migrate" },
+            ["tab_records"] = new[] { "기록", "Records" },
+            ["tab_settings"] = new[] { "설정", "Settings" },
+
+            // ---------- heroes
+            ["hero_digger"] = new[] { "굴착병 도토", "Doto the Digger" },
+            ["hero_slinger"] = new[] { "투석꾼 체리", "Cherry the Slinger" },
+            ["hero_herbalist"] = new[] { "약초사 모모", "Momo the Herbalist" },
+            ["hero_embermage"] = new[] { "불씨술사 루루", "Lulu the Ember Mage" },
+            ["herodesc_digger"] = new[] { "적의 공격을 끌어모으는 든든한 방패. 4번째 공격마다 굴착 일격.", "Draws every attack. Every 4th swing is a Tunnel Strike." },
+            ["herodesc_slinger"] = new[] { "약한 적부터 노린다. 약점 표시로 모든 피해 증가.", "Picks off the weakest. Marks weak spots for everyone." },
+            ["herodesc_herbalist"] = new[] { "치유, 쓰러진 동료 소생, 각성마다 파티 체력·공격 속도 증가.", "Heals, revives the fallen, and brews tonics for HP and speed." },
+            ["herodesc_embermage"] = new[] { "모든 적을 태우고 그을린 적은 약해진다. 각성마다 파티 피해 증가.", "Burns every enemy and weakens them. Kindles party damage." },
+            ["skill_unlocked"] = new[] { "{0}: 새 기술 해금!", "{0}: new skill unlocked!" },
+            ["milestone"] = new[] { "{0} 각성! (Lv.{1})", "{0} awakened! (Lv.{1})" },
+            ["hero_joined"] = new[] { "{0} 합류!", "{0} joined!" },
+            ["hero_available"] = new[] { "{0}을(를) 고용할 수 있어요!", "{0} can now be hired!" },
+            ["hero_revived"] = new[] { "{0} 소생!", "{0} revived!" },
+
+            // ---------- biomes & enemies
+            ["biome_meadow"] = new[] { "햇살 들판", "Sunny Meadow" },
+            ["biome_mushroom"] = new[] { "버섯 숲", "Mushroom Grove" },
+            ["biome_sewer"] = new[] { "낡은 하수도", "Old Sewers" },
+            ["biome_catcastle"] = new[] { "고양이 성", "Cat Castle" },
+            ["biome_owltower"] = new[] { "부엉이 탑", "Owl Tower" },
+            ["enemy_beetle"] = new[] { "풍뎅이", "Beetle" },
+            ["enemy_slug"] = new[] { "민달팽이", "Slug" },
+            ["enemy_sparrow"] = new[] { "참새", "Sparrow" },
+            ["enemy_toad_chief"] = new[] { "두꺼비 대장", "Toad Chief" },
+            ["enemy_shroomling"] = new[] { "독버섯", "Shroomling" },
+            ["enemy_spider"] = new[] { "숲거미", "Grove Spider" },
+            ["enemy_mole_bandit"] = new[] { "두더지 도적", "Mole Bandit" },
+            ["enemy_spider_queen"] = new[] { "거미 여왕", "Spider Queen" },
+            ["enemy_roach"] = new[] { "바퀴벌레", "Roach" },
+            ["enemy_sludge"] = new[] { "오물 슬라임", "Sludge" },
+            ["enemy_trap_golem"] = new[] { "덫 골렘", "Trap Golem" },
+            ["enemy_sewer_croc"] = new[] { "하수도 뱀장어", "Sewer Eel" },
+            ["enemy_cat_soldier"] = new[] { "고양이 병사", "Cat Soldier" },
+            ["enemy_cat_archer"] = new[] { "고양이 궁수", "Cat Archer" },
+            ["enemy_furball"] = new[] { "털뭉치", "Furball" },
+            ["enemy_cat_captain"] = new[] { "고양이 기사단장", "Cat Captain" },
+            ["enemy_bat"] = new[] { "박쥐", "Bat" },
+            ["enemy_snake"] = new[] { "독사", "Viper" },
+            ["enemy_owl_sage"] = new[] { "부엉이 현자", "Owl Sage" },
+            ["enemy_great_owl"] = new[] { "대왕 부엉이", "The Great Owl" },
+
+            // ---------- items
+            ["rarity_0"] = new[] { "일반", "Common" },
+            ["rarity_1"] = new[] { "고급", "Uncommon" },
+            ["rarity_2"] = new[] { "희귀", "Rare" },
+            ["rarity_3"] = new[] { "영웅", "Epic" },
+            ["rarity_4"] = new[] { "전설", "Legendary" },
+            ["slot_0"] = new[] { "무기", "Weapon" },
+            ["slot_1"] = new[] { "방어구", "Armor" },
+            ["slot_2"] = new[] { "부적", "Charm" },
+            ["wname_0"] = new[] { "삽|곡괭이|새총|약초 지팡이|불씨 지팡이|도토리 망치|가시 단검", "Shovel|Pickaxe|Slingshot|Herb Staff|Ember Rod|Acorn Mallet|Thorn Dagger" },
+            ["wname_1"] = new[] { "가죽 조끼|누비옷|치즈 갑옷|나뭇잎 망토|호두 투구|이끼 외투", "Leather Vest|Quilted Coat|Cheese Plate|Leaf Cloak|Walnut Helm|Moss Mantle" },
+            ["wname_2"] = new[] { "도토리 부적|방울|행운의 단추|치즈 목걸이|깃털 장식|반짝이 구슬", "Acorn Charm|Little Bell|Lucky Button|Cheese Pendant|Feather Pin|Shiny Marble" },
+            ["item_main_0"] = new[] { "피해 +{0}%", "Damage +{0}%" },
+            ["item_main_1"] = new[] { "체력 +{0}%", "HP +{0}%" },
+            ["affix_0"] = new[] { "피해 +{0}%", "Damage +{0}%" },
+            ["affix_1"] = new[] { "체력 +{0}%", "HP +{0}%" },
+            ["affix_2"] = new[] { "골드 +{0}%", "Gold +{0}%" },
+            ["affix_3"] = new[] { "치명타 +{0}%", "Crit +{0}%" },
+            ["affix_4"] = new[] { "공격 속도 +{0}%", "Attack speed +{0}%" },
+            ["affix_5"] = new[] { "흡혈 {0}", "Lifesteal {0}" },
+            ["leg_1"] = new[] { "연쇄: 공격이 다른 적 하나에게 튄다", "Chain: attacks bounce to another enemy" },
+            ["leg_2"] = new[] { "가시: 받은 피해를 되돌려준다", "Thorns: reflects damage taken" },
+            ["leg_3"] = new[] { "미다스: 처치 골드 2배", "Midas: double gold from kills" },
+            ["leg_4"] = new[] { "두 번째 숨결: 한 번 쓰러져도 일어난다", "Second Wind: survive one fatal blow" },
+            ["leg_5"] = new[] { "광폭: 체력 50% 미만일 때 피해 2배", "Berserk: double damage below 50% HP" },
+            ["leg_6"] = new[] { "행운: 파티 장비 획득 확률 +50%", "Fortune: party item drops +50%" },
+            ["item_zone"] = new[] { "지역 {0} 장비", "Zone {0} gear" },
+            ["equip_on"] = new[] { "{0}에게 장착", "Equip on {0}" },
+            ["salvage"] = new[] { "분해 (+{0} 광석)", "Salvage (+{0} ore)" },
+            ["inventory"] = new[] { "보관함 {0}/{1}", "Stash {0}/{1}" },
+            ["empty_slot"] = new[] { "(비어 있음)", "(empty)" },
+            ["keep_rarity"] = new[] { "보관 기준: {0} 이상 (나머지는 자동 분해)", "Keep {0}+ (others auto-salvaged)" },
+            ["legend_drop"] = new[] { "전설 장비 획득! {0}", "Legendary found! {0}" },
+            ["epic_drop"] = new[] { "영웅 장비 획득! {0}", "Epic found! {0}" },
+            ["equipped_toast"] = new[] { "{0} → {1}", "{0} → {1}" },
+
+            // ---------- village
+            ["bld_0"] = new[] { "대장간", "Forge" },
+            ["bld_1"] = new[] { "훈련장", "Training Hall" },
+            ["bld_2"] = new[] { "곡물 창고", "Granary" },
+            ["bld_3"] = new[] { "금고", "Treasury" },
+            ["blddesc_0"] = new[] { "장비 효과 +{0}%", "Gear effects +{0}%" },
+            ["blddesc_1"] = new[] { "모든 피해 +{0}%", "All damage +{0}%" },
+            ["blddesc_2"] = new[] { "오프라인 보상 최대 {0}시간", "Offline progress up to {0}h" },
+            ["blddesc_3"] = new[] { "골드 +{0}%", "Gold +{0}%" },
+            ["upgrade_cost"] = new[] { "강화 ({0} 광석)", "Upgrade ({0} ore)" },
+            ["village_hint"] = new[] { "광석은 장비 분해와 굴착에서 얻어요. 마을은 이주해도 유지돼요.", "Ore comes from salvaging and digging. The village survives migrations." },
+
+            // ---------- migrate / talents
+            ["migrate_title"] = new[] { "새 굴로 이주", "Migrate to a new burrow" },
+            ["migrate_desc"] = new[] { "지금까지의 골드·영웅 레벨·장비를 두고 떠나면 유산 도토리를 얻어요. 장비는 광석으로 바뀌고, 마을·재능·업적은 유지돼요.", "Leave gold, hero levels and gear behind for Heirloom Acorns. Gear melts into ore; village, talents and records stay." },
+            ["migrate_need"] = new[] { "지역 {0} 도달 시 이주 가능", "Reach zone {0} to migrate" },
+            ["migrate_btn"] = new[] { "이주하기 (+{0} 도토리)", "Migrate (+{0} acorns)" },
+            ["migrate_confirm"] = new[] { "정말 이주할까요? +{0} 도토리", "Really migrate? +{0} acorns" },
+            ["acorn_bonus"] = new[] { "보유 도토리 1개당 피해 +{0}%  (현재 x{1})", "Each held acorn: +{0}% damage (now x{1})" },
+            ["migrate_advice_good"] = new[] { "추천: 지금 이주하면 크게 강해져요!", "Tip: migrating now is a big boost!" },
+            ["migrate_advice_wait"] = new[] { "조금 더 진행하면 더 많이 얻어요.", "Push a bit further for more." },
+            ["talent_0"] = new[] { "날카로운 앞니", "Sharp Incisors" },
+            ["talent_1"] = new[] { "황금 수염", "Golden Whiskers" },
+            ["talent_2"] = new[] { "두툼한 털", "Thick Fur" },
+            ["talent_3"] = new[] { "행운의 꼬리", "Lucky Tail" },
+            ["talent_4"] = new[] { "지름길", "Shortcut" },
+            ["talent_5"] = new[] { "알뜰 살림", "Thrift" },
+            ["talent_6"] = new[] { "치즈 수레 단골", "Cart Regular" },
+            ["talentdesc_0"] = new[] { "피해 +25%/레벨", "Damage +25%/level" },
+            ["talentdesc_1"] = new[] { "골드 +25%/레벨", "Gold +25%/level" },
+            ["talentdesc_2"] = new[] { "체력 +25%/레벨", "HP +25%/level" },
+            ["talentdesc_3"] = new[] { "장비 드랍·등급 +15%/레벨", "Drops & rarity +15%/level" },
+            ["talentdesc_4"] = new[] { "이주 후 {0}스테이지 앞에서 시작", "Start {0} stages ahead after migrating" },
+            ["talentdesc_5"] = new[] { "영웅 레벨업 비용 -6%/레벨", "Hero level costs -6%/level" },
+            ["talentdesc_6"] = new[] { "수레가 더 자주, 더 푸짐하게", "Carts come more often and carry more" },
+            ["talent_buy"] = new[] { "배우기 ({0})", "Learn ({0})" },
+            ["talent_max"] = new[] { "최대", "Maxed" },
+            ["talent_hint"] = new[] { "재능에 쓴 도토리는 보유 보너스에서 빠져요. 신중하게!", "Acorns spent on talents no longer count as held bonus. Choose wisely!" },
+
+            // ---------- cart
+            ["cart_gold"] = new[] { "치즈 수레! 골드 +{0}", "Cheese cart! +{0} gold" },
+            ["cart_frenzy"] = new[] { "치즈 수레! {0}초 동안 피해 3배!", "Cheese cart! Triple damage for {0}s!" },
+            ["cart_item"] = new[] { "치즈 수레! 장비를 찾았어요", "Cheese cart! Found some gear" },
+            ["cart_hint"] = new[] { "치즈 수레를 클릭!", "Click the cheese cart!" },
+            ["frenzy"] = new[] { "광란 {0}", "Frenzy {0}" },
+
+            // ---------- events / toasts
+            ["new_zone"] = new[] { "새 지역! {0}", "New zone! {0}" },
+            ["boss_down"] = new[] { "{0} 격파!", "{0} defeated!" },
+            ["boss_failed"] = new[] { "보스 실패... 잠시 훈련 후 재도전", "Boss failed... training before retrying" },
+            ["wiped"] = new[] { "원정대 전멸! 후퇴해서 정비 중", "Party wiped! Regrouping" },
+            ["achievement"] = new[] { "업적 달성: {0}", "Achievement: {0}" },
+            ["migrated"] = new[] { "새 굴로 이주! 도토리 +{0}", "Migrated! +{0} acorns" },
+            ["ending_title"] = new[] { "대왕 부엉이를 물리쳤다!", "The Great Owl has fallen!" },
+            ["ending_body"] = new[] { "작은 쥐들의 원정대가 마침내 부엉이 탑 꼭대기에 올랐어요. 이제 굴은 안전해요.\n플레이 시간 {0}. 원정은 끝없이 계속할 수 있어요!", "The little brigade reached the top of the Owl Tower. The burrow is safe at last.\nPlay time {0}. The expedition can go on forever!" },
+            ["offline_title"] = new[] { "다녀오셨어요!", "Welcome back!" },
+            ["offline_body"] = new[] { "{0} 동안 원정대가 활약했어요.\n골드 +{1}, 광석 +{2}, 처치 {3}, 최고 지역 {4}", "Your brigade worked for {0}.\nGold +{1}, Ore +{2}, Kills {3}, Best zone {4}" },
+            ["offline_capped"] = new[] { "(곡물 창고 한도 {0}시간까지만 진행)", "(capped at {0}h by the Granary)" },
+
+            // ---------- records
+            ["stat_playtime"] = new[] { "플레이 시간", "Play time" },
+            ["stat_best"] = new[] { "최고 지역", "Best zone" },
+            ["stat_kills"] = new[] { "처치 수", "Kills" },
+            ["stat_bosses"] = new[] { "보스 처치", "Bosses" },
+            ["stat_prestiges"] = new[] { "이주 횟수", "Migrations" },
+            ["stat_legends"] = new[] { "전설 장비", "Legendaries" },
+            ["stat_achievements"] = new[] { "업적 {0}/{1} (골드 +{2}%)", "Achievements {0}/{1} (gold +{2}%)" },
+            ["ach_zone"] = new[] { "지역 {0} 도달", "Reach zone {0}" },
+            ["ach_kills"] = new[] { "적 {0}마리 처치", "Defeat {0} enemies" },
+            ["ach_prestige"] = new[] { "이주 {0}회", "Migrate {0} times" },
+            ["ach_legend"] = new[] { "전설 장비 {0}개", "Find {0} legendaries" },
+            ["ach_boss"] = new[] { "보스 {0}마리 처치", "Defeat {0} bosses" },
+            ["ach_herolv"] = new[] { "영웅 Lv.{0}", "Hero level {0}" },
+
+            // ---------- settings
+            ["set_language"] = new[] { "언어: 한국어", "Language: English" },
+            ["set_ontop"] = new[] { "항상 위: {0}", "Always on top: {0}" },
+            ["set_size"] = new[] { "창 크기: {0}", "Window: {0}" },
+            ["size_bar"] = new[] { "바 (하단)", "Bar (bottom)" },
+            ["size_compact"] = new[] { "작게", "Compact" },
+            ["size_large"] = new[] { "크게", "Large" },
+            ["set_keep"] = new[] { "보관 등급: {0}+", "Keep rarity: {0}+" },
+            ["set_reset"] = new[] { "처음부터 다시 (세이브 삭제)", "Reset save" },
+            ["set_reset_confirm"] = new[] { "정말 모든 진행을 지울까요?", "Erase ALL progress?" },
+            ["on"] = new[] { "켬", "ON" },
+            ["off"] = new[] { "끔", "OFF" },
+            ["saved"] = new[] { "저장됨", "Saved" },
+        };
+
+        public static string Get(string key)
+        {
+            string[] v;
+            if (!T.TryGetValue(key, out v)) return key;
+            int i = Lang == "en" ? 1 : 0;
+            return v[i];
+        }
+
+        public static string F(string key, params object[] args)
+        {
+            try { return string.Format(Get(key), args); }
+            catch (FormatException) { return Get(key); }
+        }
+
+        public static bool Has(string key) { return T.ContainsKey(key); }
+
+        public static IEnumerable<KeyValuePair<string, string[]>> Entries { get { return T; } }
+
+        public static string HeroName(HeroClass h) { return Get("hero_" + HeroDef.Get(h).Key); }
+        public static string EnemyName(string key) { return Get("enemy_" + key); }
+        public static string BiomeName(int zone) { return Get("biome_" + BiomeDef.ForZone(zone).Key); }
+
+        public static string ItemName(Item it)
+        {
+            var names = Get("wname_" + (int)it.Slot).Split('|');
+            return Get("rarity_" + (int)it.Rarity) + " " + names[it.NameSeed % names.Length];
+        }
+
+        public static string ItemDescription(Item it, double forgeMult)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(ItemName(it)).Append("  (").Append(F("item_zone", it.Zone)).Append(")\n");
+            if (it.Slot != ItemSlot.Charm) sb.Append(F("item_main_" + (int)it.Slot, Math.Round(it.MainPct * forgeMult))).Append('\n');
+            foreach (var a in it.Affixes)
+            {
+                double v = a.Type == AffixType.DmgPct || a.Type == AffixType.HpPct || a.Type == AffixType.GoldPct ? a.Value * forgeMult : a.Value;
+                sb.Append(F("affix_" + (int)a.Type, Math.Round(v, 1))).Append('\n');
+            }
+            if (it.Legendary != LegendaryEffect.None) sb.Append("★ ").Append(Get("leg_" + (int)it.Legendary)).Append('\n');
+            return sb.ToString().TrimEnd();
+        }
+
+        public static string AchievementName(AchievementDef a)
+        {
+            switch (a.Kind)
+            {
+                case AchievementKind.MaxZone: return F("ach_zone", a.Threshold);
+                case AchievementKind.TotalKills: return F("ach_kills", NumberFormat.Short(a.Threshold));
+                case AchievementKind.Prestiges: return F("ach_prestige", a.Threshold);
+                case AchievementKind.LegendariesFound: return F("ach_legend", a.Threshold);
+                case AchievementKind.BossKills: return F("ach_boss", a.Threshold);
+                case AchievementKind.HeroLevel: return F("ach_herolv", a.Threshold);
+            }
+            return a.Id;
+        }
+
+        public static string AchievementName(string id)
+        {
+            foreach (var a in AchievementDef.All) if (a.Id == id) return AchievementName(a);
+            return id;
+        }
+    }
+}

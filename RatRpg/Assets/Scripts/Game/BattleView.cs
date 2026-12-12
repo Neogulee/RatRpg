@@ -1,0 +1,369 @@
+using System.Collections.Generic;
+using RatRpg.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RatRpg.Unity
+{
+    /// <summary>The side-scrolling battlefield strip: party on the left, enemies on the right.</summary>
+    public sealed class BattleView : MonoBehaviour
+    {
+        private const float GroundY = 74f;
+        private const float HeroScale = 3f;
+        private const float EnemyScale = 3f;
+        private const float BossScale = 5f;
+
+        private sealed class HeroView
+        {
+            public RectTransform Root;
+            public Image Sprite;
+            public Image Hp;
+            public Text Level;
+            public float BaseX;
+            public float Lunge;
+            public float Hurt;
+        }
+
+        private sealed class EnemyView
+        {
+            public long Id;
+            public RectTransform Root;
+            public Image Sprite;
+            public Image Hp;
+            public float Hurt;
+            public float Dying;
+            public float X;
+            public bool Boss;
+        }
+
+        private sealed class Floater
+        {
+            public Text Text;
+            public float T;
+            public Vector2 Start;
+        }
+
+        private UiRoot _ui;
+        private Game G { get { return _ui.Game; } }
+        private RectTransform _rt;
+        private Image _sky, _ground;
+        private readonly List<RectTransform> _decor = new List<RectTransform>();
+        private Text _header, _sub, _frenzy;
+        private Image _bossFill;
+        private RectTransform _bossBar;
+        private Button _push;
+        private Button _cart;
+        private readonly HeroView[] _heroes = new HeroView[HeroDef.Count];
+        private readonly Dictionary<long, EnemyView> _enemies = new Dictionary<long, EnemyView>();
+        private readonly List<Floater> _floaters = new List<Floater>();
+        private readonly Stack<Text> _floaterPool = new Stack<Text>();
+        private RectTransform _actors, _fx;
+        private string _biomeKey;
+        private float _walk;
+        private float _uiTimer;
+
+        // order on screen from the back (left) to the front (right)
+        private static readonly HeroClass[] Order = { HeroClass.Herbalist, HeroClass.EmberMage, HeroClass.Slinger, HeroClass.Digger };
+        private static readonly float[] HeroX = { 60, 140, 220, 305 };
+        private static readonly float[] EnemyX = { 420, 510, 600 };
+
+        public void Init(UiRoot ui)
+        {
+            _ui = ui;
+            _rt = (RectTransform)transform;
+
+            _sky = UiKit.Image("Sky", _rt, Color.gray);
+            UiKit.Place(_sky.rectTransform, 0, 0, 1, 1);
+            _ground = UiKit.Image("Ground", _rt, Color.green);
+            UiKit.Place(_ground.rectTransform, 0, 0, 1, 0, 0, 0, 0, -GroundY);
+            var rng = new System.Random(5);
+            for (int i = 0; i < 14; i++)
+            {
+                var d = UiKit.Image("Decor", _rt, Color.black).rectTransform;
+                float w = 6 + rng.Next(0, 3) * 6;
+                UiKit.PlaceAt(d, 0, 0, rng.Next(0, 760), GroundY - 8 - rng.Next(0, 50), w, 6, 0, 0);
+                _decor.Add(d);
+            }
+
+            _actors = UiKit.Rect("Actors", _rt);
+            UiKit.Place(_actors, 0, 0, 1, 1);
+            _fx = UiKit.Rect("Fx", _rt);
+            UiKit.Place(_fx, 0, 0, 1, 1);
+
+            for (int i = 0; i < Order.Length; i++) _heroes[(int)Order[i]] = MakeHero(Order[i], HeroX[i]);
+
+            _header = UiKit.Text("Header", _rt, "", 16, TextAnchor.UpperLeft);
+            UiKit.Place(_header.rectTransform, 0, 1, 1, 1, 10, -30, 180, 6);
+            _header.horizontalOverflow = HorizontalWrapMode.Overflow;
+            _sub = UiKit.Text("Sub", _rt, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
+            UiKit.Place(_sub.rectTransform, 0, 1, 1, 1, 10, -50, 180, 30);
+            _frenzy = UiKit.Text("Frenzy", _rt, "", 14, TextAnchor.UpperCenter, UiKit.Accent);
+            UiKit.Place(_frenzy.rectTransform, 0, 1, 1, 1, 0, -80, 0, 56);
+
+            var bossBg = UiKit.Image("BossBar", _rt, UiKit.WithAlpha(Color.black, 0.5f));
+            _bossBar = bossBg.rectTransform;
+            UiKit.PlaceAt(_bossBar, 0.5f, 1, 40, -44, 220, 8);
+            _bossFill = UiKit.Image("Fill", _bossBar, UiKit.Bad);
+            UiKit.Place(_bossFill.rectTransform, 0, 0, 1, 1);
+
+            _push = UiKit.Button("Push", _rt, "", () => _ui.Runner.Act(() => G.SetPush(!G.S.AutoPush)), 12);
+            UiKit.PlaceAt(_push.GetComponent<RectTransform>(), 1, 1, -8, -8, 110, 24, 1, 1);
+
+            _cart = UiKit.Button("Cart", _rt, "", () => _ui.Runner.Act(() => G.ClickCart()), 1, Color.white);
+            var cartImg = _cart.GetComponent<Image>();
+            cartImg.sprite = SpriteFactory.Get("prop_cart");
+            cartImg.preserveAspect = true;
+            UiKit.Label(_cart).text = "";
+            UiKit.PlaceAt(_cart.GetComponent<RectTransform>(), 0, 0, 0, GroundY + 70, 60, 42, 0.5f, 0);
+            _cart.gameObject.SetActive(false);
+
+            ApplyBiome();
+        }
+
+        private HeroView MakeHero(HeroClass h, float x)
+        {
+            var v = new HeroView { BaseX = x };
+            v.Root = UiKit.Rect("Hero_" + h, _actors);
+            UiKit.PlaceAt(v.Root, 0, 0, x, GroundY - 4, 70, 90, 0.5f, 0);
+            v.Sprite = UiKit.Icon("Sprite", v.Root, "hero_" + HeroDef.Get(h).Key, HeroScale);
+            var srt = v.Sprite.rectTransform;
+            srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
+            srt.pivot = new Vector2(0.5f, 0);
+            srt.anchoredPosition = new Vector2(0, 0);
+            var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
+            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, 50, 6);
+            v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Good);
+            UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
+            v.Level = UiKit.Text("Lv", v.Root, "", 11, TextAnchor.UpperCenter, UiKit.TextColor);
+            UiKit.PlaceAt(v.Level.rectTransform, 0.5f, 0, 0, -16, 80, 16, 0.5f, 1);
+            return v;
+        }
+
+        private EnemyView MakeEnemy(Unit u, int slot)
+        {
+            var v = new EnemyView { Id = u.SpawnId, Boss = u.IsBoss };
+            v.X = u.IsBoss ? 530 : EnemyX[Mathf.Clamp(slot, 0, EnemyX.Length - 1)];
+            v.Root = UiKit.Rect("Enemy", _actors);
+            float scale = u.IsBoss ? BossScale : EnemyScale;
+            UiKit.PlaceAt(v.Root, 0, 0, v.X + 80, GroundY - 4, 16 * scale, 16 * scale + 20, 0.5f, 0);
+            v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.Key, scale);
+            var srt = v.Sprite.rectTransform;
+            srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
+            srt.pivot = new Vector2(0.5f, 0);
+            srt.anchoredPosition = Vector2.zero;
+            if (SpriteFactory.FacesRight(u.Key)) srt.localScale = new Vector3(-1, 1, 1);
+            if (u.IsBoss)
+            {
+                var crown = UiKit.Icon("Crown", v.Root, "prop_crown", 4);
+                crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(0.5f, 0);
+                crown.rectTransform.pivot = new Vector2(0.5f, 0);
+                crown.rectTransform.anchoredPosition = new Vector2(0, 16 * scale - 6);
+            }
+            var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
+            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, u.IsBoss ? 90 : 44, 6);
+            v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Bad);
+            UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
+            return v;
+        }
+
+        private void ApplyBiome()
+        {
+            var b = BiomeDef.ForZone(G.S.Zone);
+            if (b.Key == _biomeKey) return;
+            _biomeKey = b.Key;
+            string sky, ground, decor;
+            switch (b.Key)
+            {
+                case "mushroom": sky = "4b3b6b"; ground = "4f6a34"; decor = "c94f6a"; break;
+                case "sewer": sky = "2a3436"; ground = "46544a"; decor = "6a8a6a"; break;
+                case "catcastle": sky = "6f5f8f"; ground = "8a7a6a"; decor = "6a5a4a"; break;
+                case "owltower": sky = "1c2444"; ground = "3a3a58"; decor = "ffd75e"; break;
+                default: sky = "8fcff0"; ground = "6aa84f"; decor = "4f8a3a"; break;
+            }
+            _sky.color = UiKit.Hex(sky);
+            _ground.color = UiKit.Hex(ground);
+            foreach (var d in _decor) d.GetComponent<Image>().color = UiKit.Hex(decor);
+        }
+
+        public void OnGameEvent(GameEvent e)
+        {
+            switch (e.Type)
+            {
+                case GameEventType.HeroAttack:
+                {
+                    var hv = _heroes[e.A];
+                    if (hv != null) hv.Lunge = 0.12f;
+                    long id;
+                    EnemyView ev;
+                    if (long.TryParse(e.S, out id) && _enemies.TryGetValue(id, out ev))
+                    {
+                        ev.Hurt = 0.1f;
+                        Float(NumberFormat.Short(e.V), new Vector2(ev.X + Random.Range(-12f, 12f), GroundY + (ev.Boss ? 90 : 56)), Color.white);
+                    }
+                    break;
+                }
+                case GameEventType.HeroHurt:
+                {
+                    var hv = _heroes[e.A];
+                    if (hv != null) hv.Hurt = 0.15f;
+                    break;
+                }
+                case GameEventType.HeroHealed:
+                {
+                    var hv = _heroes[e.A];
+                    if (hv != null) Float("+" + NumberFormat.Short(e.V), new Vector2(hv.BaseX, GroundY + 72), UiKit.Good);
+                    break;
+                }
+                case GameEventType.HeroRevived:
+                {
+                    var hv = _heroes[e.A];
+                    if (hv != null) Float("♥", new Vector2(hv.BaseX, GroundY + 80), UiKit.Good);
+                    break;
+                }
+                case GameEventType.EnemyKilled:
+                    Float("+" + NumberFormat.Short(e.V) + "G", new Vector2(560, GroundY + 110), UiKit.Accent);
+                    break;
+                case GameEventType.NewZone:
+                case GameEventType.Prestige:
+                    ApplyBiome();
+                    break;
+            }
+        }
+
+        private void Float(string text, Vector2 pos, Color c)
+        {
+            if (_floaters.Count > 40) return;
+            Text t = _floaterPool.Count > 0 ? _floaterPool.Pop() : null;
+            if (t == null)
+            {
+                t = UiKit.Text("Float", _fx, "", 13, TextAnchor.MiddleCenter);
+                t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var o = t.gameObject.AddComponent<Outline>();
+                o.effectColor = new Color(0, 0, 0, 0.8f);
+            }
+            t.gameObject.SetActive(true);
+            t.text = text;
+            t.color = c;
+            UiKit.PlaceAt(t.rectTransform, 0, 0, pos.x, pos.y, 120, 20);
+            _floaters.Add(new Floater { Text = t, T = 0, Start = pos });
+        }
+
+        private void Update()
+        {
+            float dt = Time.unscaledDeltaTime;
+            var s = G.S;
+
+            // walking between stages: scroll the ground decor
+            bool walking = G.TransitionTimer > 0;
+            if (walking)
+            {
+                _walk += dt;
+                foreach (var d in _decor)
+                {
+                    var p = d.anchoredPosition;
+                    p.x -= 140 * dt;
+                    if (p.x < -20) p.x += 800;
+                    d.anchoredPosition = p;
+                }
+            }
+
+            // heroes
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var hv = _heroes[i];
+                var u = G.Heroes[i];
+                bool hired = s.IsHired((HeroClass)i);
+                if (hv.Root.gameObject.activeSelf != hired) hv.Root.gameObject.SetActive(hired);
+                if (!hired) continue;
+                hv.Lunge = Mathf.Max(0, hv.Lunge - dt);
+                hv.Hurt = Mathf.Max(0, hv.Hurt - dt);
+                float bob = walking ? Mathf.Abs(Mathf.Sin((_walk * 9f) + i)) * 5f : 0f;
+                float lunge = hv.Lunge > 0 ? 10f : 0f;
+                hv.Root.anchoredPosition = new Vector2(hv.BaseX + lunge, GroundY - 4 + bob);
+                bool alive = u.Alive;
+                hv.Sprite.color = !u.Alive ? new Color(0.4f, 0.4f, 0.45f, 0.7f) : hv.Hurt > 0 ? new Color(1f, 0.55f, 0.55f) : Color.white;
+                hv.Sprite.rectTransform.localEulerAngles = new Vector3(0, 0, alive ? 0 : 80);
+                UiKit.SetFill(hv.Hp, (float)u.HpFrac);
+                UiKit.SetText(hv.Level, Loc.F("level", s.HeroLevels[i]));
+            }
+
+            // enemies: sync views with the simulation
+            var seen = new HashSet<long>();
+            for (int i = 0; i < G.Enemies.Count; i++)
+            {
+                var u = G.Enemies[i];
+                seen.Add(u.SpawnId);
+                EnemyView ev;
+                if (!_enemies.TryGetValue(u.SpawnId, out ev))
+                {
+                    ev = MakeEnemy(u, i);
+                    _enemies[u.SpawnId] = ev;
+                }
+                ev.Hurt = Mathf.Max(0, ev.Hurt - dt);
+                var p = ev.Root.anchoredPosition;
+                p.x = Mathf.MoveTowards(p.x, ev.X, 260 * dt); // walk in from the right
+                ev.Root.anchoredPosition = p;
+                ev.Sprite.color = ev.Hurt > 0 ? new Color(1f, 0.6f, 0.6f) : Color.white;
+                UiKit.SetFill(ev.Hp, (float)u.HpFrac);
+            }
+            var remove = new List<long>();
+            foreach (var kv in _enemies)
+            {
+                if (seen.Contains(kv.Key)) continue;
+                var ev = kv.Value;
+                ev.Dying += dt;
+                ev.Sprite.color = new Color(1, 1, 1, Mathf.Clamp01(1 - ev.Dying * 4));
+                ev.Root.anchoredPosition += new Vector2(0, 40 * dt);
+                if (ev.Dying > 0.25f) { Destroy(ev.Root.gameObject); remove.Add(kv.Key); }
+            }
+            foreach (var id in remove) _enemies.Remove(id);
+
+            // floating numbers
+            for (int i = _floaters.Count - 1; i >= 0; i--)
+            {
+                var f = _floaters[i];
+                f.T += dt;
+                f.Text.rectTransform.anchoredPosition = f.Start + new Vector2(0, f.T * 40);
+                var c = f.Text.color; c.a = Mathf.Clamp01(1.2f - f.T * 1.4f); f.Text.color = c;
+                if (f.T > 0.85f)
+                {
+                    f.Text.gameObject.SetActive(false);
+                    _floaterPool.Push(f.Text);
+                    _floaters.RemoveAt(i);
+                }
+            }
+
+            // cart
+            bool cart = G.CartVisible;
+            if (_cart.gameObject.activeSelf != cart) _cart.gameObject.SetActive(cart);
+            if (cart)
+            {
+                float frac = (float)(G.CartVisibleTimer / Balance.CartVisibleTime);
+                var crt = _cart.GetComponent<RectTransform>();
+                crt.anchoredPosition = new Vector2(Mathf.Lerp(120, 700, frac), GroundY + 60 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
+            }
+
+            _uiTimer -= dt;
+            if (_uiTimer <= 0) { _uiTimer = 0.1f; RefreshLabels(); }
+        }
+
+        private void RefreshLabels()
+        {
+            var s = G.S;
+            int zone = s.Zone, sub = (s.Stage - 1) % Balance.StagesPerZone + 1;
+            bool boss = Game.IsBossStage(s.Stage);
+            string head = Loc.F("zone_stage", zone, sub) + "  " + Loc.BiomeName(zone);
+            if (boss) head += "  " + UiKit.Rich(Loc.Get("boss"), UiKit.Bad);
+            UiKit.SetText(_header, head);
+            string sub2 = s.Farming && s.AutoPush ? Loc.F("farming", NumberFormat.Duration(s.FarmTimer)) : "";
+            if (!s.AutoPush) sub2 = Loc.Get("push_off");
+            UiKit.SetText(_sub, sub2);
+            UiKit.SetText(_frenzy, G.FrenzyTimer > 0 ? Loc.F("frenzy", NumberFormat.Duration(G.FrenzyTimer)) : "");
+            bool showBoss = boss && G.BossSpawned;
+            if (_bossBar.gameObject.activeSelf != showBoss) _bossBar.gameObject.SetActive(showBoss);
+            if (showBoss) UiKit.SetFill(_bossFill, (float)(G.BossTimer / Balance.BossTimeLimit));
+            UiKit.SetButton(_push, s.AutoPush ? Loc.Get("push_on") : Loc.Get("push_off"), true);
+            ApplyBiome();
+        }
+    }
+}

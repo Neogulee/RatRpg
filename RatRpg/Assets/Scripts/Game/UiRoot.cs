@@ -1,0 +1,198 @@
+using System;
+using System.Collections.Generic;
+using RatRpg.Core;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace RatRpg.Unity
+{
+    /// <summary>Builds the whole interface: battlefield on the left, tabbed panel on the right.</summary>
+    public sealed class UiRoot : MonoBehaviour
+    {
+        public GameRunner Runner { get; private set; }
+        public Game Game { get { return Runner.Game; } }
+
+        private Canvas _canvas;
+        private RectTransform _root;
+        private BattleView _battle;
+        private PanelView _panel;
+        private RectTransform _toastArea;
+        private RectTransform _popupLayer;
+        private readonly Queue<string> _toastQueue = new Queue<string>();
+        private float _toastCooldown;
+
+        public void Init(GameRunner runner)
+        {
+            Runner = runner;
+            EnsureEventSystem();
+            var go = new GameObject("Canvas", typeof(RectTransform));
+            go.transform.SetParent(transform, false);
+            _canvas = go.AddComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.pixelPerfect = true;
+            var scaler = go.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1280, 300);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+            go.AddComponent<GraphicRaycaster>();
+            Runner.OnEvent += HandleEvent;
+            Build();
+        }
+
+        private static void EnsureEventSystem()
+        {
+            if (FindAnyObjectByType<EventSystem>() != null) return;
+            var es = new GameObject("EventSystem");
+            DontDestroyOnLoad(es);
+            es.AddComponent<EventSystem>();
+            // Prefer the new Input System's module when that package is installed; fall back to the legacy one.
+            var t = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
+            if (t != null) es.AddComponent(t);
+            else es.AddComponent<StandaloneInputModule>();
+        }
+
+        private void Build()
+        {
+            _root = UiKit.Rect("Root", _canvas.transform);
+            UiKit.Place(_root, 0, 0, 1, 1);
+            UiKit.Image("Background", _root, UiKit.Bg).rectTransform.SetAsFirstSibling();
+            UiKit.Place((RectTransform)_root.GetChild(0), 0, 0, 1, 1);
+
+            var battleRt = UiKit.Rect("Battle", _root);
+            UiKit.Place(battleRt, 0, 0, 0.58f, 1);
+            _battle = battleRt.gameObject.AddComponent<BattleView>();
+            _battle.Init(this);
+
+            var panelRt = UiKit.Rect("Panel", _root);
+            UiKit.Place(panelRt, 0.58f, 0, 1, 1, 4, 4, 4, 4);
+            _panel = panelRt.gameObject.AddComponent<PanelView>();
+            _panel.Init(this);
+
+            _toastArea = UiKit.Rect("Toasts", battleRt);
+            UiKit.Place(_toastArea, 0, 0, 1, 0, 8, 6, 8, -72);
+            var vl = _toastArea.gameObject.AddComponent<VerticalLayoutGroup>();
+            vl.childAlignment = TextAnchor.LowerLeft;
+            vl.childControlHeight = true; vl.childControlWidth = true;
+            vl.childForceExpandHeight = false; vl.childForceExpandWidth = false;
+            vl.spacing = 2;
+
+            _popupLayer = UiKit.Rect("Popups", _root);
+            UiKit.Place(_popupLayer, 0, 0, 1, 1);
+        }
+
+        public void Rebuild()
+        {
+            Destroy(_root.gameObject);
+            _toastQueue.Clear();
+            Build();
+        }
+
+        private void Update()
+        {
+            _toastCooldown -= Time.unscaledDeltaTime;
+            if (_toastQueue.Count > 0 && _toastCooldown <= 0)
+            {
+                ShowToastNow(_toastQueue.Dequeue());
+                _toastCooldown = 0.35f;
+            }
+        }
+
+        public void Toast(string text)
+        {
+            if (_toastQueue.Count > 6) _toastQueue.Dequeue();
+            _toastQueue.Enqueue(text);
+        }
+
+        private void ShowToastNow(string text)
+        {
+            if (_toastArea.childCount >= 4) Destroy(_toastArea.GetChild(0).gameObject);
+            var bg = UiKit.Image("Toast", _toastArea, UiKit.WithAlpha(UiKit.Bg, 0.85f));
+            var fit = bg.gameObject.AddComponent<HorizontalLayoutGroup>();
+            fit.padding = new RectOffset(8, 8, 3, 3);
+            fit.childControlWidth = true; fit.childControlHeight = true;
+            var csf = bg.gameObject.AddComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var t = UiKit.Text("T", bg.transform, text, 13);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            bg.gameObject.AddComponent<Fader>().Life = 3.2f;
+        }
+
+        public void ShowPopup(string title, string body, string okLabel, Action onOk, string cancelLabel, Action onCancel)
+        {
+            var shade = UiKit.Image("Popup", _popupLayer, new Color(0, 0, 0, 0.55f), true);
+            UiKit.Place(shade.rectTransform, 0, 0, 1, 1);
+            var box = UiKit.Image("Box", shade.transform, UiKit.Panel, true);
+            UiKit.PlaceAt(box.rectTransform, 0.5f, 0.5f, 0, 0, 520, 230);
+            var tt = UiKit.Text("Title", box.transform, title, 18, TextAnchor.UpperCenter, UiKit.Accent);
+            UiKit.Place(tt.rectTransform, 0, 1, 1, 1, 12, -36, 12, 10);
+            var bt = UiKit.Text("Body", box.transform, body, 14, TextAnchor.UpperCenter);
+            UiKit.Place(bt.rectTransform, 0, 0, 1, 1, 16, 48, 16, 44);
+            Action close = () => Destroy(shade.gameObject);
+            bool two = cancelLabel != null;
+            var ok = UiKit.Button("Ok", box.transform, okLabel, () => { close(); if (onOk != null) Runner.Act(onOk); }, 14, UiKit.Hex("6a8f4e"));
+            UiKit.PlaceAt(ok.GetComponent<RectTransform>(), 0.5f, 0, two ? 70 : 0, 24, 120, 30);
+            if (two)
+            {
+                var cancel = UiKit.Button("Cancel", box.transform, cancelLabel, () => { close(); if (onCancel != null) onCancel(); }, 14);
+                UiKit.PlaceAt(cancel.GetComponent<RectTransform>(), 0.5f, 0, -70, 24, 120, 30);
+            }
+        }
+
+        private void HandleEvent(GameEvent e)
+        {
+            if (_battle != null) _battle.OnGameEvent(e);
+            string msg = ToastFor(e);
+            if (msg != null) Toast(msg);
+            if (e.Type == GameEventType.Ending)
+                ShowPopup(Loc.Get("ending_title"), Loc.F("ending_body", NumberFormat.Duration(Game.S.EndingPlayTime)), Loc.Get("ok"), null, null, null);
+            if (_panel != null) _panel.OnGameEvent(e);
+        }
+
+        private string ToastFor(GameEvent e)
+        {
+            switch (e.Type)
+            {
+                case GameEventType.HeroHired: return Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A));
+                case GameEventType.HeroUnlocked: return Loc.F("hero_available", Loc.HeroName((HeroClass)e.A));
+                case GameEventType.HeroMilestone: return Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V);
+                case GameEventType.SkillUnlocked: return Loc.F("skill_unlocked", Loc.HeroName((HeroClass)e.A));
+                case GameEventType.NewZone: return Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A);
+                case GameEventType.BossKilled: return Loc.F("boss_down", Loc.EnemyName(e.S));
+                case GameEventType.BossFailed: return Loc.Get("boss_failed");
+                case GameEventType.PartyWiped: return Loc.Get("wiped");
+                case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementName(e.S));
+                case GameEventType.Prestige: return Loc.F("migrated", NumberFormat.Short(e.V));
+                case GameEventType.CartAppeared: return Loc.Get("cart_hint");
+                case GameEventType.CartClicked:
+                    if (e.A == 0) return Loc.F("cart_gold", NumberFormat.Short(e.V));
+                    if (e.A == 1) return Loc.F("cart_frenzy", Math.Round(e.V));
+                    return Loc.Get("cart_item");
+                case GameEventType.ItemDropped:
+                    if (e.A == (int)Rarity.Legendary) return UiKit.Rich(Loc.F("legend_drop", Loc.Get("rarity_4")), UiKit.RarityColors[4]);
+                    if (e.A == (int)Rarity.Epic) return UiKit.Rich(Loc.F("epic_drop", Loc.Get("rarity_3")), UiKit.RarityColors[3]);
+                    return null;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>Fades out a UI element and destroys it.</summary>
+    public sealed class Fader : MonoBehaviour
+    {
+        public float Life = 3f;
+        private float _t;
+        private CanvasGroup _g;
+
+        private void Start() { _g = gameObject.AddComponent<CanvasGroup>(); _g.blocksRaycasts = false; }
+
+        private void Update()
+        {
+            _t += Time.unscaledDeltaTime;
+            if (_g != null) _g.alpha = Mathf.Clamp01((Life - _t) / 0.6f);
+            if (_t >= Life) Destroy(gameObject);
+        }
+    }
+}

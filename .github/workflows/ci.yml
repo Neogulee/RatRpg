@@ -16,6 +16,8 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Build simulator (compiles the Unity Core sources)
         run: dotnet build sim -c Release
+      - name: Unity scripts type-check (API stubs, no Unity install)
+        run: dotnet build tools/unitycheck -c Release
       - name: Unit tests
         run: dotnet run --project sim -c Release --no-build -- test
       - name: Balance & fun metrics

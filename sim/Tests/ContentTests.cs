@@ -1,0 +1,78 @@
+using System;
+using System.Linq;
+using RatRpg.Core;
+
+namespace RatRpg.Sim
+{
+    public static class ContentTests
+    {
+        [Test] public static void Loc_AllEntriesHaveBothLanguages()
+        {
+            foreach (var kv in Loc.Entries)
+            {
+                A.Eq(2, kv.Value.Length, kv.Key);
+                A.True(!string.IsNullOrWhiteSpace(kv.Value[0]) && !string.IsNullOrWhiteSpace(kv.Value[1]), "empty text for " + kv.Key);
+                // placeholders must match between languages
+                for (int i = 0; i < 5; i++)
+                {
+                    string ph = "{" + i + "}";
+                    A.Eq(kv.Value[0].Contains(ph), kv.Value[1].Contains(ph), "placeholder " + ph + " mismatch in " + kv.Key);
+                }
+            }
+        }
+
+        [Test] public static void Loc_CoversAllContent()
+        {
+            foreach (var h in HeroDef.All) { A.True(Loc.Has("hero_" + h.Key), h.Key); A.True(Loc.Has("herodesc_" + h.Key), h.Key); }
+            foreach (var b in BiomeDef.All)
+            {
+                A.True(Loc.Has("biome_" + b.Key), b.Key);
+                foreach (var e in b.Enemies.Concat(new[] { b.Boss })) A.True(Loc.Has("enemy_" + e.Key), e.Key);
+            }
+            for (int i = 0; i < 5; i++) A.True(Loc.Has("rarity_" + i));
+            for (int i = 0; i < 6; i++) A.True(Loc.Has("affix_" + i));
+            for (int i = 1; i < 7; i++) A.True(Loc.Has("leg_" + i));
+            for (int i = 0; i < Enums.BuildingCount; i++) { A.True(Loc.Has("bld_" + i)); A.True(Loc.Has("blddesc_" + i)); }
+            for (int i = 0; i < Enums.TalentCount; i++) { A.True(Loc.Has("talent_" + i)); A.True(Loc.Has("talentdesc_" + i)); }
+            foreach (var a in AchievementDef.All) A.True(!Loc.AchievementName(a).StartsWith("ach_"), a.Id);
+        }
+
+        [Test] public static void Loc_ItemNames_BothLanguages()
+        {
+            var r = new Rng(3);
+            foreach (var lang in Loc.Languages)
+            {
+                Loc.Lang = lang;
+                for (int i = 0; i < 100; i++)
+                {
+                    var it = ItemGen.Generate(r, i, 7, 1, i % 10 == 0);
+                    A.True(Loc.ItemName(it).Length > 2);
+                    A.True(!Loc.ItemDescription(it, 1.2).Contains("{"), "unformatted placeholder");
+                }
+            }
+            Loc.Lang = "ko";
+        }
+
+        [Test] public static void PixelArt_AllSpritesValid()
+        {
+            foreach (var kv in PixelArt.All)
+            {
+                var s = kv.Value;
+                A.True(s.Height > 0 && s.Width > 0, kv.Key);
+                foreach (var row in s.Rows)
+                {
+                    A.Eq(s.Width, row.Length, kv.Key + " row width");
+                    foreach (char c in row) A.True(s.Palette.ContainsKey(c), kv.Key + " missing palette " + c);
+                }
+            }
+        }
+
+        [Test] public static void PixelArt_CoversAllCharacters()
+        {
+            foreach (var h in HeroDef.All) A.True(PixelArt.Get("hero_" + h.Key) != null, h.Key);
+            foreach (var b in BiomeDef.All)
+                foreach (var e in b.Enemies.Concat(new[] { b.Boss })) A.True(PixelArt.Get("enemy_" + e.SpriteKey) != null, e.Key);
+            foreach (var p in new[] { "cart", "crown", "acorn", "coin", "ore" }) A.True(PixelArt.Get("prop_" + p) != null, p);
+        }
+    }
+}
