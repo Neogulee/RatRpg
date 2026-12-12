@@ -116,7 +116,7 @@ namespace RatRpg.Unity
                 if (!g.S.IsHired(h)) continue;
                 var cur = g.S.GetEquipped(h, it.Slot);
                 double delta = it.Score(h) - (cur == null ? 0 : cur.Score(h));
-                string arrow = delta >= 0 ? UiKit.Rich("▲", UiKit.Good) : UiKit.Rich("▼", UiKit.Bad);
+                string arrow = delta >= 0 ? UiKit.Rich("▲", UiKit.Good) : UiKit.Rich("▼", UiKit.BadText);
                 string shortName = Loc.HeroName(h).Split(' ')[Loc.HeroName(h).Split(' ').Length - 1];
                 UiKit.Button("Equip", _actions, arrow + shortName, () => { _ui.Runner.Act(() => g.Equip(h, it)); _selected = null; }, 10);
             }
@@ -357,7 +357,7 @@ namespace RatRpg.Unity
             var import = Option(list, () =>
             {
                 var st = SaveSystem.Import(GUIUtility.systemCopyBuffer);
-                if (st == null) { _ui.Toast(UiKit.Rich(Loc.Get("save_import_bad"), UiKit.Bad)); return; }
+                if (st == null) { _ui.Toast(UiKit.Rich(Loc.Get("save_import_bad"), UiKit.BadText)); return; }
                 _ui.ShowPopup(Loc.Get("set_import"), Loc.F("save_import_confirm", Game.ZoneOf(st.BestStageEver), NumberFormat.Duration(st.PlayTime)),
                     Loc.Get("ok"), () => _ui.Runner.LoadState(st), Loc.Get("cancel"), null);
             });

@@ -18,6 +18,8 @@ namespace RatRpg.Unity
         public static readonly Color TextDim = Hex("b9aebf");
         public static readonly Color Good = Hex("7fd06a");
         public static readonly Color Bad = Hex("e0566a");
+        /// <summary>Red for text on dark panels (Bad itself is too dark to read there).</summary>
+        public static readonly Color BadText = Hex("ff8f9c");
         public static readonly Color BtnColor = Hex("5b4e66");
         public static readonly Color BtnOffColor = Hex("443b4c");
 

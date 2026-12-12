@@ -503,7 +503,7 @@ namespace RatRpg.Unity
             int zone = s.Zone, sub = (s.Stage - 1) % Balance.StagesPerZone + 1;
             bool boss = Game.IsBossStage(s.Stage);
             string head = Loc.F("zone_stage", zone, sub) + "  " + Loc.BiomeName(zone);
-            if (boss) head += "  " + UiKit.Rich(Loc.Get("boss"), UiKit.Bad);
+            if (boss) head += "  " + UiKit.Rich(Loc.Get("boss"), UiKit.BadText);
             UiKit.SetText(_header, head);
             string sub2 = s.Farming && s.AutoPush ? Loc.F("farming", NumberFormat.Duration(s.FarmTimer)) : "";
             if (!s.AutoPush) sub2 = Loc.Get("push_off");

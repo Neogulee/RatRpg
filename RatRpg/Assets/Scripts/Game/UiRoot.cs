@@ -203,7 +203,7 @@ namespace RatRpg.Unity
                 case GameEventType.TraditionChosen: return Loc.F("trad_chosen", Loc.Get("trad_" + e.A + "_" + (int)e.V));
                 case GameEventType.HatUnlocked: return UiKit.Rich(Loc.F("hat_unlocked", Loc.Get("hat_" + e.S)), UiKit.Accent);
                 case GameEventType.NewSpecies: return Loc.F("new_species", Loc.EnemyName(e.S));
-                case GameEventType.BossEnraged: return UiKit.Rich(Loc.F("boss_enraged", Loc.EnemyName(e.S)), UiKit.Bad);
+                case GameEventType.BossEnraged: return UiKit.Rich(Loc.F("boss_enraged", Loc.EnemyName(e.S)), UiKit.BadText);
                 case GameEventType.BossSummoned: return Loc.F("boss_summoned", Loc.EnemyName(e.S));
                 case GameEventType.AutoLevelUnlocked: return UiKit.Rich(Loc.Get("tip_auto"), UiKit.Accent);
                 case GameEventType.PrestigeAvailable: return UiKit.Rich(Loc.Get("tip_prestige"), UiKit.Accent);
