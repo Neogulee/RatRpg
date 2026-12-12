@@ -345,12 +345,15 @@ namespace RatRpg.Core
         {
             var sb = new System.Text.StringBuilder();
             sb.Append(ItemName(it)).Append("  (").Append(F("item_zone", it.Zone)).Append(")\n");
-            if (it.Slot != ItemSlot.Charm) sb.Append(F("item_main_" + (int)it.Slot, Math.Round(it.MainPct * forgeMult))).Append('\n');
+            // stats on one wrapping line keeps the detail box short
+            var parts = new System.Collections.Generic.List<string>();
+            if (it.Slot != ItemSlot.Charm) parts.Add(F("item_main_" + (int)it.Slot, Math.Round(it.MainPct * forgeMult)));
             foreach (var a in it.Affixes)
             {
                 double v = a.Type == AffixType.DmgPct || a.Type == AffixType.HpPct || a.Type == AffixType.GoldPct ? a.Value * forgeMult : a.Value;
-                sb.Append(F("affix_" + (int)a.Type, Math.Round(v, 1))).Append('\n');
+                parts.Add(F("affix_" + (int)a.Type, Math.Round(v, 1)));
             }
+            sb.Append(string.Join("   ", parts)).Append('\n');
             if (it.Legendary != LegendaryEffect.None) sb.Append("★ ").Append(Get("leg_" + (int)it.Legendary)).Append('\n');
             return sb.ToString().TrimEnd();
         }

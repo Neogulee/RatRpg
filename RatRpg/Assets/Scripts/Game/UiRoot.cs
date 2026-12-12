@@ -132,9 +132,7 @@ namespace RatRpg.Unity
             var fit = bg.gameObject.AddComponent<HorizontalLayoutGroup>();
             fit.padding = new RectOffset(8, 8, 3, 3);
             fit.childControlWidth = true; fit.childControlHeight = true;
-            var csf = bg.gameObject.AddComponent<ContentSizeFitter>();
-            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            // no ContentSizeFitter here: the parent VerticalLayoutGroup already sizes us from our preferred size
             var t = UiKit.Text("T", bg.transform, text, 13);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             bg.gameObject.AddComponent<Fader>().Life = life;

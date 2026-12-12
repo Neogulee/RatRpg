@@ -192,7 +192,7 @@ namespace RatRpg.Unity
             v.X = u.IsBoss ? 530 : SlotX(v.Slot);
             v.Root = UiKit.Rect("Enemy", _actors);
             float scale = u.IsBoss ? BossScale : u.IsMinion ? EnemyScale * 0.8f : EnemyScale;
-            UiKit.PlaceAt(v.Root, 0, 0, v.X + 80, GroundY - 4, 16 * scale, 16 * scale + 20, 0.5f, 0);
+            UiKit.PlaceAt(v.Root, 0, 0, v.X, GroundY + 36, 16 * scale, 16 * scale + 20, 0.5f, 0);
             v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey, scale);
             var srt = v.Sprite.rectTransform;
             srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
@@ -422,7 +422,8 @@ namespace RatRpg.Unity
                 }
                 ev.Hurt = Mathf.Max(0, ev.Hurt - dt);
                 var p = ev.Root.anchoredPosition;
-                p.x = Mathf.MoveTowards(p.x, ev.X, 260 * dt); // walk in from the right
+                p.x = ev.X;
+                p.y = Mathf.MoveTowards(p.y, GroundY - 4, 220 * dt); // hop down into place (never crosses a neighbour)
                 ev.Root.anchoredPosition = p;
                 Color tint = Color.white;
                 if (u.Enraged) tint = Color.Lerp(Color.white, new Color(1f, 0.35f, 0.35f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f));

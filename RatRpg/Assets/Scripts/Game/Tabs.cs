@@ -23,9 +23,9 @@ namespace RatRpg.Unity
             _ui = ui;
             ScrollRect sr;
             _list = UiKit.ScrollList("List", area, out sr, 2);
-            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1, 0, 88, 0, 0);
+            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1, 0, 98, 0, 0);
             var detailBg = UiKit.Image("Detail", area, UiKit.PanelLight);
-            UiKit.Place(detailBg.rectTransform, 0, 0, 1, 0, 0, 0, 0, -84);
+            UiKit.Place(detailBg.rectTransform, 0, 0, 1, 0, 0, 0, 0, -94);
             _detail = UiKit.Text("Text", detailBg.transform, "", 11, TextAnchor.UpperLeft);
             UiKit.Place(_detail.rectTransform, 0, 0, 1, 1, 6, 28, 6, 4);
             _actions = UiKit.Rect("Actions", detailBg.transform);

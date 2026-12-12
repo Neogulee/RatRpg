@@ -66,7 +66,10 @@ public static class PreviewProgram
             Shot("0" + (3 + i) + "_" + tabs[i]);
         }
 
-        // gear tab with an item selected
+        // gear tab with the longest possible item description selected (legendary charm)
+        var legend = ItemGen.Generate(g.Rng, g.S.NextItemId++, 12, 0, false, Rarity.Legendary);
+        legend.Slot = ItemSlot.Charm;
+        g.S.Inventory.Insert(0, legend);
         FakeRuntime.Click(Loc.Get("tab_gear"));
         FakeRuntime.Run(0.3f);
         var stashItem = FakeRuntime.All<UnityEngine.UI.Button>().FirstOrDefault(b => b.gameObject.name == "Item");
