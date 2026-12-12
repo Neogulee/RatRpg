@@ -133,7 +133,7 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Vertical scroll list. Returns the content transform to add rows to.</summary>
-        public static RectTransform ScrollList(string name, Transform parent, out ScrollRect scroll, float spacing = 4)
+        public static RectTransform ScrollList(string name, Transform parent, out ScrollRect scroll, float spacing = 3)
         {
             var root = Image(name, parent, WithAlpha(Bg, 0.35f), true);
             scroll = root.gameObject.AddComponent<ScrollRect>();
@@ -143,7 +143,7 @@ namespace RatRpg.Unity
             scroll.scrollSensitivity = 24;
 
             var viewport = Rect("Viewport", root.transform);
-            Place(viewport, 0, 0, 1, 1, 2, 2, 2, 2);
+            Place(viewport, 0, 0, 1, 1, 1, 1, 1, 1);
             viewport.gameObject.AddComponent<RectMask2D>();
 
             var content = Rect("Content", viewport);
@@ -158,7 +158,7 @@ namespace RatRpg.Unity
             layout.childControlWidth = true;
             layout.childForceExpandHeight = false;
             layout.childForceExpandWidth = true;
-            layout.padding = new RectOffset(2, 2, 2, 2);
+            layout.padding = new RectOffset(1, 1, 1, 1);
             var fitter = content.gameObject.AddComponent<ContentSizeFitter>();
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
