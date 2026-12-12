@@ -114,7 +114,7 @@ def render(path, issues):
         layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", (W, H), 0), mask))
         img = Image.alpha_composite(img, layer)
     # actors drawn on top of each other are a layout bug (e.g. two enemies in one slot)
-    actors = [op["r"] for op in d["ops"] if op["t"] == "img" and str(op.get("s", "")).startswith("enemy_") and op["c"][3] > 0.5]
+    actors = [op["r"] for op in d["ops"] if op["t"] == "img" and str(op.get("s", "")).startswith("enemy_") and op["c"][3] > 0.95]  # fading corpses may share a slot briefly
     for i in range(len(actors)):
         for j in range(i + 1, len(actors)):
             a, b = actors[i], actors[j]
