@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace RatRpg.Core
 {
@@ -73,6 +74,24 @@ namespace RatRpg.Core
         private static EnemyDef E(string key, double hp, double atk, EnemyTrait trait = EnemyTrait.None)
         {
             return new EnemyDef { Key = key, SpriteKey = key, HpMult = hp, AtkMult = atk, Trait = trait };
+        }
+
+        /// <summary>Every enemy kind in biome order (regulars then boss), for the bestiary.</summary>
+        public static IEnumerable<EnemyDef> AllEnemies()
+        {
+            foreach (var b in All)
+            {
+                foreach (var e in b.Enemies) yield return e;
+                yield return b.Boss;
+            }
+        }
+
+        public static int EnemyKindCount { get { return All.Length * 4; } }
+
+        public static bool IsKnownEnemy(string key)
+        {
+            foreach (var e in AllEnemies()) if (e.Key == key) return true;
+            return false;
         }
 
         public static int ZonesPerBiome { get { return Math.Max(1, Balance.FinalZone / All.Length); } }

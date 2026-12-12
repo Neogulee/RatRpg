@@ -26,6 +26,7 @@ namespace RatRpg.Core
                 ["buildings"] = ToList(s.Buildings),
                 ["talents"] = ToList(s.Talents),
                 ["ach"] = new List<object>(s.Achievements.ConvertAll(x => (object)x)),
+                ["bestiary"] = BestiaryTo(s.Bestiary),
                 ["kills"] = s.TotalKills, ["bossKills"] = s.BossKills, ["prestiges"] = s.Prestiges,
                 ["legends"] = s.LegendariesFound, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
                 ["ending"] = s.EndingReached, ["endingTime"] = s.EndingPlayTime,
@@ -59,6 +60,8 @@ namespace RatRpg.Core
             FillInts(o, "buildings", s.Buildings);
             FillInts(o, "talents", s.Talents);
             if (o.TryGetValue("ach", out var ach) && ach is List<object> al) foreach (var a in al) if (a is string str) s.Achievements.Add(str);
+            if (o.TryGetValue("bestiary", out var bo) && bo is Dictionary<string, object> bd)
+                foreach (var kv in bd) if (kv.Value is double bv) s.Bestiary[kv.Key] = bv;
             s.TotalKills = D(o, "kills"); s.BossKills = D(o, "bossKills"); s.Prestiges = I(o, "prestiges", 0);
             s.LegendariesFound = I(o, "legends", 0); s.PlayTime = D(o, "playTime"); s.RunTime = D(o, "runTime");
             s.EndingReached = B(o, "ending"); s.EndingPlayTime = D(o, "endingTime");
@@ -131,6 +134,15 @@ namespace RatRpg.Core
                     if (x is List<object> pair && pair.Count == 2)
                         it.Affixes.Add(new Affix((AffixType)(int)(double)pair[0], (double)pair[1]));
             return it;
+        }
+
+        private static Dictionary<string, object> BestiaryTo(Dictionary<string, double> b)
+        {
+            var d = new Dictionary<string, object>();
+            var keys = new List<string>(b.Keys);
+            keys.Sort(StringComparer.Ordinal); // stable output
+            foreach (var k in keys) d[k] = b[k];
+            return d;
         }
 
         // ------------------------------------------------------------ helpers

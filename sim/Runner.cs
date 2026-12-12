@@ -74,6 +74,7 @@ namespace RatRpg.Sim
                 case GameEventType.TalentUp:
                 case GameEventType.Ending:
                 case GameEventType.HeroUnlocked:
+                case GameEventType.NewSpecies:
                     return true;
                 case GameEventType.ItemEquipped:
                     return e.V >= (int)Rarity.Rare;

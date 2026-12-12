@@ -120,5 +120,6 @@ namespace RatRpg.Core
 
         // ---------- Achievements ----------
         public static double AchievementGoldBonus = 0.02;
+        public static double BestiaryGoldBonus = 0.02;   // per enemy kind discovered
     }
 }

@@ -236,9 +236,28 @@ namespace RatRpg.Unity
             sb.Append(Loc.F("stat_achievements", s.Achievements.Count, AchievementDef.All.Length, Math.Round(Balance.AchievementGoldBonus * 100 * s.Achievements.Count)));
             UiKit.SetText(_stats, sb.ToString());
 
-            if (_achCount == s.Achievements.Count) return;
-            _achCount = s.Achievements.Count;
+            if (_achCount == s.Achievements.Count + s.Bestiary.Count * 1000) return;
+            _achCount = s.Achievements.Count + s.Bestiary.Count * 1000;
             for (int i = _list.childCount - 1; i >= 1; i--) UnityEngine.Object.Destroy(_list.GetChild(i).gameObject);
+
+            // bestiary: a row of portraits, unknown ones as silhouettes
+            var head = UiKit.Row("BestiaryHead", _list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var htxt = UiKit.Text("T", head, Loc.F("bestiary_title", s.Bestiary.Count, BiomeDef.EnemyKindCount, Math.Round(Balance.BestiaryGoldBonus * 100 * s.Bestiary.Count)), 11, TextAnchor.MiddleLeft, UiKit.Accent);
+            UiKit.Place(htxt.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
+            RectTransform strip = null;
+            int n = 0;
+            foreach (var def in BiomeDef.AllEnemies())
+            {
+                if (n % 10 == 0) strip = UiKit.Row("Bestiary", _list, 40, UiKit.Panel);
+                double kills;
+                bool known = s.Bestiary.TryGetValue(def.Key, out kills);
+                var ic = UiKit.Icon("E", strip, "enemy_" + def.SpriteKey, 2);
+                UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, 24 + (n % 10) * 46, -16, 32, 32, 0.5f, 0);
+                ic.color = known ? Color.white : new Color(0, 0, 0, 0.55f);
+                var lbl = UiKit.Text("N", strip, known ? NumberFormat.Short(kills) : Loc.Get("bestiary_unknown"), 9, TextAnchor.LowerCenter, UiKit.TextDim);
+                UiKit.PlaceAt(lbl.rectTransform, 0, 0, 24 + (n % 10) * 46, 0, 46, 12, 0.5f, 0);
+                n++;
+            }
             foreach (var a in AchievementDef.All)
             {
                 bool done = s.Achievements.Contains(a.Id);

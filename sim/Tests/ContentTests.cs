@@ -70,6 +70,19 @@ namespace RatRpg.Sim
             A.True(PixelArt.Get("enemy_" + g.Enemies[0].SpriteKey) != null, "elite sprite");
         }
 
+        [Test] public static void Bestiary_RecordsKills_AndSaves()
+        {
+            var g = Game.NewGame(12);
+            g.RecordCombatEvents = false;
+            bool discovered = false;
+            for (int i = 0; i < 600; i++) { g.Tick(0.1); discovered |= g.Events.Exists(e => e.Type == GameEventType.NewSpecies); g.Events.Clear(); }
+            A.True(discovered && g.S.Bestiary.Count > 0, "species discovered");
+            foreach (var k in g.S.Bestiary.Keys) A.True(BiomeDef.IsKnownEnemy(k), k);
+            var back = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Eq(g.S.Bestiary.Count, back.Bestiary.Count);
+            A.Eq(20, BiomeDef.EnemyKindCount);
+        }
+
         [Test] public static void PixelArt_AllSpritesValid()
         {
             foreach (var kv in PixelArt.All)

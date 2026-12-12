@@ -12,7 +12,7 @@ namespace RatRpg.Core
         CartAppeared, CartClicked, CartMissed, FrenzyStarted,
         Prestige, Achievement, BuildingUp, TalentUp, Ending, HeroUnlocked, HeroRevived,
         AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
-        BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned,
+        BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned, NewSpecies,
     }
 
     public struct GameEvent
@@ -219,6 +219,7 @@ namespace RatRpg.Core
                      * (1 + Balance.TalentGoldPerLevel * S.Talents[(int)TalentType.GoldenWhiskers])
                      * (1 + Balance.TreasuryPerLevel * S.Buildings[(int)BuildingType.Treasury])
                      * (1 + Balance.AchievementGoldBonus * AchievementCount)
+                     * (1 + Balance.BestiaryGoldBonus * S.Bestiary.Count)
                      * (1 + gear / 100.0);
             }
         }
@@ -964,6 +965,11 @@ namespace RatRpg.Core
         private void OnEnemyKilled(Unit e, Unit killer)
         {
             if (!e.IsMinion) KillsThisStage++;
+            string species = e.Key.StartsWith("elite:") ? e.Key.Substring(6) : e.Key;
+            double seen;
+            S.Bestiary.TryGetValue(species, out seen);
+            S.Bestiary[species] = seen + 1;
+            if (seen == 0) Emit(GameEventType.NewSpecies, 0, 0, species);
             S.TotalKills++;
             double g = GoldPerKill(S.Stage) * (e.IsBoss ? Balance.BossGoldMult : 1) * GoldMult;
             if (killer != null && HasLegendary(killer.Class, LegendaryEffect.Midas)) g *= 2;

@@ -35,6 +35,7 @@ namespace RatRpg.Core
         public int[] Buildings = new int[Enums.BuildingCount];
         public int[] Talents = new int[Enums.TalentCount];
         public List<string> Achievements = new List<string>();
+        public Dictionary<string, double> Bestiary = new Dictionary<string, double>(); // base enemy key -> kills
 
         // stats
         public double TotalKills;
@@ -87,6 +88,8 @@ namespace RatRpg.Core
             Inventory.RemoveAll(x => x == null);
             while (Inventory.Count > Balance.InventoryCap) Inventory.RemoveAt(Inventory.Count - 1);
             if (NextItemId < 1) NextItemId = 1;
+            var keys = new List<string>(Bestiary.Keys);
+            foreach (var k in keys) if (!BiomeDef.IsKnownEnemy(k)) Bestiary.Remove(k); else Bestiary[k] = Num(Bestiary[k]);
             if (Language != "ko" && Language != "en") Language = "ko";
         }
 
