@@ -77,6 +77,8 @@ namespace RatRpg.Unity
         private float _walk;
         private float _uiTimer;
         private float _shake;
+        private readonly Image[] _pips = new Image[10];
+        private readonly Image[] _pipFill = new Image[10];
         private Image _flash;
         private readonly HashSet<long> _seen = new HashSet<long>();
         private readonly List<long> _remove = new List<long>();
@@ -122,6 +124,14 @@ namespace RatRpg.Unity
             _header.horizontalOverflow = HorizontalWrapMode.Overflow;
             _sub = UiKit.Text("Sub", _rt, "", 12, TextAnchor.UpperLeft, UiKit.Hex("e8dcef"));
             UiKit.Place(_sub.rectTransform, 0, 1, 1, 1, 10, -50, 180, 30);
+            // zone progress: one pip per stage, the current one fills as enemies fall
+            for (int i = 0; i < _pips.Length; i++)
+            {
+                _pips[i] = UiKit.Image("Pip", _rt, UiKit.WithAlpha(Color.black, 0.45f));
+                UiKit.PlaceAt(_pips[i].rectTransform, 0, 1, 445 + i * 17, -20, 14, 6, 0, 0.5f);
+                _pipFill[i] = UiKit.Image("Fill", _pips[i].transform, UiKit.Accent);
+                UiKit.Place(_pipFill[i].rectTransform, 0, 0, 1, 1);
+            }
             _frenzy = UiKit.Text("Frenzy", _rt, "", 14, TextAnchor.UpperCenter, UiKit.Accent);
             UiKit.Place(_frenzy.rectTransform, 0, 1, 1, 1, 0, -80, 0, 56);
 
@@ -497,6 +507,15 @@ namespace RatRpg.Unity
             if (!s.AutoPush) sub2 = Loc.Get("push_off");
             UiKit.SetText(_sub, sub2);
             UiKit.SetText(_frenzy, G.FrenzyTimer > 0 ? Loc.F("frenzy", NumberFormat.Duration(G.FrenzyTimer)) : "");
+            int subStage = (s.Stage - 1) % Balance.StagesPerZone; // 0-based
+            for (int i = 0; i < _pips.Length; i++)
+            {
+                float f = i < subStage ? 1f : i > subStage ? 0f
+                    : boss ? (G.Enemies.Count > 0 ? 1f - (float)G.Enemies[0].HpFrac : 0f)
+                    : Mathf.Clamp01(G.KillsThisStage / (float)Balance.KillsPerStage);
+                UiKit.SetFill(_pipFill[i], f);
+                _pipFill[i].color = i == _pips.Length - 1 ? UiKit.Bad : UiKit.Accent;
+            }
             bool showBoss = boss && G.BossSpawned;
             if (_bossBar.gameObject.activeSelf != showBoss) _bossBar.gameObject.SetActive(showBoss);
             if (showBoss) UiKit.SetFill(_bossFill, (float)(G.BossTimer / Balance.BossTimeLimit));
