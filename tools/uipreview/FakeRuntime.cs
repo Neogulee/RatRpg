@@ -328,7 +328,7 @@ public static class FakeRuntime
             first = false;
             sb.Append("{\"t\":\"txt\",\"r\":").Append(rect).Append(",\"c\":").Append(Col(txt.color, alpha)).Append(",\"clip\":").Append(clipS)
               .Append(",\"size\":").Append(F(txt.fontSize * _scale)).Append(",\"al\":\"").Append(txt.alignment).Append("\",\"wrap\":")
-              .Append(txt.horizontalOverflow == HorizontalWrapMode.Wrap ? "true" : "false").Append(",\"s\":\"").Append(Esc(txt.text))
+              .Append(txt.horizontalOverflow == HorizontalWrapMode.Wrap ? "true" : "false").Append(",\"ol\":").Append(rt.GetComponent<Shadow>() != null ? "true" : "false").Append(",\"s\":\"").Append(Esc(txt.text))
               .Append("\",\"name\":\"").Append(Esc(Path(rt))).Append("\"}");
         }
         if (rt.GetComponent<RectMask2D>() != null) clip = Intersect(clip, r);

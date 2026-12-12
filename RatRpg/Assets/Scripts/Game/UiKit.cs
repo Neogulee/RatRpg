@@ -23,7 +23,7 @@ namespace RatRpg.Unity
 
         public static readonly Color[] RarityColors =
         {
-            Hex("c8c2cc"), Hex("7fd06a"), Hex("6fb6ff"), Hex("c27bff"), Hex("ffb340"),
+            Hex("c8c2cc"), Hex("7fd06a"), Hex("6fb6ff"), Hex("d9a8ff"), Hex("ffb340"),
         };
 
         public static Font Font

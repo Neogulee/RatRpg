@@ -50,6 +50,16 @@ def wrap_lines(text, f, width, wrap):
     lines.append(cur)
     return lines
 
+def lum(c):
+    def ch(v):
+        v = v / 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * ch(c[0]) + 0.7152 * ch(c[1]) + 0.0722 * ch(c[2])
+
+def contrast(a, b):
+    la, lb = lum(a), lum(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
 def rgba(c):
     return tuple(int(max(0, min(1, v)) * 255) for v in c)
 
@@ -83,6 +93,18 @@ def render(path, issues):
             else:
                 ImageDraw.Draw(layer).rectangle([x, y, x + w - 1, y + h - 1], fill=col)
         else:
+            # contrast: text color vs the average of what is already drawn behind it
+            if op["c"][3] > 0.9 and not op.get("ol") and w > 4 and h > 4 and "Float" not in op["name"]:
+                bx0, by0 = max(0, int(x)), max(0, int(y))
+                bx1, by1 = min(W, int(x + w)), min(H, int(y + h))
+                if bx1 > bx0 and by1 > by0:
+                    region = img.crop((bx0, by0, bx1, by1)).convert("RGB").resize((1, 1), Image.BILINEAR).getpixel((0, 0))
+                    for seg, segcol in spans(op["s"], col):
+                        if not seg.strip(): continue
+                        ratio = contrast(segcol[:3], region)
+                        if ratio < 3.0:
+                            issues.append(f"{os.path.basename(path)}: low contrast {ratio:.1f}:1 at {op['name']}: {seg.strip()[:30]!r}")
+                        break
             f = font(op["size"])
             lines = wrap_lines(spans(op["s"], col), f, w, op["wrap"])
             lh = op["size"] * 1.25
@@ -100,7 +122,10 @@ def render(path, issues):
                 elif al.endswith("Center"): tx = x + (w - lw) / 2
                 else: tx = x + w - lw
                 for s, c in line:
-                    dr.text((tx, ty + i * lh), s, font=f, fill=c)
+                    if op.get("ol"):
+                        dr.text((tx, ty + i * lh), s, font=f, fill=c, stroke_width=1, stroke_fill=(0, 0, 0, int(c[3] * 0.8)))
+                    else:
+                        dr.text((tx, ty + i * lh), s, font=f, fill=c)
                     tx += f.getlength(s)
             visible = cw > 0 and ch > 0
             if visible and op["wrap"] and total_h > h + 2:

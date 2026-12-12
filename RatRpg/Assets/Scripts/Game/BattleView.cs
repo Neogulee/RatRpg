@@ -133,6 +133,7 @@ namespace RatRpg.Unity
                 UiKit.Place(_pipFill[i].rectTransform, 0, 0, 1, 1);
             }
             _frenzy = UiKit.Text("Frenzy", _rt, "", 14, TextAnchor.UpperCenter, UiKit.Accent);
+            _frenzy.gameObject.AddComponent<Outline>().effectColor = new Color(0.25f, 0.1f, 0, 0.9f);
             UiKit.Place(_frenzy.rectTransform, 0, 1, 1, 1, 0, -80, 0, 56);
 
             var bossBg = UiKit.Image("BossBar", _rt, UiKit.WithAlpha(Color.black, 0.5f));
@@ -174,6 +175,7 @@ namespace RatRpg.Unity
             UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
             v.Level = UiKit.Text("Lv", v.Root, "", 11, TextAnchor.UpperCenter, UiKit.TextColor);
             UiKit.PlaceAt(v.Level.rectTransform, 0.5f, 0, 0, -16, 80, 16, 0.5f, 1);
+            v.Level.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.75f);
             return v;
         }
 
