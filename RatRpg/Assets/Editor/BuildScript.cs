@@ -34,17 +34,17 @@ namespace RatRpg.EditorTools
             if (!File.Exists(ScenePath))
             {
                 Directory.CreateDirectory("Assets/Scenes");
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-                var cam = Camera.main;
-                if (cam != null)
-                {
-                    cam.clearFlags = CameraClearFlags.SolidColor;
-                    cam.backgroundColor = new Color(0.17f, 0.14f, 0.19f);
-                    cam.orthographic = true;
-                }
-                // the default directional light is not needed for a UI-only game
-                foreach (var l in UnityEngine.Object.FindObjectsByType<Light>(FindObjectsSortMode.None)) UnityEngine.Object.DestroyImmediate(l.gameObject);
+                // additive, so whatever scene the user has open is left alone
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                var camGo = new GameObject("Main Camera");
+                var cam = camGo.AddComponent<Camera>();
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(0.17f, 0.14f, 0.19f);
+                cam.orthographic = true;
+                camGo.tag = "MainCamera";
+                SceneManager.MoveGameObjectToScene(camGo, scene);
                 EditorSceneManager.SaveScene(scene, ScenePath);
+                EditorSceneManager.CloseScene(scene, true);
                 AssetDatabase.Refresh();
             }
             var scenes = EditorBuildSettings.scenes.ToList();

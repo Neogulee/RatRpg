@@ -43,6 +43,7 @@ namespace UnityEngine
         public void SetActive(bool v) { }
         public bool activeSelf { get { return true; } }
         public Transform transform { get { return null; } }
+        public string tag { get; set; }
     }
     public class Transform : Component, IEnumerable
     {
@@ -284,6 +285,7 @@ namespace UnityEngine.UI
 namespace UnityEngine.SceneManagement
 {
     public struct Scene { }
+    public static class SceneManager { public static void MoveGameObjectToScene(GameObject go, Scene s) { } }
 }
 
 namespace UnityEditor
@@ -342,5 +344,6 @@ namespace UnityEditor.SceneManagement
     {
         public static UnityEngine.SceneManagement.Scene NewScene(NewSceneSetup s, NewSceneMode m) { return new UnityEngine.SceneManagement.Scene(); }
         public static bool SaveScene(UnityEngine.SceneManagement.Scene s, string path) { return true; }
+        public static bool CloseScene(UnityEngine.SceneManagement.Scene s, bool removeScene) { return true; }
     }
 }
