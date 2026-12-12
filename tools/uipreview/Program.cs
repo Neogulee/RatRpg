@@ -25,6 +25,15 @@ public static class PreviewProgram
         FakeRuntime.Run(3);
         Shot("01_first_seconds");
 
+        // self-test of the blocked-button checker: cover a tab button and expect a report
+        var tab = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Tab2");
+        var cover = UiKit.Image("TestCover", tab.transform.parent, new Color(0, 0, 0, 0), true);
+        UiKit.Place(cover.rectTransform, 0, 0, 1, 1);
+        FakeRuntime.Run(0.1f);
+        if (!FakeRuntime.BlockedButtons().Any(s => s.Contains("Tab2"))) throw new Exception("blocked-button checker failed its self-test");
+        UnityEngine.Object.Destroy(cover.gameObject);
+        FakeRuntime.Run(0.1f);
+
         var runner = UnityEngine.Object.FindAnyObjectByType<GameRunner>();
         var g = runner.Game;
         // play ~25 minutes quickly (the UI keeps running every few seconds of game time)
@@ -149,6 +158,13 @@ public static class PreviewProgram
 
     private static void Shot(string name)
     {
+        bool popupOpen = FakeRuntime.All<UnityEngine.UI.Image>().Any(i => i.gameObject.name == "Popup");
+        if (!popupOpen)
+            foreach (var b in FakeRuntime.BlockedButtons())
+            {
+                Console.WriteLine("[preview] BLOCKED BUTTON in " + name + ": " + b);
+                FakeRuntime.Exceptions.Add("blocked button " + b);
+            }
         File.WriteAllText(Path.Combine(_out, name + ".json"), FakeRuntime.DrawList());
         _shots++;
     }

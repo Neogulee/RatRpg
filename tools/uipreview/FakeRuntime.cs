@@ -218,6 +218,55 @@ public static class FakeRuntime
         return false;
     }
 
+    // ------------------------------------------------------------ raycast check
+
+    /// <summary>Buttons whose center is covered by another raycast-blocking graphic drawn on top.</summary>
+    public static List<string> BlockedButtons()
+    {
+        var order = new List<(Graphic g, Rect clip)>();
+        if (_canvas == null) return new List<string>();
+        CollectRaycastables((RectTransform)_canvas.transform, ((RectTransform)_canvas.transform).WorldRect, order, true);
+        var blocked = new List<string>();
+        for (int i = 0; i < order.Count; i++)
+        {
+            var b = order[i].g.GetComponent<Button>();
+            if (b == null || !b.interactable) continue;
+            var r = order[i].g.rectTransform.WorldRect;
+            var clip = order[i].clip;
+            float cx = r.x + r.width / 2, cy = r.y + r.height / 2;
+            if (cx < clip.x || cx > clip.x + clip.width || cy < clip.y || cy > clip.y + clip.height) continue; // scrolled out of view
+            for (int j = order.Count - 1; j > i; j--)
+            {
+                var o = order[j];
+                var orr = o.g.rectTransform.WorldRect;
+                bool inside = cx >= orr.x && cx <= orr.x + orr.width && cy >= orr.y && cy <= orr.y + orr.height
+                    && cx >= o.clip.x && cx <= o.clip.x + o.clip.width && cy >= o.clip.y && cy <= o.clip.y + o.clip.height;
+                if (!inside) continue;
+                if (IsDescendant(o.g.transform, b.transform)) break; // own label etc.
+                blocked.Add(Path(b.transform) + " covered by " + Path(o.g.transform));
+                break;
+            }
+        }
+        return blocked;
+    }
+
+    private static bool IsDescendant(Transform t, Transform ancestor)
+    {
+        for (; t != null; t = t.parent) if (t == ancestor) return true;
+        return false;
+    }
+
+    private static void CollectRaycastables(RectTransform rt, Rect clip, List<(Graphic, Rect)> order, bool raycastsOn)
+    {
+        if (rt == null || !rt.gameObject.activeSelf) return;
+        var cg = rt.GetComponent<CanvasGroup>();
+        if (cg != null && !cg.blocksRaycasts) raycastsOn = false;
+        var g = rt.GetComponent<Graphic>();
+        if (g != null && g.enabled && g.raycastTarget && raycastsOn) order.Add((g, clip));
+        if (rt.GetComponent<RectMask2D>() != null) clip = Intersect(clip, rt.WorldRect);
+        foreach (var ch in rt.Children) CollectRaycastables(ch as RectTransform, clip, order, raycastsOn);
+    }
+
     // ------------------------------------------------------------ draw list
 
     public static string DrawList()
