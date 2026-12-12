@@ -180,7 +180,12 @@ namespace RatRpg.Unity
         }
 
         private void OnApplicationPause(bool paused) { if (paused) SaveSystem.Save(Game); }
-        private void OnApplicationFocus(bool focus) { if (!focus) SaveSystem.Save(Game); }
+        private void OnApplicationFocus(bool focus)
+        {
+            // a desktop idle game mostly sits in the background: render less, simulate the same (fixed step)
+            Application.targetFrameRate = focus ? 30 : 10;
+            if (!focus) SaveSystem.Save(Game);
+        }
         private void OnApplicationQuit() { SaveSystem.Save(Game); }
     }
 }
