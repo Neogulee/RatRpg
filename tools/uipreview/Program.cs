@@ -86,6 +86,13 @@ public static class PreviewProgram
         // English + large window
         FakeRuntime.Click(Loc.Get("tab_settings"));
         FakeRuntime.Run(0.3f);
+        FakeRuntime.Click(Loc.Get("set_help"));
+        FakeRuntime.Run(0.2f);
+        Shot("07b_help_1");
+        for (int pg = 0; pg < 4; pg++) { FakeRuntime.Click(Loc.Get("help_next")); FakeRuntime.Run(0.1f); }
+        Shot("07c_help_5");
+        FakeRuntime.Click(Loc.Get("ok"));
+        FakeRuntime.Run(0.2f);
         FakeRuntime.Click(Loc.Get("set_language"));
         FakeRuntime.Run(0.5f);
         FakeRuntime.Click("Party");

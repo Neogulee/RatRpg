@@ -338,6 +338,9 @@ namespace RatRpg.Unity
                 var s = _ui.Game.S;
                 s.KeepMinRarity = s.KeepMinRarity >= (int)Rarity.Legendary ? (int)Rarity.Uncommon : s.KeepMinRarity + 1;
             });
+            var help = Option(list, () => ShowHelp(1));
+            UiKit.SetButton(help, Loc.Get("set_help"), true);
+            help.GetComponent<Image>().color = UiKit.Hex("4e6a8f");
             var export = Option(list, () =>
             {
                 GUIUtility.systemCopyBuffer = SaveSystem.Export(_ui.Game);
@@ -355,6 +358,14 @@ namespace RatRpg.Unity
             var reset = Option(list, () => _ui.ShowPopup(Loc.Get("set_reset"), Loc.Get("set_reset_confirm"), Loc.Get("ok"), () => _ui.Runner.ResetSave(), Loc.Get("cancel"), null));
             UiKit.SetButton(reset, Loc.Get("set_reset"), true);
             reset.GetComponent<Image>().color = UiKit.Hex("7a4a4a");
+        }
+
+        private void ShowHelp(int page)
+        {
+            bool last = page >= 5;
+            _ui.ShowPopup(Loc.Get("help_" + page + "_t"), Loc.Get("help_" + page),
+                last ? Loc.Get("ok") : Loc.Get("help_next"), last ? (Action)null : () => ShowHelp(page + 1),
+                last ? null : Loc.Get("close"), null);
         }
 
         private Button Option(RectTransform list, Action a)
