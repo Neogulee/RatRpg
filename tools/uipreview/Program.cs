@@ -20,6 +20,13 @@ public static class PreviewProgram
         Directory.CreateDirectory(FakeRuntime.DataPath);
         Screen.width = 1600; Screen.height = 300;
 
+        // reproducible runs: PREVIEW_SEED=<n> replays a CI failure exactly
+        var env = Environment.GetEnvironmentVariable("PREVIEW_SEED");
+        ulong seed = string.IsNullOrEmpty(env) ? (ulong)DateTime.UtcNow.Ticks : ulong.Parse(env);
+        Console.WriteLine("[preview] seed " + seed + " (set PREVIEW_SEED to replay)");
+        var fresh = new GameState { RngState = seed };
+        File.WriteAllText(Path.Combine(FakeRuntime.DataPath, "save.json"), SaveCodec.Serialize(fresh));
+
         // what Unity does at startup
         typeof(Bootstrap).GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
         FakeRuntime.Run(3);
