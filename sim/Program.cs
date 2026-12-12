@@ -42,6 +42,62 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "story":
+                {
+                    // a readable "what a player sees" log of the first hours, in Korean
+                    Loc.Lang = "ko";
+                    double hours = args.Length > 1 ? double.Parse(args[1]) : 3;
+                    var g = Game.NewGame(42);
+                    g.RecordCombatEvents = false;
+                    double next = 0, lastProg = 0; int lastMax = 0;
+                    var sb = new System.Text.StringBuilder();
+                    sb.AppendLine("# 플레이 일지 (적극형 봇, 처음 " + hours + "시간)");
+                    sb.AppendLine();
+                    sb.AppendLine("시뮬레이터가 1분마다 확인하는 플레이어처럼 플레이하며 화면에 뜨는 주요 알림을 시간순으로 기록한 것. `dotnet run -- story 3`로 재생성.");
+                    sb.AppendLine();
+                    sb.AppendLine("| 시간 | 일어난 일 | 상황 |");
+                    sb.AppendLine("|---|---|---|");
+                    int lines = 0;
+                    while (g.S.PlayTime < hours * 3600 && lines < 400)
+                    {
+                        g.Tick(0.1);
+                        if (g.S.MaxStage != lastMax) { lastMax = g.S.MaxStage; lastProg = g.S.PlayTime; }
+                        if (g.S.PlayTime >= next)
+                        {
+                            next += 60; AutoPlayer.SpendGold(g); AutoPlayer.SpendOre(g); AutoPlayer.TidyInventory(g); AutoPlayer.ChooseTraditions(g);
+                            if (AutoPlayer.ShouldPrestige(g, g.S.PlayTime - lastProg)) { g.Prestige(); AutoPlayer.SpendAcorns(g); lastMax = 0; lastProg = g.S.PlayTime; }
+                        }
+                        if (g.CartVisible && g.CartVisibleTimer < 10) g.ClickCart();
+                        foreach (var e in g.Events)
+                        {
+                            string text = null;
+                            switch (e.Type)
+                            {
+                                case GameEventType.HeroHired: text = Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A)); break;
+                                case GameEventType.HeroMilestone: if ((int)e.V <= 100) text = Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V); break;
+                                case GameEventType.NewZone: text = Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A); break;
+                                case GameEventType.BiomeEntered: text = Loc.Get("biome_tip_" + e.S); break;
+                                case GameEventType.BossFailed: text = Loc.Get("boss_failed"); break;
+                                case GameEventType.WallCloser: text = Loc.F("wall_closer", NumberFormat.Pct(e.V)); break;
+                                case GameEventType.Prestige: text = Loc.F("migrated", NumberFormat.Short(e.V)); break;
+                                case GameEventType.PrestigeAvailable: text = Loc.Get("tip_prestige"); break;
+                                case GameEventType.AutoLevelUnlocked: text = Loc.Get("tip_auto"); break;
+                                case GameEventType.TraditionChosen: text = Loc.F("trad_chosen", Loc.Get("trad_" + e.A + "_" + (int)e.V)); break;
+                                case GameEventType.ItemDropped: if (e.A == (int)Rarity.Legendary) text = Loc.F("legend_drop", ""); break;
+                                case GameEventType.HatUnlocked: text = Loc.F("hat_unlocked", Loc.Get("hat_" + e.S)); break;
+                                case GameEventType.BossKilled: if (BiomeDef.IsNamedBossZone(Game.ZoneOf(e.A))) text = Loc.F("boss_down", Loc.EnemyName(e.S)); break;
+                                case GameEventType.Ending: text = Loc.Get("ending_title"); break;
+                            }
+                            if (text == null) continue;
+                            sb.AppendLine($"| {NumberFormat.Duration(e.Time)} | {text.Replace("|", "/")} | 지역 {g.S.Zone}, 영웅 Lv {string.Join("/", g.S.HeroLevels)} |");
+                            lines++;
+                        }
+                        g.Events.Clear();
+                    }
+                    System.IO.File.WriteAllText("../reports/story.md", sb.ToString());
+                    Console.WriteLine("wrote ../reports/story.md (" + lines + " lines)");
+                    return 0;
+                }
                 case "timeline":
                 {
                     double mins = args.Length > 1 ? double.Parse(args[1]) : 40;
