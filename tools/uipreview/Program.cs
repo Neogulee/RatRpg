@@ -78,6 +78,23 @@ public static class PreviewProgram
         FakeRuntime.Run(1);
         Shot("13_compact_window");
 
+        // visit every biome (and a named boss) to check decor, trait icons, shields, crowns
+        Screen.width = 1600; Screen.height = 300;
+        FakeRuntime.Click(Loc.Get("tab_party"));
+        int zpb = BiomeDef.ZonesPerBiome;
+        var visits = new[] { (zpb + 3, "14_mushroom"), (2 * zpb + 3, "15_sewer"), (3 * zpb + 3, "16_catcastle"), (4 * zpb + 3, "17_owltower"), (5 * zpb, "18_final_boss") };
+        foreach (var (zone, shot) in visits)
+        {
+            var st = g.S;
+            st.Stage = zone * Balance.StagesPerZone - (shot.Contains("boss") ? 0 : 5);
+            st.MaxStage = st.BestStageEver = Math.Max(st.BestStageEver, st.Stage);
+            for (int i = 0; i < HeroDef.Count; i++) st.HeroLevels[i] = (shot.Contains("boss") ? 60 : 40) * zone;
+            g.RefreshHeroStats(true);
+            g.ResetCombat();
+            FakeRuntime.Run(shot.Contains("boss") ? 6 : 1.5f);
+            Shot(shot);
+        }
+
         // offline popup on next launch
         Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors, sfx plays {AudioSource.Plays}");
         return FakeRuntime.Exceptions.Count + Debug.Errors.Count == 0 ? 0 : 1;

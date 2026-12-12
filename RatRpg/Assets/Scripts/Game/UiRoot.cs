@@ -73,9 +73,10 @@ namespace RatRpg.Unity
             _panel.Init(this);
 
             _toastArea = UiKit.Rect("Toasts", battleRt);
-            UiKit.Place(_toastArea, 0, 0, 1, 0, 8, 6, 8, -72);
+            // toasts live in the empty sky under the header, away from the fighters
+            UiKit.Place(_toastArea, 0, 1, 0.75f, 1, 8, -150, 8, 58);
             var vl = _toastArea.gameObject.AddComponent<VerticalLayoutGroup>();
-            vl.childAlignment = TextAnchor.LowerLeft;
+            vl.childAlignment = TextAnchor.UpperLeft;
             vl.childControlHeight = true; vl.childControlWidth = true;
             vl.childForceExpandHeight = false; vl.childForceExpandWidth = false;
             vl.spacing = 2;
@@ -110,7 +111,7 @@ namespace RatRpg.Unity
 
         private void ShowToastNow(string text, float life)
         {
-            if (_toastArea.childCount >= 4) Destroy(_toastArea.GetChild(0).gameObject);
+            if (_toastArea.childCount >= 3) Destroy(_toastArea.GetChild(0).gameObject);
             var bg = UiKit.Image("Toast", _toastArea, UiKit.WithAlpha(UiKit.Bg, 0.85f));
             var fit = bg.gameObject.AddComponent<HorizontalLayoutGroup>();
             fit.padding = new RectOffset(8, 8, 3, 3);

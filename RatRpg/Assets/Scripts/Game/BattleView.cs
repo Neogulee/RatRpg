@@ -93,7 +93,8 @@ namespace RatRpg.Unity
                 var d = UiKit.Image("Decor", _rt, Color.white).rectTransform;
                 // first half on the ground strip, second half in the sky (stars/banners/drips)
                 bool sky = i >= 10;
-                UiKit.PlaceAt(d, 0, 0, rng.Next(0, 780), sky ? GroundY + 120 + rng.Next(0, 90) : GroundY - 10 - rng.Next(0, 55), 16, 16, 0, 0);
+                // ground props stay below the actors' feet and HP bars; sky props stay above their heads
+                UiKit.PlaceAt(d, 0, 0, rng.Next(0, 780), sky ? GroundY + 95 + rng.Next(0, 70) : 2 + rng.Next(0, 12), 16, 16, 0, 0);
                 _decor.Add(d);
             }
 
