@@ -33,6 +33,28 @@ jobs:
           name: balance-report
           path: reports/
 
+  ui-preview:
+    name: UI preview (game UI on a fake Unity runtime, screenshots)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Fonts and Pillow
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+          pip install --quiet pillow
+      - name: Run scripted UI session (fails on any exception)
+        run: dotnet run --project tools/uipreview -c Release -- preview_out
+      - name: Render screenshots (fails on overflowing text)
+        run: python3 tools/uipreview/render.py preview_out --strict
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-preview
+          path: preview_out/*.png
+
   unity-api-check:
     name: Unity API type-check (real editor DLLs, no license)
     runs-on: ubuntu-latest

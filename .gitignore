@@ -20,3 +20,6 @@ RatRpg/.idea/
 build/
 tools/unitycheck/bin/
 tools/unitycheck/obj/
+tools/uipreview/bin/
+tools/uipreview/obj/
+preview_out/

@@ -104,10 +104,12 @@ namespace RatRpg.Unity
 
             for (int i = 0; i < Order.Length; i++) _heroes[(int)Order[i]] = MakeHero(Order[i], HeroX[i]);
 
+            var band = UiKit.Image("HeaderBand", _rt, new Color(0.08f, 0.06f, 0.1f, 0.45f));
+            UiKit.Place(band.rectTransform, 0, 1, 1, 1, 0, -54, 0, 0);
             _header = UiKit.Text("Header", _rt, "", 16, TextAnchor.UpperLeft);
             UiKit.Place(_header.rectTransform, 0, 1, 1, 1, 10, -30, 180, 6);
             _header.horizontalOverflow = HorizontalWrapMode.Overflow;
-            _sub = UiKit.Text("Sub", _rt, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
+            _sub = UiKit.Text("Sub", _rt, "", 12, TextAnchor.UpperLeft, UiKit.Hex("e8dcef"));
             UiKit.Place(_sub.rectTransform, 0, 1, 1, 1, 10, -50, 180, 30);
             _frenzy = UiKit.Text("Frenzy", _rt, "", 14, TextAnchor.UpperCenter, UiKit.Accent);
             UiKit.Place(_frenzy.rectTransform, 0, 1, 1, 1, 0, -80, 0, 56);

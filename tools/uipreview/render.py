@@ -1,0 +1,127 @@
+"""Render the draw lists exported by the UI preview into PNG screenshots.
+Approximate: real Unity text metrics and layout differ slightly. Also reports text that overflows its box.
+usage: python3 render.py <dir with *.json>
+"""
+import json, os, re, sys
+from PIL import Image, ImageDraw, ImageFont
+
+FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
+_fonts = {}
+def font(size):
+    size = max(6, int(round(size)))
+    if size not in _fonts:
+        _fonts[size] = ImageFont.truetype(FONT, size, index=1)  # index 1 = KR
+    return _fonts[size]
+
+TAG = re.compile(r"<color=#([0-9A-Fa-f]{6})>|</color>")
+
+def spans(text, base):
+    """Split rich text into (string, rgba) spans."""
+    out, stack, pos = [], [base], 0
+    for m in TAG.finditer(text):
+        if m.start() > pos: out.append((text[pos:m.start()], stack[-1]))
+        if m.group(1):
+            h = m.group(1)
+            stack.append((int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), base[3]))
+        elif len(stack) > 1:
+            stack.pop()
+        pos = m.end()
+    if pos < len(text): out.append((text[pos:], stack[-1]))
+    return out
+
+def wrap_lines(text, f, width, wrap):
+    """Returns list of lines; each line is list of (str, color)."""
+    lines, cur, curw = [], [], 0.0
+    for seg, col in text:
+        parts = seg.split("\n")
+        for pi, part in enumerate(parts):
+            if pi > 0:
+                lines.append(cur); cur, curw = [], 0.0
+            if not wrap:
+                cur.append((part, col)); curw += f.getlength(part); continue
+            words = re.split(r"(\s+)", part)
+            for w in words:
+                if not w: continue
+                wl = f.getlength(w)
+                if curw + wl > width and curw > 0 and not w.isspace():
+                    lines.append(cur); cur, curw = [], 0.0
+                    if w.isspace(): continue
+                cur.append((w, col)); curw += wl
+    lines.append(cur)
+    return lines
+
+def rgba(c):
+    return tuple(int(max(0, min(1, v)) * 255) for v in c)
+
+def render(path, issues):
+    d = json.load(open(path, encoding="utf-8"))
+    W, H = d["w"], d["h"]
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+    sprites = {}
+    for k, s in d["sprites"].items():
+        im = Image.new("RGBA", (s["w"], s["h"]))
+        px = bytes.fromhex(s["px"])
+        im.frombytes(px)
+        sprites[k] = im.transpose(Image.FLIP_TOP_BOTTOM)  # texture rows are bottom-up
+    for op in d["ops"]:
+        x, y, w, h = op["r"]
+        cx, cy, cw, ch = op["clip"]
+        if w <= 0 or h <= 0: continue
+        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        col = rgba(op["c"])
+        if op["t"] == "img":
+            if "s" in op and op["s"] in sprites:
+                sp = sprites[op["s"]].resize((max(1, int(round(w))), max(1, int(round(h)))), Image.NEAREST)
+                if op.get("flip"): sp = sp.transpose(Image.FLIP_LEFT_RIGHT)
+                if col != (255, 255, 255, 255):
+                    r, g, b, a = sp.split()
+                    r = r.point(lambda v: v * col[0] // 255); g = g.point(lambda v: v * col[1] // 255)
+                    b = b.point(lambda v: v * col[2] // 255); a = a.point(lambda v: v * col[3] // 255)
+                    sp = Image.merge("RGBA", (r, g, b, a))
+                if op.get("rot"): sp = sp.rotate(op["rot"], expand=True)
+                layer.paste(sp, (int(x), int(y)), sp)
+            else:
+                ImageDraw.Draw(layer).rectangle([x, y, x + w - 1, y + h - 1], fill=col)
+        else:
+            f = font(op["size"])
+            lines = wrap_lines(spans(op["s"], col), f, w, op["wrap"])
+            lh = op["size"] * 1.25
+            total_h = lh * len(lines)
+            al = op["al"]
+            if al.startswith("Upper"): ty = y
+            elif al.startswith("Middle"): ty = y + (h - total_h) / 2
+            else: ty = y + h - total_h
+            dr = ImageDraw.Draw(layer)
+            maxw = 0
+            for i, line in enumerate(lines):
+                lw = sum(f.getlength(s) for s, _ in line)
+                maxw = max(maxw, lw)
+                if al.endswith("Left"): tx = x
+                elif al.endswith("Center"): tx = x + (w - lw) / 2
+                else: tx = x + w - lw
+                for s, c in line:
+                    dr.text((tx, ty + i * lh), s, font=f, fill=c)
+                    tx += f.getlength(s)
+            visible = cw > 0 and ch > 0
+            if visible and op["wrap"] and total_h > h + 2:
+                issues.append(f"{os.path.basename(path)}: text taller than its box ({total_h:.0f}>{h:.0f}px) at {op['name']}: {op['s'][:40]!r}")
+            if visible and not op["wrap"] and maxw > w + 2 and "Float" not in op["name"] and "Toast" not in op["name"]:
+                issues.append(f"{os.path.basename(path)}: text wider than its box ({maxw:.0f}>{w:.0f}px) at {op['name']}: {op['s'][:40]!r}")
+        # clip
+        mask = Image.new("L", (W, H), 0)
+        ImageDraw.Draw(mask).rectangle([cx, cy, cx + cw - 1, cy + ch - 1], fill=255)
+        layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", (W, H), 0), mask))
+        img = Image.alpha_composite(img, layer)
+    out = path[:-5] + ".png"
+    img.convert("RGB").save(out)
+    return out
+
+if __name__ == "__main__":
+    d = sys.argv[1]
+    issues = []
+    for f in sorted(os.listdir(d)):
+        if f.endswith(".json"):
+            print(render(os.path.join(d, f), issues))
+    print(f"{len(issues)} layout issue(s)")
+    for i in issues[:80]: print("  " + i)
+    sys.exit(1 if issues and "--strict" in sys.argv else 0)
