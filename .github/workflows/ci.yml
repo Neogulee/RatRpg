@@ -45,15 +45,19 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
           pip install --quiet pillow
-      - name: Run scripted UI session (fails on any exception)
-        run: dotnet run --project tools/uipreview -c Release -- preview_out
-      - name: Render screenshots (fails on overflowing text)
-        run: python3 tools/uipreview/render.py preview_out --strict
+      - name: Run scripted UI session with three seeds (fails on any exception)
+        run: |
+          dotnet build tools/uipreview -c Release
+          for seed in 1 2 3; do
+            PREVIEW_SEED=$((seed * 7919 + GITHUB_RUN_NUMBER)) dotnet run --project tools/uipreview -c Release --no-build -- preview_out/seed$seed
+          done
+      - name: Render screenshots (fails on overflowing text / overlaps)
+        run: for d in preview_out/seed*; do python3 tools/uipreview/render.py $d --strict || exit 1; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ui-preview
-          path: preview_out/*.png
+          path: preview_out/**/*.png
 
   unity-api-check:
     name: Unity API type-check (real editor DLLs, no license)
