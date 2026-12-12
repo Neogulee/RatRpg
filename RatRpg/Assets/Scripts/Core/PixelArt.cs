@@ -659,6 +659,66 @@ namespace RatRpg.Core
                 "kMmmmmk",
                 "kkkkkkk",
             });
+            Add("prop_hat_flower", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"}, {'r', "d9475a"}, {'y', "ffd75e"} }, new[]
+            {
+                "..r.r....",
+                ".ryryr...",
+                "..rrr.L..",
+                "...L.LL..",
+            });
+            Add("prop_hat_leaf", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"}, {'l', "7fd06a"} }, new[]
+            {
+                "....LL...",
+                "..LLlL...",
+                ".LllLL...",
+                "LllL.....",
+            });
+            Add("prop_hat_acorn", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'g', "9a6a3c"}, {'k', "2b1d24"} }, new[]
+            {
+                "....G....",
+                ".kGGGGGk.",
+                "kGgGgGgGk",
+                "kkkkkkkkk",
+            });
+            Add("prop_hat_beret", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'r', "d9475a"} }, new[]
+            {
+                "....k....",
+                ".krrrrrk.",
+                "krrrrrrrk",
+                ".kkkkkkk.",
+            });
+            Add("prop_hat_helmet", new Dictionary<char, string> { {'.', null}, {'M', "7d8a99"}, {'k', "2b1d24"}, {'m', "b8c4d0"}, {'w', "ffffff"} }, new[]
+            {
+                "..kkkkk..",
+                ".kmmmmMk.",
+                "kmmwmmmMk",
+                "kMMMMMMMk",
+            });
+            Add("prop_hat_wizard", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'u', "6fb6ff"}, {'y', "ffd75e"} }, new[]
+            {
+                ".....kk..",
+                "....kuuk.",
+                "...kuyuk.",
+                "..kuuuuk.",
+                ".kuuuuuuk",
+                "kkkkkkkkk",
+            });
+            Add("prop_hat_bow", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'p', "f2a0b0"} }, new[]
+            {
+                "kk.....kk",
+                "kpk.k.kpk",
+                "kppkpkppk",
+                "kpk.k.kpk",
+                "kk.....kk",
+            });
+            Add("prop_hat_crown", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'r', "d9475a"}, {'y', "ffd75e"} }, new[]
+            {
+                "k..k..k..",
+                "ky.ky.ky.",
+                "kyykyyky.",
+                "kyryyryk.",
+                "kkkkkkkk.",
+            });
             Add("prop_coin", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'y', "ffd75e"} }, new[]
             {
                 "..kkkk..",

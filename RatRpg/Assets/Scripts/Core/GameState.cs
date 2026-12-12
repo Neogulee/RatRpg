@@ -34,7 +34,8 @@ namespace RatRpg.Core
         // meta
         public int[] Buildings = new int[Enums.BuildingCount];
         public int[] Talents = new int[Enums.TalentCount];
-        public int[] Traditions = { -1, -1, -1 };   // per tier: -1 = not chosen, 0 = A, 1 = B
+        public int[] Traditions = { -1, -1, -1 };
+        public int[] HeroHats = { -1, -1, -1, -1 };  // cosmetic, -1 = none   // per tier: -1 = not chosen, 0 = A, 1 = B
         public List<string> Achievements = new List<string>();
         public Dictionary<string, double> Bestiary = new Dictionary<string, double>(); // base enemy key -> kills
 
@@ -76,6 +77,7 @@ namespace RatRpg.Core
             KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
             for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);
             for (int i = 0; i < Buildings.Length; i++) Buildings[i] = Clamp(Buildings[i], 0, 10000);
+            for (int i = 0; i < HeroHats.Length; i++) HeroHats[i] = Clamp(HeroHats[i], -1, Hats.Keys.Length - 1);
             for (int i = 0; i < Traditions.Length; i++) Traditions[i] = Clamp(Traditions[i], -1, 1);
             for (int i = 0; i < Talents.Length; i++) Talents[i] = Clamp(Talents[i], 0, Enums.TalentMaxLevel[i]);
             for (int i = 0; i < HeroAutoWeights.Length; i++) HeroAutoWeights[i] = Math.Min(10, Num(HeroAutoWeights[i]));

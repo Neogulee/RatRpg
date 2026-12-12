@@ -165,3 +165,41 @@ namespace RatRpg.Core
         }
     }
 }
+
+namespace RatRpg.Core
+{
+    /// <summary>Purely cosmetic hats, unlocked by achievements (the crown by finishing the game).</summary>
+    public static class Hats
+    {
+        public static readonly string[] Keys = { "flower", "leaf", "acorn", "beret", "helmet", "wizard", "bow", "crown" };
+        public static readonly int[] RequiredAchievements = { 3, 6, 10, 14, 18, 22, 26, -1 };
+        public const int SpriteHeadRow = 6; // hero sprite row (from the top) where a hat's bottom row sits
+        public const int SpriteHeadCol = 9;
+
+        public static bool IsUnlocked(GameState s, int hat)
+        {
+            if (hat < 0 || hat >= Keys.Length) return false;
+            if (RequiredAchievements[hat] < 0) return s.EndingReached;
+            return s.Achievements.Count >= RequiredAchievements[hat];
+        }
+
+        public static int UnlockedCount(GameState s)
+        {
+            int n = 0;
+            for (int i = 0; i < Keys.Length; i++) if (IsUnlocked(s, i)) n++;
+            return n;
+        }
+
+        /// <summary>Next hat for a hero, cycling through unlocked ones and "none" (-1).</summary>
+        public static int Next(GameState s, int current)
+        {
+            int n = Keys.Length + 1; // slots: -1 (none), 0..Keys.Length-1
+            for (int k = 1; k <= n; k++)
+            {
+                int cand = (current + 1 + k) % n - 1;
+                if (cand == -1 || IsUnlocked(s, cand)) return cand;
+            }
+            return -1;
+        }
+    }
+}

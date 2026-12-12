@@ -13,7 +13,7 @@ namespace RatRpg.Core
         Prestige, Achievement, BuildingUp, TalentUp, Ending, HeroUnlocked, HeroRevived,
         AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
         BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned, NewSpecies,
-        TraditionAvailable, TraditionChosen,
+        TraditionAvailable, TraditionChosen, HatUnlocked,
     }
 
     public struct GameEvent
@@ -1025,6 +1025,7 @@ namespace RatRpg.Core
                     S.EndingReached = true;
                     S.EndingPlayTime = S.PlayTime;
                     Emit(GameEventType.Ending);
+                    Emit(GameEventType.HatUnlocked, Hats.Keys.Length - 1, 0, "crown");
                 }
             }
         }
@@ -1227,6 +1228,8 @@ namespace RatRpg.Core
 
         public void CheckAchievements()
         {
+            var hatWas = new bool[Hats.Keys.Length];
+            for (int h = 0; h < hatWas.Length; h++) hatWas[h] = Hats.IsUnlocked(S, h);
             int maxHeroLv = 0;
             foreach (var l in S.HeroLevels) if (l > maxHeroLv) maxHeroLv = l;
             foreach (var a in AchievementDef.All)
@@ -1248,6 +1251,8 @@ namespace RatRpg.Core
                     Emit(GameEventType.Achievement, 0, 0, a.Id);
                 }
             }
+            for (int h = 0; h < hatWas.Length; h++)
+                if (!hatWas[h] && Hats.IsUnlocked(S, h)) Emit(GameEventType.HatUnlocked, h, 0, Hats.Keys[h]);
         }
 
         /// <summary>Saves the RNG position so a reloaded game continues the same stream.</summary>

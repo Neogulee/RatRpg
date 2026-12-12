@@ -22,6 +22,8 @@ namespace RatRpg.Unity
             public float BaseX;
             public float Lunge;
             public float Hurt;
+            public Image Hat;
+            public int HatShown = -2;
         }
 
         private sealed class EnemyView
@@ -145,6 +147,7 @@ namespace RatRpg.Unity
             srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
             srt.pivot = new Vector2(0.5f, 0);
             srt.anchoredPosition = new Vector2(0, 0);
+            v.Hat = PartyTab.HatOverlay(v.Sprite, HeroScale);
             var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
             UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, 50, 6);
             v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Good);
@@ -336,6 +339,8 @@ namespace RatRpg.Unity
                     : u.PoisonTimer > 0 ? new Color(0.7f, 1f, 0.6f) : Color.white;
                 hv.Sprite.rectTransform.localEulerAngles = new Vector3(0, 0, alive ? 0 : 80);
                 UiKit.SetFill(hv.Hp, (float)u.HpFrac);
+                int hat = s.HeroHats[i];
+                if (hat != hv.HatShown) { hv.HatShown = hat; PartyTab.ShowHat(hv.Hat, hat, HeroScale); }
                 UiKit.SetText(hv.Level, Loc.F("level", s.HeroLevels[i]));
             }
 

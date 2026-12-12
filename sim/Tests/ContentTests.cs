@@ -83,6 +83,21 @@ namespace RatRpg.Sim
             A.Eq(20, BiomeDef.EnemyKindCount);
         }
 
+        [Test] public static void Hats_UnlockByAchievements_AndCycle()
+        {
+            var s = new GameState();
+            A.Eq(0, Hats.UnlockedCount(s));
+            A.Eq(-1, Hats.Next(s, -1), "nothing unlocked: stays none");
+            for (int i = 0; i < 6; i++) s.Achievements.Add("a" + i);
+            A.Eq(2, Hats.UnlockedCount(s));
+            A.Eq(0, Hats.Next(s, -1)); A.Eq(1, Hats.Next(s, 0)); A.Eq(-1, Hats.Next(s, 1));
+            s.EndingReached = true;
+            A.True(Hats.IsUnlocked(s, Hats.Keys.Length - 1), "crown after ending");
+            foreach (var k in Hats.Keys) { A.True(PixelArt.Get("prop_hat_" + k) != null, k); A.True(Loc.Has("hat_" + k), k); }
+            s.HeroHats[2] = 1;
+            A.Eq(1, SaveCodec.Deserialize(SaveCodec.Serialize(s)).HeroHats[2]);
+        }
+
         [Test] public static void PixelArt_AllSpritesValid()
         {
             foreach (var kv in PixelArt.All)

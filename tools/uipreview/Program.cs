@@ -35,6 +35,10 @@ public static class PreviewProgram
             AutoPlayer.SpendGold(g);
             FakeRuntime.Run(0.5f);
         }
+        // dress up: unlock some hats and click portraits to cycle them
+        for (int i = 0; i < 26; i++) if (!g.S.Achievements.Contains("x" + i)) g.S.Achievements.Add("x" + i);
+        var portraits = FakeRuntime.All<UnityEngine.UI.Button>().Where(b => b.gameObject.name == "Portrait").ToList();
+        for (int p = 0; p < portraits.Count; p++) for (int k = 0; k <= p * 2 + 1; k++) portraits[p].onClick.Invoke();
         FakeRuntime.Run(2);
         Shot("02_party_after_25min");
 

@@ -26,6 +26,7 @@ namespace RatRpg.Core
                 ["buildings"] = ToList(s.Buildings),
                 ["talents"] = ToList(s.Talents),
                 ["traditions"] = ToList(s.Traditions),
+                ["hats"] = ToList(s.HeroHats),
                 ["ach"] = new List<object>(s.Achievements.ConvertAll(x => (object)x)),
                 ["bestiary"] = BestiaryTo(s.Bestiary),
                 ["kills"] = s.TotalKills, ["bossKills"] = s.BossKills, ["prestiges"] = s.Prestiges,
@@ -61,6 +62,7 @@ namespace RatRpg.Core
             FillInts(o, "buildings", s.Buildings);
             FillInts(o, "talents", s.Talents);
             FillInts(o, "traditions", s.Traditions);
+            FillInts(o, "hats", s.HeroHats);
             if (o.TryGetValue("ach", out var ach) && ach is List<object> al) foreach (var a in al) if (a is string str) s.Achievements.Add(str);
             if (o.TryGetValue("bestiary", out var bo) && bo is Dictionary<string, object> bd)
                 foreach (var kv in bd) if (kv.Value is double bv) s.Bestiary[kv.Key] = bv;

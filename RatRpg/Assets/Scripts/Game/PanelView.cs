@@ -146,6 +146,8 @@ namespace RatRpg.Unity
             public Text Name, Stats;
             public Button B1, B10, BMax, Auto;
             public Image Portrait;
+            public Image Hat;
+            public int HatShown = -2;
         }
 
         private UiRoot _ui;
@@ -163,6 +165,12 @@ namespace RatRpg.Unity
                 var row = UiKit.Row("Hero", list, 54, UiKit.PanelLight);
                 r.Portrait = UiKit.Icon("Portrait", row, "hero_" + HeroDef.Get(h).Key, 2);
                 UiKit.PlaceAt(r.Portrait.rectTransform, 0, 0.5f, 26, -22, 40, 44, 0.5f, 0);
+                r.Portrait.raycastTarget = true;
+                var hh0 = h;
+                var pb = r.Portrait.gameObject.AddComponent<Button>();
+                pb.targetGraphic = r.Portrait;
+                pb.onClick.AddListener(() => CycleHat(hh0));
+                r.Hat = HatOverlay(r.Portrait, 2);
                 r.Name = UiKit.Text("Name", row, "", 13, TextAnchor.UpperLeft);
                 UiKit.Place(r.Name.rectTransform, 0, 0, 1, 1, 50, 30, 172, 3);
                 r.Stats = UiKit.Text("Stats", row, "", 10, TextAnchor.LowerLeft, UiKit.TextDim);
@@ -189,6 +197,37 @@ namespace RatRpg.Unity
                 case HeroClass.Herbalist: return Loc.F("buff_herb", g.HerbAura.ToString("0.00"), g.HerbHaste.ToString("0.00"));
             }
             return null;
+        }
+
+        private void CycleHat(HeroClass h)
+        {
+            var s = _ui.Game.S;
+            s.HeroHats[(int)h] = Hats.Next(s, s.HeroHats[(int)h]);
+            Sfx.Play("coin", 0.5f);
+        }
+
+        /// <summary>A hat image positioned on a hero sprite's head (scale = sprite pixel size).</summary>
+        public static Image HatOverlay(Image heroSprite, float scale)
+        {
+            var hat = UiKit.Image("Hat", heroSprite.transform, Color.white);
+            hat.enabled = false;
+            return hat;
+        }
+
+        public static void ShowHat(Image hat, int hatIndex, float scale)
+        {
+            if (hatIndex < 0) { hat.enabled = false; return; }
+            var sp = SpriteFactory.Get("prop_hat_" + Hats.Keys[hatIndex]);
+            hat.sprite = sp;
+            hat.enabled = sp != null;
+            if (sp == null) return;
+            var rt = hat.rectTransform;
+            int hw = (int)sp.rect.width, hh = (int)sp.rect.height;
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = Vector2.zero;
+            rt.sizeDelta = new Vector2(hw * scale, hh * scale);
+            // hat's bottom row sits on sprite row SpriteHeadRow (from the top) of a 22-row hero sprite
+            rt.anchoredPosition = new Vector2((Hats.SpriteHeadCol - hw / 2) * scale, (22 - Hats.SpriteHeadRow - 1) * scale);
         }
 
         private void ToggleAuto(HeroClass h)
@@ -219,6 +258,8 @@ namespace RatRpg.Unity
                 }
                 UiKit.SetText(r.Stats, stats);
                 r.Portrait.color = unlocked ? Color.white : new Color(0.2f, 0.2f, 0.25f, 1);
+                int hatNow = g.S.HeroHats[(int)r.H];
+                if (hatNow != r.HatShown) { r.HatShown = hatNow; ShowHat(r.Hat, hatNow, 2); }
 
                 double cost = g.CostOf(r.H, L);
                 string label = L == 0 ? Loc.F("hire", NumberFormat.Short(cost)) : Loc.F("levelup", 1, NumberFormat.Short(cost));
