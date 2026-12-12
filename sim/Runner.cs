@@ -77,6 +77,7 @@ namespace RatRpg.Sim
                 case GameEventType.HeroUnlocked:
                 case GameEventType.NewSpecies:
                 case GameEventType.WallCloser:
+                case GameEventType.RelicFound:
                     return true;
                 case GameEventType.ItemEquipped:
                     return e.V >= (int)Rarity.Rare;

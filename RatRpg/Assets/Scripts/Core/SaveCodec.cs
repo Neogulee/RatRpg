@@ -15,7 +15,7 @@ namespace RatRpg.Core
             var o = new Dictionary<string, object>
             {
                 ["v"] = s.Version,
-                ["gold"] = s.Gold, ["ore"] = s.Ore, ["acorns"] = s.Acorns, ["acornsTotal"] = s.TotalAcornsEarned,
+                ["gold"] = s.Gold, ["ore"] = s.Ore, ["acorns"] = s.Acorns, ["relics"] = s.Relics, ["acornsTotal"] = s.TotalAcornsEarned,
                 ["runGold"] = s.RunGoldEarned, ["lifeGold"] = s.LifetimeGold,
                 ["stage"] = s.Stage, ["maxStage"] = s.MaxStage, ["best"] = s.BestStageEver,
                 ["farming"] = s.Farming, ["farmTimer"] = s.FarmTimer, ["failStreak"] = s.FailStreak, ["wallStage"] = s.WallStage, ["wallBest"] = s.WallBestHpFrac,
@@ -31,7 +31,7 @@ namespace RatRpg.Core
                 ["bestiary"] = BestiaryTo(s.Bestiary),
                 ["kills"] = s.TotalKills, ["bossKills"] = s.BossKills, ["prestiges"] = s.Prestiges,
                 ["legends"] = s.LegendariesFound, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
-                ["ending"] = s.EndingReached, ["endingTime"] = s.EndingPlayTime,
+                ["ending"] = s.EndingReached, ["worldEnd"] = s.WorldEndReached, ["endingTime"] = s.EndingPlayTime,
                 ["autoWeights"] = new List<object>(Array.ConvertAll(s.HeroAutoWeights, x => (object)x)),
                 ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language,
@@ -48,7 +48,7 @@ namespace RatRpg.Core
             var o = (Dictionary<string, object>)new Parser(json).ParseValue();
             var s = new GameState();
             s.Version = I(o, "v", 1);
-            s.Gold = D(o, "gold"); s.Ore = D(o, "ore"); s.Acorns = D(o, "acorns"); s.TotalAcornsEarned = D(o, "acornsTotal");
+            s.Gold = D(o, "gold"); s.Ore = D(o, "ore"); s.Acorns = D(o, "acorns"); s.Relics = D(o, "relics"); s.TotalAcornsEarned = D(o, "acornsTotal");
             s.RunGoldEarned = D(o, "runGold"); s.LifetimeGold = D(o, "lifeGold");
             s.Stage = Math.Max(1, I(o, "stage", 1)); s.MaxStage = Math.Max(s.Stage, I(o, "maxStage", 1));
             s.BestStageEver = Math.Max(s.MaxStage, I(o, "best", 1));
@@ -68,7 +68,7 @@ namespace RatRpg.Core
                 foreach (var kv in bd) if (kv.Value is double bv) s.Bestiary[kv.Key] = bv;
             s.TotalKills = D(o, "kills"); s.BossKills = D(o, "bossKills"); s.Prestiges = I(o, "prestiges", 0);
             s.LegendariesFound = I(o, "legends", 0); s.PlayTime = D(o, "playTime"); s.RunTime = D(o, "runTime");
-            s.EndingReached = B(o, "ending"); s.EndingPlayTime = D(o, "endingTime");
+            s.EndingReached = B(o, "ending"); s.WorldEndReached = B(o, "worldEnd"); s.EndingPlayTime = D(o, "endingTime");
             if (o.TryGetValue("autoWeights", out var aw) && aw is List<object> awl)
                 for (int i = 0; i < awl.Count && i < s.HeroAutoWeights.Length; i++) s.HeroAutoWeights[i] = (double)awl[i];
             s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);

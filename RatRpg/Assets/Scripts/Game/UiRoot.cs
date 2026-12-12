@@ -196,6 +196,8 @@ namespace RatRpg.Unity
                 case GameEventType.CartAppeared: return Loc.Get("cart_hint");
                 case GameEventType.BiomeEntered:
                     return Loc.Has("biome_tip_" + e.S) ? UiKit.Rich(Loc.Get("biome_tip_" + e.S), UiKit.Accent) : null;
+                case GameEventType.WorldEnd: return UiKit.Rich(Loc.Get("world_end"), UiKit.Accent);
+                case GameEventType.RelicFound: return UiKit.Rich(Loc.F("relic_found", (int)e.V, NumberFormat.Short(Game.RelicPower)), UiKit.RarityColors[4]);
                 case GameEventType.AutoMigrateUnlocked: return UiKit.Rich(Loc.Get("auto_migrate_unlocked"), UiKit.Accent);
                 case GameEventType.TraditionAvailable: return UiKit.Rich(Loc.Get("trad_available"), UiKit.Accent);
                 case GameEventType.TraditionChosen: return Loc.F("trad_chosen", Loc.Get("trad_" + e.A + "_" + (int)e.V));

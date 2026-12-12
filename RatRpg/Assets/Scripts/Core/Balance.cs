@@ -9,6 +9,7 @@ namespace RatRpg.Core
         // ---------- World ----------
         public static int StagesPerZone = 10;
         public static int FinalZone = 60;            // beating this zone's boss = "ending"
+        public static int WorldEndZone = 300;        // endless mode stops here: beyond ~360 zones doubles overflow
         public static int KillsPerStage = 8;
         public static int MaxConcurrentEnemies = 3;
         public static double SpawnInterval = 0.6;
@@ -109,6 +110,9 @@ namespace RatRpg.Core
         public static double TalentHeadStartFractionPerLevel = 0.04; // of best stage ever, per level
         public static double TalentHeadStartMaxFraction = 0.4;
         public static double HeadStartSupplyKills = 60;   // starting gold = this many kills' worth at the start stage
+
+        // ---------- Post-game ----------
+        public static double RelicMult = 1.15;            // per relic shard (one per new best zone after the ending), damage and gold
 
         // ---------- Automation ----------
         public static int AutoMigrateUnlockPrestiges = 10;

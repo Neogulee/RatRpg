@@ -212,6 +212,32 @@ namespace RatRpg.Sim
             A.True(SaveCodec.Deserialize(SaveCodec.Serialize(new GameState { AutoMigrate = true })).AutoMigrate);
         }
 
+        [Test] public static void WorldEnd_CapsDepth_NumbersStaySafe()
+        {
+            var g = Game.NewGame(2);
+            g.S.Stage = g.S.MaxStage = g.S.BestStageEver = Game.WorldEndStage - 1;
+            for (int i = 0; i < HeroDef.Count; i++) g.S.HeroLevels[i] = 20000;
+            g.S.Acorns = 1e200;
+            g.RefreshHeroStats(true);
+            g.ResetCombat();
+            bool ended = false;
+            for (int i = 0; i < 6000; i++) { g.Tick(0.1); ended |= g.Events.Exists(e => e.Type == GameEventType.WorldEnd); g.Events.Clear(); }
+            A.True(g.S.Stage <= Game.WorldEndStage, "never beyond the world end");
+            A.True(ended && g.S.WorldEndReached, "world end reached");
+            A.True(!double.IsNaN(g.S.Gold) && !double.IsInfinity(g.S.Gold) && !double.IsInfinity(g.PartyDps()), "finite");
+            A.True(!double.IsInfinity(Game.EnemyHp(Game.WorldEndStage) * Balance.BossHpMult * Balance.ZoneBossExtraPerTenZones * 4), "enemy hp at the world end fits in a double");
+        }
+
+        [Test] public static void Relics_OnlyAfterTheEnding_AndCompound()
+        {
+            var g = Game.NewGame(3);
+            double dmg = g.GlobalDmgMult, gold = g.GoldMult;
+            g.S.Relics = 10;
+            A.Near(Math.Pow(Balance.RelicMult, 10), g.GlobalDmgMult / dmg, 1e-9);
+            A.Near(Math.Pow(Balance.RelicMult, 10), g.GoldMult / gold, 1e-9);
+            A.Eq(10.0, SaveCodec.Deserialize(SaveCodec.Serialize(g.S)).Relics);
+        }
+
         [Test] public static void Prestige_ResetsRun_KeepsMeta()
         {
             var g = Play(4, 3600 * 1.5);

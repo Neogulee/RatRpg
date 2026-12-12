@@ -211,6 +211,7 @@ namespace RatRpg.Unity
             sb.Append(UiKit.Rich(Loc.Get("migrate_title"), UiKit.Accent)).Append('\n');
             double mult = 1 + Balance.AcornDmgBonus * g.S.Acorns;
             sb.Append(Loc.F("acorn_bonus", Math.Round(Balance.AcornDmgBonus * 100), NumberFormat.Short(mult))).Append('\n');
+            if (g.S.Relics > 0) sb.Append(UiKit.Rich(Loc.F("relic_line", g.S.Relics, NumberFormat.Short(g.RelicPower)), UiKit.RarityColors[4])).Append('\n');
             if (g.S.MaxZone < Balance.PrestigeMinZone) sb.Append(UiKit.Rich(Loc.F("migrate_need", Balance.PrestigeMinZone), UiKit.TextDim));
             else if (pending >= 1)
                 sb.Append(UiKit.Rich(pending >= g.S.Acorns + 1 ? Loc.Get("migrate_advice_good") : Loc.Get("migrate_advice_wait"), pending >= g.S.Acorns + 1 ? UiKit.Good : UiKit.TextDim));

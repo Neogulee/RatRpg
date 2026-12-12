@@ -13,6 +13,7 @@ namespace RatRpg.Core
         public double Gold;
         public double Ore;
         public double Acorns;              // held prestige currency
+        public double Relics;              // post-game shards from bosses beyond the final zone
         public double TotalAcornsEarned;
         public double RunGoldEarned;
         public double LifetimeGold;
@@ -49,6 +50,7 @@ namespace RatRpg.Core
         public double PlayTime;            // seconds the game simulated in total (online + offline)
         public double RunTime;             // seconds since last prestige
         public bool EndingReached;
+        public bool WorldEndReached;
         public double EndingPlayTime;
 
         // settings
@@ -63,13 +65,13 @@ namespace RatRpg.Core
         public ulong RngState = 0x1234567UL;
         public double LastSaveUnix;
 
-        public const int MaxStageAllowed = 100000;
+        public static int MaxStageAllowed { get { return Balance.WorldEndZone * Balance.StagesPerZone; } }
         public const int MaxHeroLevel = 1000000;
 
         /// <summary>Clamp anything a damaged or hand-edited save could contain into a playable state.</summary>
         public void Sanitize()
         {
-            Gold = Num(Gold); Ore = Num(Ore); Acorns = Num(Acorns); TotalAcornsEarned = Num(TotalAcornsEarned);
+            Gold = Num(Gold); Ore = Num(Ore); Acorns = Num(Acorns); Relics = Math.Min(Num(Relics), 100000); TotalAcornsEarned = Num(TotalAcornsEarned);
             RunGoldEarned = Num(RunGoldEarned); LifetimeGold = Num(LifetimeGold);
             TotalKills = Num(TotalKills); BossKills = Num(BossKills); PlayTime = Num(PlayTime); RunTime = Num(RunTime);
             EndingPlayTime = Num(EndingPlayTime); FarmTimer = Math.Min(Num(FarmTimer), 3600); LastSaveUnix = Num(LastSaveUnix);

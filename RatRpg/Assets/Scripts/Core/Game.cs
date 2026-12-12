@@ -13,7 +13,7 @@ namespace RatRpg.Core
         Prestige, Achievement, BuildingUp, TalentUp, Ending, HeroUnlocked, HeroRevived,
         AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
         BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned, NewSpecies,
-        TraditionAvailable, TraditionChosen, HatUnlocked, WallCloser, AutoMigrateUnlocked,
+        TraditionAvailable, TraditionChosen, HatUnlocked, WallCloser, AutoMigrateUnlocked, RelicFound, WorldEnd,
     }
 
     public struct GameEvent
@@ -197,11 +197,15 @@ namespace RatRpg.Core
 
         public int AchievementCount { get { return S.Achievements.Count; } }
 
+        /// <summary>Relic shards compound: each one multiplies damage and gold.</summary>
+        public double RelicPower { get { return Math.Pow(Balance.RelicMult, S.Relics); } }
+
         public double GlobalDmgMult
         {
             get
             {
                 return (1 + Balance.AcornDmgBonus * S.Acorns)
+                     * RelicPower
                      * (1 + Balance.TalentDmgPerLevel * S.Talents[(int)TalentType.SharpTeeth])
                      * (1 + Balance.TrainingPerLevel * S.Buildings[(int)BuildingType.TrainingHall])
                      * EmberAura
@@ -246,6 +250,7 @@ namespace RatRpg.Core
                      * (1 + Balance.AchievementGoldBonus * AchievementCount)
                      * (1 + Balance.BestiaryGoldBonus * S.Bestiary.Count)
                      * (S.HasTradition(0, 1) ? Balance.TradHoarders : 1)
+                     * RelicPower
                      * (1 + gear / 100.0);
             }
         }
@@ -263,12 +268,13 @@ namespace RatRpg.Core
             var u = Heroes[(int)h];
             double d = BaseHeroDmg(h, S.HeroLevels[(int)h]) * GlobalDmgMult * (1 + GearSum(h, AffixType.DmgPct) / 100.0);
             if (u.Alive && u.HpFrac < 0.5 && HasLegendary(h, LegendaryEffect.Berserk)) d *= 2;
-            return d;
+            return double.IsNaN(d) ? 0 : Math.Min(d, NumberCeiling);
         }
 
         public double HeroMaxHp(HeroClass h)
         {
-            return BaseHeroHp(h, S.HeroLevels[(int)h]) * GlobalHpMult * HerbAura * (1 + GearSum(h, AffixType.HpPct) / 100.0);
+            double v = BaseHeroHp(h, S.HeroLevels[(int)h]) * GlobalHpMult * HerbAura * (1 + GearSum(h, AffixType.HpPct) / 100.0);
+            return double.IsNaN(v) ? 1 : Math.Min(v, NumberCeiling);
         }
 
         /// <summary>The slinger marks weak spots: enemies take more damage, growing with her milestones.</summary>
@@ -566,11 +572,15 @@ namespace RatRpg.Core
 
         // ============================================================== items
 
+        public const double NumberCeiling = 1e300;
+
         private void AddGold(double g)
         {
-            S.Gold += g;
-            S.RunGoldEarned += g;
-            S.LifetimeGold += g;
+            if (double.IsNaN(g) || g < 0) return;
+            g = Math.Min(g, NumberCeiling);
+            S.Gold = Math.Min(NumberCeiling, S.Gold + g);
+            S.RunGoldEarned = Math.Min(NumberCeiling, S.RunGoldEarned + g);
+            S.LifetimeGold = Math.Min(NumberCeiling, S.LifetimeGold + g);
             _goldThisSecond += g;
         }
 
@@ -1031,6 +1041,7 @@ namespace RatRpg.Core
             {
                 S.BossKills++;
                 Emit(GameEventType.BossKilled, S.Stage, 0, e.Key);
+
                 if (!S.EndingReached && S.Zone >= Balance.FinalZone)
                 {
                     S.EndingReached = true;
@@ -1174,9 +1185,17 @@ namespace RatRpg.Core
             GoToStage(next);
         }
 
+        public static int WorldEndStage { get { return Balance.WorldEndZone * Balance.StagesPerZone; } }
+
         private void GoToStage(int stage)
         {
             int prevZone = S.Zone;
+            if (stage > WorldEndStage)
+            {
+                // the deepest burrow: nothing lies beyond, keep farming the last stage
+                stage = WorldEndStage;
+                if (!S.WorldEndReached) { S.WorldEndReached = true; Emit(GameEventType.WorldEnd); }
+            }
             S.Stage = Math.Max(1, stage);
             if (S.Stage > S.MaxStage)
             {
@@ -1194,7 +1213,18 @@ namespace RatRpg.Core
                         if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i))
                             Emit(GameEventType.HeroUnlocked, i);
                 }
-                if (S.MaxStage > S.BestStageEver) S.BestStageEver = S.MaxStage;
+                if (S.MaxStage > S.BestStageEver)
+                {
+                    int prevBestZone = ZoneOf(S.BestStageEver);
+                    S.BestStageEver = S.MaxStage;
+                    // post-game: one relic shard per new best zone beyond the final zone (bounded by progress, no runaway)
+                    int newZone = ZoneOf(S.BestStageEver);
+                    if (S.EndingReached && newZone > Balance.FinalZone && newZone > prevBestZone)
+                    {
+                        S.Relics += newZone - Math.Max(prevBestZone, Balance.FinalZone);
+                        Emit(GameEventType.RelicFound, 0, S.Relics);
+                    }
+                }
             }
             Enemies.Clear();
             KillsThisStage = 0;
