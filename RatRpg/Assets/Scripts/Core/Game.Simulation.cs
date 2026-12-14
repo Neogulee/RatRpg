@@ -49,6 +49,7 @@ namespace RatRpg.Core
             S.PlayTime += dt;
             S.RunTime += dt;
             if (FrenzyTimer > 0) FrenzyTimer -= dt;
+            TickSkills(dt);
 
             TickCart(dt);
             TickBookkeeping(dt);
@@ -597,6 +598,9 @@ namespace RatRpg.Core
                     Emit(GameEventType.NewZone, ZoneOf(S.Stage), ZoneOf(S.Stage) > ZoneOf(S.BestStageEver) ? 1 : 0); // V=1: never been this far
                     if (BiomeDef.ForZone(ZoneOf(S.Stage)) != BiomeDef.ForZone(prevZone)) Emit(GameEventType.BiomeEntered, ZoneOf(S.Stage), S.Stage > S.BestStageEver ? 1 : 0, BiomeDef.ForZone(ZoneOf(S.Stage)).Key); // V=1: first visit ever
                     if (S.Prestiges == 0 && ZoneOf(S.Stage) == Balance.AutoLevelUnlockZone) Emit(GameEventType.AutoLevelUnlocked);
+                    for (int k = 0; k < GameState.SkillCount; k++)
+                        if (S.Prestiges == 0 && ZoneOf(S.Stage) == Balance.SkillUnlockZone[k] && ZoneOf(S.Stage) > ZoneOf(S.BestStageEver))
+                            Emit(GameEventType.SkillReady, k, 1); // V=1: just unlocked
                     for (int i = 0; i < HeroDef.Count; i++)
                         if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i))
                             Emit(GameEventType.HeroUnlocked, i);

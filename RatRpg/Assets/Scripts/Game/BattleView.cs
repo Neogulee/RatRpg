@@ -71,6 +71,7 @@ namespace RatRpg.Unity
         private Image _bossFill;
         private RectTransform _bossBar;
         private Button _push;
+        private readonly Button[] _skills = new Button[GameState.SkillCount];
         private Button _cart;
         private readonly HeroView[] _heroes = new HeroView[HeroDef.Count];
         private readonly Dictionary<long, EnemyView> _enemies = new Dictionary<long, EnemyView>();
@@ -144,7 +145,7 @@ namespace RatRpg.Unity
             for (int i = 0; i < _pips.Length; i++)
             {
                 _pips[i] = UiKit.Image("Pip", _rt, UiKit.WithAlpha(Color.black, 0.45f));
-                UiKit.PlaceAt(_pips[i].rectTransform, 0, 1, 445 + i * 17, -20, 14, 6, 0, 0.5f);
+                UiKit.PlaceAt(_pips[i].rectTransform, 0, 1, 300 + i * 17, -20, 14, 6, 0, 0.5f);
                 _pipFill[i] = UiKit.Image("Fill", _pips[i].transform, UiKit.Accent);
                 UiKit.Place(_pipFill[i].rectTransform, 0, 0, 1, 1);
             }
@@ -160,6 +161,12 @@ namespace RatRpg.Unity
 
             _push = UiKit.Button("Push", _rt, "", () => _ui.Runner.Act(() => G.SetPush(!G.S.AutoPush)), 12);
             UiKit.PlaceAt(_push.GetComponent<RectTransform>(), 1, 1, -8, -8, 110, 24, 1, 1);
+            for (int i = 0; i < _skills.Length; i++)
+            {
+                int k = i;
+                _skills[i] = UiKit.Button("Skill" + i, _rt, "", () => _ui.Runner.Act(() => G.UseSkill(k)), 12);
+                UiKit.PlaceAt(_skills[i].GetComponent<RectTransform>(), 1, 1, -124 - (_skills.Length - 1 - i) * 98, -8, 94, 24, 1, 1);
+            }
 
             _cart = UiKit.Button("Cart", _rt, "", () => _ui.Runner.Act(() => G.ClickCart()), 1, Color.white);
             var cartImg = _cart.GetComponent<Image>();
@@ -633,6 +640,31 @@ namespace RatRpg.Unity
             if (_bossBar.gameObject.activeSelf != showBoss) _bossBar.gameObject.SetActive(showBoss);
             if (showBoss) UiKit.SetFill(_bossFill, (float)(G.BossTimer / Balance.BossTimeLimit));
             UiKit.SetButton(_push, s.AutoPush ? Loc.Get("push_on") : Loc.Get("push_off"), true);
+            for (int i = 0; i < _skills.Length; i++)
+            {
+                bool unlocked = G.SkillUnlocked(i);
+                if (_skills[i].gameObject.activeSelf != unlocked)
+                {
+                    _skills[i].gameObject.SetActive(unlocked);
+                    // pack the unlocked buttons against the Advance button
+                    for (int j = 0, slot = 0; j < _skills.Length; j++)
+                    {
+                        int jj = _skills.Length - 1 - j;
+                        if (!G.SkillUnlocked(jj)) continue;
+                        UiKit.PlaceAt(_skills[jj].GetComponent<RectTransform>(), 1, 1, -124 - slot * 98, -8, 94, 24, 1, 1);
+                        slot++;
+                    }
+                }
+                if (!unlocked) continue;
+                string name = Loc.Get("skill_" + i);
+                string label;
+                Color col;
+                if (s.SkillActive[i] > 0) { label = name + " " + (int)System.Math.Ceiling(s.SkillActive[i]) + "s"; col = UiKit.Hex("4f8a3c"); }
+                else if (s.SkillCooldown[i] > 0) { label = name + " " + NumberFormat.Clock(s.SkillCooldown[i]); col = UiKit.BtnOffColor; }
+                else { label = name + "!"; col = UiKit.Hex("a8762a"); }
+                UiKit.SetButton(_skills[i], label, s.SkillActive[i] <= 0 && s.SkillCooldown[i] <= 0);
+                _skills[i].GetComponent<Image>().color = col;
+            }
             ApplyBiome();
         }
     }

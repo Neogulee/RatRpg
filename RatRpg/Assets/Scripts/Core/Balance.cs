@@ -139,6 +139,11 @@ namespace RatRpg.Core
         public static double CartVisibleTime = 15;
         public static double CartGoldSeconds = 90;       // gold burst = this many seconds of income
         public static double CartFrenzyMult = 3.0;
+        // Active skills (click to use). 0 = Rally Horn (damage), 1 = Cheese Sniffer (gold).
+        public static int[] SkillUnlockZone = { 5, 10 };
+        public static double[] SkillMult = { 2.0, 2.0 };
+        public static double[] SkillDuration = { 30, 45 };
+        public static double[] SkillCooldown = { 240, 420 };
         public static double CartFrenzyTime = 30;
 
         // ---------- Achievements ----------

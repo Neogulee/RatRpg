@@ -82,6 +82,33 @@ namespace RatRpg.Core
 
         public bool AutoMigrateUnlocked { get { return S.Prestiges >= Balance.AutoMigrateUnlockPrestiges; } }
 
+        // ------------------------------------------------------------ active skills
+        public bool SkillUnlocked(int i) { return S.Prestiges > 0 || ZoneOf(S.BestStageEver) >= Balance.SkillUnlockZone[i]; }
+        public bool SkillReady(int i) { return SkillUnlocked(i) && S.SkillCooldown[i] <= 0; }
+        public double SkillMultNow(int i) { return S.SkillActive[i] > 0 ? Balance.SkillMult[i] : 1; }
+
+        public bool UseSkill(int i)
+        {
+            if (i < 0 || i >= GameState.SkillCount || !SkillReady(i)) return false;
+            S.SkillActive[i] = Balance.SkillDuration[i];
+            S.SkillCooldown[i] = Balance.SkillCooldown[i];
+            Emit(GameEventType.SkillUsed, i, Balance.SkillDuration[i]);
+            return true;
+        }
+
+        private void TickSkills(double dt)
+        {
+            for (int i = 0; i < GameState.SkillCount; i++)
+            {
+                if (S.SkillActive[i] > 0) S.SkillActive[i] = Math.Max(0, S.SkillActive[i] - dt);
+                if (S.SkillCooldown[i] > 0)
+                {
+                    S.SkillCooldown[i] -= dt;
+                    if (S.SkillCooldown[i] <= 0) { S.SkillCooldown[i] = 0; if (SkillUnlocked(i)) Emit(GameEventType.SkillReady, i); }
+                }
+            }
+        }
+
         public double SecondsSinceProgress { get { return S.PlayTime - _lastProgressTime; } }
 
         public double PendingAcorns()

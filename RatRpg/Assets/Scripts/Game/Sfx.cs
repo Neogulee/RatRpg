@@ -59,6 +59,7 @@ namespace RatRpg.Unity
                 case GameEventType.BossKilled: case GameEventType.Prestige: case GameEventType.Ending: Play("boss"); break;
                 case GameEventType.BossFailed: case GameEventType.PartyWiped: Play("fail", 0.7f); break;
                 case GameEventType.BossSlam: Play("slam", 0.8f); break;
+                case GameEventType.SkillUsed: Play("milestone", 0.8f); break;
                 case GameEventType.CartAppeared: case GameEventType.CartClicked: Play("cart"); break;
                 case GameEventType.ItemDropped:
                     if (e.V >= 2) Play("legend"); // fanfare only for upgrades

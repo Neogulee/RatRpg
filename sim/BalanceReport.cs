@@ -44,6 +44,7 @@ namespace RatRpg.Sim
                 jobs.Add(("tradB", new Persona { Name = "tradB", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = 1 }, 12, s));
                 jobs.Add(("tradNone", new Persona { Name = "tradNone", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = -2 }, 12, s));
                 jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, CartClickProb = 0 }, 6, s));
+                jobs.Add(("noskill", new Persona { Name = "noskill", CheckInterval = 60, CartClickProb = 0.8, UsesSkills = false }, 6, s));
                 jobs.Add(("nogear", new Persona { Name = "nogear", CheckInterval = 60, CartClickProb = 0.8, NoGear = true }, 6, s));
                 for (int h = 0; h < HeroDef.Count; h++)
                 {
@@ -98,6 +99,7 @@ namespace RatRpg.Sim
             values["class_min_impact"] = minImpact;
             values["gear_impact"] = (1 - Prog("nogear") / baseStage) * 100;
             values["cart_value"] = (Prog("active6") / Prog("nocart") - 1) * 100;
+            values["skill_value"] = (Prog("active6") / Prog("noskill") - 1) * 100;
             values["run_length_min"] = Med(by["active"].SelectMany(r =>
             {
                 var ts = new List<double> { 0 };

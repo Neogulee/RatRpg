@@ -33,6 +33,8 @@ namespace RatRpg.Core
                 ["legends"] = s.LegendariesFound, ["carts"] = s.CartsSeen, ["everHired"] = s.HeroesEverHired, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
                 ["ending"] = s.EndingReached, ["worldEnd"] = s.WorldEndReached, ["endingTime"] = s.EndingPlayTime,
                 ["autoWeights"] = new List<object>(Array.ConvertAll(s.HeroAutoWeights, x => (object)x)),
+                ["skillCd"] = new List<object>(Array.ConvertAll(s.SkillCooldown, x => (object)x)),
+                ["skillOn"] = new List<object>(Array.ConvertAll(s.SkillActive, x => (object)x)),
                 ["legPowers"] = new List<object>(Array.ConvertAll(s.LegendaryPowers, x => (object)(double)x)),
                 ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language,
@@ -72,6 +74,10 @@ namespace RatRpg.Core
             s.EndingReached = B(o, "ending"); s.WorldEndReached = B(o, "worldEnd"); s.EndingPlayTime = D(o, "endingTime");
             if (o.TryGetValue("autoWeights", out var aw) && aw is List<object> awl)
                 for (int i = 0; i < awl.Count && i < s.HeroAutoWeights.Length; i++) s.HeroAutoWeights[i] = (double)awl[i];
+            if (o.TryGetValue("skillCd", out var scd) && scd is List<object> scl)
+                for (int i = 0; i < scl.Count && i < s.SkillCooldown.Length; i++) if (scl[i] is double d1) s.SkillCooldown[i] = d1;
+            if (o.TryGetValue("skillOn", out var son) && son is List<object> sol)
+                for (int i = 0; i < sol.Count && i < s.SkillActive.Length; i++) if (sol[i] is double d2) s.SkillActive[i] = d2;
             if (o.TryGetValue("legPowers", out var lp) && lp is List<object> lpl)
                 for (int i = 0; i < lpl.Count && i < s.LegendaryPowers.Length; i++) if (lpl[i] is double d) s.LegendaryPowers[i] = (int)d;
             s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);

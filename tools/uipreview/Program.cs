@@ -57,6 +57,12 @@ public static class PreviewProgram
         for (int p = 0; p < portraits.Count; p++) for (int k = 0; k <= p * 2 + 1; k++) portraits[p].onClick.Invoke();
         FakeRuntime.Run(2);
         Shot("02_party_after_25min");
+        // the Rally skill unlocks at zone 5: click it like a player would
+        if (!g.SkillReady(0)) throw new Exception("Rally should be ready by zone " + g.S.Zone);
+        FakeRuntime.Click(Loc.Get("skill_0") + "!");
+        FakeRuntime.Run(1f);
+        if (g.S.SkillActive[0] <= 0) throw new Exception("Rally click did nothing");
+        Shot("02b_skill_rally");
 
         string[] tabs = { "tab_gear", "tab_village", "tab_migrate", "tab_records", "tab_settings" };
         for (int i = 0; i < tabs.Length; i++)
@@ -92,7 +98,9 @@ public static class PreviewProgram
         FakeRuntime.Click(Loc.Get("set_help"));
         FakeRuntime.Run(0.2f);
         Shot("07b_help_1");
-        for (int pg = 0; pg < 4; pg++) { FakeRuntime.Click(Loc.Get("help_next")); FakeRuntime.Run(0.1f); }
+        for (int pg = 0; pg < 3; pg++) { FakeRuntime.Click(Loc.Get("help_next")); FakeRuntime.Run(0.1f); }
+        Shot("07c_help_4");
+        FakeRuntime.Click(Loc.Get("help_next")); FakeRuntime.Run(0.1f);
         Shot("07c_help_5");
         FakeRuntime.Click(Loc.Get("ok"));
         FakeRuntime.Run(0.2f);

@@ -12,6 +12,8 @@ namespace RatRpg.Sim
         public double CartClickProb;        // chance the player notices and clicks a cart
         public double OnlineHoursPerDay = 14; // desktop app open (game simulating live)
         public bool RandomPlayer;           // buys random things, prestiges at random-ish times
+        public bool UsesSkills = true;      // clicks ready active skills on each check
+        public bool SmartSkills;            // watching the fight: saves Rally for boss attempts
         public double[] HeroWeights;        // null = default. 0 weight = never level that hero (ablation)
         public bool NoGear;                 // ablation: never equip items
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
@@ -140,6 +142,7 @@ namespace RatRpg.Sim
                 }
                 else cartHandled = false;
 
+                if (p.UsesSkills && p.SmartSkills) AutoPlayer.UseSkillsSmart(g);
                 Drain(g, res, true, ref lastMax, ref lastProgressTime);
                 if (res.FirstLevelUpTime < 0 && g.S.HeroLevels[0] > 1) res.FirstLevelUpTime = g.S.PlayTime;
 
@@ -206,6 +209,7 @@ namespace RatRpg.Sim
 
         private static void PlayerTurn(Game g, Persona p, Rng rng, double sinceProgress)
         {
+            if (p.UsesSkills && !p.SmartSkills) for (int i = 0; i < GameState.SkillCount; i++) g.UseSkill(i);
             if (p.RandomPlayer)
             {
                 // spends on random heroes, random buildings, random talents; prestiges at random-ish points

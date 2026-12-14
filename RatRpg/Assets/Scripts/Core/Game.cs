@@ -14,7 +14,7 @@ namespace RatRpg.Core
         AutoLevelUnlocked, PrestigeAvailable, VillageAffordable,
         BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned, NewSpecies,
         TraditionAvailable, TraditionChosen, HatUnlocked, WallCloser, AutoMigrateUnlocked, RelicFound, WorldEnd,
-        BossSlamWindup, BossSlam,
+        BossSlamWindup, BossSlam, SkillUsed, SkillReady,
     }
 
     public struct GameEvent
@@ -229,7 +229,8 @@ namespace RatRpg.Core
                      * EmberAura
                      * SlingerMark
                      * (S.HasTradition(1, 0) ? Balance.TradArmorBreakAtk : 1)
-                     * (FrenzyTimer > 0 ? Balance.CartFrenzyMult : 1);
+                     * (FrenzyTimer > 0 ? Balance.CartFrenzyMult : 1)
+                     * SkillMultNow(0);
             }
         }
 
@@ -269,6 +270,7 @@ namespace RatRpg.Core
                      * (1 + Balance.BestiaryGoldBonus * S.Bestiary.Count)
                      * (S.HasTradition(0, 1) ? Balance.TradHoarders : 1)
                      * RelicPower
+                     * SkillMultNow(1)
                      * (1 + gear / 100.0);
             }
         }

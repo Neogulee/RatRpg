@@ -52,6 +52,13 @@ namespace RatRpg.Core
             return neg ? "-" + s : s;
         }
 
+        /// <summary>"m:ss" for short countdowns.</summary>
+        public static string Clock(double seconds)
+        {
+            int s = (int)Math.Ceiling(Math.Max(0, seconds));
+            return (s / 60) + ":" + (s % 60).ToString("00");
+        }
+
         public static string Duration(double seconds)
         {
             if (seconds < 0) seconds = 0;

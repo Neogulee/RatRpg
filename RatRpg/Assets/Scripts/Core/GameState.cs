@@ -37,6 +37,9 @@ namespace RatRpg.Core
         // meta
         public int[] Buildings = new int[Enums.BuildingCount];
         public int[] Talents = new int[Enums.TalentCount];
+        public const int SkillCount = 2;
+        public double[] SkillCooldown = new double[SkillCount]; // seconds until usable again
+        public double[] SkillActive = new double[SkillCount];   // seconds of effect left
         public int[] Traditions = { -1, -1, -1 };
         public int[] HeroHats = { -1, -1, -1, -1 };  // cosmetic, -1 = none   // per tier: -1 = not chosen, 0 = A, 1 = B
         public List<string> Achievements = new List<string>();
@@ -97,6 +100,13 @@ namespace RatRpg.Core
             for (int i = 0; i < Traditions.Length; i++) Traditions[i] = Clamp(Traditions[i], -1, 1);
             for (int i = 0; i < Talents.Length; i++) Talents[i] = Clamp(Talents[i], 0, Enums.TalentMaxLevel[i]);
             for (int i = 0; i < HeroAutoWeights.Length; i++) HeroAutoWeights[i] = Math.Min(10, Num(HeroAutoWeights[i]));
+            if (SkillCooldown == null || SkillCooldown.Length != SkillCount) SkillCooldown = new double[SkillCount];
+            if (SkillActive == null || SkillActive.Length != SkillCount) SkillActive = new double[SkillCount];
+            for (int i = 0; i < SkillCount; i++)
+            {
+                SkillCooldown[i] = Math.Min(Num(SkillCooldown[i]), Balance.SkillCooldown[i]);
+                SkillActive[i] = Math.Min(Num(SkillActive[i]), Balance.SkillDuration[i]);
+            }
             if (LegendaryPowers == null || LegendaryPowers.Length != HeroDef.Count) LegendaryPowers = new int[HeroDef.Count];
             for (int i = 0; i < LegendaryPowers.Length; i++) LegendaryPowers[i] &= 0x7E; // bits 1..6
             for (int i = 0; i < Equipped.Length; i++)

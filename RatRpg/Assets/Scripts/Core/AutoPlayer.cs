@@ -129,5 +129,12 @@ namespace RatRpg.Core
             var copy = g.S.Inventory.ToArray();
             foreach (var it in copy) g.TryAutoEquip(it);
         }
+
+        /// <summary>An attentive player: gold skill whenever it is up, Rally saved for boss attempts.</summary>
+        public static void UseSkillsSmart(Game g)
+        {
+            g.UseSkill(1);
+            if (Game.IsBossStage(g.S.Stage) && g.Enemies.Count > 0 && g.TransitionTimer <= 0) g.UseSkill(0);
+        }
     }
 }
