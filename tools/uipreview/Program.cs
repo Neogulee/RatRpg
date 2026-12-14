@@ -126,7 +126,10 @@ public static class PreviewProgram
         FakeRuntime.Click("Settings");
         FakeRuntime.Run(0.3f);
         FakeRuntime.Click("Text & UI size");
-        FakeRuntime.Click("Party");
+        FakeRuntime.Click(Loc.Get("set_language")); // back to Korean: later screens get checked in both languages overall
+        FakeRuntime.Run(0.3f);
+        if (Loc.Lang != "ko") throw new Exception("language toggle did not return to Korean");
+        FakeRuntime.Click(Loc.Get("tab_party"));
         FakeRuntime.Run(0.3f);
 
         // cheese cart: appears, gets clicked, gives a reward toast
