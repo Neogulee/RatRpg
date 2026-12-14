@@ -181,6 +181,12 @@ public static class PreviewProgram
         if (!caught) throw new Exception("named boss never wound up a slam: " + string.Join(", ", g.Enemies.Select(u => u.Key + (u.Named ? "*" : ""))));
         Shot("18b_boss_slam_windup");
         FakeRuntime.Run(1f);
+        // keyboard shortcut: "2" fires Sniff when it is ready
+        g.S.SkillCooldown[1] = 0; g.S.SkillActive[1] = 0;
+        Input.Pressed.Add(KeyCode.Alpha2);
+        FakeRuntime.Run(0.05f);
+        Input.Pressed.Clear();
+        if (g.S.SkillActive[1] <= 0) throw new Exception("key 2 did not fire Sniff");
         // a late lap after the ending, in English (longest zone title)
         var langBefore = g.S.Language;
         g.S.Language = "en"; Loc.Lang = "en";

@@ -274,6 +274,9 @@ namespace RatRpg.Unity
         {
             float dt = Time.unscaledDeltaTime;
             UpdateQuips(dt);
+            // keyboard shortcuts for the skills
+            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) _ui.Runner.Act(() => G.UseSkill(0));
+            if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) _ui.Runner.Act(() => G.UseSkill(1));
             var s = G.S;
 
             // boss-kill shake and flash

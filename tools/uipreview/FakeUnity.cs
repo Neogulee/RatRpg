@@ -322,6 +322,12 @@ namespace UnityEngine
 
     public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
 
+    public enum KeyCode { None = 0, Alpha1 = 49, Alpha2 = 50, Keypad1 = 257, Keypad2 = 258 }
+    public static class Input
+    {
+        public static readonly System.Collections.Generic.HashSet<KeyCode> Pressed = new System.Collections.Generic.HashSet<KeyCode>();
+        public static bool GetKeyDown(KeyCode k) { return Pressed.Contains(k); }
+    }
     public enum SystemLanguage { English = 10, Korean = 23, Unknown = 43 }
     public static class Application
     {
