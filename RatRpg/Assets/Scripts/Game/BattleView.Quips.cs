@@ -19,6 +19,17 @@ namespace RatRpg.Unity
             _bubble = bg.rectTransform;
             _bubble.anchorMin = _bubble.anchorMax = Vector2.zero; // same frame as the actors: bottom-left
             _bubble.pivot = new Vector2(0.5f, 0);
+            // a little nub pointing down at the speaker
+            var nub = UiKit.Image("BubbleNub", _bubble, bg.color).rectTransform;
+            nub.anchorMin = nub.anchorMax = new Vector2(0.5f, 0);
+            nub.pivot = new Vector2(0.5f, 1);
+            nub.sizeDelta = new Vector2(8, 5);
+            nub.anchoredPosition = Vector2.zero;
+            var nub2 = UiKit.Image("BubbleNub2", nub, bg.color).rectTransform;
+            nub2.anchorMin = nub2.anchorMax = new Vector2(0.5f, 0);
+            nub2.pivot = new Vector2(0.5f, 1);
+            nub2.sizeDelta = new Vector2(4, 3);
+            nub2.anchoredPosition = Vector2.zero;
             _bubbleText = UiKit.Text("Quip", _bubble, "", 12, TextAnchor.MiddleCenter, new Color(0.2f, 0.15f, 0.2f));
             UiKit.Place(_bubbleText.rectTransform, 0, 0, 1, 1, 6, 2, 6, 2);
             _bubble.gameObject.SetActive(false);
@@ -64,7 +75,7 @@ namespace RatRpg.Unity
             if (_bubbleTimer <= 0 || _bubbleHero < 0 || !G.Heroes[_bubbleHero].Alive) { _bubble.gameObject.SetActive(false); _bubbleTimer = 0; return; }
             var hv = _heroes[_bubbleHero];
             var p = hv.Root.anchoredPosition;
-            _bubble.anchoredPosition = new Vector2(Mathf.Max(_bubble.sizeDelta.x / 2 + 4, p.x), GroundY + 88);
+            _bubble.anchoredPosition = new Vector2(Mathf.Max(_bubble.sizeDelta.x / 2 + 4, p.x), GroundY + 94);
         }
 
         private void QuipForEvent(GameEvent e)
