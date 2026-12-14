@@ -22,7 +22,7 @@
 | ![](docs/preview/05_tab_migrate.png) | ![](docs/preview/06_tab_records.png) |
 | ![](docs/preview/15_sewer.png) | ![](docs/preview/21_offline_popup.png) |
 
-- 기획: [DESIGN.md](DESIGN.md) · 플레이 일지(처음 3시간): [reports/story.md](reports/story.md) · 작업 메모: [NOTES.md](NOTES.md) · 최신 밸런스 리포트: [reports/latest.md](reports/latest.md)
+- 기획: [DESIGN.md](DESIGN.md) · 플레이 일지: [처음 3시간](reports/story.md) · [4~12시간](reports/story_mid.md) · 작업 메모: [NOTES.md](NOTES.md) · 최신 밸런스 리포트: [reports/latest.md](reports/latest.md)
 
 ## 구조
 | 경로 | 내용 |
