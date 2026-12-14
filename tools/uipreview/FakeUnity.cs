@@ -318,9 +318,11 @@ namespace UnityEngine
 
     public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
 
+    public enum SystemLanguage { English = 10, Korean = 23, Unknown = 43 }
     public static class Application
     {
         public static bool runInBackground; public static int targetFrameRate;
+        public static SystemLanguage systemLanguage = SystemLanguage.Korean;
         public static string persistentDataPath { get { return FakeRuntime.DataPath; } }
         public static bool isBatchMode { get { return true; } }
     }

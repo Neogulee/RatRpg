@@ -121,9 +121,11 @@ namespace UnityEngine
     }
     public static class Random { public static float Range(float a, float b) { return a; } public static int Range(int a, int b) { return a; } }
     public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
+    public enum SystemLanguage { English = 10, Korean = 23, Unknown = 43 }
     public static class Application
     {
         public static bool runInBackground; public static int targetFrameRate;
+        public static SystemLanguage systemLanguage { get { return SystemLanguage.English; } }
         public static string persistentDataPath { get { return ""; } }
         public static bool isBatchMode { get { return false; } }
     }

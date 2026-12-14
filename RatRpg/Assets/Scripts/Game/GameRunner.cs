@@ -52,7 +52,12 @@ namespace RatRpg.Unity
 
             var state = SaveSystem.Load();
             bool fresh = state == null;
-            if (fresh) state = new GameState { RngState = (ulong)DateTime.UtcNow.Ticks };
+            if (fresh)
+            {
+                state = new GameState { RngState = (ulong)DateTime.UtcNow.Ticks };
+                // first launch: follow the OS language (Korean -> ko, anything else -> en); changeable in Settings
+                state.Language = Application.systemLanguage == SystemLanguage.Korean ? "ko" : "en";
+            }
             Loc.Lang = state.Language;
             Game = new Game(state);
 
