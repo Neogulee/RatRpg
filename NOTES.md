@@ -21,11 +21,12 @@ cd ../.. && dotnet build tools/uipreview -c Release && rm -rf /tmp/pv && \
 - 리팩터 회귀 확인: `git worktree add /tmp/wt <이전커밋>` 후 양쪽에서 `PREVIEW_SEED=77 dotnet run --project tools/uipreview ...` → JSON `cmp` (결정적). 로직은 `balance` 리포트 diff(생성 시각 줄만 달라야 함).
 
 다음 후보 (위에서부터):
-1. (완료 #26) 액티브 스킬. 다음: 스킬 단축키(1/2), 자동 사용 해금(이주 N회 후)?
-2. 엔딩 후 루프: 실패가 엔딩 전보다 2.4배 잦음(`failrate`). 원인(벽 앞 재시도 주기) 분석.
-3. (완료) BattleView partial 분할: BattleView.cs(초기화·Update) / .Scenery / .Events / .Header. `PREVIEW_SEED` 고정 시 미리보기 출력이 결정적 → 분할 전 커밋(worktree)과 27장 JSON 완전 동일 확인.
-4. 영웅 공격 이펙트/피격 연출, 바이옴별 효과음 변주.
+1. 엔딩 후 실패 빈도(`failrate`: 엔딩 전 4/h, 후 10/h 벽시계 기준) — 벽 앞 재시도 주기 분석, 필요하면 엔딩 후 FarmRetry 조정.
+2. 기술 단축키 1/2 (Input 스텁 필요: UnityStubs/FakeUnity에 Input.GetKeyDown, KeyCode 추가).
+3. 말풍선 꼬리·외곽선, 영웅별 말투 차이(현재 대사는 공용 + 특정 이벤트만 화자 지정).
+4. 미리보기 시나리오: 11_english 이후 언어가 영어로 남아 18b가 영어로 찍힘 — 의도 확인/정리.
 5. 실제 Unity 화면 확인은 사용자 몫 (라이선스 시크릿 없음).
+(완료: 액티브 스킬 #26, Game/BattleView 분할, 말풍선 #27)
 
 분석 도구 모음 (sim): `endings <persona> N`, `tradvalue N [1xyz,...]`, `runs <policy> <seed>`, `failrate N`, `story <h> [fromH]`, `sensitivity`, `longrun`. 모두 `Name=value` 밸런스 덮어쓰기 가능.
 
