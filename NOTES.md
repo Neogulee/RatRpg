@@ -18,11 +18,12 @@ cd ../.. && dotnet build tools/uipreview -c Release && rm -rf /tmp/pv && \
 - 백그라운드 명령에 `< /dev/null` 붙이기 (stdin 대기로 멈춘 적 있음).
 - 밸런스 해석 도구: `endings idle 12` (시드별 엔딩 분포), `story 3` (플레이 일지 → reports/story.md), `sensitivity`, `ablate`.
 - 커밋 후 `gh run list --limit 3` 으로 CI 확인.
+- 리팩터 회귀 확인: `git worktree add /tmp/wt <이전커밋>` 후 양쪽에서 `PREVIEW_SEED=77 dotnet run --project tools/uipreview ...` → JSON `cmp` (결정적). 로직은 `balance` 리포트 diff(생성 시각 줄만 달라야 함).
 
 다음 후보 (위에서부터):
 1. (완료 #26) 액티브 스킬. 다음: 스킬 단축키(1/2), 자동 사용 해금(이주 N회 후)?
 2. 엔딩 후 루프: 실패가 엔딩 전보다 2.4배 잦음(`failrate`). 원인(벽 앞 재시도 주기) 분석.
-3. (완료) BattleView partial 분할: BattleView.cs(초기화·Update) / .Scenery / .Events / .Header. 미리보기는 실행마다 조금씩 달라(시간 의존) diff 비교 불가 → 0 예외·0 레이아웃 문제로 확인.
+3. (완료) BattleView partial 분할: BattleView.cs(초기화·Update) / .Scenery / .Events / .Header. `PREVIEW_SEED` 고정 시 미리보기 출력이 결정적 → 분할 전 커밋(worktree)과 27장 JSON 완전 동일 확인.
 4. 영웅 공격 이펙트/피격 연출, 바이옴별 효과음 변주.
 5. 실제 Unity 화면 확인은 사용자 몫 (라이선스 시크릿 없음).
 
