@@ -744,6 +744,23 @@ namespace RatRpg.Core
                 "yyy",
                 ".y.",
             });
+            Add("prop_deco_cloud", new Dictionary<char, string> { {'.', null}, {'W', "f4fbff"}, {'c', "d2e6f2"} }, new[]
+            {
+                "....WWWW.........",
+                "..WWWWWWWW.WWW...",
+                ".WWWWWWWWWWWWWWW.",
+                "WWWWWWWWWWWWWWWWW",
+                "cWWWWWWWWWWWWWWWc",
+                ".ccccccccccccccc.",
+            });
+            Add("prop_deco_hill", new Dictionary<char, string> { {'.', null}, {'h', "7fbf8c"} }, new[]
+            {
+                "........hhhhh..............",
+                ".....hhhhhhhhhhh...........",
+                "...hhhhhhhhhhhhhhhh..hhhh..",
+                ".hhhhhhhhhhhhhhhhhhhhhhhhhh",
+                "hhhhhhhhhhhhhhhhhhhhhhhhhhh",
+            });
             Add("prop_deco_moon", new Dictionary<char, string> { {'.', null}, {'y', "ffd75e"} }, new[]
             {
                 ".yyy.",

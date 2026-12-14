@@ -63,6 +63,10 @@ namespace RatRpg.Unity
         private RectTransform _rt;
         private Image _sky, _ground;
         private readonly List<RectTransform> _decor = new List<RectTransform>();
+        // per-prop layout as fractions, so props cover any window width/height
+        private readonly List<float> _decorFx = new List<float>(), _decorFy = new List<float>();
+        private readonly List<RectTransform> _hills = new List<RectTransform>();
+        private Vector2 _laidOutFor;
         private Text _header, _sub, _frenzy;
         private Image _bossFill;
         private RectTransform _bossBar;
@@ -98,6 +102,15 @@ namespace RatRpg.Unity
             UiKit.Place(_sky.rectTransform, 0, 0, 1, 1);
             _ground = UiKit.Image("Ground", _rt, Color.green);
             UiKit.Place(_ground.rectTransform, 0, 0, 1, 0, 0, 0, 0, -GroundY);
+            // distant hills sit on the horizon, behind everything else
+            for (int i = 0; i < 5; i++)
+            {
+                var h = UiKit.Image("Hill", _rt, Color.white).rectTransform;
+                h.anchorMin = h.anchorMax = new Vector2(i / 4.5f - 0.05f, 0);
+                h.pivot = new Vector2(0.5f, 0);
+                h.anchoredPosition = new Vector2(0, GroundY);
+                _hills.Add(h);
+            }
             var rng = new System.Random(5);
             for (int i = 0; i < 16; i++)
             {
@@ -105,8 +118,10 @@ namespace RatRpg.Unity
                 // first half on the ground strip, second half in the sky (stars/banners/drips)
                 bool sky = i >= 10;
                 // ground props stay below the actors' feet and HP bars; sky props stay above their heads
-                UiKit.PlaceAt(d, 0, 0, rng.Next(0, 780), sky ? GroundY + 95 + rng.Next(0, 70) : 2 + rng.Next(0, 12), 16, 16, 0, 0);
+                UiKit.PlaceAt(d, 0, 0, 0, 0, 16, 16, 0, 0);
                 _decor.Add(d);
+                _decorFx.Add((float)rng.NextDouble());
+                _decorFy.Add(sky ? (float)rng.NextDouble() : rng.Next(0, 12));
             }
 
             _actors = UiKit.Rect("Actors", _rt);
@@ -234,6 +249,21 @@ namespace RatRpg.Unity
             return v;
         }
 
+        /// <summary>Places props from their fractions; sky props spread over whatever height the window has.</summary>
+        private void LayoutDecor()
+        {
+            var size = _rt.rect.size;
+            if (size.x == _laidOutFor.x && size.y == _laidOutFor.y) return;
+            _laidOutFor = size;
+            float skyLow = GroundY + 95, skyHigh = Mathf.Max(skyLow + 70, size.y - 70); // stay under the header
+            for (int i = 0; i < _decor.Count; i++)
+            {
+                bool sky = i >= 10;
+                float y = sky ? skyLow + _decorFy[i] * (skyHigh - skyLow) : 2 + _decorFy[i];
+                _decor[i].anchoredPosition = new Vector2(_decorFx[i] * size.x, y);
+            }
+        }
+
         private void ApplyBiome()
         {
             var b = BiomeDef.ForZone(G.S.Zone);
@@ -246,9 +276,27 @@ namespace RatRpg.Unity
                 case "mushroom": sky = "4b3b6b"; ground = "4f6a34"; groundDeco = new[] { "deco_mushroom", "deco_grass", "deco_mushroom" }; skyDeco = new[] { "deco_star" }; break;
                 case "sewer": sky = "2a3436"; ground = "46544a"; groundDeco = new[] { "deco_rock", "deco_pipe" }; skyDeco = new[] { "deco_drip", "deco_pipe" }; break;
                 case "catcastle": sky = "6f5f8f"; ground = "8a7a6a"; groundDeco = new[] { "deco_brick", "deco_rock" }; skyDeco = new[] { "deco_banner", "deco_brick" }; break;
-                case "owltower": sky = "1c2444"; ground = "3a3a58"; groundDeco = new[] { "deco_brick", "deco_rock" }; skyDeco = new[] { "deco_star", "deco_star", "deco_moon" }; break;
-                default: sky = "8fcff0"; ground = "6aa84f"; groundDeco = new[] { "deco_grass", "deco_flower", "deco_rock" }; skyDeco = null; break;
+                case "owltower": sky = "1c2444"; ground = "3a3a58"; groundDeco = new[] { "deco_brick", "deco_rock" }; skyDeco = new[] { "deco_star", "deco_star", "deco_star", "deco_star", "deco_star", "deco_moon" }; // one moon break;
+                default: sky = "8fcff0"; ground = "6aa84f"; groundDeco = new[] { "deco_grass", "deco_flower", "deco_rock" }; skyDeco = new[] { "deco_cloud" }; break;
             }
+            Color hill;
+            switch (b.Key)
+            {
+                case "mushroom": hill = new Color(0.55f, 0.5f, 0.75f); break;
+                case "sewer": hill = Color.clear; break; // underground: no horizon
+                case "catcastle": hill = new Color(0.85f, 0.78f, 0.95f); break;
+                case "owltower": hill = new Color(0.3f, 0.36f, 0.6f); break;
+                default: hill = Color.white; break;
+            }
+            for (int i = 0; i < _hills.Count; i++)
+            {
+                var img = _hills[i].GetComponent<Image>();
+                img.sprite = SpriteFactory.Get("prop_deco_hill");
+                img.color = hill;
+                img.enabled = hill.a > 0 && img.sprite != null;
+                if (img.sprite != null) _hills[i].sizeDelta = new Vector2(img.sprite.rect.width * (4 + i % 2), img.sprite.rect.height * (3 + i % 3));
+            }
+            _laidOutFor = Vector2.zero;
             _sky.color = UiKit.Hex(sky);
             _ground.color = UiKit.Hex(ground);
             for (int i = 0; i < _decor.Count; i++)
@@ -404,14 +452,26 @@ namespace RatRpg.Unity
             if (walking)
             {
                 _walk += dt;
-                foreach (var d in _decor)
+                float w = Mathf.Max(200f, _rt.rect.width);
+                for (int i = 0; i < _decorFx.Count; i++)
                 {
-                    var p = d.anchoredPosition;
-                    p.x -= 140 * dt;
-                    if (p.x < -20) p.x += 800;
-                    d.anchoredPosition = p;
+                    _decorFx[i] -= 140 * dt / w;
+                    if (_decorFx[i] < -0.04f) _decorFx[i] += 1.08f;
                 }
+                _laidOutFor = Vector2.zero; // re-place
             }
+            // clouds drift on their own (sky props move slowly even when standing still)
+            if (_biomeKey == "meadow")
+            {
+                float w = Mathf.Max(200f, _rt.rect.width);
+                for (int i = 10; i < _decorFx.Count; i++)
+                {
+                    _decorFx[i] -= 6 * dt / w;
+                    if (_decorFx[i] < -0.08f) _decorFx[i] += 1.16f;
+                }
+                _laidOutFor = Vector2.zero;
+            }
+            LayoutDecor();
 
             // heroes
             for (int i = 0; i < HeroDef.Count; i++)

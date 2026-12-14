@@ -353,6 +353,21 @@ PROPS = {
   "yyy",
   ".y.",
  ], {}),
+ 'deco_cloud': ([
+  "....WWWW.........",
+  "..WWWWWWWW.WWW...",
+  ".WWWWWWWWWWWWWWW.",
+  "WWWWWWWWWWWWWWWWW",
+  "cWWWWWWWWWWWWWWWc",
+  ".ccccccccccccccc.",
+ ], {'W': 'f4fbff', 'c': 'd2e6f2'}),
+ 'deco_hill': ([
+  "........hhhhh..............",
+  ".....hhhhhhhhhhh...........",
+  "...hhhhhhhhhhhhhhhh..hhhh..",
+  ".hhhhhhhhhhhhhhhhhhhhhhhhhh",
+  "hhhhhhhhhhhhhhhhhhhhhhhhhhh",
+ ], {'h': '7fbf8c'}),
  'deco_moon': ([
   ".yyy.",
   "yyy..",

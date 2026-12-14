@@ -218,6 +218,7 @@ namespace UnityEngine
 
         /// <summary>Rect in canvas space (x, y = bottom-left).</summary>
         internal Rect WorldRect;
+        public Rect rect { get { return new Rect(-WorldRect.width * pivot.x, -WorldRect.height * pivot.y, WorldRect.width, WorldRect.height); } }
 
         internal void Resolve(Rect parentRect)
         {
@@ -253,6 +254,7 @@ namespace UnityEngine
         public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; }
         public Color(float r, float g, float b) { this.r = r; this.g = g; this.b = b; a = 1; }
         public static Color white { get { return new Color(1, 1, 1, 1); } }
+        public static Color clear { get { return new Color(0, 0, 0, 0); } }
         public static Color black { get { return new Color(0, 0, 0, 1); } }
         public static Color gray { get { return new Color(.5f, .5f, .5f, 1); } }
         public static Color green { get { return new Color(0, 1, 0, 1); } }
@@ -282,6 +284,7 @@ namespace UnityEngine
 
     public struct Rect
     {
+        public Vector2 size { get { return new Vector2(width, height); } }
         public float x, y, width, height;
         public Rect(float x, float y, float w, float h) { this.x = x; this.y = y; width = w; height = h; }
     }
