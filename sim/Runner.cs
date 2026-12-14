@@ -43,6 +43,7 @@ namespace RatRpg.Sim
         public List<double> MeaningfulTimes = new List<double>();   // only while online
         public List<(double start, double end)> OnlineWindows = new List<(double, double)>();
         public List<double> PrestigeTimes = new List<double>();
+        public List<string> RunLog = new List<string>(); // "time zone gain" per migration (diagnostics)
         public List<int> PrestigeZones = new List<int>();
         public List<int> RunMaxStages = new List<int>();
         public List<double> FailTimes = new List<double>();   // max stage reached in each finished run
@@ -178,6 +179,7 @@ namespace RatRpg.Sim
                 {
                     case GameEventType.Prestige:
                         res.PrestigeTimes.Add(e.Time);
+                        res.RunLog.Add($"{e.Time / 60:0}m z{int.Parse(e.S) / Balance.StagesPerZone} +{NumberFormat.Short(e.V)}");
                         res.RunMaxStages.Add(int.Parse(e.S));
                         if (res.FirstPrestigeTime < 0) res.FirstPrestigeTime = e.Time;
                         break;

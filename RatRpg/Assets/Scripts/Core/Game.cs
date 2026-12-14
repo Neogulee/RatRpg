@@ -93,6 +93,19 @@ namespace RatRpg.Core
         private double _autoAcc;
         private long _spawnCounter;
         private bool _prestigeNotified;
+        /// <summary>Acorns per hour this run if you migrated now, and the best that rate has been this run.
+        /// Once it falls clearly below its peak, the run has passed its most efficient point.</summary>
+        /// Measured as log growth of the acorn damage multiplier, since that is what compounds run over run.
+        public double AcornRate
+        {
+            get
+            {
+                if (S.RunTime <= 1) return 0;
+                double k = Balance.AcornDmgBonus, a = S.Acorns;
+                return Math.Log((1 + k * (a + PendingAcorns())) / (1 + k * a)) / S.RunTime * 3600;
+            }
+        }
+        public double AcornRatePeak;
         private double _lastProgressTime;
         private bool _villageNotified;
         private readonly bool[] _traditionNotified = new bool[3];

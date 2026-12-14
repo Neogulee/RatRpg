@@ -18,7 +18,7 @@ namespace RatRpg.Core
                 ["gold"] = s.Gold, ["ore"] = s.Ore, ["acorns"] = s.Acorns, ["relics"] = s.Relics, ["acornsTotal"] = s.TotalAcornsEarned,
                 ["runGold"] = s.RunGoldEarned, ["lifeGold"] = s.LifetimeGold,
                 ["stage"] = s.Stage, ["maxStage"] = s.MaxStage, ["best"] = s.BestStageEver,
-                ["farming"] = s.Farming, ["farmTimer"] = s.FarmTimer, ["failStreak"] = s.FailStreak, ["wallStage"] = s.WallStage, ["wallBest"] = s.WallBestHpFrac,
+                ["farming"] = s.Farming, ["farmTimer"] = Math.Max(0, s.FarmTimer), ["failStreak"] = s.FailStreak, ["wallStage"] = s.WallStage, ["wallBest"] = s.WallBestHpFrac,
                 ["heroes"] = ToList(s.HeroLevels),
                 ["equipped"] = EquippedToList(s.Equipped),
                 ["inventory"] = ItemsToList(s.Inventory),

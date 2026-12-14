@@ -126,6 +126,7 @@ namespace RatRpg.Core
             if (_achAcc >= 2.0)
             {
                 _achAcc = 0;
+                if (S.RunTime > 120) AcornRatePeak = Math.Max(AcornRatePeak, AcornRate);
                 CheckAchievements();
                 if (!_prestigeNotified && CanPrestige()) { _prestigeNotified = true; Emit(GameEventType.PrestigeAvailable, S.Prestiges); }
                 if (!_villageNotified && S.Ore >= BuildingCost(0) && TotalBuildingLevels() == 0) { _villageNotified = true; Emit(GameEventType.VillageAffordable); }

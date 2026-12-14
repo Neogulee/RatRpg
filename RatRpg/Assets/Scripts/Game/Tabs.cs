@@ -214,7 +214,10 @@ namespace RatRpg.Unity
             if (g.S.Relics > 0) sb.Append(UiKit.Rich(Loc.F("relic_line", g.S.Relics, NumberFormat.Short(g.RelicPower)), UiKit.RarityColors[4])).Append('\n');
             if (g.S.MaxZone < Balance.PrestigeMinZone) sb.Append(UiKit.Rich(Loc.F("migrate_need", Balance.PrestigeMinZone), UiKit.TextDim));
             else if (pending >= 1)
-                sb.Append(UiKit.Rich(pending >= g.S.Acorns + 1 ? Loc.Get("migrate_advice_good") : Loc.Get("migrate_advice_wait"), pending >= g.S.Acorns + 1 ? UiKit.Good : UiKit.TextDim));
+                // same rule the auto-migrate uses: past the run's peak acorn efficiency, or stalled
+                if (AutoPlayer.ShouldPrestige(g, g.SecondsSinceProgress)) sb.Append(UiKit.Rich(Loc.Get("migrate_advice_good"), UiKit.Good));
+                else if (pending >= g.S.Acorns + 1) sb.Append(UiKit.Rich(Loc.Get("migrate_advice_ok"), UiKit.Accent));
+                else sb.Append(UiKit.Rich(Loc.Get("migrate_advice_wait"), UiKit.TextDim));
             UiKit.SetText(_info, sb.ToString());
             UiKit.SetButton(_migrate, Loc.F("migrate_btn", NumberFormat.Short(pending)), pending >= 1);
             bool amUnlocked = g.AutoMigrateUnlocked;

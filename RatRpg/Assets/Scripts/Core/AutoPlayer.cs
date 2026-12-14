@@ -89,6 +89,7 @@ namespace RatRpg.Core
         /// </summary>
         public static double PrestigeRatio = 1.0;
         public static double PrestigeStallSeconds = 300;
+        public static double PrestigeRateDrop = 0.85;   // migrate once acorns/hour falls below this share of the run's peak (0 = off)
         public static double PrestigeHugeRatio = 1e9; // disabled: early migrations were found to slow progress
 
         public static bool ShouldPrestige(Game g, double secondsSinceProgress)
@@ -99,6 +100,8 @@ namespace RatRpg.Core
             if (p >= held * PrestigeHugeRatio + 4) return true;                             // huge gain
             if (secondsSinceProgress > PrestigeStallSeconds && p >= held * PrestigeRatio) return true; // stalled
             if (secondsSinceProgress > 1800) return true;                                  // stuck for long
+            // past the run's most efficient point: still creeping forward, but acorns/hour is falling
+            if (PrestigeRateDrop > 0 && g.AcornRatePeak > 0 && p >= held * PrestigeRatio && g.AcornRate < g.AcornRatePeak * PrestigeRateDrop) return true;
             return false;
         }
 
@@ -110,6 +113,12 @@ namespace RatRpg.Core
             {
                 if (!g.CanChooseTradition(t)) continue;
                 int c = policy >= 0 ? policy : t % 2;
+                if (policy >= 100) // ablation: 1xyz digits per tier, 0/1 = choice, 9 = skip that tier
+                {
+                    int digit = (policy / (int)Math.Pow(10, 2 - t)) % 10;
+                    if (digit == 9) continue;
+                    c = digit;
+                }
                 g.ChooseTradition(t, c);
             }
         }

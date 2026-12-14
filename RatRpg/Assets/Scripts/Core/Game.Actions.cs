@@ -142,6 +142,7 @@ namespace RatRpg.Core
             S.Farming = false;
             S.FailStreak = 0;
             _prestigeNotified = false;
+            AcornRatePeak = 0;
             // income average belongs to the old run; carrying it over made early carts absurdly rich
             GoldPerSecEma = 0;
             _goldThisSecond = 0;

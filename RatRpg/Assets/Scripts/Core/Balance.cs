@@ -25,7 +25,7 @@ namespace RatRpg.Core
 
         // ---------- Enemies ----------
         public static double EnemyHpBase = 9;
-        public static double EnemyHpGrowth = 1.216;      // per stage
+        public static double EnemyHpGrowth = 1.222;      // per stage
         public static double EnemyAtkBase = 1.0;
         public static double EnemyAtkGrowth = 1.125;     // per stage
         public static double EnemyAtkInterval = 1.6;

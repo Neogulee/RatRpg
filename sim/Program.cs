@@ -219,6 +219,35 @@ namespace RatRpg.Sim
                     return finite ? 0 : 1;
                 }
                 case "summary": return Summary(args.Length > 1 ? double.Parse(args[1]) : 40);
+                case "tradvalue":
+                {
+                    // best zone at 6h for each tradition policy over many seeds (median) — tells effect from chaos
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 12;
+                    var pols = args.Length > 2 ? Array.ConvertAll(args[2].Split(','), int.Parse) : new[] { -2, 0, 1 };
+                    foreach (int pol in pols)
+                    {
+                        var zs = new System.Collections.Generic.List<double>();
+                        var extra = new System.Collections.Generic.List<double>(); var wipes = new System.Collections.Generic.List<double>(); var bf = new System.Collections.Generic.List<double>();
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = new Persona { Name = "t", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = pol };
+                            var r = Runner.Run(p, 6, (ulong)(500 + i));
+                            lock (zs) { zs.Add(r.BestStageAt(6) / (double)Balance.StagesPerZone); extra.Add(r.Prestiges); wipes.Add(r.Wipes); bf.Add(r.BossFails); }
+                        });
+                        zs.Sort();
+                        extra.Sort(); wipes.Sort(); bf.Sort();
+                        Console.WriteLine($"policy {pol,2}: zone@6h median {zs[n / 2]:0.0}  migrations {extra[n / 2]} wipes {wipes[n / 2]} bossFails {bf[n / 2]}  [{string.Join(" ", zs.ConvertAll(z => z.ToString("0")))}]");
+                    }
+                    return 0;
+                }
+                case "runs":
+                {
+                    // per-migration log for one seed: when, how deep, how many acorns
+                    var p = new Persona { Name = "t", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = args.Length > 1 ? int.Parse(args[1]) : -1 };
+                    var r = Runner.Run(p, 6, args.Length > 2 ? ulong.Parse(args[2]) : 500);
+                    Console.WriteLine(string.Join(" | ", r.RunLog));
+                    return 0;
+                }
                 case "endings":
                 {
                     // ending time per seed for a persona: tells real shifts from seed chaos
