@@ -145,7 +145,7 @@ namespace RatRpg.Unity
             for (int i = 0; i < _pips.Length; i++)
             {
                 _pips[i] = UiKit.Image("Pip", _rt, UiKit.WithAlpha(Color.black, 0.45f));
-                UiKit.PlaceAt(_pips[i].rectTransform, 0, 1, 300 + i * 17, -20, 14, 6, 0, 0.5f);
+                UiKit.PlaceAt(_pips[i].rectTransform, 0, 1, 320 + i * 17, -20, 14, 6, 0, 0.5f);
                 _pipFill[i] = UiKit.Image("Fill", _pips[i].transform, UiKit.Accent);
                 UiKit.Place(_pipFill[i].rectTransform, 0, 0, 1, 1);
             }
@@ -177,6 +177,19 @@ namespace RatRpg.Unity
             _cart.gameObject.SetActive(false);
 
             ApplyBiome();
+        }
+
+        /// <summary>Enemies of later laps look older and meaner.</summary>
+        private static Color LapTint(int lap)
+        {
+            switch (lap)
+            {
+                case 0: return Color.white;
+                case 1: return new Color(0.85f, 0.8f, 1f);    // ancient: faded violet
+                case 2: return new Color(1f, 0.9f, 0.6f);     // legendary: gilded
+                case 3: return new Color(1f, 0.7f, 0.7f);     // mythic: blood-red
+                default: return new Color(0.7f, 0.75f, 0.9f); // world's end: cold
+            }
         }
 
         private HeroView MakeHero(HeroClass h, float x)
@@ -345,7 +358,7 @@ namespace RatRpg.Unity
                 p.x = ev.X;
                 p.y = Mathf.MoveTowards(p.y, GroundY - 4, 220 * dt); // hop down into place (never crosses a neighbour)
                 ev.Root.anchoredPosition = p;
-                Color tint = Color.white;
+                Color tint = LapTint(BiomeDef.Lap(G.S.Zone));
                 if (u.Enraged) tint = Color.Lerp(Color.white, new Color(1f, 0.35f, 0.35f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f));
                 float wind = (float)u.SlamWindupFrac;
                 if (wind > 0) tint = Color.Lerp(tint, new Color(1f, 0.85f, 0.3f), 0.3f + 0.5f * wind); // charging up

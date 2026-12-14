@@ -103,6 +103,10 @@ namespace RatRpg.Core
             ["skill_used_0"] = new[] { "돌격 나팔! 30초간 피해 x2", "Rally! Damage x2 for 30s" },
             ["skill_used_1"] = new[] { "치즈 냄새! 45초간 골드 x2", "Cheese sniffed! Gold x2 for 45s" },
             ["skill_unlocked"] = new[] { "새 기술: {0}! 지역 제목 오른쪽 버튼을 눌러요", "New skill: {0}! Click it at the top of the battle" },
+            ["lap_1"] = new[] { "고대의 {0}", "Ancient {0}" },
+            ["lap_2"] = new[] { "전설의 {0}", "Legendary {0}" },
+            ["lap_3"] = new[] { "신화의 {0}", "Mythic {0}" },
+            ["lap_4"] = new[] { "세계 끝의 {0}", "World's-End {0}" },
             ["blocked"] = new[] { "막힘", "blocked" },
             ["boss_enraged"] = new[] { "{0}이(가) 분노했다! 공격력 상승!", "{0} is enraged! Attack up!" },
             ["boss_summoned"] = new[] { "{0}이(가) 부하를 불렀다!", "{0} called for help!" },
@@ -351,7 +355,27 @@ namespace RatRpg.Core
             if (key != null && key.StartsWith("elite:")) return F("elite_name", Get("enemy_" + key.Substring(6)));
             return Get("enemy_" + key);
         }
-        public static string BiomeName(int zone) { return Get("biome_" + BiomeDef.ForZone(zone).Key); }
+        /// <summary>Compact biome name for the header: later laps get a numeral ("Sunny Meadow III").</summary>
+        public static string BiomeName(int zone)
+        {
+            string name = Get("biome_" + BiomeDef.ForZone(zone).Key);
+            int lap = BiomeDef.Lap(zone);
+            return lap == 0 ? name : name + " " + Roman(lap + 1);
+        }
+
+        /// <summary>Flavoured name for announcements: after the ending each lap gets an age ("Ancient Sunny Meadow").</summary>
+        public static string BiomeTitle(int zone)
+        {
+            string name = Get("biome_" + BiomeDef.ForZone(zone).Key);
+            int lap = BiomeDef.Lap(zone);
+            return lap == 0 ? name : F("lap_" + Math.Min(lap, 4), name);
+        }
+
+        private static string Roman(int n)
+        {
+            string[] r = { "", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X" };
+            return n >= 0 && n < r.Length ? r[n] : n.ToString();
+        }
 
         public static string ItemName(Item it)
         {

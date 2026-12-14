@@ -181,6 +181,14 @@ public static class PreviewProgram
         if (!caught) throw new Exception("named boss never wound up a slam: " + string.Join(", ", g.Enemies.Select(u => u.Key + (u.Named ? "*" : ""))));
         Shot("18b_boss_slam_windup");
         FakeRuntime.Run(1f);
+        // a late lap after the ending, in English (longest zone title)
+        var langBefore = g.S.Language;
+        g.S.Language = "en"; Loc.Lang = "en";
+        g.S.Stage = g.S.MaxStage = 245 * Balance.StagesPerZone + 9;
+        g.ResetCombat();
+        FakeRuntime.Run(2f);
+        Shot("18c_late_lap_en");
+        g.S.Language = langBefore; Loc.Lang = langBefore;
 
         // offline popup on next launch
         // soak: 20 minutes of real-time frames; live UI objects must stay bounded

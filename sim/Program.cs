@@ -76,7 +76,7 @@ namespace RatRpg.Sim
                             {
                                 case GameEventType.HeroHired: if (e.V >= 1) text = Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A)); break;
                                 case GameEventType.HeroMilestone: if ((int)e.V <= 100) text = Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V); break;
-                                case GameEventType.NewZone: if (e.V >= 1) text = Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A); break;
+                                case GameEventType.NewZone: if (e.V >= 1) text = Loc.F("new_zone", Loc.BiomeTitle(e.A) + " " + e.A); break;
                                 case GameEventType.BiomeEntered: if (e.V >= 1) text = Loc.Get("biome_tip_" + e.S); break;
                                 case GameEventType.BossFailed: text = Loc.Get("boss_failed"); break;
                                 case GameEventType.WallCloser: text = Loc.F("wall_closer", NumberFormat.Pct(e.V)); break;

@@ -99,6 +99,9 @@ namespace RatRpg.Core
         /// <summary>The biome's named boss guards its last zone; other zones end with an elite.</summary>
         public static bool IsNamedBossZone(int zone) { return zone % ZonesPerBiome == 0; }
 
+        /// <summary>0 for the first trip through the biomes (zones 1..FinalZone), then 1, 2, ... per repeat.</summary>
+        public static int Lap(int zone) { return Math.Max(0, (zone - 1) / Balance.FinalZone); }
+
         public static BiomeDef ForZone(int zone)
         {
             int zonesPerBiome = ZonesPerBiome;

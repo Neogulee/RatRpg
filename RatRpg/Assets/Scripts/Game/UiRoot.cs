@@ -184,7 +184,7 @@ namespace RatRpg.Unity
                     if (e.V >= 2) return UiKit.Rich(Loc.Get("auto_skill_unlocked"), UiKit.Accent);
                     return e.V >= 1 ? UiKit.Rich(Loc.F("skill_unlocked", Loc.Get("skill_" + e.A)), UiKit.Accent) : null;
                 case GameEventType.SkillUsed: return Loc.Get("skill_used_" + e.A);
-                case GameEventType.NewZone: return e.V >= 1 ? Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A) : null; // re-climbs after migrating are routine
+                case GameEventType.NewZone: return e.V >= 1 ? Loc.F("new_zone", Loc.BiomeTitle(e.A) + " " + e.A) : null; // re-climbs after migrating are routine
                 case GameEventType.BossKilled: return e.V >= 1 ? Loc.F("boss_down", Loc.EnemyName(e.S)) : null; // re-kills on the climb back are routine
                 case GameEventType.WallCloser:
                     _lastFailToast = Time.unscaledTime; // replaces the plain failure message
