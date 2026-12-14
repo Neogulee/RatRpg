@@ -83,6 +83,7 @@ namespace RatRpg.Core
         public bool AutoMigrateUnlocked { get { return S.Prestiges >= Balance.AutoMigrateUnlockPrestiges; } }
 
         // ------------------------------------------------------------ active skills
+        public bool AutoSkillsUnlocked { get { return S.Prestiges >= Balance.AutoSkillUnlockPrestiges; } }
         public bool SkillUnlocked(int i) { return S.Prestiges > 0 || ZoneOf(S.BestStageEver) >= Balance.SkillUnlockZone[i]; }
         public bool SkillReady(int i) { return SkillUnlocked(i) && S.SkillCooldown[i] <= 0; }
         public double SkillMultNow(int i) { return S.SkillActive[i] > 0 ? Balance.SkillMult[i] : 1; }
@@ -177,6 +178,7 @@ namespace RatRpg.Core
             RefreshHeroStats(true);
             Emit(GameEventType.Prestige, S.Prestiges, gain, prevMax.ToString());
             if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) Emit(GameEventType.AutoMigrateUnlocked);
+            if (S.Prestiges == Balance.AutoSkillUnlockPrestiges) Emit(GameEventType.SkillReady, -1, 2); // V=2: skills now auto-cast
             _lastProgressTime = S.PlayTime;
             return true;
         }

@@ -144,6 +144,7 @@ namespace RatRpg.Core
         public static double[] SkillMult = { 2.0, 2.0 };
         public static double[] SkillDuration = { 30, 45 };
         public static double[] SkillCooldown = { 240, 420 };
+        public static int AutoSkillUnlockPrestiges = 6;   // veteran brigade: skills fire on their own (Rally still waits for bosses)
         public static double CartFrenzyTime = 30;
 
         // ---------- Achievements ----------

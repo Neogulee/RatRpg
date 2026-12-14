@@ -133,6 +133,7 @@ namespace RatRpg.Core
                 if (!_villageNotified && S.Ore >= BuildingCost(0) && TotalBuildingLevels() == 0) { _villageNotified = true; Emit(GameEventType.VillageAffordable); }
                 for (int t = 0; t < 3; t++)
                     if (CanChooseTradition(t) && !_traditionNotified[t]) { _traditionNotified[t] = true; Emit(GameEventType.TraditionAvailable, t); }
+                if (AutoSkillsUnlocked) AutoPlayer.UseSkillsSmart(this);
                 if (AutoMigrateUnlocked && S.AutoMigrate && AutoPlayer.ShouldPrestige(this, SecondsSinceProgress)) Prestige();
             }
 

@@ -97,6 +97,7 @@ namespace RatRpg.Core
             ["goal_hire"] = new[] { "다음 목표: {0} 고용  ({1})", "Next: hire {0}  ({1})" },
             ["goal_awaken"] = new[] { "다음 목표: {0} Lv.{1} 각성  ({2})", "Next: {0} awakens at Lv.{1}  ({2})" },
             ["rushing"] = new[] { "질주 중! 기록보다 한참 아래라 빠르게 지나가요", "Rushing! Far below your record, stages fly by" },
+            ["auto_skill_unlocked"] = new[] { "노련한 원정대! 이제 기술을 알아서 써요 (나팔은 보스 앞에서)", "Veteran brigade! Skills now fire on their own (Rally at bosses)" },
             ["skill_0"] = new[] { "돌격 나팔", "Rally" },
             ["skill_1"] = new[] { "치즈 냄새", "Sniff" },
             ["skill_used_0"] = new[] { "돌격 나팔! 30초간 피해 x2", "Rally! Damage x2 for 30s" },
