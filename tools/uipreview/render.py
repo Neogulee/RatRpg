@@ -65,6 +65,7 @@ def rgba(c):
 
 def render(path, issues):
     d = json.load(open(path, encoding="utf-8"))
+    header_text = []
     W, H = d["w"], d["h"]
     img = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     sprites = {}
@@ -128,6 +129,10 @@ def render(path, issues):
                         dr.text((tx, ty + i * lh), s, font=f, fill=c)
                     tx += f.getlength(s)
             visible = cw > 0 and ch > 0
+            # remember where header text really ends, to catch it running into pips/buttons
+            if visible and op["name"].endswith(("/Battle/Header", "/Battle/Sub")) and maxw > 0:
+                hx = x if al.endswith("Left") else (x + (w - maxw) / 2 if al.endswith("Center") else x + w - maxw)
+                header_text.append((op["name"], hx, ty, maxw, total_h, op["s"][:30]))
             if visible and op["wrap"] and total_h > h + 2:
                 issues.append(f"{os.path.basename(path)}: text taller than its box ({total_h:.0f}>{h:.0f}px) at {op['name']}: {op['s'][:40]!r}")
             if visible and not op["wrap"] and maxw > w + 2 and "Float" not in op["name"] and "Toast" not in op["name"]:
@@ -138,6 +143,16 @@ def render(path, issues):
             ImageDraw.Draw(mask).rectangle([cx, cy, cx + cw - 1, cy + ch - 1], fill=255)
         layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", (W, H), 0), mask))
         img = Image.alpha_composite(img, layer)
+    # header text must not run into the zone pips or the header buttons
+    blockers = [(op["name"], op["r"]) for op in d["ops"] if op["t"] == "img" and op["c"][3] > 0.05
+                and op["name"].split("/")[-1] in ("Pip", "Push", "Skill0", "Skill1")]
+    for (tn, tx0, ty0, tw, th, ts) in header_text:
+        for (bn, r) in blockers:
+            ix = min(tx0 + tw, r[0] + r[2]) - max(tx0, r[0])
+            iy = min(ty0 + th, r[1] + r[3]) - max(ty0, r[1])
+            if ix > 1 and iy > 1:
+                issues.append(f"{os.path.basename(path)}: header text runs into {bn.split('/')[-1]}: {ts!r}")
+                break
     # actors drawn on top of each other are a layout bug (e.g. two enemies in one slot)
     actors = [op["r"] for op in d["ops"] if op["t"] == "img" and str(op.get("s", "")).startswith("enemy_") and op["c"][3] > 0.95]  # fading corpses may share a slot briefly
     for i in range(len(actors)):
