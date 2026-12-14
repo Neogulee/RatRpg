@@ -264,10 +264,24 @@ namespace RatRpg.Unity
             }
         }
 
+        private Color _skyBase = Color.white;
+
+        /// <summary>Within a biome the sky drifts from morning to dusk zone by zone, so long biomes still change.</summary>
+        private void ApplyTimeOfDay()
+        {
+            if (_biomeKey == "sewer") { _sky.color = _skyBase; return; } // underground
+            int k = (G.S.Zone - 1) % BiomeDef.ZonesPerBiome;
+            float t = k / (float)Mathf.Max(1, BiomeDef.ZonesPerBiome - 1);
+            Color c = _skyBase;
+            if (t < 0.25f) c = Color.Lerp(new Color(1f, 0.86f, 0.7f), _skyBase, 0.72f + t / 0.25f * 0.28f);        // morning glow
+            else if (t > 0.6f) c = Color.Lerp(_skyBase, new Color(0.98f, 0.62f, 0.5f), (t - 0.6f) / 0.4f * 0.55f); // toward dusk
+            _sky.color = c;
+        }
+
         private void ApplyBiome()
         {
             var b = BiomeDef.ForZone(G.S.Zone);
-            if (b.Key == _biomeKey) return;
+            if (b.Key == _biomeKey) { ApplyTimeOfDay(); return; }
             _biomeKey = b.Key;
             string sky, ground;
             string[] groundDeco, skyDeco;
@@ -297,7 +311,8 @@ namespace RatRpg.Unity
                 if (img.sprite != null) _hills[i].sizeDelta = new Vector2(img.sprite.rect.width * (4 + i % 2), img.sprite.rect.height * (3 + i % 3));
             }
             _laidOutFor = Vector2.zero;
-            _sky.color = UiKit.Hex(sky);
+            _skyBase = UiKit.Hex(sky);
+            ApplyTimeOfDay();
             _ground.color = UiKit.Hex(ground);
             for (int i = 0; i < _decor.Count; i++)
             {
