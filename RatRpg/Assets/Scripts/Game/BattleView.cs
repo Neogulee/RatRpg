@@ -414,6 +414,15 @@ namespace RatRpg.Unity
         private void Float(string text, Vector2 pos, Color c)
         {
             if (_floaters.Count > 40) return;
+            // nudge up past fresh numbers at the same spot so simultaneous hits don't print on top of each other
+            for (int tries = 0; tries < 4; tries++)
+            {
+                bool clash = false;
+                foreach (var f in _floaters)
+                    if (f.T < 0.35f && Mathf.Abs(f.Start.x - pos.x) < 44f && Mathf.Abs(f.Start.y - pos.y) < 13f) { clash = true; break; }
+                if (!clash) break;
+                pos.y += 14f;
+            }
             Text t = _floaterPool.Count > 0 ? _floaterPool.Pop() : null;
             if (t == null)
             {
