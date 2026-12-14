@@ -130,6 +130,7 @@ namespace RatRpg.Core
         public static double TradHoarders = 2.5;        // T0-B: gold
         public static double TradArmorBreakAtk = 1.5;   // T1-A: armor ignored + damage
         public static double TradAntidoteBackRow = 0.5; // T1-B: poison immunity + back-row damage taken
+        public static double TradAntidoteHaste = 2.0;   // T1-B: herbalist's tonic (attack speed aura) multiplied
         public static double TradSharpEyesCrit = 0.25;  // T2-A: crit chance (+0.5 crit mult)
         public static double TradSturdyTailsHp = 3.0;   // T2-B: party hp
 

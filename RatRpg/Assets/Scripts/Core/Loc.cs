@@ -221,7 +221,7 @@ namespace RatRpg.Core
             ["tradd_0_0"] = new[] { "보스에게 주는 피해 x3", "x3 damage to bosses" },
             ["tradd_0_1"] = new[] { "골드 x2.5", "x2.5 gold" },
             ["tradd_1_0"] = new[] { "갑옷 무시, 피해 x1.5", "Ignore armor, x1.5 damage" },
-            ["tradd_1_1"] = new[] { "독 면역, 후열 저격 피해 절반", "Poison immunity, half damage from archers" },
+            ["tradd_1_1"] = new[] { "독 면역, 저격 피해 절반, 강장제 x2", "Poison immune, half archer damage, x2 tonic" },
             ["tradd_2_0"] = new[] { "치명타 +25%, 치명타 피해 +50%", "+25% crit chance, +50% crit damage" },
             ["tradd_2_1"] = new[] { "파티 체력 x3", "x3 party HP" },
             ["hat_unlocked"] = new[] { "새 모자 해금: {0}! (원정대 탭에서 초상화를 클릭)", "New hat: {0}! (click a portrait in the Party tab)" },

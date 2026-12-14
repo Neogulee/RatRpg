@@ -326,7 +326,8 @@ namespace RatRpg.Core
             {
                 int L = S.HeroLevels[(int)HeroClass.Herbalist];
                 if (L <= 0) return 1;
-                return 1 + Balance.HerbHastePerMilestone * (L / Balance.MilestoneEvery);
+                double per = Balance.HerbHastePerMilestone * (S.HasTradition(1, 1) ? Balance.TradAntidoteHaste : 1);
+                return 1 + per * (L / Balance.MilestoneEvery);
             }
         }
 
