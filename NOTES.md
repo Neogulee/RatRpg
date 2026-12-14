@@ -21,12 +21,12 @@ cd ../.. && dotnet build tools/uipreview -c Release && rm -rf /tmp/pv && \
 - 리팩터 회귀 확인: `git worktree add /tmp/wt <이전커밋>` 후 양쪽에서 `PREVIEW_SEED=77 dotnet run --project tools/uipreview ...` → JSON `cmp` (결정적). 로직은 `balance` 리포트 diff(생성 시각 줄만 달라야 함).
 
 다음 후보 (위에서부터):
-1. (분석 완료, 유지) 엔딩 후 실패 = 최전선 전멸 재시도, 백오프로 상한 있음.
-2. (완료) 기술 단축키 1·2.
-3. (완료) 말풍선 꼬리, 영웅별 말투(`quip_<키>_<영웅키>` 있으면 반반 섞어 사용, 혼잣말 절반은 영웅 고유 대사). 대사 더 늘리기 여지.
-4. (완료) 미리보기: 11~13b만 영어, 이후 한국어로 되돌림(+18c 영어). 두 언어 모두 후반 화면 검사.
+1. 굴 전통 2·3단계가 거의 무의미: `tradvalue 16 1909,1919,1990,1991` 에서 기준 대비 +1%/0% 수준(#25 직전 측정, 규칙 변경 후 재측정 필요). 갑옷 파괴자/해독 약초/매서운 눈/튼튼한 꼬리 수치 강화 검토.
+2. 첫 이주가 12~14분·도토리 1~수 개로 당겨짐(#25). 플레이어 체감상 "1개 받고 리셋"이 허무할 수 있음 → PrestigeMinZone 상향 또는 첫 이주 보너스 검토 후 `story 3`로 확인.
+3. `reports/sensitivity.md`가 #25 재조정 이전 값 → `sensitivity` 재실행해 갱신.
+4. 말풍선 대사 늘리기(바이옴·영웅별), 엔딩/세계의 끝 전용 대사.
 5. 실제 Unity 화면 확인은 사용자 몫 (라이선스 시크릿 없음).
-(완료: 액티브 스킬 #26, Game/BattleView 분할, 말풍선 #27)
+(완료: 액티브 스킬 #26 + 단축키 1·2, Game/BattleView 분할, 말풍선 #27, 엔딩 후 실패 분석(유지), 미리보기 언어 커버리지)
 
 분석 도구 모음 (sim): `endings <persona> N`, `tradvalue N [1xyz,...]`, `runs <policy> <seed>`, `failrate N`, `story <h> [fromH]`, `sensitivity`, `longrun`. 모두 `Name=value` 밸런스 덮어쓰기 가능.
 
