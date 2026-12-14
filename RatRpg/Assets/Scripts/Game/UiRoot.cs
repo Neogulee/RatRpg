@@ -176,11 +176,11 @@ namespace RatRpg.Unity
         {
             switch (e.Type)
             {
-                case GameEventType.HeroHired: return Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A));
+                case GameEventType.HeroHired: return e.V >= 1 ? Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A)) : null;
                 case GameEventType.HeroUnlocked: return Loc.F("hero_available", Loc.HeroName((HeroClass)e.A));
                 case GameEventType.HeroMilestone: return Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V);
                 case GameEventType.SkillUnlocked: return Loc.F("skill_unlocked", Loc.HeroName((HeroClass)e.A));
-                case GameEventType.NewZone: return Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A);
+                case GameEventType.NewZone: return e.V >= 1 ? Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A) : null; // re-climbs after migrating are routine
                 case GameEventType.BossKilled: return Loc.F("boss_down", Loc.EnemyName(e.S));
                 case GameEventType.WallCloser:
                     _lastFailToast = Time.unscaledTime; // replaces the plain failure message

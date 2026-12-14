@@ -133,7 +133,7 @@ namespace RatRpg.Core
             ["inventory"] = new[] { "보관함 {0}/{1}", "Stash {0}/{1}" },
             ["empty_slot"] = new[] { "(비어 있음)", "(empty)" },
             ["keep_rarity"] = new[] { "보관 기준: {0} 이상 (나머지는 자동 분해)", "Keep {0}+ (others auto-salvaged)" },
-            ["legend_drop"] = new[] { "전설! {0}에게 새 힘 — {1}", "Legendary! {0} gains {1}" },
+            ["legend_drop"] = new[] { "전설 능력 발견! {0} — {1}", "New legendary power! {0} — {1}" },
             ["epic_drop"] = new[] { "영웅 장비 발견! 바로 장착했어요", "Epic found and equipped!" },
             ["equipped_toast"] = new[] { "{0} → {1}", "{0} → {1}" },
 
@@ -242,6 +242,7 @@ namespace RatRpg.Core
             ["bestiary_title"] = new[] { "도감 {0}/{1} (골드 +{2}%)", "Bestiary {0}/{1} (gold +{2}%)" },
             ["bestiary_unknown"] = new[] { "???", "???" },
             ["stat_achievements"] = new[] { "업적 {0}/{1} (골드 +{2}%)", "Achievements {0}/{1} (gold +{2}%)" },
+            ["stat_legcodex"] = new[] { "능력 도감 {0}/{1}", "powers {0}/{1}" },
             ["ach_zone"] = new[] { "지역 {0} 도달", "Reach zone {0}" },
             ["ach_kills"] = new[] { "적 {0}마리 처치", "Defeat {0} enemies" },
             ["ach_prestige"] = new[] { "이주 {0}회", "Migrate {0} times" },

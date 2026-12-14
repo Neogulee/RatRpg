@@ -47,18 +47,19 @@ namespace RatRpg.Sim
                     // a readable "what a player sees" log of the first hours, in Korean
                     Loc.Lang = "ko";
                     double hours = args.Length > 1 ? double.Parse(args[1]) : 3;
+                    double fromH = args.Length > 2 ? double.Parse(args[2]) : 0; // only log from this hour on
                     var g = Game.NewGame(42);
                     g.RecordCombatEvents = false;
                     double next = 0, lastProg = 0; int lastMax = 0;
                     var sb = new System.Text.StringBuilder();
-                    sb.AppendLine("# 플레이 일지 (적극형 봇, 처음 " + hours + "시간)");
+                    sb.AppendLine(fromH > 0 ? "# 플레이 일지 (적극형 봇, " + fromH + "~" + hours + "시간)" : "# 플레이 일지 (적극형 봇, 처음 " + hours + "시간)");
                     sb.AppendLine();
                     sb.AppendLine("시뮬레이터가 1분마다 확인하는 플레이어처럼 플레이하며 화면에 뜨는 주요 알림을 시간순으로 기록한 것. `dotnet run -- story 3`로 재생성.");
                     sb.AppendLine();
                     sb.AppendLine("| 시간 | 일어난 일 | 상황 |");
                     sb.AppendLine("|---|---|---|");
                     int lines = 0;
-                    while (g.S.PlayTime < hours * 3600 && lines < 400)
+                    while (g.S.PlayTime < hours * 3600 && lines < 600)
                     {
                         g.Tick(0.1);
                         if (g.S.MaxStage != lastMax) { lastMax = g.S.MaxStage; lastProg = g.S.PlayTime; }
@@ -73,9 +74,9 @@ namespace RatRpg.Sim
                             string text = null;
                             switch (e.Type)
                             {
-                                case GameEventType.HeroHired: text = Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A)); break;
+                                case GameEventType.HeroHired: if (e.V >= 1) text = Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A)); break;
                                 case GameEventType.HeroMilestone: if ((int)e.V <= 100) text = Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V); break;
-                                case GameEventType.NewZone: text = Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A); break;
+                                case GameEventType.NewZone: if (e.V >= 1) text = Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A); break;
                                 case GameEventType.BiomeEntered: if (e.V >= 1) text = Loc.Get("biome_tip_" + e.S); break;
                                 case GameEventType.BossFailed: text = Loc.Get("boss_failed"); break;
                                 case GameEventType.WallCloser: text = Loc.F("wall_closer", NumberFormat.Pct(e.V)); break;
@@ -88,14 +89,14 @@ namespace RatRpg.Sim
                                 case GameEventType.BossKilled: if (BiomeDef.IsNamedBossZone(Game.ZoneOf(e.A))) text = Loc.F("boss_down", Loc.EnemyName(e.S)); break;
                                 case GameEventType.Ending: text = Loc.Get("ending_title"); break;
                             }
-                            if (text == null) continue;
+                            if (text == null || e.Time < fromH * 3600) continue;
                             sb.AppendLine($"| {NumberFormat.Duration(e.Time)} | {text.Replace("|", "/")} | 지역 {g.S.Zone}, 영웅 Lv {string.Join("/", g.S.HeroLevels)} |");
                             lines++;
                         }
                         g.Events.Clear();
                     }
-                    System.IO.File.WriteAllText("../reports/story.md", sb.ToString());
-                    Console.WriteLine("wrote ../reports/story.md (" + lines + " lines)");
+                    System.IO.File.WriteAllText(fromH > 0 ? "../reports/story_mid.md" : "../reports/story.md", sb.ToString());
+                    Console.WriteLine("wrote " + (fromH > 0 ? "../reports/story_mid.md" : "../reports/story.md") + " (" + lines + " lines)");
                     return 0;
                 }
                 case "timeline":

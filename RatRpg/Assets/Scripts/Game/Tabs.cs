@@ -283,7 +283,8 @@ namespace RatRpg.Unity
             sb.Append(Loc.Get("stat_kills")).Append(": ").Append(NumberFormat.Short(s.TotalKills)).Append("    ");
             sb.Append(Loc.Get("stat_bosses")).Append(": ").Append(NumberFormat.Short(s.BossKills)).Append('\n');
             sb.Append(Loc.Get("stat_prestiges")).Append(": ").Append(s.Prestiges).Append("    ");
-            sb.Append(Loc.Get("stat_legends")).Append(": ").Append(s.LegendariesFound).Append('\n');
+            sb.Append(Loc.Get("stat_legends")).Append(": ").Append(s.LegendariesFound).Append("  (")
+              .Append(Loc.F("stat_legcodex", s.LegendaryCodexCount(), HeroDef.Count * GameState.LegendaryPowerKinds)).Append(")\n");
             sb.Append(Loc.F("stat_achievements", s.Achievements.Count, AchievementDef.All.Length, Math.Round(Balance.AchievementGoldBonus * 100 * s.Achievements.Count)));
             UiKit.SetText(_stats, sb.ToString());
 

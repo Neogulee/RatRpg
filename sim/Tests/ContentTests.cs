@@ -162,6 +162,18 @@ namespace RatRpg.Sim
             g.Events.Clear();
             g.ReceiveItem(b);
             A.Eq(1.0, g.Events.Single(e => e.Type == GameEventType.ItemDropped).V);
+            A.Eq(1, g.S.LegendaryCodexCount());
+            // the codex survives migration: the same power again on a fresh run is not "new"
+            g.S.RunGoldEarned = 1e12; g.S.MaxStage = g.S.BestStageEver = 200;
+            A.True(g.Prestige(), "migrated");
+            var c = ItemGen.Generate(rng, 9003, 5, 0, false, Rarity.Legendary);
+            c.Slot = a.Slot; c.Legendary = a.Legendary;
+            g.Events.Clear();
+            g.ReceiveItem(c);
+            var ec = g.Events.Single(e => e.Type == GameEventType.ItemDropped);
+            A.True(ec.V < 2, "already in the codex");
+            var rt = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Eq(1, rt.LegendaryCodexCount());
         }
     }
 }

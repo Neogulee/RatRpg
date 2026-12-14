@@ -30,9 +30,10 @@ namespace RatRpg.Core
                 ["ach"] = new List<object>(s.Achievements.ConvertAll(x => (object)x)),
                 ["bestiary"] = BestiaryTo(s.Bestiary),
                 ["kills"] = s.TotalKills, ["bossKills"] = s.BossKills, ["prestiges"] = s.Prestiges,
-                ["legends"] = s.LegendariesFound, ["carts"] = s.CartsSeen, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
+                ["legends"] = s.LegendariesFound, ["carts"] = s.CartsSeen, ["everHired"] = s.HeroesEverHired, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
                 ["ending"] = s.EndingReached, ["worldEnd"] = s.WorldEndReached, ["endingTime"] = s.EndingPlayTime,
                 ["autoWeights"] = new List<object>(Array.ConvertAll(s.HeroAutoWeights, x => (object)x)),
+                ["legPowers"] = new List<object>(Array.ConvertAll(s.LegendaryPowers, x => (object)(double)x)),
                 ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
@@ -67,10 +68,12 @@ namespace RatRpg.Core
             if (o.TryGetValue("bestiary", out var bo) && bo is Dictionary<string, object> bd)
                 foreach (var kv in bd) if (kv.Value is double bv) s.Bestiary[kv.Key] = bv;
             s.TotalKills = D(o, "kills"); s.BossKills = D(o, "bossKills"); s.Prestiges = I(o, "prestiges", 0);
-            s.LegendariesFound = I(o, "legends", 0); s.CartsSeen = I(o, "carts", 0); s.PlayTime = D(o, "playTime"); s.RunTime = D(o, "runTime");
+            s.LegendariesFound = I(o, "legends", 0); s.CartsSeen = I(o, "carts", 0); s.HeroesEverHired = I(o, "everHired", s.Prestiges > 0 ? 0xF : 0); s.PlayTime = D(o, "playTime"); s.RunTime = D(o, "runTime");
             s.EndingReached = B(o, "ending"); s.WorldEndReached = B(o, "worldEnd"); s.EndingPlayTime = D(o, "endingTime");
             if (o.TryGetValue("autoWeights", out var aw) && aw is List<object> awl)
                 for (int i = 0; i < awl.Count && i < s.HeroAutoWeights.Length; i++) s.HeroAutoWeights[i] = (double)awl[i];
+            if (o.TryGetValue("legPowers", out var lp) && lp is List<object> lpl)
+                for (int i = 0; i < lpl.Count && i < s.LegendaryPowers.Length; i++) if (lpl[i] is double d) s.LegendaryPowers[i] = (int)d;
             s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
             s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
             if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;

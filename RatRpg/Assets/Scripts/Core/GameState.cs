@@ -48,6 +48,15 @@ namespace RatRpg.Core
         public int Prestiges;
         public int LegendariesFound;
         public int CartsSeen;
+        public int HeroesEverHired;   // bitmask: rejoining after a migration is not news
+        public int[] LegendaryPowers = new int[HeroDef.Count]; // per hero: bitmask of legendary effects ever equipped (codex)
+        public const int LegendaryPowerKinds = 6;
+        public int LegendaryCodexCount()
+        {
+            int n = 0;
+            foreach (var m in LegendaryPowers) for (int b = 1; b <= LegendaryPowerKinds; b++) if ((m & (1 << b)) != 0) n++;
+            return n;
+        }
         public double PlayTime;            // seconds the game simulated in total (online + offline)
         public double RunTime;             // seconds since last prestige
         public bool EndingReached;
@@ -88,6 +97,8 @@ namespace RatRpg.Core
             for (int i = 0; i < Traditions.Length; i++) Traditions[i] = Clamp(Traditions[i], -1, 1);
             for (int i = 0; i < Talents.Length; i++) Talents[i] = Clamp(Talents[i], 0, Enums.TalentMaxLevel[i]);
             for (int i = 0; i < HeroAutoWeights.Length; i++) HeroAutoWeights[i] = Math.Min(10, Num(HeroAutoWeights[i]));
+            if (LegendaryPowers == null || LegendaryPowers.Length != HeroDef.Count) LegendaryPowers = new int[HeroDef.Count];
+            for (int i = 0; i < LegendaryPowers.Length; i++) LegendaryPowers[i] &= 0x7E; // bits 1..6
             for (int i = 0; i < Equipped.Length; i++)
             {
                 var it = Equipped[i];

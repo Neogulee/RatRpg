@@ -54,7 +54,8 @@ namespace RatRpg.Unity
                     Play("hit", 0.4f);
                     break;
                 case GameEventType.LevelUp: case GameEventType.HeroHired: Play("level", 0.6f); break;
-                case GameEventType.HeroMilestone: case GameEventType.SkillUnlocked: case GameEventType.NewZone: Play("milestone"); break;
+                case GameEventType.HeroMilestone: case GameEventType.SkillUnlocked: Play("milestone"); break;
+                case GameEventType.NewZone: if (e.V >= 1) Play("milestone"); break;
                 case GameEventType.BossKilled: case GameEventType.Prestige: case GameEventType.Ending: Play("boss"); break;
                 case GameEventType.BossFailed: case GameEventType.PartyWiped: Play("fail", 0.7f); break;
                 case GameEventType.BossSlam: Play("slam", 0.8f); break;

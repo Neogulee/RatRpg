@@ -415,7 +415,9 @@ namespace RatRpg.Core
             int L = S.HeroLevels[i];
             if (before == 0)
             {
-                Emit(GameEventType.HeroHired, i);
+                bool first = (S.HeroesEverHired & (1 << i)) == 0;
+                S.HeroesEverHired |= 1 << i;
+                Emit(GameEventType.HeroHired, i, first ? 1 : 0); // V=1: the first time ever
                 var u = Heroes[i];
                 u.MaxHp = HeroMaxHp(h); u.Hp = RespawnTimer > 0 ? 0 : u.MaxHp; u.Cooldown = 0.5; u.Interval = HeroInterval(h);
                 AutoEquipFromInventory();
@@ -594,15 +596,19 @@ namespace RatRpg.Core
             if (it.Rarity == Rarity.Legendary) S.LegendariesFound++;
             // V: 0 = kept/salvaged, 1 = equipped as an upgrade, 2 = gave a hero a legendary power they lacked.
             // The UI only celebrates 2 — legendaries are common enough later that "found one" alone is noise.
-            var had = new bool[HeroDef.Count];
-            if (it.Legendary != LegendaryEffect.None)
-                for (int i = 0; i < HeroDef.Count; i++) had[i] = HasLegendary((HeroClass)i, it.Legendary);
             bool upgrade = TryAutoEquip(it);
             int heroGot = -1;
             if (upgrade)
                 for (int i = 0; i < HeroDef.Count && heroGot < 0; i++)
                     if (S.GetEquipped((HeroClass)i, it.Slot) == it) heroGot = i;
-            bool newPower = upgrade && it.Legendary != LegendaryEffect.None && heroGot >= 0 && !had[heroGot];
+            // first time ever this hero wields this power (survives migrations): a codex entry
+            bool newPower = false;
+            if (upgrade && it.Legendary != LegendaryEffect.None && heroGot >= 0)
+            {
+                int bit = 1 << (int)it.Legendary;
+                newPower = (S.LegendaryPowers[heroGot] & bit) == 0;
+                S.LegendaryPowers[heroGot] |= bit;
+            }
             Emit(GameEventType.ItemDropped, (int)it.Rarity, newPower ? 2 : upgrade ? 1 : 0, heroGot + ":" + (int)it.Legendary);
             if (upgrade) return;
             if ((int)it.Rarity >= S.KeepMinRarity && S.Inventory.Count < Balance.InventoryCap)
@@ -1257,7 +1263,7 @@ namespace RatRpg.Core
                 Emit(GameEventType.NewMaxStage, S.Stage);
                 if (ZoneOf(S.Stage) > prevZone)
                 {
-                    Emit(GameEventType.NewZone, ZoneOf(S.Stage));
+                    Emit(GameEventType.NewZone, ZoneOf(S.Stage), ZoneOf(S.Stage) > ZoneOf(S.BestStageEver) ? 1 : 0); // V=1: never been this far
                     if (BiomeDef.ForZone(ZoneOf(S.Stage)) != BiomeDef.ForZone(prevZone)) Emit(GameEventType.BiomeEntered, ZoneOf(S.Stage), S.Stage > S.BestStageEver ? 1 : 0, BiomeDef.ForZone(ZoneOf(S.Stage)).Key); // V=1: first visit ever
                     if (S.Prestiges == 0 && ZoneOf(S.Stage) == Balance.AutoLevelUnlockZone) Emit(GameEventType.AutoLevelUnlocked);
                     for (int i = 0; i < HeroDef.Count; i++)
