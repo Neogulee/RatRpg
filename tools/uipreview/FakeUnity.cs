@@ -172,6 +172,7 @@ namespace UnityEngine
         }
         public int childCount { get { return Children.Count; } }
         public Transform GetChild(int i) { return Children[i]; }
+        public void SetAsLastSibling() { if (_parent != null) { _parent.Children.Remove(this); _parent.Children.Add(this); } }
         public void SetAsFirstSibling() { if (_parent == null) return; _parent.Children.Remove(this); _parent.Children.Insert(0, this); }
         public Vector3 localScale { get; set; } = new Vector3(1, 1, 1);
         public Vector3 localEulerAngles { get; set; }

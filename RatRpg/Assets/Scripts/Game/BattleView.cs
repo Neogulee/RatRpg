@@ -133,6 +133,7 @@ namespace RatRpg.Unity
             UiKit.Place(_flash.rectTransform, 0, 0, 1, 1);
 
             for (int i = 0; i < Order.Length; i++) _heroes[(int)Order[i]] = MakeHero(Order[i], HeroX[i]);
+            InitQuips();
 
             var band = UiKit.Image("HeaderBand", _rt, new Color(0.08f, 0.06f, 0.1f, 0.45f));
             UiKit.Place(band.rectTransform, 0, 1, 1, 1, 0, -54, 0, 0);
@@ -272,6 +273,7 @@ namespace RatRpg.Unity
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            UpdateQuips(dt);
             var s = G.S;
 
             // boss-kill shake and flash

@@ -28,7 +28,7 @@ namespace RatRpg.Unity
         /// <summary>Within a biome the sky drifts from morning to dusk zone by zone, so long biomes still change.</summary>
         private void ApplyTimeOfDay()
         {
-            if (_biomeKey == "sewer") { _sky.color = _skyBase; return; } // underground
+            if (_biomeKey == "sewer" || _biomeKey == "owltower") { _sky.color = _skyBase; return; } // underground / already night
             int k = (G.S.Zone - 1) % BiomeDef.ZonesPerBiome;
             float t = k / (float)Mathf.Max(1, BiomeDef.ZonesPerBiome - 1);
             Color c = _skyBase;

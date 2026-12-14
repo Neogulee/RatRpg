@@ -10,6 +10,7 @@ namespace RatRpg.Unity
     {
         public void OnGameEvent(GameEvent e)
         {
+            QuipForEvent(e);
             switch (e.Type)
             {
                 case GameEventType.HeroAttack:

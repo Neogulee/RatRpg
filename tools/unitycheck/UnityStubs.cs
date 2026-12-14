@@ -51,6 +51,7 @@ namespace UnityEngine
         public int childCount { get { return 0; } }
         public Transform GetChild(int i) { return null; }
         public void SetAsFirstSibling() { }
+        public void SetAsLastSibling() { }
         public Vector3 localScale { get; set; }
         public Vector3 localEulerAngles { get; set; }
         public IEnumerator GetEnumerator() { yield break; }
