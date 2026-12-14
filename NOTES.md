@@ -22,7 +22,7 @@ cd ../.. && dotnet build tools/uipreview -c Release && rm -rf /tmp/pv && \
 다음 후보 (위에서부터):
 1. 중반(5~20h) 플레이 일지를 읽고 지루한 구간/반복 알림 찾기 (`story`에 시작 시각 인자 추가 필요)
 2. 영웅 공격 이펙트/피격 연출 추가 다듬기, 바이옴별 효과음 변주
-3. 큰 파일 정리(Game.cs ~1300줄): 전투/경제/이벤트 분리 — 동작 동일성은 테스트+밸런스 리포트 diff로 확인
+3. (완료) Game.cs를 partial로 분할: Game.cs(타입·공식·스탯) / Game.Actions / Game.Items / Game.Simulation / Game.Achievements. 리포트 diff로 동작 동일 확인. 다음 후보: BattleView.cs(~700줄) 분할
 4. 액티브 스킬 재도전은 "이주 판단과 안 엮이는 형태"로만 (#22 참고)
 5. 실제 Unity 화면 확인은 사용자 몫 (라이선스 시크릿 없음)
 

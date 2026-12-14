@@ -1,0 +1,673 @@
+using System;
+using System.Collections.Generic;
+
+namespace RatRpg.Core
+{
+    // The tick: spawning, combat, stage flow, offline catch-up.
+    public sealed partial class Game
+    {
+        // ============================================================== simulation
+
+        public void ResetCombat()
+        {
+            Enemies.Clear();
+            KillsThisStage = 0;
+            SpawnedThisStage = 0;
+            SpawnTimer = 0.3;
+            TransitionTimer = 0;
+            RespawnTimer = 0;
+            BossSpawned = false;
+            BossTimer = 0;
+            for (int i = 0; i < HeroDef.Count; i++) { Heroes[i].SecondWindUsed = false; Heroes[i].Cooldown = 0.3 + 0.1 * i; }
+        }
+
+        /// <summary>Advance offline time using the real simulation at a coarse step.</summary>
+        public void SimulateOffline(double seconds, double dt = 0.25)
+        {
+            double cap = (Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * S.Buildings[(int)BuildingType.Granary]) * 3600;
+            seconds = Math.Min(seconds, cap);
+            bool prevOffline = Offline, prevRec = RecordCombatEvents;
+            Offline = true; RecordCombatEvents = false;
+            CartVisibleTimer = 0;
+            double t = 0;
+            while (t < seconds)
+            {
+                double step = Math.Min(dt, seconds - t);
+                Tick(step);
+                t += step;
+            }
+            Offline = prevOffline; RecordCombatEvents = prevRec;
+        }
+
+        public double OfflineCapSeconds
+        {
+            get { return (Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * S.Buildings[(int)BuildingType.Granary]) * 3600; }
+        }
+
+        public void Tick(double dt)
+        {
+            S.PlayTime += dt;
+            S.RunTime += dt;
+            if (FrenzyTimer > 0) FrenzyTimer -= dt;
+
+            TickCart(dt);
+            TickBookkeeping(dt);
+
+            // party wiped -> wait
+            if (RespawnTimer > 0)
+            {
+                RespawnTimer -= dt;
+                if (RespawnTimer <= 0)
+                {
+                    RespawnTimer = 0;
+                    RefreshHeroStats(true);
+                    for (int i = 0; i < HeroDef.Count; i++) Heroes[i].SecondWindUsed = false;
+                }
+                return;
+            }
+
+            if (TransitionTimer > 0)
+            {
+                TransitionTimer -= dt;
+                // light regen while walking
+                for (int i = 0; i < HeroDef.Count; i++)
+                {
+                    var u = Heroes[i];
+                    if (u.Alive) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.05 * dt);
+                }
+                return;
+            }
+
+            if (S.Farming && S.AutoPush)
+            {
+                S.FarmTimer -= dt;
+                if (S.FarmTimer <= 0) S.Farming = false;
+            }
+
+            TickSpawning(dt);
+            TickRevive(dt);
+            TickHeroes(dt);
+            TickPoison(dt);
+            TickEnemies(dt);
+            CheckStageState();
+        }
+
+        private void TickCart(double dt)
+        {
+            if (Offline) return;
+            if (CartVisibleTimer > 0)
+            {
+                CartVisibleTimer -= dt;
+                if (CartVisibleTimer <= 0) Emit(GameEventType.CartMissed);
+                return;
+            }
+            CartTimer -= dt;
+            if (CartTimer <= 0)
+            {
+                double freq = 1 + 0.2 * S.Talents[(int)TalentType.CartRegular];
+                CartTimer = Rng.Range(Balance.CartIntervalMin, Balance.CartIntervalMax) / freq;
+                CartVisibleTimer = Balance.CartVisibleTime;
+                S.CartsSeen++;
+                Emit(GameEventType.CartAppeared, S.CartsSeen);
+            }
+        }
+
+        private void TickBookkeeping(double dt)
+        {
+            _secondAcc += dt;
+            if (_secondAcc >= 1.0)
+            {
+                double gps = _goldThisSecond / _secondAcc;
+                GoldPerSecEma = GoldPerSecEma <= 0 ? gps : GoldPerSecEma * 0.95 + gps * 0.05;
+                _goldThisSecond = 0;
+                _secondAcc = 0;
+            }
+            _achAcc += dt;
+            if (_achAcc >= 2.0)
+            {
+                _achAcc = 0;
+                CheckAchievements();
+                if (!_prestigeNotified && CanPrestige()) { _prestigeNotified = true; Emit(GameEventType.PrestigeAvailable, S.Prestiges); }
+                if (!_villageNotified && S.Ore >= BuildingCost(0) && TotalBuildingLevels() == 0) { _villageNotified = true; Emit(GameEventType.VillageAffordable); }
+                for (int t = 0; t < 3; t++)
+                    if (CanChooseTradition(t) && !_traditionNotified[t]) { _traditionNotified[t] = true; Emit(GameEventType.TraditionAvailable, t); }
+                if (AutoMigrateUnlocked && S.AutoMigrate && AutoPlayer.ShouldPrestige(this, SecondsSinceProgress)) Prestige();
+            }
+
+            if (AutoLevelUnlocked && S.AutoLevel)
+            {
+                _autoAcc += dt;
+                if (_autoAcc >= 1.0) { _autoAcc = 0; AutoPlayer.SpendGold(this, S.HeroAutoWeights); }
+            }
+        }
+
+        private void TickSpawning(double dt)
+        {
+            bool boss = IsBossStage(S.Stage);
+            if (boss)
+            {
+                if (!BossSpawned)
+                {
+                    SpawnEnemy(true);
+                    BossSpawned = true;
+                    BossTimer = Balance.BossTimeLimit;
+                }
+                else
+                {
+                    BossTimer -= dt;
+                    if (BossTimer <= 0 && Enemies.Count > 0) FailBoss();
+                }
+                return;
+            }
+            if (SpawnedThisStage >= KillsNeeded) return;
+            SpawnTimer -= dt;
+            if (SpawnTimer <= 0 && Enemies.Count < Balance.MaxConcurrentEnemies)
+            {
+                SpawnEnemy(false);
+                SpawnTimer = Balance.SpawnInterval;
+            }
+        }
+
+        private void SpawnEnemy(bool boss)
+        {
+            int zone = S.Zone;
+            var biome = BiomeDef.ForZone(zone);
+            bool named = boss && BiomeDef.IsNamedBossZone(zone);
+            var def = named ? biome.Boss
+                : boss ? biome.Enemies[zone % biome.Enemies.Length]
+                : biome.Enemies[Rng.Range(0, biome.Enemies.Length)];
+            double hp = EnemyHp(S.Stage) * def.HpMult;
+            double atk = EnemyAtk(S.Stage) * def.AtkMult;
+            if (boss)
+            {
+                hp *= Balance.BossHpMult * (named ? Balance.ZoneBossExtraPerTenZones : 1);
+                atk *= Balance.BossAtkMult * (named ? 1.2 : 1);
+            }
+            var u = new Unit
+            {
+                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Trait = def.Trait, Hp = hp, MaxHp = hp, Atk = atk,
+                Interval = Balance.EnemyAtkInterval * (boss ? 1.1 : Rng.Range(0.9, 1.1)),
+                Cooldown = Balance.EnemyAtkInterval * Rng.Range(0.5, 1.0),
+                SpawnId = ++_spawnCounter,
+                Named = named, SlamTimer = Balance.BossSlamInterval * 0.6,
+            };
+            Enemies.Add(u);
+            SpawnedThisStage++;
+        }
+
+        private void SpawnMinion(Unit boss)
+        {
+            var biome = BiomeDef.ForZone(S.Zone);
+            var def = biome.Enemies[Rng.Range(0, biome.Enemies.Length)];
+            double hp = EnemyHp(S.Stage) * def.HpMult * 1.5;
+            var u = new Unit
+            {
+                IsHero = false, Key = def.Key, SpriteKey = def.SpriteKey, Trait = def.Trait, IsMinion = true,
+                Hp = hp, MaxHp = hp, Atk = EnemyAtk(S.Stage) * def.AtkMult,
+                Interval = Balance.EnemyAtkInterval, Cooldown = Balance.EnemyAtkInterval * 0.8, SpawnId = ++_spawnCounter,
+            };
+            Enemies.Add(u);
+        }
+
+        private Unit FrontEnemy()
+        {
+            for (int i = 0; i < Enemies.Count; i++) if (Enemies[i].Alive) return Enemies[i];
+            return null;
+        }
+
+        private Unit WeakestEnemy()
+        {
+            Unit best = null;
+            for (int i = 0; i < Enemies.Count; i++)
+                if (Enemies[i].Alive && (best == null || Enemies[i].Hp < best.Hp)) best = Enemies[i];
+            return best;
+        }
+
+        private Unit LowestHero()
+        {
+            Unit best = null;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (!S.IsHired(u.Class) || !u.Alive) continue;
+                if (best == null || u.HpFrac < best.HpFrac) best = u;
+            }
+            return best;
+        }
+
+        /// <summary>Herbalist's Mending Root: periodically revives a fallen ally.</summary>
+        private void TickRevive(double dt)
+        {
+            var herb = Heroes[(int)HeroClass.Herbalist];
+            if (!S.IsHired(HeroClass.Herbalist) || !herb.Alive) return;
+            if (ReviveTimer > 0) { ReviveTimer -= dt; return; }
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (!S.IsHired(u.Class) || u.Alive) continue;
+                u.Hp = u.MaxHp * 0.5;
+                u.Cooldown = 0.5;
+                int L = S.HeroLevels[(int)HeroClass.Herbalist];
+                ReviveTimer = Math.Max(Balance.ReviveCooldownMin, Balance.ReviveCooldown - Balance.ReviveCooldownPerMilestone * (L / Balance.MilestoneEvery));
+                Emit(GameEventType.HeroRevived, i);
+                return;
+            }
+        }
+
+        private void TickHeroes(double dt)
+        {
+            if (FrontEnemy() == null) return;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (!S.IsHired(u.Class) || !u.Alive) continue;
+                u.Cooldown -= dt;
+                if (u.Cooldown > 0) continue;
+                u.Cooldown += u.Interval;
+                if (u.Cooldown < 0) u.Cooldown = 0;
+                u.AttackCount++;
+                HeroAct(u);
+                if (FrontEnemy() == null) break;
+            }
+        }
+
+        private void HeroAct(Unit u)
+        {
+            var h = u.Class;
+            int L = S.HeroLevels[(int)h];
+            bool skill1 = L >= Balance.SkillUnlockLevel, skill2 = L >= Balance.Skill2UnlockLevel;
+            double dmg = HeroDmg(h);
+            if (Rng.Chance(HeroCrit(h))) dmg *= CritMult;
+
+            switch (h)
+            {
+                case HeroClass.Digger:
+                    // Tunnel Strike: every 4th swing deals triple damage (skill 2: also stuns -> delays enemy)
+                    if (skill1 && u.AttackCount % 4 == 0)
+                    {
+                        dmg *= 3;
+                        var t = FrontEnemy();
+                        if (skill2 && t != null) t.Cooldown += 0.8;
+                    }
+                    HitEnemy(u, FrontEnemy(), dmg);
+                    break;
+                case HeroClass.Slinger:
+                    HitEnemy(u, WeakestEnemy(), dmg);
+                    // Double Shot
+                    if (skill1 && Rng.Chance(skill2 ? 0.45 : 0.25)) HitEnemy(u, WeakestEnemy(), dmg * 0.8);
+                    break;
+                case HeroClass.Herbalist:
+                {
+                    var low = LowestHero();
+                    double threshold = Balance.HealThreshold;
+                    var poisoned = PoisonedHero();
+                    if (poisoned != null && (low == null || low.HpFrac >= threshold)) low = poisoned;
+                    if (low != null && (low.HpFrac < threshold || low.PoisonTimer > 0))
+                    {
+                        double heal = low.MaxHp * Math.Min(0.5, Balance.HealPctOfMaxHp + (skill1 ? 0.06 : 0) + (skill2 ? 0.06 : 0) + 0.02 * (L / Balance.MilestoneEvery));
+                        low.Hp = Math.Min(low.MaxHp, low.Hp + heal);
+                        low.PoisonTimer = 0; low.PoisonDps = 0; // herbs cleanse poison
+                        EmitCombat(GameEventType.HeroHealed, (int)low.Class, heal);
+                        // Skill 2: Spore Burst — small heal to everyone
+                        if (skill2)
+                            for (int i = 0; i < HeroDef.Count; i++)
+                            {
+                                var o = Heroes[i];
+                                if (S.IsHired(o.Class) && o.Alive) o.Hp = Math.Min(o.MaxHp, o.Hp + o.MaxHp * 0.04);
+                            }
+                    }
+                    else HitEnemy(u, FrontEnemy(), dmg);
+                    break;
+                }
+                case HeroClass.EmberMage:
+                {
+                    double aoe = dmg * (skill1 ? 1.3 : 1.0);
+                    // Ember Burst hits every enemy; skill 2 adds extra damage to bosses.
+                    // (killing does not remove from Enemies until CheckStageState, so index iteration is safe)
+                    for (int ei = 0; ei < Enemies.Count; ei++)
+                    {
+                        var e = Enemies[ei];
+                        if (!e.Alive) continue;
+                        e.WeakenTimer = Balance.SingeDuration;
+                        HitEnemy(u, e, e.IsBoss && skill2 ? aoe * 1.5 : aoe, false);
+                    }
+                    break;
+                }
+            }
+        }
+
+        private void HitEnemy(Unit attacker, Unit target, double dmg, bool allowChain = true)
+        {
+            if (target == null || !target.Alive) return;
+            if (target.Trait == EnemyTrait.Armored && attacker.Class != HeroClass.EmberMage && !S.HasTradition(1, 0)) dmg *= 1 - Balance.ArmorReduction;
+            if (target.IsBoss && S.HasTradition(0, 0)) dmg *= Balance.TradBossHunter;
+            if (target.Shield > 0)
+            {
+                double absorbed = Math.Min(target.Shield, dmg);
+                target.Shield -= absorbed;
+                dmg -= absorbed;
+            }
+            target.Hp -= dmg;
+            EmitCombat(GameEventType.HeroAttack, (int)attacker.Class, dmg, target.SpawnId.ToString());
+            var h = attacker.Class;
+            double ls = GearSum(h, AffixType.LifeSteal);
+            if (ls > 0 && attacker.Alive) attacker.Hp = Math.Min(attacker.MaxHp, attacker.Hp + attacker.MaxHp * ls / 100.0 * 0.3);
+            if (!target.Alive) OnEnemyKilled(target, attacker);
+            else if (target.IsBoss && !target.Summoned && BiomeDef.IsNamedBossZone(S.Zone) && target.HpFrac < Balance.SummonAtHpFraction)
+            {
+                target.Summoned = true;
+                SpawnMinion(target);
+                SpawnMinion(target);
+                Emit(GameEventType.BossSummoned, 0, 0, target.Key);
+            }
+            if (allowChain && HasLegendary(h, LegendaryEffect.Chain))
+            {
+                for (int i = 0; i < Enemies.Count; i++)
+                {
+                    var e = Enemies[i];
+                    if (e != target && e.Alive) { HitEnemy(attacker, e, dmg * 0.6, false); break; }
+                }
+            }
+        }
+
+        private void OnEnemyKilled(Unit e, Unit killer)
+        {
+            if (!e.IsMinion) KillsThisStage++;
+            string species = e.Key.StartsWith("elite:") ? e.Key.Substring(6) : e.Key;
+            double seen;
+            S.Bestiary.TryGetValue(species, out seen);
+            S.Bestiary[species] = seen + 1;
+            if (seen == 0) Emit(GameEventType.NewSpecies, 0, 0, species);
+            S.TotalKills++;
+            double g = GoldPerKill(S.Stage) * (e.IsBoss ? Balance.BossGoldMult : 1) * GoldMult;
+            if (killer != null && HasLegendary(killer.Class, LegendaryEffect.Midas)) g *= 2;
+            AddGold(g);
+            EmitCombat(GameEventType.EnemyKilled, e.IsBoss ? 1 : 0, g, e.Key);
+            if (Rng.Chance(Balance.OreChancePerKill * (1 + 0.1 * S.HeroLevels[0] / 25.0))) S.Ore += Math.Max(1, Math.Floor(S.Zone / 3.0));
+
+            double drop = e.IsBoss ? Balance.BossItemDropChance : Balance.ItemDropChance;
+            if (PartyHasLegendary(LegendaryEffect.Fortune)) drop *= 1.5;
+            drop *= 1 + Luck;
+            if (Rng.Chance(drop))
+                ReceiveItem(ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck, e.IsBoss));
+
+            if (e.IsBoss)
+            {
+                S.BossKills++;
+                Emit(GameEventType.BossKilled, S.Stage, S.Stage >= S.BestStageEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
+
+                if (!S.EndingReached && S.Zone >= Balance.FinalZone)
+                {
+                    S.EndingReached = true;
+                    S.EndingPlayTime = S.PlayTime;
+                    Emit(GameEventType.Ending);
+                    Emit(GameEventType.HatUnlocked, Hats.Keys.Length - 1, 0, "crown");
+                }
+            }
+        }
+
+        private void TickEnemies(double dt)
+        {
+            for (int i = 0; i < Enemies.Count; i++)
+            {
+                var e = Enemies[i];
+                if (!e.Alive) continue;
+                if (e.WeakenTimer > 0) e.WeakenTimer -= dt;
+                if (e.Trait == EnemyTrait.Shielder)
+                {
+                    e.ShieldTimer -= dt;
+                    if (e.ShieldTimer <= 0)
+                    {
+                        e.ShieldTimer = Balance.ShieldInterval;
+                        Unit ally = e;
+                        for (int k = 0; k < Enemies.Count; k++)
+                            if (Enemies[k].Alive && Enemies[k].HpFrac < ally.HpFrac) ally = Enemies[k];
+                        ally.Shield = Math.Max(ally.Shield, e.MaxHp * Balance.ShieldFraction);
+                        EmitCombat(GameEventType.EnemyShielded, 0, ally.Shield, ally.SpawnId.ToString());
+                    }
+                }
+                if (e.IsBoss && !e.Enraged && BossTimer < Balance.BossTimeLimit * Balance.EnrageAtFraction)
+                {
+                    e.Enraged = true;
+                    Emit(GameEventType.BossEnraged, 0, 0, e.Key);
+                }
+                if (e.Named)
+                {
+                    if (e.SlamWindup > 0)
+                    {
+                        e.SlamWindup -= dt;
+                        if (e.SlamWindup <= 0) { e.SlamWindup = 0; BossSlam(e); }
+                        continue; // busy winding up
+                    }
+                    e.SlamTimer -= dt;
+                    if (e.SlamTimer <= 0)
+                    {
+                        e.SlamTimer = Balance.BossSlamInterval;
+                        e.SlamWindup = Balance.BossSlamWindup;
+                        EmitCombat(GameEventType.BossSlamWindup, 0, 0, e.SpawnId.ToString());
+                        continue;
+                    }
+                }
+                e.Cooldown -= dt;
+                if (e.Cooldown > 0) continue;
+                e.Cooldown += e.Interval;
+                var target = e.Trait == EnemyTrait.BackRow ? MostWoundedHero() : EnemyTarget();
+                if (target == null) return;
+                double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
+                if (e.Trait == EnemyTrait.BackRow && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
+                target.Hp -= dmg;
+                EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg);
+                if (e.Trait == EnemyTrait.Poison && target.Alive && !S.HasTradition(1, 1))
+                {
+                    target.PoisonDps = Math.Max(target.PoisonDps, dmg * Balance.PoisonFraction / Balance.PoisonDuration);
+                    target.PoisonTimer = Balance.PoisonDuration;
+                    EmitCombat(GameEventType.HeroPoisoned, (int)target.Class);
+                }
+                if (HasLegendary(target.Class, LegendaryEffect.Thorns))
+                {
+                    e.Hp -= dmg * 0.5 * Math.Max(1, HeroDmg(target.Class) / Math.Max(1, e.Atk) * 0.1);
+                    if (!e.Alive) OnEnemyKilled(e, target);
+                }
+                if (!target.Alive)
+                {
+                    if (!target.SecondWindUsed && HasLegendary(target.Class, LegendaryEffect.SecondWind))
+                    {
+                        target.SecondWindUsed = true;
+                        target.Hp = target.MaxHp * 0.5;
+                    }
+                    else target.Hp = 0;
+                }
+            }
+            // party wipe?
+            bool anyAlive = false;
+            for (int i = 0; i < HeroDef.Count; i++) if (S.IsHired(Heroes[i].Class) && Heroes[i].Alive) { anyAlive = true; break; }
+            if (!anyAlive) PartyWipe();
+        }
+
+        private void BossSlam(Unit e)
+        {
+            double dmg = e.Atk * Balance.BossSlamMult * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
+            EmitCombat(GameEventType.BossSlam, 0, dmg, e.SpawnId.ToString());
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var h = Heroes[i];
+                if (!S.IsHired(h.Class) || !h.Alive) continue;
+                h.Hp -= dmg;
+                EmitCombat(GameEventType.HeroHurt, (int)h.Class, dmg);
+                if (h.Alive) continue;
+                if (!h.SecondWindUsed && HasLegendary(h.Class, LegendaryEffect.SecondWind)) { h.SecondWindUsed = true; h.Hp = h.MaxHp * 0.5; }
+                else h.Hp = 0;
+            }
+        }
+
+        private Unit PoisonedHero()
+        {
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (S.IsHired(u.Class) && u.Alive && u.PoisonTimer > 0) return u;
+            }
+            return null;
+        }
+
+        private Unit MostWoundedHero()
+        {
+            Unit best = null;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (!S.IsHired(u.Class) || !u.Alive) continue;
+                if (best == null || u.HpFrac < best.HpFrac) best = u;
+            }
+            return best;
+        }
+
+        /// <summary>Poison ticks; a hero killed by poison can still use Second Wind.</summary>
+        private void TickPoison(double dt)
+        {
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (u.PoisonTimer <= 0) continue;
+                u.PoisonTimer -= dt;
+                if (!u.Alive) { u.PoisonTimer = 0; continue; }
+                u.Hp -= u.PoisonDps * dt;
+                if (u.PoisonTimer <= 0) u.PoisonDps = 0;
+                if (!u.Alive)
+                {
+                    if (!u.SecondWindUsed && HasLegendary(u.Class, LegendaryEffect.SecondWind)) { u.SecondWindUsed = true; u.Hp = u.MaxHp * 0.5; }
+                    else u.Hp = 0;
+                    u.PoisonTimer = 0; u.PoisonDps = 0;
+                }
+            }
+        }
+
+        private Unit EnemyTarget()
+        {
+            // the digger taunts; otherwise random living hero weighted toward the front
+            var d = Heroes[0];
+            if (S.IsHired(HeroClass.Digger) && d.Alive) return d;
+            Unit pick = null;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (S.IsHired(u.Class) && u.Alive) { pick = u; break; }
+            }
+            return pick;
+        }
+
+        private void CheckStageState()
+        {
+            // clean dead enemies
+            for (int i = Enemies.Count - 1; i >= 0; i--) if (!Enemies[i].Alive) Enemies.RemoveAt(i);
+            bool boss = IsBossStage(S.Stage);
+            bool cleared = boss ? (BossSpawned && Enemies.Count == 0) : (KillsThisStage >= KillsNeeded && Enemies.Count == 0);
+            if (!cleared) return;
+
+            EmitCombat(GameEventType.StageCleared, S.Stage);
+            // farming repeats the current stage until the retry timer runs out
+            // with "advance" switched off the party keeps repeating the current stage
+            int next = (boss || (!S.Farming && S.AutoPush)) ? S.Stage + 1 : S.Stage;
+            if (boss) S.Farming = false;
+            GoToStage(next);
+        }
+
+        public static int WorldEndStage { get { return Balance.WorldEndZone * Balance.StagesPerZone; } }
+
+        private void GoToStage(int stage)
+        {
+            int prevZone = S.Zone;
+            if (stage > WorldEndStage)
+            {
+                // the deepest burrow: nothing lies beyond, keep farming the last stage
+                stage = WorldEndStage;
+                if (!S.WorldEndReached) { S.WorldEndReached = true; Emit(GameEventType.WorldEnd); }
+            }
+            S.Stage = Math.Max(1, stage);
+            if (S.Stage > S.MaxStage)
+            {
+                _lastProgressTime = S.PlayTime;
+                S.FailStreak = 0;
+                S.WallBestHpFrac = 1;
+                S.MaxStage = S.Stage;
+                Emit(GameEventType.NewMaxStage, S.Stage);
+                if (ZoneOf(S.Stage) > prevZone)
+                {
+                    Emit(GameEventType.NewZone, ZoneOf(S.Stage), ZoneOf(S.Stage) > ZoneOf(S.BestStageEver) ? 1 : 0); // V=1: never been this far
+                    if (BiomeDef.ForZone(ZoneOf(S.Stage)) != BiomeDef.ForZone(prevZone)) Emit(GameEventType.BiomeEntered, ZoneOf(S.Stage), S.Stage > S.BestStageEver ? 1 : 0, BiomeDef.ForZone(ZoneOf(S.Stage)).Key); // V=1: first visit ever
+                    if (S.Prestiges == 0 && ZoneOf(S.Stage) == Balance.AutoLevelUnlockZone) Emit(GameEventType.AutoLevelUnlocked);
+                    for (int i = 0; i < HeroDef.Count; i++)
+                        if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i))
+                            Emit(GameEventType.HeroUnlocked, i);
+                }
+                if (S.MaxStage > S.BestStageEver)
+                {
+                    int prevBestZone = ZoneOf(S.BestStageEver);
+                    S.BestStageEver = S.MaxStage;
+                    // post-game: one relic shard per new best zone beyond the final zone (bounded by progress, no runaway)
+                    int newZone = ZoneOf(S.BestStageEver);
+                    if (S.EndingReached && newZone > Balance.FinalZone && newZone > prevBestZone)
+                    {
+                        S.Relics += newZone - Math.Max(prevBestZone, Balance.FinalZone);
+                        Emit(GameEventType.RelicFound, 0, S.Relics);
+                    }
+                }
+            }
+            Enemies.Clear();
+            KillsThisStage = 0;
+            SpawnedThisStage = 0;
+            SpawnTimer = 0.4;
+            BossSpawned = false;
+            TransitionTimer = Balance.StageTransitionTime;
+            // fallen heroes dust themselves off between stages
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var u = Heroes[i];
+                if (S.IsHired(u.Class) && !u.Alive && RespawnTimer <= 0) { u.Hp = u.MaxHp * Balance.StageReviveHpFraction; u.Cooldown = 0.5; }
+            }
+        }
+
+        /// <summary>Retry delay grows with consecutive failures so a wall is not a spam of defeats.</summary>
+        private void StartFarming()
+        {
+            S.Farming = true;
+            S.FailStreak++;
+            S.FarmTimer = Math.Min(Balance.FarmRetryMaxSeconds, Balance.FarmRetrySeconds * Math.Pow(2, S.FailStreak - 1));
+        }
+
+        /// <summary>At a wall, tell the player when an attempt got further than before.</summary>
+        private void RecordWallAttempt(double remainingFrac)
+        {
+            if (S.WallStage != S.Stage) { S.WallStage = S.Stage; S.WallBestHpFrac = 1; }
+            if (remainingFrac < S.WallBestHpFrac - 0.05)
+            {
+                bool first = S.WallBestHpFrac >= 1;
+                S.WallBestHpFrac = remainingFrac;
+                if (!first) Emit(GameEventType.WallCloser, S.Stage, remainingFrac);
+            }
+        }
+
+        private void FailBoss()
+        {
+            if (Enemies.Count > 0) RecordWallAttempt(Enemies[0].HpFrac);
+            Emit(GameEventType.BossFailed, S.Stage);
+            StartFarming();
+            GoToStage(S.Stage - 1);
+            TransitionTimer = Balance.StageTransitionTime;
+        }
+
+        private void PartyWipe()
+        {
+            // how far through the stage the party got (kills, or the boss's remaining hp)
+            double remaining = IsBossStage(S.Stage) && Enemies.Count > 0 ? Enemies[0].HpFrac : 1 - Math.Min(1, KillsThisStage / (double)KillsNeeded);
+            RecordWallAttempt(remaining);
+            Emit(GameEventType.PartyWiped, S.Stage);
+            Enemies.Clear();
+            RespawnTimer = Balance.PartyRespawnTime;
+            StartFarming();
+            int back = IsBossStage(S.Stage) ? S.Stage - 1 : Math.Max(1, S.Stage - 1);
+            GoToStage(back);
+            TransitionTimer = 0;
+        }
+    }
+}

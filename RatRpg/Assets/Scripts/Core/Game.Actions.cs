@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+
+namespace RatRpg.Core
+{
+    // Player actions: leveling, buying, migrating, traditions.
+    public sealed partial class Game
+    {
+        // ============================================================== player actions
+
+        public bool CanLevel(HeroClass h) { return IsHeroUnlocked(h) && S.Gold >= CostOf(h, S.HeroLevels[(int)h]); }
+
+        public bool LevelUp(HeroClass h)
+        {
+            if (!IsHeroUnlocked(h)) return false;
+            int i = (int)h;
+            double c = CostOf(h, S.HeroLevels[i]);
+            if (S.Gold < c) return false;
+            S.Gold -= c;
+            int before = S.HeroLevels[i];
+            S.HeroLevels[i]++;
+            int L = S.HeroLevels[i];
+            if (before == 0)
+            {
+                bool first = (S.HeroesEverHired & (1 << i)) == 0;
+                S.HeroesEverHired |= 1 << i;
+                Emit(GameEventType.HeroHired, i, first ? 1 : 0); // V=1: the first time ever
+                var u = Heroes[i];
+                u.MaxHp = HeroMaxHp(h); u.Hp = RespawnTimer > 0 ? 0 : u.MaxHp; u.Cooldown = 0.5; u.Interval = HeroInterval(h);
+                AutoEquipFromInventory();
+            }
+            else EmitCombat(GameEventType.LevelUp, i, L);
+            if (L % Balance.MilestoneEvery == 0) Emit(GameEventType.HeroMilestone, i, L);
+            if (L == Balance.SkillUnlockLevel || L == Balance.Skill2UnlockLevel) Emit(GameEventType.SkillUnlocked, i, L);
+            RefreshHeroStats(false);
+            return true;
+        }
+
+        /// <summary>Buy as many levels as affordable up to max; returns count bought.</summary>
+        public int LevelUpMany(HeroClass h, int max)
+        {
+            int n = 0;
+            while (n < max && LevelUp(h)) n++;
+            return n;
+        }
+
+        public bool BuyBuilding(BuildingType b)
+        {
+            int lv = S.Buildings[(int)b];
+            double c = BuildingCost(lv);
+            if (S.Ore < c) return false;
+            S.Ore -= c;
+            S.Buildings[(int)b]++;
+            Emit(GameEventType.BuildingUp, (int)b, lv + 1);
+            RefreshHeroStats(false);
+            return true;
+        }
+
+        public bool CanBuyTalent(TalentType t)
+        {
+            int lv = S.Talents[(int)t];
+            return lv < Enums.TalentMaxLevel[(int)t] && S.Acorns >= TalentCost(t, lv);
+        }
+
+        public bool BuyTalent(TalentType t)
+        {
+            if (!CanBuyTalent(t)) return false;
+            int lv = S.Talents[(int)t];
+            S.Acorns -= TalentCost(t, lv);
+            S.Talents[(int)t]++;
+            Emit(GameEventType.TalentUp, (int)t, lv + 1);
+            RefreshHeroStats(false);
+            return true;
+        }
+
+        public int TotalBuildingLevels()
+        {
+            int n = 0;
+            foreach (var b in S.Buildings) n += b;
+            return n;
+        }
+
+        public bool AutoMigrateUnlocked { get { return S.Prestiges >= Balance.AutoMigrateUnlockPrestiges; } }
+
+        public double SecondsSinceProgress { get { return S.PlayTime - _lastProgressTime; } }
+
+        public double PendingAcorns()
+        {
+            if (S.MaxZone < Balance.PrestigeMinZone) return 0;
+            return Math.Floor(Math.Pow(S.RunGoldEarned / Balance.AcornGoldDivisor, Balance.AcornExponent));
+        }
+
+        /// <summary>Re-climbing well below the record: stages go by quickly.</summary>
+        public bool Rushing { get { return S.Prestiges > 0 && S.Stage < S.BestStageEver * Balance.RushBelowFrac; } }
+        public int KillsNeeded { get { return Rushing ? Balance.RushKillsPerStage : Balance.KillsPerStage; } }
+
+        public bool CanPrestige() { return PendingAcorns() >= 1; }
+
+        /// <summary>How many stages the Shortcut talent skips at a given level (scales with best progress).</summary>
+        public int HeadStartStages(int level)
+        {
+            double frac = Math.Min(Balance.TalentHeadStartMaxFraction, Balance.TalentHeadStartFractionPerLevel * level);
+            return (int)(S.BestStageEver * frac);
+        }
+
+        public int HeadStartStage()
+        {
+            int st = HeadStartStages(S.Talents[(int)TalentType.HeadStart]);
+            // never start on a boss stage
+            if (st > 0 && IsBossStage(st + 1)) st--;
+            return Math.Max(1, st + 1);
+        }
+
+        public bool Prestige()
+        {
+            if (!CanPrestige()) return false;
+            double gain = PendingAcorns();
+            int prevMax = S.MaxStage;
+            S.Acorns += gain;
+            S.TotalAcornsEarned += gain;
+            S.Prestiges++;
+            // equipped and stored gear is melted into ore for the village
+            double ore = 0;
+            for (int i = 0; i < S.Equipped.Length; i++) if (S.Equipped[i] != null) { ore += ItemGen.SalvageValue(S.Equipped[i]); S.Equipped[i] = null; }
+            foreach (var it in S.Inventory) ore += ItemGen.SalvageValue(it);
+            S.Inventory.Clear();
+            S.Ore += ore;
+            S.Gold = 0;
+            S.RunGoldEarned = 0;
+            S.RunTime = 0;
+            for (int i = 0; i < S.HeroLevels.Length; i++) S.HeroLevels[i] = 0;
+            S.HeroLevels[0] = 1;
+            S.Stage = HeadStartStage();
+            S.MaxStage = S.Stage;
+            // skipping ahead comes with supplies, so the party can be trained for where it lands
+            if (S.Stage > 1)
+            {
+                double supplies = GoldPerKill(S.Stage) * GoldMult * Balance.HeadStartSupplyKills;
+                AddGold(supplies);
+                S.RunGoldEarned -= supplies; // not counted toward the next migration
+            }
+            S.Farming = false;
+            S.FailStreak = 0;
+            _prestigeNotified = false;
+            // income average belongs to the old run; carrying it over made early carts absurdly rich
+            GoldPerSecEma = 0;
+            _goldThisSecond = 0;
+            ResetCombat();
+            RefreshHeroStats(true);
+            Emit(GameEventType.Prestige, S.Prestiges, gain, prevMax.ToString());
+            if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) Emit(GameEventType.AutoMigrateUnlocked);
+            _lastProgressTime = S.PlayTime;
+            return true;
+        }
+
+        public bool ClickCart()
+        {
+            if (CartVisibleTimer <= 0) return false;
+            CartVisibleTimer = 0;
+            double r = Rng.NextDouble();
+            double bonus = 1 + 0.5 * S.Talents[(int)TalentType.CartRegular];
+            if (r < 0.5)
+            {
+                double est = Math.Max(GoldPerSecEma, GoldPerKill(S.Stage) * 0.5) * Balance.CartGoldSeconds * bonus;
+                AddGold(est);
+                Emit(GameEventType.CartClicked, 0, est);
+            }
+            else if (r < 0.8)
+            {
+                FrenzyTimer = Balance.CartFrenzyTime * bonus;
+                Emit(GameEventType.CartClicked, 1, FrenzyTimer);
+                Emit(GameEventType.FrenzyStarted, 0, FrenzyTimer);
+            }
+            else
+            {
+                var it = ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck + 2 + bonus, false);
+                Emit(GameEventType.CartClicked, 2, (int)it.Rarity);
+                ReceiveItem(it);
+            }
+            return true;
+        }
+
+        public bool CartVisible { get { return CartVisibleTimer > 0; } }
+
+        public void SetPush(bool push)
+        {
+            S.AutoPush = push;
+            if (push) { S.FarmTimer = 0; S.FailStreak = 0; }
+        }
+    }
+}
