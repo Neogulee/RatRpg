@@ -86,7 +86,7 @@ namespace RatRpg.Sim
                                 case GameEventType.TraditionChosen: text = Loc.F("trad_chosen", Loc.Get("trad_" + e.A + "_" + (int)e.V)); break;
                                 case GameEventType.ItemDropped: if (e.V >= 2) { var p2 = e.S.Split(':'); text = Loc.F("legend_drop", Loc.HeroName((HeroClass)int.Parse(p2[0])), Loc.Get("leg_" + p2[1]).Split(':')[0]); } break;
                                 case GameEventType.HatUnlocked: text = Loc.F("hat_unlocked", Loc.Get("hat_" + e.S)); break;
-                                case GameEventType.BossKilled: if (BiomeDef.IsNamedBossZone(Game.ZoneOf(e.A))) text = Loc.F("boss_down", Loc.EnemyName(e.S)); break;
+                                case GameEventType.BossKilled: if (e.V >= 1 && BiomeDef.IsNamedBossZone(Game.ZoneOf(e.A))) text = Loc.F("boss_down", Loc.EnemyName(e.S)); break;
                                 case GameEventType.Ending: text = Loc.Get("ending_title"); break;
                             }
                             if (text == null || e.Time < fromH * 3600) continue;

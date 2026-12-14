@@ -366,5 +366,16 @@ namespace RatRpg.Sim
             var r = Runner.Run(Persona.Casual(), 400, 99, 0.25, 3600);
             A.True(r.Samples.All(s => !double.IsNaN(s.Dps) && !double.IsInfinity(s.Gold)), "finite numbers");
         }
+
+        [Test] public static void Rush_FarBelowRecordNeedsFewerKills()
+        {
+            var g = Game.NewGame(21);
+            A.Eq(Balance.KillsPerStage, g.KillsNeeded);
+            g.S.Prestiges = 1; g.S.BestStageEver = 500; g.S.Stage = 101;
+            A.True(g.Rushing, "far below the record");
+            A.Eq(Balance.RushKillsPerStage, g.KillsNeeded);
+            g.S.Stage = 490;
+            A.True(!g.Rushing, "near the record: normal pace");
+        }
     }
 }

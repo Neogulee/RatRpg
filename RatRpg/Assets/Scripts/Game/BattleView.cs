@@ -601,6 +601,7 @@ namespace RatRpg.Unity
             UiKit.SetText(_header, head);
             string sub2 = s.Farming && s.AutoPush ? Loc.F("farming", NumberFormat.Duration(s.FarmTimer)) : "";
             if (!s.AutoPush) sub2 = Loc.Get("push_off");
+            if (sub2 == "" && G.Rushing) sub2 = UiKit.Rich(Loc.Get("rushing"), UiKit.Hex("bdf5ab"));
             if (sub2 == "") sub2 = Goals.Describe(G);
             UiKit.SetText(_sub, sub2);
             UiKit.SetText(_frenzy, G.FrenzyTimer > 0 ? Loc.F("frenzy", NumberFormat.Duration(G.FrenzyTimer)) : "");
@@ -609,7 +610,7 @@ namespace RatRpg.Unity
             {
                 float f = i < subStage ? 1f : i > subStage ? 0f
                     : boss ? (G.Enemies.Count > 0 ? 1f - (float)G.Enemies[0].HpFrac : 0f)
-                    : Mathf.Clamp01(G.KillsThisStage / (float)Balance.KillsPerStage);
+                    : Mathf.Clamp01(G.KillsThisStage / (float)G.KillsNeeded);
                 UiKit.SetFill(_pipFill[i], f);
                 _pipFill[i].color = i == _pips.Length - 1 ? UiKit.Bad : UiKit.Accent;
             }

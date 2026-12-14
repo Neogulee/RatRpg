@@ -483,6 +483,10 @@ namespace RatRpg.Core
             return Math.Floor(Math.Pow(S.RunGoldEarned / Balance.AcornGoldDivisor, Balance.AcornExponent));
         }
 
+        /// <summary>Re-climbing well below the record: stages go by quickly.</summary>
+        public bool Rushing { get { return S.Prestiges > 0 && S.Stage < S.BestStageEver * Balance.RushBelowFrac; } }
+        public int KillsNeeded { get { return Rushing ? Balance.RushKillsPerStage : Balance.KillsPerStage; } }
+
         public bool CanPrestige() { return PendingAcorns() >= 1; }
 
         /// <summary>How many stages the Shortcut talent skips at a given level (scales with best progress).</summary>
@@ -829,7 +833,7 @@ namespace RatRpg.Core
                 }
                 return;
             }
-            if (SpawnedThisStage >= Balance.KillsPerStage) return;
+            if (SpawnedThisStage >= KillsNeeded) return;
             SpawnTimer -= dt;
             if (SpawnTimer <= 0 && Enemies.Count < Balance.MaxConcurrentEnemies)
             {
@@ -1064,7 +1068,7 @@ namespace RatRpg.Core
             if (e.IsBoss)
             {
                 S.BossKills++;
-                Emit(GameEventType.BossKilled, S.Stage, 0, e.Key);
+                Emit(GameEventType.BossKilled, S.Stage, S.Stage >= S.BestStageEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
 
                 if (!S.EndingReached && S.Zone >= Balance.FinalZone)
                 {
@@ -1231,7 +1235,7 @@ namespace RatRpg.Core
             // clean dead enemies
             for (int i = Enemies.Count - 1; i >= 0; i--) if (!Enemies[i].Alive) Enemies.RemoveAt(i);
             bool boss = IsBossStage(S.Stage);
-            bool cleared = boss ? (BossSpawned && Enemies.Count == 0) : (KillsThisStage >= Balance.KillsPerStage && Enemies.Count == 0);
+            bool cleared = boss ? (BossSpawned && Enemies.Count == 0) : (KillsThisStage >= KillsNeeded && Enemies.Count == 0);
             if (!cleared) return;
 
             EmitCombat(GameEventType.StageCleared, S.Stage);
@@ -1329,7 +1333,7 @@ namespace RatRpg.Core
         private void PartyWipe()
         {
             // how far through the stage the party got (kills, or the boss's remaining hp)
-            double remaining = IsBossStage(S.Stage) && Enemies.Count > 0 ? Enemies[0].HpFrac : 1 - Math.Min(1, KillsThisStage / (double)Balance.KillsPerStage);
+            double remaining = IsBossStage(S.Stage) && Enemies.Count > 0 ? Enemies[0].HpFrac : 1 - Math.Min(1, KillsThisStage / (double)KillsNeeded);
             RecordWallAttempt(remaining);
             Emit(GameEventType.PartyWiped, S.Stage);
             Enemies.Clear();

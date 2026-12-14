@@ -181,7 +181,7 @@ namespace RatRpg.Unity
                 case GameEventType.HeroMilestone: return Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V);
                 case GameEventType.SkillUnlocked: return Loc.F("skill_unlocked", Loc.HeroName((HeroClass)e.A));
                 case GameEventType.NewZone: return e.V >= 1 ? Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A) : null; // re-climbs after migrating are routine
-                case GameEventType.BossKilled: return Loc.F("boss_down", Loc.EnemyName(e.S));
+                case GameEventType.BossKilled: return e.V >= 1 ? Loc.F("boss_down", Loc.EnemyName(e.S)) : null; // re-kills on the climb back are routine
                 case GameEventType.WallCloser:
                     _lastFailToast = Time.unscaledTime; // replaces the plain failure message
                     return UiKit.Rich(Loc.F("wall_closer", NumberFormat.Pct(e.V)), UiKit.Good);

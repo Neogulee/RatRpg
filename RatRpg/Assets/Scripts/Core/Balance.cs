@@ -11,6 +11,9 @@ namespace RatRpg.Core
         public static int FinalZone = 60;            // beating this zone's boss = "ending"
         public static int WorldEndZone = 300;        // endless mode stops here: beyond ~360 zones doubles overflow
         public static int KillsPerStage = 8;
+        // Rush: after migrating, stages well below the all-time record need only a few kills (re-climbs are spawn-bound otherwise)
+        public static double RushBelowFrac = 0.85;
+        public static int RushKillsPerStage = 4;
         public static int MaxConcurrentEnemies = 3;
         public static double SpawnInterval = 0.6;
         public static double StageTransitionTime = 1.2;
