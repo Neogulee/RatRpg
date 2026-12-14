@@ -39,7 +39,7 @@ namespace RatRpg.Unity
         private void Quip(string key, int hero = -1, bool important = false)
         {
             if (_bubble == null || (!important && _quipCooldown > 0)) return;
-            if (!Loc.Has("quip_" + key)) return;
+            if (!Loc.Has("quip_" + key) && key != "idle_hero") return;
             if (hero < 0 || !G.S.IsHired((HeroClass)hero) || !G.Heroes[hero].Alive)
             {
                 hero = -1;
@@ -48,7 +48,11 @@ namespace RatRpg.Unity
                     if (G.S.IsHired((HeroClass)i) && G.Heroes[i].Alive && _quipRng.Next(++seen) == 0) hero = i;
                 if (hero < 0) return;
             }
-            var lines = Loc.Get("quip_" + key).Split('|');
+            // each rat has its own voice where a line exists for it
+            string own = "quip_" + key + "_" + HeroDef.All[hero].Key;
+            string pick = Loc.Has(own) && (key == "idle_hero" || _quipRng.Next(2) == 0) ? own : "quip_" + key;
+            if (!Loc.Has(pick)) return;
+            var lines = Loc.Get(pick).Split('|');
             string line = lines[_quipRng.Next(lines.Length)];
             _bubbleText.text = line;
             float w = Mathf.Min(220f, 16f + line.Length * (Loc.Lang == "ko" ? 12.5f : 6.8f));
@@ -68,7 +72,7 @@ namespace RatRpg.Unity
             if (_idleQuipIn <= 0)
             {
                 _idleQuipIn = 70f + (float)_quipRng.NextDouble() * 80f;
-                Quip("idle_" + BiomeDef.ForZone(G.S.Zone).Key);
+                Quip(_quipRng.Next(2) == 0 ? "idle_hero" : "idle_" + BiomeDef.ForZone(G.S.Zone).Key);
             }
             if (_bubbleTimer <= 0) return;
             _bubbleTimer -= dt;
