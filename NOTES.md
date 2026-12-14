@@ -20,11 +20,13 @@ cd ../.. && dotnet build tools/uipreview -c Release && rm -rf /tmp/pv && \
 - 커밋 후 `gh run list --limit 3` 으로 CI 확인.
 
 다음 후보 (위에서부터):
-1. 중반(5~20h) 플레이 일지를 읽고 지루한 구간/반복 알림 찾기 (`story`에 시작 시각 인자 추가 필요)
-2. 영웅 공격 이펙트/피격 연출 추가 다듬기, 바이옴별 효과음 변주
-3. (완료) Game.cs를 partial로 분할: Game.cs(타입·공식·스탯) / Game.Actions / Game.Items / Game.Simulation / Game.Achievements. 리포트 diff로 동작 동일 확인. 다음 후보: BattleView.cs(~700줄) 분할
-4. 액티브 스킬 재도전은 "이주 판단과 안 엮이는 형태"로만 (#22 참고)
-5. 실제 Unity 화면 확인은 사용자 몫 (라이선스 시크릿 없음)
+1. 액티브 스킬 재도전: #22의 손해 원인이 이주 규칙이었음(#25에서 해결). `noskill` 비교 지표와 함께 다시 측정해볼 가치 있음. 구현 코드는 커밋 bd0abc8 직전 실험(되돌림)과 #22 기록 참고.
+2. 엔딩 후 루프: 실패가 엔딩 전보다 2.4배 잦음(`failrate`). 원인(벽 앞 재시도 주기) 분석.
+3. BattleView.cs(~700줄) partial 분할 (Game.cs처럼, 미리보기 결과 동일 확인).
+4. 영웅 공격 이펙트/피격 연출, 바이옴별 효과음 변주.
+5. 실제 Unity 화면 확인은 사용자 몫 (라이선스 시크릿 없음).
+
+분석 도구 모음 (sim): `endings <persona> N`, `tradvalue N [1xyz,...]`, `runs <policy> <seed>`, `failrate N`, `story <h> [fromH]`, `sensitivity`, `longrun`. 모두 `Name=value` 밸런스 덮어쓰기 가능.
 
 ## 로컬 실행
 ```
