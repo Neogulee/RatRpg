@@ -119,7 +119,7 @@ namespace RatRpg.Core
         public static double HeadStartSupplyKills = 60;   // starting gold = this many kills' worth at the start stage
 
         // ---------- Post-game ----------
-        public static double RelicMult = 1.15;            // per relic shard (one per new best zone after the ending), damage and gold
+        public static double RelicMult = 1.2;            // per relic shard (one per new best zone after the ending), damage and gold
 
         // ---------- Automation ----------
         public static int AutoMigrateUnlockPrestiges = 10;

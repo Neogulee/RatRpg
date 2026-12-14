@@ -248,6 +248,23 @@ namespace RatRpg.Sim
                     Console.WriteLine(string.Join(" | ", r.RunLog));
                     return 0;
                 }
+                case "failrate":
+                {
+                    // failures per online hour, before vs after the ending (active persona, several seeds)
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 6;
+                    double pre = 0, post = 0, preH = 0, postH = 0;
+                    var lk = new object();
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var r = Runner.Run(Persona.Active(), 40, (ulong)(700 + i));
+                        double end = r.EndingTime < 0 ? 40 * 3600 : r.EndingTime;
+                        double a = 0, b = 0;
+                        foreach (var t in r.FailTimes) if (t < end) a++; else b++;
+                        lock (lk) { pre += a; post += b; preH += end / 3600; postH += 40 - end / 3600; }
+                    });
+                    Console.WriteLine($"failures/h before ending {pre / preH:0.0}, after {post / Math.Max(1, postH):0.0} (wall-clock incl. offline)");
+                    return 0;
+                }
                 case "endings":
                 {
                     // ending time per seed for a persona: tells real shifts from seed chaos
