@@ -592,8 +592,19 @@ namespace RatRpg.Core
         public void ReceiveItem(Item it)
         {
             if (it.Rarity == Rarity.Legendary) S.LegendariesFound++;
-            Emit(GameEventType.ItemDropped, (int)it.Rarity, it.Zone, it.Id.ToString());
-            if (TryAutoEquip(it)) return;
+            // V: 0 = kept/salvaged, 1 = equipped as an upgrade, 2 = gave a hero a legendary power they lacked.
+            // The UI only celebrates 2 — legendaries are common enough later that "found one" alone is noise.
+            var had = new bool[HeroDef.Count];
+            if (it.Legendary != LegendaryEffect.None)
+                for (int i = 0; i < HeroDef.Count; i++) had[i] = HasLegendary((HeroClass)i, it.Legendary);
+            bool upgrade = TryAutoEquip(it);
+            int heroGot = -1;
+            if (upgrade)
+                for (int i = 0; i < HeroDef.Count && heroGot < 0; i++)
+                    if (S.GetEquipped((HeroClass)i, it.Slot) == it) heroGot = i;
+            bool newPower = upgrade && it.Legendary != LegendaryEffect.None && heroGot >= 0 && !had[heroGot];
+            Emit(GameEventType.ItemDropped, (int)it.Rarity, newPower ? 2 : upgrade ? 1 : 0, heroGot + ":" + (int)it.Legendary);
+            if (upgrade) return;
             if ((int)it.Rarity >= S.KeepMinRarity && S.Inventory.Count < Balance.InventoryCap)
             {
                 S.Inventory.Add(it);
@@ -780,7 +791,7 @@ namespace RatRpg.Core
             {
                 _achAcc = 0;
                 CheckAchievements();
-                if (!_prestigeNotified && CanPrestige()) { _prestigeNotified = true; Emit(GameEventType.PrestigeAvailable); }
+                if (!_prestigeNotified && CanPrestige()) { _prestigeNotified = true; Emit(GameEventType.PrestigeAvailable, S.Prestiges); }
                 if (!_villageNotified && S.Ore >= BuildingCost(0) && TotalBuildingLevels() == 0) { _villageNotified = true; Emit(GameEventType.VillageAffordable); }
                 for (int t = 0; t < 3; t++)
                     if (CanChooseTradition(t) && !_traditionNotified[t]) { _traditionNotified[t] = true; Emit(GameEventType.TraditionAvailable, t); }
@@ -1247,7 +1258,7 @@ namespace RatRpg.Core
                 if (ZoneOf(S.Stage) > prevZone)
                 {
                     Emit(GameEventType.NewZone, ZoneOf(S.Stage));
-                    if (BiomeDef.ForZone(ZoneOf(S.Stage)) != BiomeDef.ForZone(prevZone)) Emit(GameEventType.BiomeEntered, ZoneOf(S.Stage), 0, BiomeDef.ForZone(ZoneOf(S.Stage)).Key);
+                    if (BiomeDef.ForZone(ZoneOf(S.Stage)) != BiomeDef.ForZone(prevZone)) Emit(GameEventType.BiomeEntered, ZoneOf(S.Stage), S.Stage > S.BestStageEver ? 1 : 0, BiomeDef.ForZone(ZoneOf(S.Stage)).Key); // V=1: first visit ever
                     if (S.Prestiges == 0 && ZoneOf(S.Stage) == Balance.AutoLevelUnlockZone) Emit(GameEventType.AutoLevelUnlocked);
                     for (int i = 0; i < HeroDef.Count; i++)
                         if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i))

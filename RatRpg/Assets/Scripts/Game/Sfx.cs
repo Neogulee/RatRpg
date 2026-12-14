@@ -60,7 +60,7 @@ namespace RatRpg.Unity
                 case GameEventType.BossSlam: Play("slam", 0.8f); break;
                 case GameEventType.CartAppeared: case GameEventType.CartClicked: Play("cart"); break;
                 case GameEventType.ItemDropped:
-                    if (e.A >= (int)Rarity.Epic) Play("legend");
+                    if (e.V >= 2) Play("legend"); // fanfare only for upgrades
                     break;
                 case GameEventType.BuildingUp: case GameEventType.TalentUp: case GameEventType.Achievement: Play("coin"); break;
             }

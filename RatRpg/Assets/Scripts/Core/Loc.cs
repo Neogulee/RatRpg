@@ -133,8 +133,8 @@ namespace RatRpg.Core
             ["inventory"] = new[] { "보관함 {0}/{1}", "Stash {0}/{1}" },
             ["empty_slot"] = new[] { "(비어 있음)", "(empty)" },
             ["keep_rarity"] = new[] { "보관 기준: {0} 이상 (나머지는 자동 분해)", "Keep {0}+ (others auto-salvaged)" },
-            ["legend_drop"] = new[] { "전설 장비 획득! {0}", "Legendary found! {0}" },
-            ["epic_drop"] = new[] { "영웅 장비 획득! {0}", "Epic found! {0}" },
+            ["legend_drop"] = new[] { "전설! {0}에게 새 힘 — {1}", "Legendary! {0} gains {1}" },
+            ["epic_drop"] = new[] { "영웅 장비 발견! 바로 장착했어요", "Epic found and equipped!" },
             ["equipped_toast"] = new[] { "{0} → {1}", "{0} → {1}" },
 
             // ---------- village

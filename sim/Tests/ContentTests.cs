@@ -145,5 +145,23 @@ namespace RatRpg.Sim
             Loc.Lang = "ko"; A.True(Goals.Describe(g).Contains("각성"));
             Loc.Lang = "en"; A.True(Goals.Describe(g).Contains("awakens"));
         }
+
+        [Test] public static void LegendaryToast_OnlyForANewPower()
+        {
+            var g = Game.NewGame(12);
+            var rng = new Rng(3);
+            var a = ItemGen.Generate(rng, 9001, 5, 0, false, Rarity.Legendary);
+            g.Events.Clear();
+            g.ReceiveItem(a);
+            var e1 = g.Events.Single(e => e.Type == GameEventType.ItemDropped);
+            A.Eq(2.0, e1.V);                    // the digger had no such power: celebrate
+            A.True(e1.S.StartsWith("0:"), "names the hero who got it: " + e1.S);
+            // a better legendary with the same power in the same slot: upgrade, but no fanfare
+            var b = ItemGen.Generate(rng, 9002, 50, 0, false, Rarity.Legendary);
+            b.Slot = a.Slot; b.Legendary = a.Legendary;
+            g.Events.Clear();
+            g.ReceiveItem(b);
+            A.Eq(1.0, g.Events.Single(e => e.Type == GameEventType.ItemDropped).V);
+        }
     }
 }

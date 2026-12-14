@@ -82,7 +82,7 @@ namespace RatRpg.Sim
                 case GameEventType.ItemEquipped:
                     return e.V >= (int)Rarity.Rare;
                 case GameEventType.ItemDropped:
-                    return e.A >= (int)Rarity.Epic;
+                    return e.V >= 2; // only toasted for a new legendary power
             }
             return false;
         }

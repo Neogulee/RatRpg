@@ -76,14 +76,14 @@ namespace RatRpg.Sim
                                 case GameEventType.HeroHired: text = Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A)); break;
                                 case GameEventType.HeroMilestone: if ((int)e.V <= 100) text = Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V); break;
                                 case GameEventType.NewZone: text = Loc.F("new_zone", Loc.BiomeName(e.A) + " " + e.A); break;
-                                case GameEventType.BiomeEntered: text = Loc.Get("biome_tip_" + e.S); break;
+                                case GameEventType.BiomeEntered: if (e.V >= 1) text = Loc.Get("biome_tip_" + e.S); break;
                                 case GameEventType.BossFailed: text = Loc.Get("boss_failed"); break;
                                 case GameEventType.WallCloser: text = Loc.F("wall_closer", NumberFormat.Pct(e.V)); break;
                                 case GameEventType.Prestige: text = Loc.F("migrated", NumberFormat.Short(e.V)); break;
-                                case GameEventType.PrestigeAvailable: text = Loc.Get("tip_prestige"); break;
+                                case GameEventType.PrestigeAvailable: if (e.A < 2) text = Loc.Get("tip_prestige"); break;
                                 case GameEventType.AutoLevelUnlocked: text = Loc.Get("tip_auto"); break;
                                 case GameEventType.TraditionChosen: text = Loc.F("trad_chosen", Loc.Get("trad_" + e.A + "_" + (int)e.V)); break;
-                                case GameEventType.ItemDropped: if (e.A == (int)Rarity.Legendary) text = Loc.F("legend_drop", ""); break;
+                                case GameEventType.ItemDropped: if (e.V >= 2) { var p2 = e.S.Split(':'); text = Loc.F("legend_drop", Loc.HeroName((HeroClass)int.Parse(p2[0])), Loc.Get("leg_" + p2[1]).Split(':')[0]); } break;
                                 case GameEventType.HatUnlocked: text = Loc.F("hat_unlocked", Loc.Get("hat_" + e.S)); break;
                                 case GameEventType.BossKilled: if (BiomeDef.IsNamedBossZone(Game.ZoneOf(e.A))) text = Loc.F("boss_down", Loc.EnemyName(e.S)); break;
                                 case GameEventType.Ending: text = Loc.Get("ending_title"); break;

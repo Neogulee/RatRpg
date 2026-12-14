@@ -195,6 +195,7 @@ namespace RatRpg.Unity
                 case GameEventType.Prestige: return Loc.F("migrated", NumberFormat.Short(e.V));
                 case GameEventType.CartAppeared: return e.A <= 3 ? Loc.Get("cart_hint") : null; // teach it, then stop nagging
                 case GameEventType.BiomeEntered:
+                    if (e.V < 1) return null; // only the first time: the tip is old news on later runs
                     return Loc.Has("biome_tip_" + e.S) ? UiKit.Rich(Loc.Get("biome_tip_" + e.S), UiKit.Accent) : null;
                 case GameEventType.WorldEnd: return UiKit.Rich(Loc.Get("world_end"), UiKit.Accent);
                 case GameEventType.RelicFound: return UiKit.Rich(Loc.F("relic_found", (int)e.V, NumberFormat.Short(Game.RelicPower)), UiKit.RarityColors[4]);
@@ -206,16 +207,22 @@ namespace RatRpg.Unity
                 case GameEventType.BossEnraged: return UiKit.Rich(Loc.F("boss_enraged", Loc.EnemyName(e.S)), UiKit.BadText);
                 case GameEventType.BossSummoned: return Loc.F("boss_summoned", Loc.EnemyName(e.S));
                 case GameEventType.AutoLevelUnlocked: return UiKit.Rich(Loc.Get("tip_auto"), UiKit.Accent);
-                case GameEventType.PrestigeAvailable: return UiKit.Rich(Loc.Get("tip_prestige"), UiKit.Accent);
+                case GameEventType.PrestigeAvailable:
+                    if (e.A >= 2) return null; // after a couple of migrations the tab badge is enough
+                    return UiKit.Rich(Loc.Get("tip_prestige"), UiKit.Accent);
                 case GameEventType.VillageAffordable: return UiKit.Rich(Loc.Get("tip_village"), UiKit.Accent);
                 case GameEventType.CartClicked:
                     if (e.A == 0) return Loc.F("cart_gold", NumberFormat.Short(e.V));
                     if (e.A == 1) return Loc.F("cart_frenzy", Math.Round(e.V));
                     return Loc.Get("cart_item");
                 case GameEventType.ItemDropped:
-                    if (e.A == (int)Rarity.Legendary) return UiKit.Rich(Loc.F("legend_drop", Loc.Get("rarity_4")), UiKit.RarityColors[4]);
-                    if (e.A == (int)Rarity.Epic) return UiKit.Rich(Loc.F("epic_drop", Loc.Get("rarity_3")), UiKit.RarityColors[3]);
-                    return null;
+                {
+                    if (e.V < 2) return null; // only a legendary power a hero did not have yet
+                    var parts = (e.S ?? "").Split(':');
+                    int hero, leg;
+                    if (parts.Length != 2 || !int.TryParse(parts[0], out hero) || !int.TryParse(parts[1], out leg) || hero < 0) return null;
+                    return UiKit.Rich(Loc.F("legend_drop", Loc.HeroName((HeroClass)hero), Loc.Get("leg_" + leg).Split(':')[0]), UiKit.RarityColors[4]);
+                }
             }
             return null;
         }
