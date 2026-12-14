@@ -99,7 +99,7 @@ namespace RatRpg.Core
         public static double BaseOfflineCapHours = 4.0;
 
         // ---------- Prestige ----------
-        public static int PrestigeMinZone = 6;
+        public static int PrestigeMinZone = 9;   // was 6: the efficiency rule then migrated for +1 acorn at 12 min, which feels like a pointless reset
         public static double AcornGoldDivisor = 1.0e6;
         public static double AcornExponent = 0.5;
         public static double AcornDmgBonus = 0.03;       // per held acorn
