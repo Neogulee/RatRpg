@@ -2,6 +2,30 @@
 
 새 세션에서 이어갈 때: 이 파일 → DESIGN.md → `sim/FunTargets.cs` → 최근 `reports/latest.md` 순서로 읽기.
 
+## ▶ 다음 세션 바로 시작 (항상 최신으로 유지)
+목표: 사용자 개입 없이 "개발 → 자동 테스트 → 측정 → 개선"을 계속 반복 (순수 바이브 코딩 실험). 사용자에게 질문하지 말고 진행.
+
+한 사이클 체크리스트 (모두 통과해야 커밋):
+```
+cd sim && dotnet build -c Release && dotnet bin/Release/net8.0/RatRpg.Sim.dll test          # 단위 테스트
+dotnet bin/Release/net8.0/RatRpg.Sim.dll balance                                           # 게이트 (reports/latest.md)
+cd ../tools/unitycheck && dotnet build -c Release                                          # Unity API 스텁 타입체크
+cd ../.. && dotnet build tools/uipreview -c Release && rm -rf /tmp/pv && \
+  dotnet run --project tools/uipreview -c Release --no-build -- /tmp/pv && \
+  python3 tools/uipreview/render.py /tmp/pv --strict                                      # 화면 25장 + 겹침/넘침/대비 검사
+```
+- 빌드 실패 시 미리보기가 옛 바이너리로 도는 함정 있음 → 반드시 `&&`로 연결.
+- 백그라운드 명령에 `< /dev/null` 붙이기 (stdin 대기로 멈춘 적 있음).
+- 밸런스 해석 도구: `endings idle 12` (시드별 엔딩 분포), `story 3` (플레이 일지 → reports/story.md), `sensitivity`, `ablate`.
+- 커밋 후 `gh run list --limit 3` 으로 CI 확인.
+
+다음 후보 (위에서부터):
+1. 중반(5~20h) 플레이 일지를 읽고 지루한 구간/반복 알림 찾기 (`story`에 시작 시각 인자 추가 필요)
+2. 영웅 공격 이펙트/피격 연출 추가 다듬기, 바이옴별 효과음 변주
+3. 큰 파일 정리(Game.cs ~1300줄): 전투/경제/이벤트 분리 — 동작 동일성은 테스트+밸런스 리포트 diff로 확인
+4. 액티브 스킬 재도전은 "이주 판단과 안 엮이는 형태"로만 (#22 참고)
+5. 실제 Unity 화면 확인은 사용자 몫 (라이선스 시크릿 없음)
+
 ## 로컬 실행
 ```
 cd sim
