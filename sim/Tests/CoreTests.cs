@@ -377,5 +377,24 @@ namespace RatRpg.Sim
             g.S.Stage = 490;
             A.True(!g.Rushing, "near the record: normal pace");
         }
+
+        [Test] public static void Skills_UnlockCooldownAndSave()
+        {
+            var g = Game.NewGame(22);
+            A.True(!g.SkillUnlocked(0) && !g.UseSkill(0), "locked at the start");
+            g.S.BestStageEver = Balance.SkillUnlockZone[0] * Balance.StagesPerZone;
+            A.True(g.SkillReady(0));
+            double before = g.GlobalDmgMult;
+            A.True(g.UseSkill(0));
+            A.True(Math.Abs(g.GlobalDmgMult / before - Balance.SkillMult[0]) < 1e-9, "damage multiplied");
+            A.True(!g.UseSkill(0), "no double use");
+            var rt = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.True(rt.SkillCooldown[0] > 0 && rt.SkillActive[0] > 0, "timers persist");
+            for (int i = 0; i < Balance.SkillDuration[0] * 10 + 5; i++) g.Tick(0.1);
+            A.True(Math.Abs(g.GlobalDmgMult - before) < before * 1e-9, "effect ends");
+            g.Events.Clear();
+            for (int i = 0; i < Balance.SkillCooldown[0] * 10; i++) g.Tick(0.1);
+            A.True(g.SkillReady(0) && g.Events.Exists(e => e.Type == GameEventType.SkillReady && e.A == 0), "recharged with an event");
+        }
     }
 }
