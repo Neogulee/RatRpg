@@ -21,7 +21,7 @@ cd ../.. && dotnet build tools/uipreview -c Release && rm -rf /tmp/pv && \
 - 리팩터 회귀 확인: `git worktree add /tmp/wt <이전커밋>` 후 양쪽에서 `PREVIEW_SEED=77 dotnet run --project tools/uipreview ...` → JSON `cmp` (결정적). 로직은 `balance` 리포트 diff(생성 시각 줄만 달라야 함).
 
 다음 후보 (위에서부터):
-1. "영웅 1명 제외 시 최소 진행 감소" 10.1%(하한 8) — 가장 약한 영웅(보통 약초사/불씨술사) 존재감 재확인 (`ablate`).
+1. (완료 #31) 약한 영웅 보강. 도토 의존도(52%)가 여전히 큼 — 필요하면 도토 성장 둔화+다른 영웅 보강 재분배.
 2. 말풍선 대사 늘리기(바이옴·영웅별), 엔딩/세계의 끝 전용 대사.
 3. 엔딩 후 콘텐츠: 바퀴(lap)마다 새 적 특성 1개 추가 등 "다른 점" 만들기 — 현재는 색조·이름만 다름.
 4. 이주 탭 문구가 효율 규칙을 따르는지 실제 화면(미리보기 09/10)으로 세 상태 모두 확인하는 시나리오 추가.
@@ -273,3 +273,6 @@ Core는 C# 9까지만 사용 (Unity 호환). `LangVersion` 9로 강제.
 - CI 실제 API 검사: 이미지 `unityci/editor:ubuntu-6000.5.6f1-base-3`(용량이 커서 러너 디스크 정리 후 `docker run`), 6000.5는 csc 위치가 `DotNetSdk/sdk/*/Roslyn/bincore`로 바뀌어 탐색식으로, `Unity.*.dll`(PreserveAttribute 등)도 참조. **Input System 패키지 소스를 GitHub 태그(manifest 버전과 일치 검사)에서 받아 실제로 컴파일**한 뒤 게임 코드를 그것과 함께 컴파일 → 통과.
 - 스텁(UnityStubs/FakeUnity)에서 레거시 Input/KeyCode 제거, InputSystem 스텁 추가. 미리보기는 가짜 Keyboard로 "2" 키 검증.
 - 패키지 버전을 올릴 땐 manifest와 `.github/workflows/ci.yml`의 InputSystem `ref`를 같이 바꿀 것.
+
+### #31 불씨술사 존재감 (2026-12-16)
+- 영웅별 기여도(빼면 진행 감소): 도토 54.6 / 체리 20.5 / 모모 10.8 / 루루 8.1% (하한 8). 불씨 오라 지역당 0.2→**0.3**: 51.7 / 22.5 / 11.9 / 11.1%. 엔딩 6.4/10.2/15.1h, 23/23. 0.4는 첫 이주 45분 초과로 탈락.

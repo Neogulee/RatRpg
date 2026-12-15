@@ -76,7 +76,7 @@ namespace RatRpg.Core
         public static double SlingerMarkBase = 0.10;       // enemies take more damage while the slinger is hired
         public static double SlingerMarkPerMilestone = 0.2;
         public static double EmberAuraBase = 0.10;         // party +damage when the ember mage is hired
-        public static double EmberAuraPerMilestone = 0.2;  // + per mage milestone
+        public static double EmberAuraPerMilestone = 0.3;  // + per mage milestone
         public static double SingeDuration = 4.0;          // ember mage: hit enemies deal less damage
         public static double SingeReduction = 0.35;
 
