@@ -3,7 +3,8 @@
     "rootNamespace": "RatRpg.Unity",
     "references": [
         "RatRpg.Core",
-        "UnityEngine.UI"
+        "UnityEngine.UI",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

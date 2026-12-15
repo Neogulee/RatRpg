@@ -29,14 +29,14 @@
 ## 구조
 | 경로 | 내용 |
 |---|---|
-| `RatRpg/` | Unity 6 프로젝트 (`6000.3.x`). `Assets/Scripts/Core` = 순수 C# 게임 로직, `Assets/Scripts/Game` = 화면(코드로 생성하는 uGUI), `Assets/Editor` = 빌드 스크립트 |
+| `RatRpg/` | Unity 6 프로젝트 (`6000.5.6f1`, Input System 패키지). `Assets/Scripts/Core` = 순수 C# 게임 로직, `Assets/Scripts/Game` = 화면(코드로 생성하는 uGUI), `Assets/Editor` = 빌드 스크립트 |
 | `sim/` | .NET 8 콘솔. Core 소스를 그대로 컴파일해서 단위 테스트와 봇 시뮬레이션(밸런스/재미 지표)을 돌림 |
 | `tools/art.py` | 임시 도트 캐릭터 원본 → `Core/PixelArt.cs` 생성 |
 | `tools/uipreview/` | 가짜 Unity 런타임(트랜스폼·앵커·레이아웃·컴포넌트 생명주기) + 스크린샷 렌더러 |
 | `tools/unitycheck/` | Unity API 스텁으로 Unity 스크립트 타입 체크 (Unity 설치 없이 CI에서 실행) |
 
 ## 실행
-**Unity에서**: Unity Hub에서 `RatRpg` 폴더를 열고(6000.3 계열 권장) 아무 씬에서나 Play. 씬이 없으면 에디터가 `Assets/Scenes/Main.unity`를 자동 생성합니다. 메뉴 `RatRpg > Build Windows`로 실행 파일 빌드.
+**Unity에서**: Unity Hub에서 `RatRpg` 폴더를 열고(6000.5.6f1) 아무 씬에서나 Play. 씬이 없으면 에디터가 `Assets/Scenes/Main.unity`를 자동 생성합니다. 메뉴 `RatRpg > Build Windows`로 실행 파일 빌드.
 
 **로직/밸런스만**:
 ```

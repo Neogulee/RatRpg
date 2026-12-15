@@ -34,8 +34,17 @@ namespace RatRpg.EditorTools
             if (!File.Exists(ScenePath))
             {
                 Directory.CreateDirectory("Assets/Scenes");
-                // additive, so whatever scene the user has open is left alone
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                // Unity refuses an additive new scene while the open scene is "Untitled" and unsaved (fresh project).
+                // An untouched Untitled scene can simply be replaced; a modified one is the user's work, so leave it.
+                var active = SceneManager.GetActiveScene();
+                bool untitled = string.IsNullOrEmpty(active.path);
+                if (untitled && active.isDirty && !Application.isBatchMode)
+                {
+                    Debug.LogWarning("RatRpg: save or discard the Untitled scene, then run menu RatRpg > Ensure Main Scene.");
+                    return;
+                }
+                var mode = untitled ? NewSceneMode.Single : NewSceneMode.Additive;
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, mode);
                 var camGo = new GameObject("Main Camera");
                 var cam = camGo.AddComponent<Camera>();
                 cam.clearFlags = CameraClearFlags.SolidColor;
@@ -44,7 +53,7 @@ namespace RatRpg.EditorTools
                 camGo.tag = "MainCamera";
                 SceneManager.MoveGameObjectToScene(camGo, scene);
                 EditorSceneManager.SaveScene(scene, ScenePath);
-                EditorSceneManager.CloseScene(scene, true);
+                if (mode == NewSceneMode.Additive) EditorSceneManager.CloseScene(scene, true); // else keep it open: ready to Play
                 AssetDatabase.Refresh();
             }
             var scenes = EditorBuildSettings.scenes.ToList();
@@ -66,26 +75,61 @@ namespace RatRpg.EditorTools
             PlayerSettings.defaultScreenHeight = 300;
             PlayerSettings.visibleInBackground = true;
             PlayerSettings.allowFullscreenSwitch = true;
-            EnsureLegacyInputEnabled();
+            EnsureInputSystemOnly();
+            DisableDynamicBatching();
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/icon.png");
             if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
         }
 
         /// <summary>
-        /// The UI uses StandaloneInputModule (legacy input). If the project was set to "Input System only"
-        /// without that package installed, switch to "Both" so clicks keep working. Takes effect after an editor restart.
+        /// The game reads input through the Input System package (UI module + keyboard shortcuts).
+        /// Make sure Active Input Handling is "Input System Package (New)" (= 1); takes effect after an editor restart.
         /// </summary>
-        private static void EnsureLegacyInputEnabled()
+        private static void EnsureInputSystemOnly()
         {
             var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
             if (assets == null || assets.Length == 0) return;
             var so = new SerializedObject(assets[0]);
             var prop = so.FindProperty("activeInputHandler");
-            if (prop == null || prop.intValue != 1) return;
-            if (Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem") != null) return;
-            prop.intValue = 2;
+            if (prop == null || prop.intValue == 1) return;
+            prop.intValue = 1;
             so.ApplyModifiedProperties();
-            Debug.LogWarning("RatRpg: enabled legacy input (Active Input Handling = Both). Restart the editor if clicks do not register.");
+            Debug.LogWarning("RatRpg: Active Input Handling set to Input System. Restart the editor to apply.");
+        }
+
+        /// <summary>
+        /// Dynamic batching is deprecated in Unity 6 (the editor warns about it). The game draws a few dozen
+        /// UI quads, so it gains nothing from it. There is no public API, so this goes through the serialized settings.
+        /// </summary>
+        private static void DisableDynamicBatching()
+        {
+            var assets = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset");
+            if (assets == null || assets.Length == 0) return;
+            var so = new SerializedObject(assets[0]);
+            var list = so.FindProperty("m_BuildTargetBatching");
+            if (list == null || !list.isArray) return;
+            bool changed = false, hasStandalone = false;
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                var e = list.GetArrayElementAtIndex(i);
+                var target = e.FindPropertyRelative("m_BuildTarget");
+                var dyn = e.FindPropertyRelative("m_DynamicBatching");
+                if (target != null && target.stringValue == "Standalone") hasStandalone = true;
+                if (dyn != null && dyn.intValue != 0) { dyn.intValue = 0; changed = true; }
+            }
+            if (!hasStandalone)
+            {
+                list.InsertArrayElementAtIndex(list.arraySize);
+                var e = list.GetArrayElementAtIndex(list.arraySize - 1);
+                var target = e.FindPropertyRelative("m_BuildTarget");
+                var stat = e.FindPropertyRelative("m_StaticBatching");
+                var dyn = e.FindPropertyRelative("m_DynamicBatching");
+                if (target != null) target.stringValue = "Standalone";
+                if (stat != null) stat.intValue = 1;
+                if (dyn != null) dyn.intValue = 0;
+                changed = true;
+            }
+            if (changed) so.ApplyModifiedProperties();
         }
 
         [MenuItem("RatRpg/Build Windows")]

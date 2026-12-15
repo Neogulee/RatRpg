@@ -62,11 +62,18 @@ jobs:
   unity-api-check:
     name: Unity API type-check (real editor DLLs, no license)
     runs-on: ubuntu-latest
-    container: unityci/editor:ubuntu-6000.3.8f1-base-3
+    container: unityci/editor:ubuntu-6000.5.6f1-base-3
     steps:
       - uses: actions/checkout@v4
-      - name: Compile scripts against Unity 6.3 assemblies
-        run: bash tools/unitycheck/real_check.sh
+      # Input System package source (keep ref = version in RatRpg/Packages/manifest.json; the script checks)
+      - uses: actions/checkout@v4
+        with:
+          repository: Unity-Technologies/InputSystem
+          ref: "1.20.2"
+          path: _inputsystem
+          sparse-checkout: Packages/com.unity.inputsystem
+      - name: Compile scripts against Unity 6.5 assemblies
+        run: INPUTSYSTEM_DIR="$GITHUB_WORKSPACE/_inputsystem" bash tools/unitycheck/real_check.sh
 
   unity:
     name: Unity Windows build

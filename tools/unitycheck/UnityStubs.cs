@@ -125,11 +125,6 @@ namespace UnityEngine
     }
     public static class Random { public static float Range(float a, float b) { return a; } public static int Range(int a, int b) { return a; } }
     public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
-    public enum KeyCode { None = 0, Alpha1 = 49, Alpha2 = 50, Keypad1 = 257, Keypad2 = 258 }
-    public static class Input
-    {
-        public static bool GetKeyDown(KeyCode k) { return false; }
-    }
     public enum SystemLanguage { English = 10, Korean = 23, Unknown = 43 }
     public static class Application
     {
@@ -299,8 +294,12 @@ namespace UnityEngine.UI
 
 namespace UnityEngine.SceneManagement
 {
-    public struct Scene { }
-    public static class SceneManager { public static void MoveGameObjectToScene(GameObject go, Scene s) { } }
+    public struct Scene { public string path { get { return ""; } } public bool isDirty { get { return false; } } }
+    public static class SceneManager
+    {
+        public static void MoveGameObjectToScene(GameObject go, Scene s) { }
+        public static Scene GetActiveScene() { return default(Scene); }
+    }
 }
 
 namespace UnityEditor
@@ -314,7 +313,16 @@ namespace UnityEditor
         public static UnityEngine.Object[] LoadAllAssetsAtPath(string path) { return null; }
         public static T LoadAssetAtPath<T>(string path) where T : UnityEngine.Object { return null; }
     }
-    public class SerializedProperty { public int intValue { get; set; } }
+    public class SerializedProperty
+    {
+        public int intValue { get; set; }
+        public string stringValue { get; set; }
+        public bool isArray { get { return false; } }
+        public int arraySize { get { return 0; } set { } }
+        public SerializedProperty GetArrayElementAtIndex(int i) { return null; }
+        public void InsertArrayElementAtIndex(int i) { }
+        public SerializedProperty FindPropertyRelative(string name) { return null; }
+    }
     public class SerializedObject
     {
         public SerializedObject(UnityEngine.Object o) { }
@@ -361,4 +369,25 @@ namespace UnityEditor.SceneManagement
         public static bool SaveScene(UnityEngine.SceneManagement.Scene s, string path) { return true; }
         public static bool CloseScene(UnityEngine.SceneManagement.Scene s, bool removeScene) { return true; }
     }
+}
+
+namespace UnityEngine.InputSystem.Controls
+{
+    public class KeyControl { public bool wasPressedThisFrame { get { return false; } } }
+}
+namespace UnityEngine.InputSystem
+{
+    using UnityEngine.InputSystem.Controls;
+    public class Keyboard
+    {
+        public static Keyboard current { get { return null; } }
+        public KeyControl digit1Key { get { return null; } }
+        public KeyControl digit2Key { get { return null; } }
+        public KeyControl numpad1Key { get { return null; } }
+        public KeyControl numpad2Key { get { return null; } }
+    }
+}
+namespace UnityEngine.InputSystem.UI
+{
+    public class InputSystemUIInputModule : UnityEngine.EventSystems.BaseInputModule { }
 }

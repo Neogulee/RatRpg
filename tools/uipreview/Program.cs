@@ -186,9 +186,9 @@ public static class PreviewProgram
         FakeRuntime.Run(1f);
         // keyboard shortcut: "2" fires Sniff when it is ready
         g.S.SkillCooldown[1] = 0; g.S.SkillActive[1] = 0;
-        Input.Pressed.Add(KeyCode.Alpha2);
+        UnityEngine.InputSystem.Keyboard.Pressed.Add("digit2");
         FakeRuntime.Run(0.05f);
-        Input.Pressed.Clear();
+        UnityEngine.InputSystem.Keyboard.Pressed.Clear();
         if (g.S.SkillActive[1] <= 0) throw new Exception("key 2 did not fire Sniff");
         // a late lap after the ending, in English (longest zone title)
         var langBefore = g.S.Language;

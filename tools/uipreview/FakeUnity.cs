@@ -322,12 +322,6 @@ namespace UnityEngine
 
     public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
 
-    public enum KeyCode { None = 0, Alpha1 = 49, Alpha2 = 50, Keypad1 = 257, Keypad2 = 258 }
-    public static class Input
-    {
-        public static readonly System.Collections.Generic.HashSet<KeyCode> Pressed = new System.Collections.Generic.HashSet<KeyCode>();
-        public static bool GetKeyDown(KeyCode k) { return Pressed.Contains(k); }
-    }
     public enum SystemLanguage { English = 10, Korean = 23, Unknown = 43 }
     public static class Application
     {
@@ -556,4 +550,31 @@ namespace UnityEngine.UI
 namespace UnityEngine.SceneManagement
 {
     public struct Scene { }
+}
+
+namespace UnityEngine.InputSystem.Controls
+{
+    public class KeyControl
+    {
+        internal string Name;
+        public bool wasPressedThisFrame { get { return UnityEngine.InputSystem.Keyboard.Pressed.Contains(Name); } }
+    }
+}
+namespace UnityEngine.InputSystem
+{
+    using UnityEngine.InputSystem.Controls;
+    /// <summary>Fake keyboard: tests put key names ("digit2") into Pressed for one frame.</summary>
+    public class Keyboard
+    {
+        public static readonly System.Collections.Generic.HashSet<string> Pressed = new System.Collections.Generic.HashSet<string>();
+        public static Keyboard current { get; } = new Keyboard();
+        public KeyControl digit1Key { get; } = new KeyControl { Name = "digit1" };
+        public KeyControl digit2Key { get; } = new KeyControl { Name = "digit2" };
+        public KeyControl numpad1Key { get; } = new KeyControl { Name = "numpad1" };
+        public KeyControl numpad2Key { get; } = new KeyControl { Name = "numpad2" };
+    }
+}
+namespace UnityEngine.InputSystem.UI
+{
+    public class InputSystemUIInputModule : UnityEngine.EventSystems.BaseInputModule { }
 }

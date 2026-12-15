@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using RatRpg.Core;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace RatRpg.Unity
@@ -275,8 +276,12 @@ namespace RatRpg.Unity
             float dt = Time.unscaledDeltaTime;
             UpdateQuips(dt);
             // keyboard shortcuts for the skills
-            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Keypad1)) _ui.Runner.Act(() => G.UseSkill(0));
-            if (Input.GetKeyDown(KeyCode.Alpha2) || Input.GetKeyDown(KeyCode.Keypad2)) _ui.Runner.Act(() => G.UseSkill(1));
+            var kb = Keyboard.current; // null when no keyboard is attached
+            if (kb != null)
+            {
+                if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) _ui.Runner.Act(() => G.UseSkill(0));
+                if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) _ui.Runner.Act(() => G.UseSkill(1));
+            }
             var s = G.S;
 
             // boss-kill shake and flash

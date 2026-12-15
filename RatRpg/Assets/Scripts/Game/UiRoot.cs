@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using RatRpg.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace RatRpg.Unity
@@ -65,10 +66,9 @@ namespace RatRpg.Unity
             var es = new GameObject("EventSystem");
             DontDestroyOnLoad(es);
             es.AddComponent<EventSystem>();
-            // Prefer the new Input System's module when that package is installed; fall back to the legacy one.
-            var t = Type.GetType("UnityEngine.InputSystem.UI.InputSystemUIInputModule, Unity.InputSystem");
-            if (t != null) es.AddComponent(t);
-            else es.AddComponent<StandaloneInputModule>();
+            // Input System package (Project Settings > Player > Active Input Handling = Input System).
+            // The module assigns its default UI actions (point/click/scroll/navigate) in OnEnable.
+            es.AddComponent<InputSystemUIInputModule>();
         }
 
         private void Build()
