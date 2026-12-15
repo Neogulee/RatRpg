@@ -95,7 +95,15 @@ namespace RatRpg.Unity
                 case GameEventType.HeroRevived: Quip("revived", e.A, true); break;
                 case GameEventType.SkillUsed: Quip(e.A == 0 ? "rally" : "sniff", -1, true); break;
                 case GameEventType.HeroHired: if (e.V >= 1) Quip("hired", e.A, true); break;
-                case GameEventType.NewZone: if (e.V >= 1 && _quipRng.Next(3) == 0) Quip("new_zone"); break;
+                case GameEventType.NewZone:
+                    if (e.V >= 1 && BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0) Quip("new_lap", -1, true);
+                    else if (e.V >= 1 && _quipRng.Next(3) == 0) Quip("new_zone");
+                    break;
+                case GameEventType.Ending: Quip("ending", -1, true); break;
+                case GameEventType.WorldEnd: Quip("world_end", -1, true); break;
+                case GameEventType.RelicFound: Quip("relic"); break;
+                case GameEventType.NewSpecies: Quip("new_species"); break;
+                case GameEventType.ItemDropped: if (e.V >= 2) Quip("legendary", -1, true); break;
             }
         }
     }
