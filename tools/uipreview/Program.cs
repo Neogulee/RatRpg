@@ -85,6 +85,18 @@ public static class PreviewProgram
         while (!g.CanPrestige()) { for (int i = 0; i < 1200; i++) g.Tick(0.05); g.Events.Clear(); AutoPlayer.SpendGold(g); if (g.S.PlayTime > 4 * 3600) break; }
         FakeRuntime.Click(Loc.Get("tab_migrate"));
         FakeRuntime.Run(0.5f);
+        // the advice line follows the same rule as auto-migrate: check both "still moving" and "past the peak"
+        if (g.PendingAcorns() >= g.S.Acorns + 1)
+        {
+            g.AcornRatePeak = 0;
+            FakeRuntime.Run(0.3f);
+            if (g.SecondsSinceProgress < AutoPlayer.PrestigeStallSeconds)
+                ExpectOnScreen(Loc.Get("migrate_advice_ok"), "advice while still progressing");
+            g.AcornRatePeak = g.AcornRate * 10; // efficiency has clearly fallen off
+            FakeRuntime.Run(0.3f);
+            ExpectOnScreen(Loc.Get("migrate_advice_good"), "advice past the peak");
+            Shot("05b_migrate_advice");
+        }
         FakeRuntime.Click(Loc.F("migrate_btn", NumberFormat.Short(g.PendingAcorns())).Split('(')[0].Trim());
         FakeRuntime.Run(0.3f);
         Shot("09_migrate_popup");
@@ -239,6 +251,12 @@ public static class PreviewProgram
             // two loops so the seam can be heard
             for (int rep = 0; rep < 2; rep++) foreach (var v in data) bw.Write((short)Math.Round(Math.Max(-1, Math.Min(1, v)) * 32000));
         }
+    }
+
+    private static void ExpectOnScreen(string text, string what)
+    {
+        string probe = text.Length > 10 ? text.Substring(0, 10) : text;
+        if (!FakeRuntime.DrawList().Contains(probe)) throw new Exception(what + ": expected to see \"" + probe + "\"");
     }
 
     private static void Shot(string name)
