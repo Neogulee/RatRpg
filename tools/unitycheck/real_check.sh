@@ -13,10 +13,15 @@ fi
 DATA="$ED/Data"
 echo "Editor data: $DATA"
 
-DOTNET="$(ls "$DATA"/NetCoreRuntime/dotnet 2>/dev/null || command -v dotnet)"
-CSC="$(ls "$DATA"/DotNetSdkRoslyn/csc.dll 2>/dev/null | head -1)"
-NETSTD="$(find "$DATA/NetStandard" -name netstandard.dll -path '*ref/2.1.0*' | head -1)"
-[ -n "$CSC" ] && [ -n "$NETSTD" ] || { echo "compiler or netstandard not found"; find "$DATA" -maxdepth 2 | head -50; exit 2; }
+# layouts differ between editor versions, so search instead of assuming paths
+DOTNET="$(find "$DATA" -maxdepth 3 -type f -name dotnet 2>/dev/null | head -1 || true)"
+[ -n "$DOTNET" ] || DOTNET="$(command -v dotnet || true)"
+CSC="$(find "$DATA" -type f -name csc.dll 2>/dev/null | grep -i roslyn | head -1 || true)"
+[ -n "$CSC" ] || CSC="$(find "$DATA" -type f -name csc.dll 2>/dev/null | head -1 || true)"
+NETSTD="$(find "$DATA" -name netstandard.dll -path '*ref/2.1.0*' 2>/dev/null | head -1 || true)"
+[ -n "$NETSTD" ] || NETSTD="$(find "$DATA" -name netstandard.dll -path '*2.1*' 2>/dev/null | head -1 || true)"
+echo "dotnet: $DOTNET"
+[ -n "$DOTNET" ] && [ -n "$CSC" ] && [ -n "$NETSTD" ] || { echo "compiler, dotnet or netstandard not found"; ls "$DATA"; find "$DATA" -maxdepth 3 -iname '*roslyn*' -o -maxdepth 3 -iname '*netcore*' | head -20; exit 2; }
 echo "csc: $CSC"; echo "netstandard: $NETSTD"
 OUT="$(mktemp -d)"
 
