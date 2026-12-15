@@ -28,7 +28,9 @@ OUT="$(mktemp -d)"
 DEFINES="UNITY_6000_5_OR_NEWER;UNITY_6000_4_OR_NEWER;UNITY_6000_3_OR_NEWER;UNITY_6000_2_OR_NEWER;UNITY_6000_1_OR_NEWER;UNITY_6000_0_OR_NEWER;UNITY_2023_3_OR_NEWER;UNITY_2023_2_OR_NEWER;UNITY_2023_1_OR_NEWER;UNITY_2022_3_OR_NEWER;UNITY_2022_2_OR_NEWER;UNITY_2022_1_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2021_2_OR_NEWER;UNITY_2021_1_OR_NEWER;UNITY_2020_3_OR_NEWER;UNITY_2020_2_OR_NEWER;UNITY_2020_1_OR_NEWER;UNITY_2019_4_OR_NEWER;UNITY_2019_3_OR_NEWER;UNITY_2019_2_OR_NEWER;UNITY_2019_1_OR_NEWER;UNITY_2018_4_OR_NEWER;UNITY_2018_3_OR_NEWER;UNITY_2017_1_OR_NEWER;UNITY_5_6_OR_NEWER;UNITY_5_3_OR_NEWER;UNITY_STANDALONE;UNITY_STANDALONE_WIN;ENABLE_MONO;ENABLE_INPUT_SYSTEM;NET_STANDARD_2_1;NET_STANDARD;CSHARP_7_3_OR_NEWER;PACKAGE_PHYSICS2D;PACKAGE_ANIMATION"
 
 ENGINE_REFS=()
-while IFS= read -r f; do ENGINE_REFS+=("-r:$f"); done < <(find "$DATA/Managed/UnityEngine" -name 'UnityEngine*.dll' | sort)
+# all engine assemblies: since 6000.5 some attributes (e.g. PreserveAttribute) live in Unity.*.dll next to UnityEngine*.dll
+while IFS= read -r f; do ENGINE_REFS+=("-r:$f"); done < <(find "$DATA/Managed/UnityEngine" -maxdepth 1 \( -name 'UnityEngine*.dll' -o -name 'Unity.*.dll' \) | sort)
+echo "engine assemblies: ${#ENGINE_REFS[@]}"
 [ ${#ENGINE_REFS[@]} -gt 0 ] || ENGINE_REFS=("-r:$DATA/Managed/UnityEngine.dll")
 
 UGUI="$(find "$DATA/Resources/PackageManager" -maxdepth 3 -type d -name 'com.unity.ugui' | head -1)"
