@@ -25,7 +25,7 @@ cd ../.. && dotnet build tools/uipreview -c Release && rm -rf /tmp/pv && \
 2. 말풍선 대사 늘리기(바이옴·영웅별), 엔딩/세계의 끝 전용 대사.
 3. 엔딩 후 콘텐츠: 바퀴(lap)마다 새 적 특성 1개 추가 등 "다른 점" 만들기 — 현재는 색조·이름만 다름.
 4. 이주 탭 문구가 효율 규칙을 따르는지 실제 화면(미리보기 09/10)으로 세 상태 모두 확인하는 시나리오 추가.
-5. 실제 Unity 화면 확인은 사용자 몫 (라이선스 시크릿 없음).
+5. 실제 Unity 화면 확인은 사용자 몫 (라이선스 시크릿 없음). 사용자가 6000.5.6f1에서 실행 시작함(#30) — 피드백 오면 최우선.
 (이번 세션 완료: #23 첫 발견만 알림, #24 질주, #25 이주 규칙 교체, #26 액티브 스킬, #27 말풍선, #28 전통, #29 첫 이주 지역 9, Game/BattleView 분할, 단축키, 하늘 시간대, 바퀴 표시)
 
 분석 도구 모음 (sim): `endings <persona> N`, `tradvalue N [1xyz,...]`, `runs <policy> <seed>`, `failrate N`, `story <h> [fromH]`, `sensitivity`, `longrun`. 모두 `Name=value` 밸런스 덮어쓰기 가능.
@@ -263,3 +263,13 @@ Core는 C# 9까지만 사용 (Unity 호환). `LangVersion` 9로 강제.
 ### #29 허무한 첫 이주 막기 (2026-12-15)
 - #25 이후 플레이 일지: 16분 +1, 28분 +2, 44분 +4 도토리로 세 번 리셋(효율 규칙상 "최적"이지만 체감은 헛수고, 이주 탭도 "지금이 적기"라고 권함).
 - **PrestigeMinZone 6→9**: 첫 이주 44분 +19 → 1h19 +296 → 1h32 +1.09K. 적극형 첫 이주 13분→38분, 엔딩 6.6/11.3/17.4h, 23/23.
+
+### #30 Unity 6000.5.6f1 + Input System 패키지 (2026-12-16, 사용자 첫 실제 에디터 실행 피드백)
+- 사용자가 에디터 버전을 6000.5.6f1로 올려 푸시(메타·ProjectSettings 포함). 콘솔 오류 대응:
+  - `Cannot create a new scene additively with an untitled scene unsaved` → BuildScript.EnsureScene: 열린 씬이 손대지 않은 Untitled면 Single 모드로 새로 만들고 그대로 열어 둠(바로 Play 가능), 수정된 Untitled면 건드리지 않고 안내만.
+  - Input Manager 폐기 경고 → **Input System 패키지(com.unity.inputsystem 1.20.2)로 전환**: manifest 추가, activeInputHandler=1, EventSystem에 InputSystemUIInputModule(기본 UI 액션 자동), 기술 단축키는 `Keyboard.current.digit1Key.wasPressedThisFrame`. asmdef에 Unity.InputSystem 참조. BuildScript는 이제 "Input System 전용"을 보장.
+  - Dynamic Batching 폐기 경고 → ProjectSettings `m_BuildTargetBatching`에 Standalone 동적 배칭 0 + BuildScript가 매번 보장.
+  - `Maximized serialized file backup not found` / `DockArea.WindowMaximizeStateOnDoubleClick` NRE → 탭 더블클릭 최대화 시 나는 Unity 에디터 자체 오류, 프로젝트와 무관.
+- CI 실제 API 검사: 이미지 `unityci/editor:ubuntu-6000.5.6f1-base-3`(용량이 커서 러너 디스크 정리 후 `docker run`), 6000.5는 csc 위치가 `DotNetSdk/sdk/*/Roslyn/bincore`로 바뀌어 탐색식으로, `Unity.*.dll`(PreserveAttribute 등)도 참조. **Input System 패키지 소스를 GitHub 태그(manifest 버전과 일치 검사)에서 받아 실제로 컴파일**한 뒤 게임 코드를 그것과 함께 컴파일 → 통과.
+- 스텁(UnityStubs/FakeUnity)에서 레거시 Input/KeyCode 제거, InputSystem 스텁 추가. 미리보기는 가짜 Keyboard로 "2" 키 검증.
+- 패키지 버전을 올릴 땐 manifest와 `.github/workflows/ci.yml`의 InputSystem `ref`를 같이 바꿀 것.
