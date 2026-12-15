@@ -102,6 +102,19 @@ namespace RatRpg.Core
         /// <summary>0 for the first trip through the biomes (zones 1..FinalZone), then 1, 2, ... per repeat.</summary>
         public static int Lap(int zone) { return Math.Max(0, (zone - 1) / Balance.FinalZone); }
 
+        /// <summary>Each lap after the ending teaches every enemy one more trick, on top of its biome's.</summary>
+        public static EnemyTrait LapTrait(int zone)
+        {
+            switch (Lap(zone))
+            {
+                case 0: return EnemyTrait.None;
+                case 1: return EnemyTrait.Armored;   // Ancient: hardened hides
+                case 2: return EnemyTrait.Poison;    // Legendary: venom
+                case 3: return EnemyTrait.Shielder;  // Mythic: wards
+                default: return EnemyTrait.BackRow;  // World's End: they go for the weak
+            }
+        }
+
         public static BiomeDef ForZone(int zone)
         {
             int zonesPerBiome = ZonesPerBiome;

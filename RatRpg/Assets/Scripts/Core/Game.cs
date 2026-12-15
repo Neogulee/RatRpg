@@ -42,6 +42,8 @@ namespace RatRpg.Core
         public bool SecondWindUsed;
         public double WeakenTimer;   // singed by embers: deals less damage
         public EnemyTrait Trait;
+        public EnemyTrait LapTrait;   // extra trick from post-ending laps
+        public bool Has(EnemyTrait t) { return t != EnemyTrait.None && (Trait == t || LapTrait == t); }
         public double Shield;        // absorbs damage first
         public double ShieldTimer;
         public bool Enraged;

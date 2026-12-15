@@ -262,11 +262,13 @@ namespace RatRpg.Unity
             UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
             v.Shield = UiKit.Image("Shield", hpBg.transform, UiKit.Hex("6fb6ff"));
             UiKit.Place(v.Shield.rectTransform, 0, 0.5f, 0, 1);
-            string icon = u.Trait == EnemyTrait.Armored ? "prop_armor" : u.Trait == EnemyTrait.Poison ? "prop_poison" : null;
-            if (icon != null)
+            int slot = 0;
+            foreach (var t in new[] { EnemyTrait.Armored, EnemyTrait.Poison })
             {
-                var ic = UiKit.Icon("Trait", hpBg.transform, icon, 2);
-                UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8, 0, 12, 12);
+                if (!u.Has(t)) continue;
+                var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", 2);
+                UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8 - slot * 13, 0, 12, 12);
+                slot++;
             }
             return v;
         }

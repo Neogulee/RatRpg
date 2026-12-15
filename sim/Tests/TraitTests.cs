@@ -212,5 +212,17 @@ namespace RatRpg.Sim
             }
             A.True(entered, "entered the mushroom grove");
         }
+
+        [Test] public static void Laps_AddAnEnemyTrickAfterTheEnding()
+        {
+            A.Eq(EnemyTrait.None, BiomeDef.LapTrait(Balance.FinalZone));
+            A.Eq(EnemyTrait.Armored, BiomeDef.LapTrait(Balance.FinalZone + 1));
+            A.Eq(EnemyTrait.Poison, BiomeDef.LapTrait(Balance.FinalZone * 2 + 1));
+            var g = Game.NewGame(31);
+            g.S.Stage = g.S.MaxStage = (Balance.FinalZone + 1) * Balance.StagesPerZone - 5;
+            g.ResetCombat();
+            for (int i = 0; i < 20 && g.Enemies.Count == 0; i++) g.Tick(0.05);
+            A.True(g.Enemies.Count > 0 && g.Enemies.All(e => e.Has(EnemyTrait.Armored)), "ancient foes are armored");
+        }
     }
 }

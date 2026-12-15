@@ -188,7 +188,7 @@ namespace RatRpg.Core
             }
             var u = new Unit
             {
-                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Trait = def.Trait, Hp = hp, MaxHp = hp, Atk = atk,
+                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Trait = def.Trait, LapTrait = BiomeDef.LapTrait(ZoneOf(S.Stage)), Hp = hp, MaxHp = hp, Atk = atk,
                 Interval = Balance.EnemyAtkInterval * (boss ? 1.1 : Rng.Range(0.9, 1.1)),
                 Cooldown = Balance.EnemyAtkInterval * Rng.Range(0.5, 1.0),
                 SpawnId = ++_spawnCounter,
@@ -342,7 +342,7 @@ namespace RatRpg.Core
         private void HitEnemy(Unit attacker, Unit target, double dmg, bool allowChain = true)
         {
             if (target == null || !target.Alive) return;
-            if (target.Trait == EnemyTrait.Armored && attacker.Class != HeroClass.EmberMage && !S.HasTradition(1, 0)) dmg *= 1 - Balance.ArmorReduction;
+            if (target.Has(EnemyTrait.Armored) && attacker.Class != HeroClass.EmberMage && !S.HasTradition(1, 0)) dmg *= 1 - Balance.ArmorReduction;
             if (target.IsBoss && S.HasTradition(0, 0)) dmg *= Balance.TradBossHunter;
             if (target.Shield > 0)
             {
@@ -416,7 +416,7 @@ namespace RatRpg.Core
                 var e = Enemies[i];
                 if (!e.Alive) continue;
                 if (e.WeakenTimer > 0) e.WeakenTimer -= dt;
-                if (e.Trait == EnemyTrait.Shielder)
+                if (e.Has(EnemyTrait.Shielder))
                 {
                     e.ShieldTimer -= dt;
                     if (e.ShieldTimer <= 0)
@@ -454,13 +454,13 @@ namespace RatRpg.Core
                 e.Cooldown -= dt;
                 if (e.Cooldown > 0) continue;
                 e.Cooldown += e.Interval;
-                var target = e.Trait == EnemyTrait.BackRow ? MostWoundedHero() : EnemyTarget();
+                var target = e.Has(EnemyTrait.BackRow) ? MostWoundedHero() : EnemyTarget();
                 if (target == null) return;
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
-                if (e.Trait == EnemyTrait.BackRow && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
+                if (e.Has(EnemyTrait.BackRow) && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
                 target.Hp -= dmg;
                 EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg);
-                if (e.Trait == EnemyTrait.Poison && target.Alive && !S.HasTradition(1, 1))
+                if (e.Has(EnemyTrait.Poison) && target.Alive && !S.HasTradition(1, 1))
                 {
                     target.PoisonDps = Math.Max(target.PoisonDps, dmg * Balance.PoisonFraction / Balance.PoisonDuration);
                     target.PoisonTimer = Balance.PoisonDuration;
