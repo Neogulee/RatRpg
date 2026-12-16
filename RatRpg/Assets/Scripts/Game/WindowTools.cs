@@ -120,13 +120,49 @@ namespace RatRpg.Unity
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
         private static IntPtr _hwnd;
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string className, string title);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
+        [DllImport("kernel32.dll")] private static extern uint GetCurrentProcessId();
+
+        /// <summary>
+        /// This game's main window. GetActiveWindow() only works while the game has focus, which it often does not
+        /// at startup (started with Windows, or the player clicked elsewhere during the splash) — then every window
+        /// feature silently did nothing. So: our process's top-level "UnityWndClass" window, found without callbacks.
+        /// </summary>
         private static IntPtr Handle
         {
             get
             {
-                if (_hwnd == IntPtr.Zero) _hwnd = GetActiveWindow();
+                if (_hwnd != IntPtr.Zero && IsWindow(_hwnd)) return _hwnd;
+                _hwnd = FindOwnWindow();
                 return _hwnd;
             }
+        }
+
+        private static bool IsOurs(IntPtr h, uint pid)
+        {
+            uint owner;
+            return h != IntPtr.Zero && GetWindowThreadProcessId(h, out owner) != 0 && owner == pid;
+        }
+
+        private static IntPtr FindOwnWindow()
+        {
+            try
+            {
+                uint pid = GetCurrentProcessId();
+                var active = GetActiveWindow();
+                if (IsOurs(active, pid)) return active;
+                IntPtr h = IntPtr.Zero;
+                for (int guard = 0; guard < 4096; guard++)
+                {
+                    h = FindWindowExW(IntPtr.Zero, h, "UnityWndClass", null);
+                    if (h == IntPtr.Zero) break;
+                    if (IsOurs(h, pid)) return h;
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("Window lookup failed: " + e.Message); }
+            return IntPtr.Zero; // not created yet: try again next call
         }
 
         private static WinRect ToWin(RECT r) { return new WinRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top); }
