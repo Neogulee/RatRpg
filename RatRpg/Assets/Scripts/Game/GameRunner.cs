@@ -154,6 +154,7 @@ namespace RatRpg.Unity
             Mark("offline");
             StartCoroutine(ApplyWindow());
             StartCoroutine(StartMusicAfterFirstFrame());
+            UiRoot.AttentionWanted += OnAttention;
         }
 
         /// <summary>
@@ -340,6 +341,26 @@ namespace RatRpg.Unity
         // ---- stepping aside (E4): fullscreen apps, minimized ------------------------------------------------------
         private bool _focused = true;
         private float _policyTimer;
+
+        // ---- taskbar flash (E5) ----------------------------------------------------------------------------------
+        /// <summary>Blink the taskbar button for important moments while the window is in the background (default on).</summary>
+        public bool FlashTaskbar
+        {
+            get { return PlayerPrefs.GetInt("flash_taskbar", 1) == 1; }
+            set { PlayerPrefs.SetInt("flash_taskbar", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        private float _lastFlash = -1000f;
+
+        private void OnAttention(string what)
+        {
+            float since = Time.unscaledTime - _lastFlash;
+            if (!WindowPlacement.ShouldFlash(what, FlashTaskbar, _focused, Yielding, since)) return;
+            _lastFlash = Time.unscaledTime;
+            WindowTools.FlashTaskbar();
+        }
+
+        private void OnDestroy() { UiRoot.AttentionWanted -= OnAttention; }
 
         /// <summary>True while another app is fullscreen on our monitor: 2 fps and not on top (audio may read this).</summary>
         public bool Yielding { get; private set; }

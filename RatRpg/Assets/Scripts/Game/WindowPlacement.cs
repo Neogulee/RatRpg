@@ -140,6 +140,22 @@ namespace RatRpg.Unity
             return focused ? 30 : 10;
         }
 
+        /// <summary>Minimum seconds between two taskbar flashes, so a signal that flickers on and off cannot nag.</summary>
+        public const float FlashCooldown = 90f;
+
+        /// <summary>
+        /// Should a "worth a look" signal (UiRoot.AttentionWanted) blink the taskbar? Only when the player is not looking
+        /// (window not focused), not while a fullscreen app is in front, not for the cheese cart (gone in 15 s, a blink
+        /// would arrive too late), and at most once per <see cref="FlashCooldown"/>; the ending always gets through.
+        /// </summary>
+        public static bool ShouldFlash(string what, bool enabled, bool focused, bool yielding, float sinceLastFlash)
+        {
+            if (!enabled || focused || yielding) return false;
+            if (what == "ending") return true;
+            if (what != "migrate" && what != "wall") return false;
+            return sinceLastFlash >= FlashCooldown;
+        }
+
         /// <summary>Clamp a window size into [min, max] per axis; max wins if the screen is smaller than min.</summary>
         public static void ClampSize(ref int w, ref int h, int maxW, int maxH, int minW, int minH)
         {

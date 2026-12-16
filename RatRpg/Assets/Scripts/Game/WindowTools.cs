@@ -83,6 +83,11 @@ namespace RatRpg.Unity
         [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr hWnd, uint colorKey, byte alpha, uint flags);
         [DllImport("user32.dll")] private static extern bool ScreenToClient(IntPtr hWnd, ref POINT p);
         [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+        [DllImport("user32.dll")] private static extern bool FlashWindowEx(ref FLASHWINFO info);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FLASHWINFO { public uint cbSize; public IntPtr hwnd; public uint dwFlags; public uint uCount; public uint dwTimeout; }
+        private const uint FLASHW_TRAY = 0x2;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct MARGINS { public int Left, Right, Top, Bottom; }
@@ -480,7 +485,23 @@ namespace RatRpg.Unity
             try { var h = Handle; return h != IntPtr.Zero && IsIconic(h); }
             catch (Exception) { return false; }
         }
+        /// <summary>
+        /// Blink the taskbar button a few times; Windows then leaves it highlighted until the window is activated.
+        /// No-op if this window is in front.
+        /// </summary>
+        public static void FlashTaskbar()
+        {
+            try
+            {
+                var h = Handle;
+                if (h == IntPtr.Zero || GetForegroundWindow() == h) return;
+                var info = new FLASHWINFO { cbSize = (uint)Marshal.SizeOf(typeof(FLASHWINFO)), hwnd = h, dwFlags = FLASHW_TRAY, uCount = 3, dwTimeout = 0 };
+                FlashWindowEx(ref info);
+            }
+            catch (Exception e) { Debug.LogWarning("Flash failed: " + e.Message); }
+        }
 #else
+        public static void FlashTaskbar() { }
         public static bool OtherAppFullscreen() { return false; }
         public static bool IsMinimized() { return false; }
         public static bool SetTransparentWindow(bool on) { return !on; }
