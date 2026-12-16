@@ -311,6 +311,7 @@ public static partial class PreviewProgram
                 sr.content.anchoredPosition = new Vector2(c0.x, c0.y + Math.Max(0, over));
                 FakeRuntime.Run(0.3f);
                 ExpectText(Loc.F("set_version", Application.version), "version line");
+            ExpectText(Loc.Get("set_sec_data"), "settings section heading (data)");
                 Shot("07d_settings_version");
                 sr.content.anchoredPosition = c0;
                 FakeRuntime.Click(Loc.Get("tab_party"));
@@ -346,7 +347,9 @@ public static partial class PreviewProgram
                 FakeRuntime.Run(0.3f);
                 if (!RatRpg.Unity.UiRoot.QuietToasts) throw new Exception("quiet toggle did not switch on");
                 ExpectOnScreen(Loc.Get("set_toasts_quiet"), "quiet toggle label");
-                Shot("13c_settings_quiet_toasts");
+                ExpectText(Loc.Get("set_sec_window"), "settings section heading (window)");
+            ExpectText(Loc.Get("set_sec_sound"), "settings section heading (sound)");
+            Shot("13c_settings_quiet_toasts");
                 FakeRuntime.Click(Loc.Get("tab_party"));
                 FakeRuntime.Run(46f); // old toasts fade, failure throttle passes
                 int streak = g.S.FailStreak;

@@ -44,6 +44,11 @@ namespace RatRpg.Core
             Add("offline_relics", "유물 조각 +{0}", "Relic shards +{0}");
             Add("mini_expand", "◀ 펼치기", "◀ Open");
             Add("mini_fold", "▶", "▶");
+            Add("set_sec_window", "창", "Window");
+            Add("set_sec_sound", "알림·소리", "Notifications & sound");
+            Add("set_sec_display", "화면·언어", "Display & language");
+            Add("set_sec_game", "게임", "Game");
+            Add("set_sec_data", "데이터", "Data");
             Add("set_version", "버전 {0}", "Version {0}");
             Add("cur_gold", "골드", "gold");
             Add("tip_eta", "(지금 수입으로 약 {0})", "(~{0} at current income)");

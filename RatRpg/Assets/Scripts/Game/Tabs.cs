@@ -436,13 +436,18 @@ namespace RatRpg.Unity
             ScrollRect sr;
             var list = UiKit.ScrollList("List", area, out sr);
             UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1);
-            _lang = Option(list, () => _ui.Runner.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"));
+            // grouped with small headings (B4); window options from the platform stream (E1~E6) go under "window"
+            Section(list, "set_sec_window");
             _size = Option(list, () => _ui.Runner.WindowPreset = (WindowTools.SizePreset)(((int)_ui.Runner.WindowPreset + 1) % 3));
             _top = Option(list, () => _ui.Runner.AlwaysOnTop = !_ui.Runner.AlwaysOnTop);
+            Section(list, "set_sec_sound");
             _quiet = Option(list, () => UiRoot.QuietToasts = !UiRoot.QuietToasts);
-            _scale = Option(list, () => _ui.UiScaleIndex = (_ui.UiScaleIndex + 1) % UiRoot.UiScales.Length);
             _vol = Option(list, () => { Sfx.Volume = Sfx.Volume >= 0.95f ? 0f : Sfx.Volume + 0.1f; Sfx.Play("coin"); });
             _music = Option(list, () => Music.Volume = Music.Volume >= 0.95f ? 0f : Music.Volume + 0.1f);
+            Section(list, "set_sec_display");
+            _lang = Option(list, () => _ui.Runner.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"));
+            _scale = Option(list, () => _ui.UiScaleIndex = (_ui.UiScaleIndex + 1) % UiRoot.UiScales.Length);
+            Section(list, "set_sec_game");
             _keep = Option(list, () =>
             {
                 var s = _ui.Game.S;
@@ -451,6 +456,7 @@ namespace RatRpg.Unity
             var help = Option(list, () => ShowHelp(1));
             UiKit.SetButton(help, Loc.Get("set_help"), true);
             help.GetComponent<Image>().color = UiKit.Hex("4e6a8f");
+            Section(list, "set_sec_data");
             var export = Option(list, () =>
             {
                 GUIUtility.systemCopyBuffer = SaveSystem.Export(_ui.Game);
@@ -480,6 +486,13 @@ namespace RatRpg.Unity
             _ui.ShowPopup(Loc.Get("help_" + page + "_t"), Loc.Get("help_" + page),
                 last ? Loc.Get("ok") : Loc.Get("help_next"), last ? (Action)null : () => ShowHelp(page + 1),
                 last ? null : Loc.Get("close"), null);
+        }
+
+        private static void Section(RectTransform list, string key)
+        {
+            var row = UiKit.Row("Section", list, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var t = UiKit.Text("T", row, Loc.Get(key), 11, TextAnchor.LowerLeft, UiKit.Accent);
+            UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 1, 4, 0);
         }
 
         private Button Option(RectTransform list, Action a)
