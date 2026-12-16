@@ -7,7 +7,9 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-(비어 있음 — 요청 칸이 우선. 실기 결과가 오면 `real-unity-checklist.md` 실패 줄부터 처리)
+1. **E8 낮은 띠 프리셋 + 위로 펼치기**(재검토 2, B5와 짝): 크기 프리셋 "낮은 띠"(약 1280×150, 작업표시줄 위 도킹). 패널을 펼치면 **아래 가장자리는 고정한 채 창을 위로** 키우고(작업 영역 위로 넘치지 않게), 접으면 원래 높이로. 위 가장자리에 붙어 있을 땐 아래로 펼침. `WindowPlacement`에 순수 함수로 넣고 테스트.
+2. 실기 결과가 오면 `real-unity-checklist.md` 실패 줄부터. 체크리스트에 B5/E8 항목 추가(펼치기 시 창 위치, 투명 모드에서 위로 펼친 패널 클릭).
+3. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인(사용자 할 일 목록은 README에 이미 있음).
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
