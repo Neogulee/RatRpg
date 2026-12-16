@@ -79,6 +79,10 @@ namespace RatRpg.Unity
         private float _toastCooldown;
         private float _lastFailToast = -999f;
         private string _pendingHint;
+        // "so close!" bundling: one per window; better tries inside it wait and only the best one is shown
+        public const float CloserWindow = 45f;
+        private float _lastCloserToast = -999f;
+        private double _pendingCloser = -1; // best remaining fraction held back, -1 = none
 
         public void Init(GameRunner runner)
         {
@@ -147,12 +151,19 @@ namespace RatRpg.Unity
         {
             Destroy(_root.gameObject);
             _toastQueue.Clear();
+            _pendingCloser = -1;
             Build();
         }
 
         private void Update()
         {
             _toastCooldown -= Time.unscaledDeltaTime;
+            if (_pendingCloser >= 0 && Time.unscaledTime - _lastCloserToast >= CloserWindow)
+            {
+                if (!QuietToasts) Toast(CloserText(_pendingCloser));
+                _lastCloserToast = Time.unscaledTime;
+                _pendingCloser = -1;
+            }
             if (_toastQueue.Count > 0 && _toastCooldown <= 0)
             {
                 var tq = _toastQueue.Dequeue();
@@ -227,6 +238,8 @@ namespace RatRpg.Unity
             return Loc.Get("hint_wait");
         }
 
+        private static string CloserText(double remaining) { return UiKit.Rich(Loc.F("wall_closer", NumberFormat.Pct(remaining)), UiKit.Good); }
+
         private string ToastFor(GameEvent e)
         {
             switch (e.Type)
@@ -248,7 +261,18 @@ namespace RatRpg.Unity
                     return e.V >= 1 ? Loc.F("boss_down", Loc.EnemyName(e.S)) : null; // re-kills on the climb back are routine
                 case GameEventType.WallCloser:
                     _lastFailToast = Time.unscaledTime; // replaces the plain failure message
-                    return UiKit.Rich(Loc.F("wall_closer", NumberFormat.Pct(e.V)), UiKit.Good);
+                    if (Time.unscaledTime - _lastCloserToast < CloserWindow)
+                    {
+                        // each event is a new best, so the latest held one is the best of the window
+                        _pendingCloser = _pendingCloser < 0 ? e.V : Math.Min(_pendingCloser, e.V);
+                        return null;
+                    }
+                    _lastCloserToast = Time.unscaledTime;
+                    _pendingCloser = -1;
+                    return CloserText(e.V);
+                case GameEventType.NewMaxStage:
+                    _pendingCloser = -1; // the wall fell: a late "so close" would be stale
+                    return null;
                 case GameEventType.BossFailed:
                 case GameEventType.PartyWiped:
                     // a wall should be noticed, not nagged about
@@ -261,6 +285,7 @@ namespace RatRpg.Unity
                 case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementName(e.S));
                 case GameEventType.Prestige:
                 {
+                    _pendingCloser = -1;
                     // the acorn count is abstract; say how much stronger the brigade just got
                     double after = RatRpg.Core.Game.AcornDamageMult(Game.S.Acorns), before = RatRpg.Core.Game.AcornDamageMult(Game.S.Acorns - e.V);
                     return Loc.F("migrated", NumberFormat.Short(e.V)) + "  " + Loc.F("migrated_gain", NumberFormat.Short(after / before));
