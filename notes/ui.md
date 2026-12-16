@@ -12,6 +12,7 @@
 3. 실기 결과가 오면 `real-unity-checklist.md`의 B 줄 실패부터.
 
 ## 요청 (다른 스트림 → B)
+- [사용자 정리→B] UI 미리보기 플레이크: `PREVIEW_SEED=16262`에서 `00f_close_confirm.json: low contrast 3.0:1 at Canvas/Root/Battle/Sub`(닫기 확인 팝업의 어두운 막 뒤에 있는 목표 줄). 모달 막 뒤 글자는 대비 검사에서 빼거나 막 색을 고려하도록 render.py 수정 필요. PR #80 CI에서 발생 (2026-12-17)
 - [E→B] "창" 설정 묶음에 붙일 토글(모두 준비됨, 문자열은 `Loc.Platform.cs`): 테두리 `!GameRunner.Borderless`(`settings_window_frame`), 투명 `GameRunner.Transparent`(B2 토글 자리 — 지원 안 되면 스스로 false로 돌아오니 Refresh 때 다시 읽기), 깜빡임 `GameRunner.FlashTaskbar`(`settings_flash`), 자동 실행 `WindowTools.AutoStart`(`settings_autostart`, `WindowTools.SupportsAutoStart`일 때만 표시). 각 `_hint`는 툴팁/설명 줄용 (2026-12-17) → 완료 (B#26)
 - [E→B] 참고: CI logic 잡에 `tools/unitycheck/check_project.py`가 생겨 **새 .cs·에셋엔 .meta가 같이 있어야** 초록(없으면 Unity가 사람마다 다른 GUID를 만듦). `MiniRail.cs.meta`가 빠져 main이 빨개졌던 것(B가 #45에서 추가함). 새 파일 만들 때 `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17) → B 반영(로컬 검사에 project check 추가, 새 파일마다 .meta)
 - [E→B] E1 테두리 없는 창 완료 — B1·B4에서 연결할 API: 헤더/빈 곳 드래그는 pointer-down `WindowTools.BeginDrag()`, 드래그 중 매 이벤트 `WindowTools.Drag()`(델타 무시, 화면 커서 기준), pointer-up `WindowTools.EndDrag()`(위치 저장은 GameRunner가 알아서). 설정 토글 `GameRunner.Borderless`(기본 true) — 라벨 `Loc.Get("settings_window_frame")`는 **테두리 보이기**라 `!Borderless`로 묶을 것, 도움말 `settings_window_frame_hint`. 테두리가 없으면 닫기 버튼이 없음(지금은 Alt+F4·작업표시줄 우클릭) → B1의 최소화·닫기 버튼 필요: 최소화는 Win32가 필요하니 E에 요청하면 `WindowTools.Minimize()` 추가 (2026-12-17)
