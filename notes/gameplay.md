@@ -8,6 +8,7 @@
 
 ## 백로그 (위에서부터)
 1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤). 약한 곳: biome_wall(A15, 구조적), first_prestige(BossTimeLimit+10%에서 45.1분).
+2. 낮은 띠(B5)에서 보이는 정보가 줄어듦 → "곁눈질 리듬"(A1) 지표를 낮은 띠 기준(알림 적게 + 패널 접힘)으로 다시 재서 반응할 순간 간격이 대역 안인지 확인.
 
 ## 요청 (다른 스트림 → A)
 - [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
