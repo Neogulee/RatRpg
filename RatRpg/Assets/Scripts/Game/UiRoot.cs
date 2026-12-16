@@ -146,6 +146,26 @@ namespace RatRpg.Unity
             var fold = UiKit.Button("Fold", panelRt, Loc.Get("mini_fold"), () => SetPanelOpen(false, -1), 11);
             UiKit.PlaceAt(fold.GetComponent<RectTransform>(), 1, 1, -4, -4, 26, 22, 1, 1);
 
+            // frameless window: its own pin / minimize / close in the top-right corner (B1)
+            _winBar = UiKit.Rect("WindowButtons", _root);
+            UiKit.PlaceAt(_winBar, 1, 1, 0, 0, 3 * 24 + 4, WinBarH, 1, 1);
+            UiKit.Image("Bg", _winBar, UiKit.Panel).rectTransform.SetAsFirstSibling();
+            UiKit.Place((RectTransform)_winBar.GetChild(0), 0, 0, 1, 1);
+            string[] icons = { "icon_pin", "icon_minimize", "icon_close" };
+            System.Action[] acts = { () => Runner.AlwaysOnTop = !Runner.AlwaysOnTop, WindowTools.Minimize, AskClose };
+            string[] tips = { "win_pin", "win_minimize", "win_close" };
+            for (int i = 0; i < 3; i++)
+            {
+                int k = i;
+                var b = UiKit.Button("Win" + i, _winBar, "", acts[i], 10);
+                UiKit.PlaceAt(b.GetComponent<RectTransform>(), 0, 1, 2 + i * 24, -1, 22, WinBarH - 2, 0, 1);
+                var ic = UiKit.Icon("Icon", b.transform, icons[i], 1);
+                if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0.5f, 0.5f, 0, 0, 12, 12);
+                else UiKit.Label(b).text = i == 0 ? "📌" : i == 1 ? "_" : "×";
+                if (i == 0) _pinBtn = b;
+                UiKit.Tooltip(b, () => Loc.Get(tips[k]));
+            }
+
             var railRt = UiKit.Rect("MiniRail", _root);
             UiKit.Place(railRt, 1, 0, 1, 1, -MiniRail.Width, 0, 0, 0);
             _rail = railRt.gameObject.AddComponent<MiniRail>();
@@ -213,6 +233,7 @@ namespace RatRpg.Unity
         public bool IsInteractiveAt(Vector2 screenPos)
         {
             if (_popupLayer != null && _popupLayer.childCount > 0) return true; // modal: the whole window
+            if (_winBar != null && _winBar.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_winBar, screenPos, null)) return true;
             if (PanelOpen ? RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_panel.transform, screenPos, null)
                           : RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_rail.transform, screenPos, null)) return true;
             return _battle != null && _battle.HitsInteractive(screenPos);
@@ -240,10 +261,30 @@ namespace RatRpg.Unity
         private void ApplyPanelLayout()
         {
             bool open = PanelOpen;
+            bool frameless = Runner != null && Runner.Borderless;
+            float top = frameless ? WinBarH : 0; // the corner window buttons sit above the panel / rail
+            WindowDragHandle.Enabled = frameless;
+            _winBar.gameObject.SetActive(frameless);
             if (open) UiKit.Place(_battleRt, 0, 0, PanelSplit, 1);
             else UiKit.Place(_battleRt, 0, 0, 1, 1, 0, 0, MiniRail.Width, 0);
+            UiKit.Place((RectTransform)_panel.transform, PanelSplit, 0, 1, 1, 4, 4, 4, 4 + top);
+            UiKit.Place((RectTransform)_rail.transform, 1, 0, 1, 1, -MiniRail.Width, 0, 0, top);
             _panel.gameObject.SetActive(open);
             _rail.gameObject.SetActive(!open);
+        }
+
+        // ---- window buttons for the frameless window (B1 step 2)
+        public const float WinBarH = 20f;
+        private RectTransform _winBar;
+        private Button _pinBtn;
+        private bool _pinShown;
+
+        /// <summary>Re-lay out after the frame or the panel changes (settings).</summary>
+        public void RefreshWindowChrome() { ApplyPanelLayout(); }
+
+        private void AskClose()
+        {
+            ShowPopup(Loc.Get("win_close_title"), Loc.Get("win_close_body"), Loc.Get("win_close_yes"), WindowTools.Close, Loc.Get("cancel"), null);
         }
 
         private Image _tipBox;
@@ -308,6 +349,11 @@ namespace RatRpg.Unity
         private void Update()
         {
             _toastCooldown -= Time.unscaledDeltaTime;
+            if (_pinBtn != null && Runner != null)
+            {
+                bool on = Runner.AlwaysOnTop; // the pin lights up while on top
+                if (on != _pinShown) { _pinShown = on; _pinBtn.GetComponent<Image>().color = on ? UiKit.Accent : UiKit.BtnColor; }
+            }
             if (_tipSource != null)
             {
                 if (!_tipSource.gameObject.activeInHierarchy) HideTip(_tipSource);

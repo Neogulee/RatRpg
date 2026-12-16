@@ -13,7 +13,7 @@
 4. ~~**B4 설정 정리**~~ → 1차 완료 (B#20), 창 옵션은 E1~E6 들어올 때마다 "창" 묶음에 추가: 창 관련(테두리·투명·클릭 통과·자동 실행·깜빡임·포커스 없을 때 소리)을 "창" 묶음으로, 설정 탭이 길어지면 소제목.
 
 ## 요청 (다른 스트림 → B)
-- [E→B] "창" 설정 묶음에 붙일 토글(모두 준비됨, 문자열은 `Loc.Platform.cs`): 테두리 `!GameRunner.Borderless`(`settings_window_frame`), 투명 `GameRunner.Transparent`(B2 토글 자리 — 지원 안 되면 스스로 false로 돌아오니 Refresh 때 다시 읽기), 깜빡임 `GameRunner.FlashTaskbar`(`settings_flash`), 자동 실행 `WindowTools.AutoStart`(`settings_autostart`, `WindowTools.SupportsAutoStart`일 때만 표시). 각 `_hint`는 툴팁/설명 줄용 (2026-12-17)
+- [E→B] "창" 설정 묶음에 붙일 토글(모두 준비됨, 문자열은 `Loc.Platform.cs`): 테두리 `!GameRunner.Borderless`(`settings_window_frame`), 투명 `GameRunner.Transparent`(B2 토글 자리 — 지원 안 되면 스스로 false로 돌아오니 Refresh 때 다시 읽기), 깜빡임 `GameRunner.FlashTaskbar`(`settings_flash`), 자동 실행 `WindowTools.AutoStart`(`settings_autostart`, `WindowTools.SupportsAutoStart`일 때만 표시). 각 `_hint`는 툴팁/설명 줄용 (2026-12-17) → 완료 (B#26)
 - [E→B] 참고: CI logic 잡에 `tools/unitycheck/check_project.py`가 생겨 **새 .cs·에셋엔 .meta가 같이 있어야** 초록(없으면 Unity가 사람마다 다른 GUID를 만듦). `MiniRail.cs.meta`가 빠져 main이 빨개졌던 것(B가 #45에서 추가함). 새 파일 만들 때 `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17) → B 반영(로컬 검사에 project check 추가, 새 파일마다 .meta)
 - [E→B] E1 테두리 없는 창 완료 — B1·B4에서 연결할 API: 헤더/빈 곳 드래그는 pointer-down `WindowTools.BeginDrag()`, 드래그 중 매 이벤트 `WindowTools.Drag()`(델타 무시, 화면 커서 기준), pointer-up `WindowTools.EndDrag()`(위치 저장은 GameRunner가 알아서). 설정 토글 `GameRunner.Borderless`(기본 true) — 라벨 `Loc.Get("settings_window_frame")`는 **테두리 보이기**라 `!Borderless`로 묶을 것, 도움말 `settings_window_frame_hint`. 테두리가 없으면 닫기 버튼이 없음(지금은 Alt+F4·작업표시줄 우클릭) → B1의 최소화·닫기 버튼 필요: 최소화는 Win32가 필요하니 E에 요청하면 `WindowTools.Minimize()` 추가 (2026-12-17)
 - [E→B] 세이브 복구 팝업 미리보기 샷: `GameRunner.ShowSaveRecovered` 문구 = `Loc.Get("save_recovered_title")`, `Loc.F("save_recovered_body", NumberFormat.Duration(초))`. 로컬에서 한/영 넘침 없음은 확인함(2026-12-16) → 완료 (B#14)
@@ -192,4 +192,11 @@
 - 수레 위에 `cue_arrow_down`(2배) 통통, 이주 적기(`Reason.Migrate`)면 레일 이주 탭 위에 `cue_arrow_up`이 오르내림, 레일 배지를 점 대신 `cue_badge`(빨간 "!").
 - 반짝임: 테두리 신호가 가장 밝을 때 전장 두 모서리(오른쪽 위·왼쪽 아래)에서 `cue_sparkle` 0-1-2-1-0을 0.08초씩 한 번(`EdgeGlow.SparkleAt`, 맥박 꼭대기 중심).
 - 미리보기: 수레 화살표 있음, 신호 없을 때 이주 화살표 없음, 1.7초를 0.04초씩 돌려 반짝임이 "가끔만"(0 < 켜진 프레임 ≤ 절반) — 첫 반짝임 순간에 `31a_glow_cart` 샷. 이주 화살표 켜짐은 조건을 억지로 만들기 어려워 미검증(실제 Unity 확인 목록 후보).
+
+### B#26 미니 모드 2단계: 테두리 없는 창의 버튼·드래그, 창 설정 (B1·B2·E 요청) (2026-12-17)
+- E가 E1~E7을 끝냄(테두리 없는 창 기본, `SizePreset.FullWidth`, `Minimize/Close/BeginDrag/Drag/EndDrag`, 투명 창, 깜빡임, 자동 실행).
+- 창 오른쪽 위 구석 20px 줄(테두리 없을 때만): 고정(항상 위, 켜지면 강조색)·최소화·닫기(C의 `icon_pin/minimize/close`, 이름은 마우스 오버). 닫기는 확인 팝업("진행은 저장돼요"). 그 줄만큼 패널·레일을 내림. 헤더 띠는 빈 곳을 끌면 창이 움직이는 손잡이(`WindowDragHandle` → WindowTools; 테두리 있으면 꺼짐) — 헤더 위 버튼은 그대로 클릭. 구석 줄은 클릭 통과 판정에 포함. 헤더 오른쪽은 돌격 나팔·스킬이 진행 막대 가까이 차 있어 창 버튼을 거기 두지 않음.
+- 설정 "창" 묶음: 크기(큰 창 → "화면 너비 띠") / 항상 위 / 창 테두리 / 투명 모드(B2 버튼 — 지원 안 되면 E가 끄므로 매 Refresh 다시 읽음) / 작업표시줄 깜빡임 / Windows 시작 시 실행(지원될 때만) / 비활성 소리 2개. E의 `_hint`는 툴팁.
+- 스텁 두 곳에 `IPointerDown/Up/DragHandler` [cross:E 스텁].
+- 미리보기 `WindowChrome()`: 구석 버튼·드래그 손잡이·클릭 판정, 레일이 구석 줄 아래, 고정 토글·색, 닫기 확인→취소, 테두리 켜면 구석 줄 사라지고 끄면 돌아옴, 투명 모드가 이 환경에선 꺼짐으로 돌아오고 문구도 다시 읽힘, 화면 너비 띠 문구. `00e`, `00f`, `07e`.
 

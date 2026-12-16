@@ -148,6 +148,8 @@ namespace RatRpg.Unity
             var band = UiKit.Image("HeaderBand", _rt, new Color(0.08f, 0.06f, 0.1f, 0.45f));
             UiKit.Place(band.rectTransform, 0, 1, 1, 1, 0, -54, 0, 0);
             _headerBand = band.rectTransform;
+            band.raycastTarget = true; // the drag handle for a frameless window
+            band.gameObject.AddComponent<WindowDragHandle>();
             _header = UiKit.Text("Header", _rt, "", 16, TextAnchor.UpperLeft);
             UiKit.Place(_header.rectTransform, 0, 1, 1, 1, 10, -30, 180, 6);
             _header.horizontalOverflow = HorizontalWrapMode.Overflow;
