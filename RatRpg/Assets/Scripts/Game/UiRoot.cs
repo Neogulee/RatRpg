@@ -121,15 +121,19 @@ namespace RatRpg.Unity
 
         private void Build()
         {
+            bool clear = Transparent;
             _root = UiKit.Rect("Root", _canvas.transform);
             UiKit.Place(_root, 0, 0, 1, 1);
-            UiKit.Image("Background", _root, UiKit.Bg).rectTransform.SetAsFirstSibling();
+            UiKit.Image("Background", _root, clear ? new Color(0, 0, 0, 0) : UiKit.Bg).rectTransform.SetAsFirstSibling();
             UiKit.Place((RectTransform)_root.GetChild(0), 0, 0, 1, 1);
 
             var battleRt = UiKit.Rect("Battle", _root);
             _battleRt = battleRt;
             _battle = battleRt.gameObject.AddComponent<BattleView>();
+            UiKit.OutlineText = clear; // only the battle's labels float over the desktop; panel and rail have their own backing
             _battle.Init(this);
+            UiKit.OutlineText = false;
+            _battle.ApplyTransparent(clear);
 
             var panelRt = UiKit.Rect("Panel", _root);
             UiKit.Place(panelRt, PanelSplit, 0, 1, 1, 4, 4, 4, 4);
@@ -165,6 +169,33 @@ namespace RatRpg.Unity
             _popupLayer = UiKit.Rect("Popups", _root);
             UiKit.Place(_popupLayer, 0, 0, 1, 1);
             ApplyPanelLayout();
+        }
+
+        // ---- transparent mode (B2): drawing side only; the window itself (alpha, click-through) is the platform's (E3)
+        public static bool Transparent
+        {
+            get { return PlayerPrefs.GetInt("transparent_bg", 0) == 1; }
+            private set { PlayerPrefs.SetInt("transparent_bg", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Switch the drawing to transparent mode and rebuild (labels get outlines at creation).</summary>
+        public void SetTransparent(bool on)
+        {
+            if (on == Transparent) return;
+            Transparent = on;
+            Rebuild();
+        }
+
+        /// <summary>
+        /// For click-through (E3): should the window take a click at this screen point (pixels, bottom-left origin)?
+        /// Yes on a popup, the panel or rail, the battle header, a fighter or the cart; no on empty sky and ground.
+        /// </summary>
+        public bool IsInteractiveAt(Vector2 screenPos)
+        {
+            if (_popupLayer != null && _popupLayer.childCount > 0) return true; // modal: the whole window
+            if (PanelOpen ? RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_panel.transform, screenPos, null)
+                          : RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_rail.transform, screenPos, null)) return true;
+            return _battle != null && _battle.HitsInteractive(screenPos);
         }
 
         // ---- mini mode: the panel is folded by default, the battle strip takes the width

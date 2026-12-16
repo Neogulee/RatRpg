@@ -142,6 +142,7 @@ namespace RatRpg.Unity
 
             var band = UiKit.Image("HeaderBand", _rt, new Color(0.08f, 0.06f, 0.1f, 0.45f));
             UiKit.Place(band.rectTransform, 0, 1, 1, 1, 0, -54, 0, 0);
+            _headerBand = band.rectTransform;
             _header = UiKit.Text("Header", _rt, "", 16, TextAnchor.UpperLeft);
             UiKit.Place(_header.rectTransform, 0, 1, 1, 1, 10, -30, 180, 6);
             _header.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -288,6 +289,30 @@ namespace RatRpg.Unity
                 slot++;
             }
             return v;
+        }
+
+        private RectTransform _headerBand;
+
+        /// <summary>
+        /// Transparent mode (the desktop shows through): no sky, hills, sky props or header shade — only the ground
+        /// strip, the fighters and the controls. Text outlines come from <see cref="UiKit.OutlineText"/>.
+        /// </summary>
+        public void ApplyTransparent(bool on)
+        {
+            _sky.gameObject.SetActive(!on);
+            foreach (var h in _hills) h.gameObject.SetActive(!on);
+            for (int i = 10; i < _decor.Count; i++) _decor[i].gameObject.SetActive(!on); // sky half of the props
+            _headerBand.GetComponent<Image>().color = on ? new Color(0, 0, 0, 0) : new Color(0.08f, 0.06f, 0.1f, 0.45f);
+        }
+
+        /// <summary>Is this screen point on something that should take the click (header, a fighter, the cart)?</summary>
+        public bool HitsInteractive(Vector2 screenPos)
+        {
+            if (RectTransformUtility.RectangleContainsScreenPoint(_headerBand, screenPos, null)) return true; // buttons, and the drag handle (E1)
+            if (_cart != null && _cart.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_cart.transform, screenPos, null)) return true; // Unity tests hidden rects too
+            foreach (var hv in _heroes) if (hv != null && RectTransformUtility.RectangleContainsScreenPoint(hv.Root, screenPos, null)) return true;
+            foreach (var ev in _enemies.Values) if (RectTransformUtility.RectangleContainsScreenPoint(ev.Root, screenPos, null)) return true;
+            return false;
         }
 
         /// <summary>Width the fighters' slots were laid out for (the battle area beside an open panel at 1280).</summary>

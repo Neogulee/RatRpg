@@ -63,11 +63,41 @@ def contrast(a, b):
 def rgba(c):
     return tuple(int(max(0, min(1, v)) * 255) for v in c)
 
+def backdrop(kind, W, H):
+    """Desktops a transparent window may sit on: a checkerboard, a bright page and a dark wallpaper."""
+    if kind == "light": return Image.new("RGBA", (W, H), (245, 245, 240, 255))
+    if kind == "dark": return Image.new("RGBA", (W, H), (22, 24, 32, 255))
+    im = Image.new("RGBA", (W, H), (200, 200, 200, 255))
+    dr = ImageDraw.Draw(im)
+    for yy in range(0, H, 12):
+        for xx in range(0, W, 12):
+            if (xx // 12 + yy // 12) % 2: dr.rectangle([xx, yy, xx + 11, yy + 11], fill=(120, 120, 120, 255))
+    return im
+
 def render(path, issues):
     d = json.load(open(path, encoding="utf-8"))
+    if d.get("bg") == "clear":
+        # transparent mode: every label must carry an outline (it may land on any colour), then stack three desktops
+        for op in d["ops"]:
+            if op["t"] == "txt" and op["s"].strip() and op["c"][3] > 0.05 and not op.get("ol") and op["clip"][2] > 0:
+                if "/Battle/" in op["name"] and "/Toasts/" not in op["name"] and "Bubble" not in op["name"] and "/Cart" not in op["name"] and "/Push" not in op["name"] and "/Skill" not in op["name"]:
+                    issues.append(f"{os.path.basename(path)}: label without outline in transparent mode at {op['name']}: {op['s'][:30]!r}")
+        bands = [render_one(d, path, issues, backdrop(k, d["w"], d["h"]), check=(k == "checker")) for k in ("checker", "light", "dark")]
+        out = Image.new("RGB", (d["w"], d["h"] * 3))
+        for i, b in enumerate(bands): out.paste(b, (0, d["h"] * i))
+        dst = path[:-5] + ".png"
+        out.save(dst)
+        return dst
+    img = render_one(d, path, issues, Image.new("RGBA", (d["w"], d["h"]), (0, 0, 0, 255)), check=True)
+    dst = path[:-5] + ".png"
+    img.save(dst)
+    return dst
+
+def render_one(d, path, issues, img, check):
+    """Draw the ops over img; layout checks only when check is set (one pass per shot)."""
+    if not check: issues = []
     header_text = []
     W, H = d["w"], d["h"]
-    img = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     sprites = {}
     for k, s in d["sprites"].items():
         im = Image.new("RGBA", (s["w"], s["h"]))
@@ -162,9 +192,7 @@ def render(path, issues):
             iy = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
             if ix * iy > 0.6 * min(a[2] * a[3], b[2] * b[3]):
                 issues.append(f"{os.path.basename(path)}: two enemies overlap at {[round(v) for v in a[:2]]}")
-    out = path[:-5] + ".png"
-    img.convert("RGB").save(out)
-    return out
+    return img.convert("RGB")
 
 if __name__ == "__main__":
     d = sys.argv[1]

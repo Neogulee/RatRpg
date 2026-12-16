@@ -65,6 +65,8 @@ public static partial class PreviewProgram
         Shot("02_party_after_25min");
         // mini mode: fold the panel, the battle strip takes the width, the rail opens tabs
         MiniMode();
+        // transparent mode (B2): ground strip + fighters over three desktops, and the click-through hit test (E3)
+        TransparentMode();
         // hover help on the party buttons: next level, the distance to the awakening, what "max" buys
         PartyTooltips();
         // the Rally skill unlocks at zone 5: click it like a player would
