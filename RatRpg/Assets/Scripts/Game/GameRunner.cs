@@ -130,6 +130,7 @@ namespace RatRpg.Unity
         private void RememberWindow()
         {
             if (!_windowPlaced) return;
+            WindowTools.RememberSize(WindowPreset);
             WindowTools.RememberPosition(WindowPreset);
             PlayerPrefs.Save();
         }

@@ -77,6 +77,13 @@ namespace RatRpg.Unity
             return i < 0 ? saved : ClampInto(saved, areas[i]);
         }
 
+        /// <summary>Clamp a window size into [min, max] per axis; max wins if the screen is smaller than min.</summary>
+        public static void ClampSize(ref int w, ref int h, int maxW, int maxH, int minW, int minH)
+        {
+            w = Math.Min(Math.Max(w, minW), Math.Max(1, maxW));
+            h = Math.Min(Math.Max(h, minH), Math.Max(1, maxH));
+        }
+
         /// <summary>Bottom-centre of a work area (the default spot for the "bar" layout).</summary>
         public static WinRect DockBottom(int w, int h, WinRect area)
         {
