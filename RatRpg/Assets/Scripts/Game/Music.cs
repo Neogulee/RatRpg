@@ -179,7 +179,7 @@ namespace RatRpg.Unity
             for (int i = 0; i < melody.Length; i++) melody[i] = rnd.Next(0, 3);
 
             string clipName = "music_" + biome + (lap > 0 ? "_lap" + lap : "");
-            if (bossLayer) return GenerateBossLayer(clipName, st, beat, beatsPerChord, n, seconds);
+            if (bossLayer) return GenerateBossLayer(clipName, st, beat, beatsPerChord, n, seconds, lap);
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)Rate;
@@ -212,7 +212,8 @@ namespace RatRpg.Unity
             return clip;
         }
 
-        private static AudioClip GenerateBossLayer(string clipName, Style st, float beat, int beatsPerChord, int n, float seconds)
+        /// <param name="lap">post-ending laps push harder: 16th-note hats from lap 1, a crash on each chord change from lap 2, ghost kicks from lap 3</param>
+        private static AudioClip GenerateBossLayer(string clipName, Style st, float beat, int beatsPerChord, int n, float seconds, int lap)
         {
             var data = new float[n];
             var rnd = new System.Random(7);
@@ -245,7 +246,29 @@ namespace RatRpg.Unity
                 float bassHz = Hz(st.Root - 24 + chord[0] + (step % 2 == 1 ? 12 : 0));
                 float bass = Pulse(t * bassHz, 0.5f) * Env(eighth - step, 0.8f) * 0.07f;
 
-                data[i] = (kick + snare + hat + bass) * FadeLoop(t, seconds);
+                if (lap >= 1)
+                {
+                    // 16th hats: the off-16ths quieter
+                    float six = b * 4;
+                    int sIdx = (int)six;
+                    float ts = (six - sIdx) * beat / 4;
+                    if (sIdx % 2 == 1) hat += (float)(rnd.NextDouble() * 2 - 1) * (float)Math.Exp(-ts * 110) * 0.022f;
+                }
+                float crash = 0f;
+                if (lap >= 2)
+                {
+                    float tc = (b % beatsPerChord) * beat;   // seconds since the chord changed
+                    crash = (float)(rnd.NextDouble() * 2 - 1) * (float)Math.Exp(-tc * 3.5f) * 0.06f;
+                }
+                if (lap >= 3 && inBeat >= 0.75f)
+                {
+                    // ghost kick on the last 16th of each beat
+                    float tg = (inBeat - 0.75f) * beat;
+                    float gHz = 45f + 70f * (float)Math.Exp(-tg * 30);
+                    kick += (float)Math.Sin(2 * Math.PI * gHz * tg) * (float)Math.Exp(-tg * 16) * 0.09f;
+                }
+                float layerGain = 1f / (1f + 0.08f * Math.Min(lap, 4));   // busier, not louder
+                data[i] = (kick + snare + hat + crash + bass) * layerGain * FadeLoop(t, seconds);
             }
             var clip = AudioClip.Create(clipName + "_boss", n, 1, Rate, false);
             clip.SetData(data, 0);
