@@ -313,7 +313,12 @@ public static class PreviewProgram
         }
 
         // render every music loop and sound effect to WAV; check levels
-        foreach (var b in BiomeDef.All) Music.PlayBiome(b.Key);
+        foreach (var b in BiomeDef.All)
+        {
+            Music.PlayBiome(b.Key);
+            string hk = Sfx.HitKey();   // [audio] each biome has its own hit sound
+            if (hk != "hit:" + b.Key && !(b.Key == "meadow" && hk == "hit")) throw new Exception("biome " + b.Key + " plays hit sound " + hk);
+        }
         foreach (var clip in AudioClip.Created)
         {
             if (clip.Data == null) continue;
@@ -321,7 +326,7 @@ public static class PreviewProgram
             double rms = Math.Sqrt(clip.Data.Average(v => (double)v * v));
             Console.WriteLine($"[audio] {clip.name,-18} {clip.Data.Length / (double)clip.Frequency,5:0.0}s peak {peak:0.00} rms {rms:0.000}");
             if (peak > 1.0f) throw new Exception("clipping in " + clip.name);
-            if (clip.name.StartsWith("music_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
+            if (clip.name.StartsWith("music_") || clip.name.StartsWith("sfx_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
         }
         // boss mixes (loop + boss layer, as heard in game) so the overlay can be judged in context
         foreach (var layer in AudioClip.Created.Where(c => c.Data != null && c.name.EndsWith("_boss")))
@@ -343,7 +348,7 @@ public static class PreviewProgram
     {
         using (var bw = new BinaryWriter(File.Create(path)))
         {
-            int bytes = data.Length * 2;
+            int bytes = data.Length * 2 * 2;   // two loops, 16-bit
             bw.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); bw.Write(36 + bytes); bw.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
             bw.Write(16); bw.Write((short)1); bw.Write((short)1); bw.Write(rate); bw.Write(rate * 2); bw.Write((short)2); bw.Write((short)16);
             bw.Write(System.Text.Encoding.ASCII.GetBytes("data")); bw.Write(bytes);
