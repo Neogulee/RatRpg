@@ -127,6 +127,7 @@ namespace RatRpg.Unity
         {
             Application.runInBackground = true;
             Application.targetFrameRate = 30;
+            try { _perfCpu0 = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime; } catch (Exception) { }
             QualitySettings.vSyncCount = 0;
 
             var state = SaveSystem.Load();
@@ -236,6 +237,9 @@ namespace RatRpg.Unity
             // window moves: Alt+drag fallback here, UI-forwarded drags end in WindowTools; remember where it landed
             if (WindowTools.TickAltDrag() || (_wasDragging && !WindowTools.IsDragging)) RememberWindow();
             _wasDragging = WindowTools.IsDragging;
+            _perfFrames++;
+            _policyTimer += Time.unscaledDeltaTime;
+            if (_policyTimer >= 1f) { _policyTimer = 0; ApplyFramePolicy(); }
             if (_windowPlaced) WindowTools.TickClickThrough(HitsGame);
             _dockTimer += Time.unscaledDeltaTime;
             if (_dockTimer >= 2f)
@@ -270,7 +274,7 @@ namespace RatRpg.Unity
             if (_perfTimer >= PerfLogEvery)
             {
                 _perfTimer = 0;
-                Debug.Log("[perf] managed heap " + ManagedMb() + ", zone " + Game.S.Zone);
+                Debug.Log("[perf] managed heap " + ManagedMb() + ", " + PerfLine() + ", zone " + Game.S.Zone);
             }
         }
 
@@ -328,9 +332,52 @@ namespace RatRpg.Unity
         private void OnApplicationPause(bool paused) { if (paused) SaveAll(); }
         private void OnApplicationFocus(bool focus)
         {
-            // a desktop idle game mostly sits in the background: render less, simulate the same (fixed step)
-            Application.targetFrameRate = focus ? 30 : 10;
+            _focused = focus;
+            ApplyFramePolicy();
             if (!focus) SaveAll();
+        }
+
+        // ---- stepping aside (E4): fullscreen apps, minimized ------------------------------------------------------
+        private bool _focused = true;
+        private float _policyTimer;
+
+        /// <summary>True while another app is fullscreen on our monitor: 2 fps and not on top (audio may read this).</summary>
+        public bool Yielding { get; private set; }
+
+        private void ApplyFramePolicy()
+        {
+            bool busy = WindowTools.OtherAppFullscreen();
+            bool mini = WindowTools.IsMinimized();
+            if (busy != Yielding)
+            {
+                Yielding = busy;
+                // an always-on-top strip would sit over the fullscreen game: step back, come back afterwards
+                if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(!busy);
+                Debug.Log(busy ? "[window] fullscreen app in front: yielding" : "[window] fullscreen app gone");
+            }
+            Application.targetFrameRate = WindowPlacement.FrameRate(_focused, mini, busy);
+            if (busy) _perfYield += 1f; else if (mini) _perfMini += 1f;
+        }
+
+        // ---- [perf] counters: CPU share of one core and frames since the last line
+        private TimeSpan _perfCpu0;
+        private int _perfFrames;
+        private float _perfYield, _perfMini;
+
+        private string PerfLine()
+        {
+            string cpu = "?";
+            try
+            {
+                var now = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
+                if (_perfCpu0 != TimeSpan.Zero) cpu = ((now - _perfCpu0).TotalSeconds / PerfLogEvery * 100.0).ToString("0.0") + "%";
+                _perfCpu0 = now;
+            }
+            catch (Exception) { }
+            string line = "cpu " + cpu + " of one core, " + (_perfFrames / PerfLogEvery).ToString("0.0") + " fps avg, yielded " +
+                          _perfYield.ToString("0") + "s, minimized " + _perfMini.ToString("0") + "s";
+            _perfFrames = 0; _perfYield = 0; _perfMini = 0;
+            return line;
         }
         private void OnApplicationQuit() { SaveAll(); }
     }

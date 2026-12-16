@@ -7,10 +7,9 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. **E4 다른 일 배려**: 전경 창이 전체화면(게임·영상)이면 렌더 멈춤/숨김(시뮬레이션은 계속), 최소화 중 렌더 0fps. 현재 30/10fps 정책과 함께 실제 CPU·GPU 사용률을 로그로(설정 "성능 정보" 한 줄은 B 요청).
-2. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
-3. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
-4. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
+1. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
+2. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
+3. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17)
@@ -105,4 +104,10 @@
 - `GameRunner.Transparent`(값은 B의 `transparent_bg` PlayerPrefs): 켜면 테두리 없음 강제, "테두리 보이기"를 켜면 투명이 꺼짐. 시작 시 테두리 처리 직후 적용. 클릭 판정 대리자는 캐시(프레임당 할당 0).
 - 스텁: `SystemInfo.graphicsDeviceType`, `Rendering.GraphicsDeviceType`, `PlayerSettings.useFlipModelSwapchain/SetGraphicsAPIs/SetUseDefaultGraphicsAPIs`. 실제 이름은 unity-api-check(실제 DLL)가 확인.
 - 참고: kirurobo UniWindowController(MIT)의 DWM 알파 방식과 같은 원리, 코드는 직접 작성.
+
+### E4(데스크탑) 다른 일 배려 (2026-12-17)
+- 1초마다 `ApplyFramePolicy`: `WindowPlacement.FrameRate(포커스, 최소화, 남의 전체화면)` → 최소화·전체화면 앱 밑 2fps / 비활성 10 / 활성 30(기존 정책을 한 곳으로). 시뮬레이션은 고정 스텝 따라잡기라 그대로 진행.
+- 전체화면 판정: 셸의 방해 금지 상태 `SHQueryUserNotificationState`(BUSY·D3D 전체화면·프레젠테이션) **그리고** 전경 창이 우리 창이 있는 모니터를 다 덮을 때(다른 모니터의 전체화면 영상엔 반응 안 함). 그동안 `GameRunner.Yielding = true`, 항상 위였다면 잠시 내려가고(게임을 가리지 않게) 끝나면 복귀. 로그 `[window] ... yielding`.
+- `[perf]` 줄에 CPU(한 코어 대비 %, `Process.TotalProcessorTime` 차이), 평균 fps, 양보·최소화한 초 추가. GPU 사용률은 API가 없어 작업 관리자로(체크리스트).
+- [E→D] 요청: 양보 중(`GameRunner.Yielding`) 소리 정책은 D 판단.
 
