@@ -285,6 +285,32 @@ namespace RatRpg.Sim
             A.Eq(0, back.BestLap);
         }
 
+        [Test] public static void OfflineReport_TellsWhatHappened()
+        {
+            var g = Play(6, 300);
+            var r = g.SimulateOffline(3600);
+            A.True(r == g.LastOffline);
+            A.Eq(0, r.Migrations);
+            A.Eq(1.0, r.MigrationGain);
+            A.True(r.Gold > 0 && r.Kills > 0, "earned and fought");
+            A.True(r.NewZones > 0 && r.BestZoneAfter == Game.ZoneOf(g.S.BestStageEver), "reached new zones: " + r.NewZones);
+            A.True(r.LevelsGained > 0, "auto-training bought levels");
+            A.True(!r.Capped);
+
+            // a party that auto-migrates keeps going while away, and the report counts it
+            var m = Play(4, 3600 * 1.5);
+            m.S.Prestiges = Balance.AutoMigrateUnlockPrestiges; m.S.AutoMigrate = true;
+            m.S.Buildings[(int)BuildingType.Granary] = 20;
+            int bestBefore = Game.ZoneOf(m.S.BestStageEver);
+            var mr = m.SimulateOffline(12 * 3600);
+            A.True(mr.Migrations >= 1, "migrated while away");
+            A.Eq(m.S.Prestiges - Balance.AutoMigrateUnlockPrestiges, mr.Migrations);
+            A.True(mr.Acorns > 0 && mr.MigrationGain > 1, "migrations made the party stronger");
+            A.Eq(Math.Max(0, Game.ZoneOf(m.S.BestStageEver) - bestBefore), mr.NewZones);
+            var capped = Play(7, 60).SimulateOffline(1000 * 3600);
+            A.True(capped.Capped && capped.Seconds == capped.CapSeconds);
+        }
+
         [Test] public static void Offline_RespectsCap()
         {
             var g = Play(5, 600);
