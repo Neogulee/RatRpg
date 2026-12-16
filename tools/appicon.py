@@ -153,7 +153,82 @@ def write_png(path, im):
             f.write(META.format(guid=guid))
 
 
+# ---- 2026-12-17: the icon is the in-game Doto (happy face) again, like the first icon — the abstract face read as
+# a "bald mole". 24/48 = Doto's head, 32+ = full Doto on the gold badge. 16 stays the hand-tuned face (too small for the sprite).
+def doto_grids():
+    import runpy
+    here = os.path.dirname(os.path.abspath(__file__))
+    argv = sys.argv
+    sys.argv = ['art.py', os.devnull, '/tmp/_art_sheet_unused.png']
+    try:
+        g = runpy.run_path(os.path.join(here, 'art.py'))
+    finally:
+        sys.argv = argv
+    rows, pal = [(r, p) for n, r, p in g['sprites'] if n == 'hero_digger_happy'][0]
+    rgb = {ch: (None if v is None else tuple(int(v[i:i + 2], 16) for i in (0, 2, 4))) for ch, v in pal.items()}
+    # head: rows 2..15, columns 2..16 (the pickaxe head is cut away)
+    head = [r[2:17].replace('m', '.').replace('G', '.') for r in rows[2:16]]
+    body = [r[2:22] for r in rows[2:23]]
+    return head, body, rgb
+
+
+def paint(size, layers):
+    """layers: list of (rows, palette, x, y) drawn in order on a size x size grid (1 cell = 1 px)."""
+    im = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+    for rows, pal, ox, oy in layers:
+        for y, r in enumerate(rows):
+            for x, ch in enumerate(r):
+                c = pal.get(ch)
+                if c and 0 <= ox + x < size and 0 <= oy + y < size:
+                    im.putpixel((ox + x, oy + y), c + (255,))
+    return im
+
+
+def badge(size):
+    """Gold disk with a dark rim and a lighter upper-left half (one grid cell = 1 px)."""
+    rows = []
+    c = (size - 1) / 2.0
+    for y in range(size):
+        r = ''
+        for x in range(size):
+            d = ((x - c) ** 2 + (y - c) ** 2) ** 0.5
+            if d > c + 0.3: r += '.'
+            elif d > c - 0.9: r += 'k'
+            elif x + y < size - 2 and d < c - 2.5: r += 'y'
+            else: r += 'Y'
+        rows.append(r)
+    return rows
+
+
+def doto_icons():
+    head, body, rgb = doto_grids()
+    gold = {'k': PAL['k'], 'Y': PAL['Y'], 'y': PAL['y']}
+    i24 = paint(24, [(head, rgb, (24 - len(head[0])) // 2, (24 - len(head)) // 2 + 1)])
+    i32 = paint(32, [(badge(32), gold, 0, 0), (body, rgb, (32 - len(body[0])) // 2, 32 - len(body) - 3)])
+    return i24, i32
+
+
 def main():
+    art = sys.argv[1] if len(sys.argv) > 1 else 'RatRpg/Assets/Art'
+    i24, i32 = doto_icons()
+    up = lambda im, k: im.resize((im.size[0] * k, im.size[1] * k), Image.NEAREST)
+    out = {16: image(ICON16, 1), 24: i24, 32: i32, 48: up(i24, 2), 128: up(i32, 4), 256: up(i32, 8), 512: up(i32, 16), 1024: up(i32, 32)}
+    for size, im in out.items():
+        assert im.size == (size, size), size
+        write_png(os.path.join(art, 'icon_%d.png' % size), im)
+    write_png(os.path.join(art, 'icon.png'), out[256])
+    sheet = Image.new('RGBA', (620, 200), (0, 0, 0, 255))
+    for b, bg in enumerate([(32, 36, 44), (228, 232, 238)]):
+        sheet.paste(bg + (255,), (0, b * 100, 620, (b + 1) * 100))
+        x = 10
+        for im in (out[16], out[24], out[32], out[48], up(out[16], 4), up(out[24], 3), up(out[32], 3)):
+            sheet.alpha_composite(im, (x, b * 100 + (100 - im.size[1]) // 2))
+            x += im.size[0] + 12
+    sheet.save('/tmp/appicon_sheet.png')
+    print('icons:', ', '.join(str(s) for s in out))
+
+
+def main_old():
     art = sys.argv[1] if len(sys.argv) > 1 else 'RatRpg/Assets/Art'
     for rows in (ICON16, ICON24, ICON32):
         n = len(rows)
