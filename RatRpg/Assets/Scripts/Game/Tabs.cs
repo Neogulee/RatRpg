@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using RatRpg.Core;
 using UnityEngine;
@@ -107,7 +108,9 @@ namespace RatRpg.Unity
                 UiKit.SetText(_detail, UiKit.Rich(Loc.Get("tab_gear"), UiKit.TextDim));
                 return;
             }
-            UiKit.SetText(_detail, UiKit.Rich(Loc.ItemDescription(_selected, g.ForgeMult), UiKit.TextColor));
+            string desc = UiKit.Rich(Loc.ItemDescription(_selected, g.ForgeMult), UiKit.TextColor);
+            if (_selectedInStash) desc += "\n" + CompareLine(g, _selected);
+            UiKit.SetText(_detail, desc);
             if (!_selectedInStash) return;
             var it = _selected;
             for (int i = 0; i < HeroDef.Count; i++)
@@ -121,6 +124,61 @@ namespace RatRpg.Unity
                 UiKit.Button("Equip", _actions, arrow + shortName, () => { _ui.Runner.Act(() => g.Equip(h, it)); _selected = null; }, 10);
             }
             UiKit.Button("Salvage", _actions, Loc.F("salvage", ItemGen.SalvageValue(it)), () => { _ui.Runner.Act(() => g.SalvageFromInventory(it)); _selected = null; }, 10, UiKit.Hex("7a4a4a"));
+        }
+
+        /// <summary>Stat totals by <see cref="AffixType"/>, as the description shows them (forge applied, main stat folded into damage/HP).</summary>
+        public static double[] Stats(Item it, double forgeMult)
+        {
+            var v = new double[6];
+            if (it == null) return v;
+            if (it.Slot == ItemSlot.Weapon) v[(int)AffixType.DmgPct] += it.MainPct * forgeMult;
+            if (it.Slot == ItemSlot.Armor) v[(int)AffixType.HpPct] += it.MainPct * forgeMult;
+            foreach (var a in it.Affixes)
+            {
+                bool forged = a.Type == AffixType.DmgPct || a.Type == AffixType.HpPct || a.Type == AffixType.GoldPct;
+                v[(int)a.Type] += forged ? a.Value * forgeMult : a.Value;
+            }
+            return v;
+        }
+
+        /// <summary>The hero this item helps most (same score as the equip arrows), or -1 if nobody is hired.</summary>
+        public static int BestFor(Game g, Item it)
+        {
+            int best = -1; double bestDelta = double.NegativeInfinity;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var h = (HeroClass)i;
+                if (!g.S.IsHired(h)) continue;
+                var cur = g.S.GetEquipped(h, it.Slot);
+                double d = it.Score(h) - (cur == null ? 0 : cur.Score(h));
+                if (d > bestDelta) { bestDelta = d; best = i; }
+            }
+            return best;
+        }
+
+        /// <summary>"vs Pip's Sling: Damage ▲12%  Crit ▼2%" — what changes if the best-fit hero swaps this in.</summary>
+        public static string CompareLine(Game g, Item it)
+        {
+            int hero = BestFor(g, it);
+            if (hero < 0) return "";
+            var h = (HeroClass)hero;
+            var cur = g.S.GetEquipped(h, it.Slot);
+            var a = Stats(it, g.ForgeMult);
+            var b = Stats(cur, g.ForgeMult);
+            var parts = new List<string>();
+            for (int k = 0; k < a.Length; k++)
+            {
+                double d = Math.Round(a[k] - b[k], 1);
+                if (Math.Abs(d) < 0.05) continue;
+                string unit = k == (int)AffixType.LifeSteal ? "" : "%";
+                parts.Add(UiKit.Rich(Loc.Get("cmp_stat_" + k) + (d > 0 ? " ▲" : " ▼") + Math.Abs(d).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + unit, d > 0 ? UiKit.Good : UiKit.BadText));
+            }
+            if (cur != null && cur.Legendary != LegendaryEffect.None && it.Legendary != cur.Legendary)
+                parts.Add(UiKit.Rich(Loc.Get("cmp_lose_legend"), UiKit.BadText));
+            if (parts.Count == 0) parts.Add(UiKit.Rich(Loc.Get("cmp_same"), UiKit.TextDim));
+            string heroName = Loc.HeroName(h).Split(' ')[Loc.HeroName(h).Split(' ').Length - 1];
+            string vs = cur == null ? Loc.F("cmp_vs_empty", heroName) : Loc.F("cmp_vs", heroName);
+            return UiKit.Rich(vs, UiKit.TextDim) + " " + string.Join("  ", parts);
         }
 
         public void OnGameEvent(GameEvent e) { }
