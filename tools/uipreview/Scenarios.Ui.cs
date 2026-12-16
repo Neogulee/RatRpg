@@ -551,7 +551,19 @@ public static partial class PreviewProgram
         if (!heard.Contains("cart")) throw new Exception("cart did not raise AttentionWanted");
         var edge = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "Edge0");
         if (edge.color.a < 0.05f) throw new Exception("cart pulse not visible (alpha " + edge.color.a + ")");
-        Shot("31a_glow_cart");
+        var arrow = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "CueArrow");
+        if (!arrow.gameObject.activeInHierarchy || arrow.sprite == null) throw new Exception("no arrow over the cart");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "CueUp" && im.gameObject.activeInHierarchy)) throw new Exception("migrate arrow shown without a migrate signal");
+        // the twinkle: shows near each pulse's peak, not all the time
+        var glow = FakeRuntime.All<RatRpg.Unity.EdgeGlow>().First();
+        int on = 0, steps = 0;
+        bool shot = false;
+        for (float t = 0; t < 1.7f; t += 0.04f, steps++)
+        {
+            FakeRuntime.Run(0.04f);
+            if (glow.SparkleShowing) { on++; if (!shot) { Shot("31a_glow_cart"); shot = true; } }
+        }
+        if (on == 0 || on > steps / 2) throw new Exception("sparkle should twinkle briefly each pulse (" + on + "/" + steps + " frames)");
         RatRpg.Unity.UiRoot.QuietToasts = true;
         FakeRuntime.Run(0.6f);
         if (ui.GlowReason == RatRpg.Unity.EdgeGlow.Reason.Cart) throw new Exception("cart pulse should stay off in important-only mode");

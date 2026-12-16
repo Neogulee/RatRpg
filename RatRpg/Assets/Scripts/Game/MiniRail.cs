@@ -15,6 +15,9 @@ namespace RatRpg.Unity
         private UiRoot _ui;
         private Text _gold, _rate, _ore, _acorns;
         private Image[] _badges;
+        private Image _migrateArrow;
+        private RectTransform _migrateArrowRt;
+        private const int MigrateTab = 3;
         private float _refresh;
 
         public void Init(UiRoot ui)
@@ -54,11 +57,17 @@ namespace RatRpg.Unity
                 if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0.5f, 0.5f, 0, 0, 24, 24);
                 else UiKit.Label(b).text = Loc.Get(key); // no icon yet: the word
                 UiKit.Tooltip(b, () => Loc.Get(key));
-                var dot = UiKit.Image("Badge", b.transform, UiKit.Accent);
-                UiKit.PlaceAt(dot.rectTransform, 1, 1, -3, -3, 6, 6, 1, 1);
+                var dot = UiKit.Icon("Badge", b.transform, "cue_badge", 1); // C's red "!" dot
+                if (dot.sprite == null) dot.color = UiKit.Accent;
+                UiKit.PlaceAt(dot.rectTransform, 1, 1, 1, 2, 9, 8, 1, 1);
                 dot.enabled = false;
                 _badges[i] = dot;
             }
+
+            // a good moment to migrate: a green arrow bobs over the migrate tab (C's cue)
+            _migrateArrow = UiKit.Icon("CueUp", rt, "cue_arrow_up", 2);
+            _migrateArrowRt = _migrateArrow.rectTransform;
+            _migrateArrow.gameObject.SetActive(false);
 
             var open = UiKit.Button("Expand", rt, Loc.Get("mini_expand"), () => _ui.SetPanelOpen(true, -1), 12);
             UiKit.Place(open.GetComponent<RectTransform>(), 0, 0, 1, 0, 4, 6, 4, -34);
@@ -67,6 +76,14 @@ namespace RatRpg.Unity
 
         private void Update()
         {
+            bool up = _ui.GlowReason == EdgeGlow.Reason.Migrate;
+            if (_migrateArrow.gameObject.activeSelf != up) _migrateArrow.gameObject.SetActive(up);
+            if (up)
+            {
+                // over the migrate tab's right column, bobbing
+                int row = MigrateTab / 2;
+                UiKit.PlaceAt(_migrateArrowRt, 0.75f, 1, 0, -(68 + 30 * row) + 8 + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4)) * 3, 18, 18, 0.5f, 0);
+            }
             if ((_refresh -= Time.unscaledDeltaTime) > 0) return;
             _refresh = 0.25f;
             Refresh();
