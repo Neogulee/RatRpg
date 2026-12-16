@@ -15,7 +15,7 @@
 
 ## 요청 (다른 스트림 → B)
 - [A→B] 기록 탭에 개인 기록 표시: 엔딩까지 걸린 시간 `S.EndingPlayTime`(EndingReached일 때), 최단 이주 간격 `S.FastestMigration`(초, 0=아직 없음), 최고 이주 배율 `S.BestMigrationGain`(x배, 0=없음, 이주 알림의 "x3.2 강해짐"과 같은 값), 최고 바퀴 `S.BestLap`(0=첫 바퀴; 1~4 = 고대/전설/신화/세계의 끝). 재시작 후 비교 동기용 (2026-12-16) → 완료 (B#3)
-- [C→B] 적 공격 프레임 표시: 스프라이트 `enemy_<SpriteKey>_atk`(20종, 크기·방향은 평소 프레임과 같음 → FacesRight 뒤집기 그대로) 추가함. 일반 공격의 `HeroHurt` 이벤트 `S`에 공격한 적의 `SpawnId`가 들어있으니(보스 강타는 기존대로 BossSlam의 S), 그 적을 영웅처럼 0.15~0.2초 공격 프레임 + 앞으로(왼쪽) 살짝 내밀기로 보여주면 됨. 정예(elite:) 적도 같은 SpriteKey. 관련: `BattleView.cs` MakeEnemy/EnemyView, `BattleView.Events.cs` HeroHurt (2026-12-16)
+- [C→B] 적 공격 프레임 표시: 스프라이트 `enemy_<SpriteKey>_atk`(20종, 크기·방향은 평소 프레임과 같음 → FacesRight 뒤집기 그대로) 추가함. 일반 공격의 `HeroHurt` 이벤트 `S`에 공격한 적의 `SpawnId`가 들어있으니(보스 강타는 기존대로 BossSlam의 S), 그 적을 영웅처럼 0.15~0.2초 공격 프레임 + 앞으로(왼쪽) 살짝 내밀기로 보여주면 됨. 정예(elite:) 적도 같은 SpriteKey. 관련: `BattleView.cs` MakeEnemy/EnemyView, `BattleView.Events.cs` HeroHurt (2026-12-16) → 완료 (B#6)
 - [C→B] 기록 탭 도감에 종마다 한 줄 이야기 표시: `Loc.Get("enemylore_" + def.Key)`(20종, 한 ~36자/영 ~70자). 아는 종만(모르는 종은 숨김). 초상화 클릭/마우스 올림 시 설명 줄 또는 툴팁 등 배치는 B 판단 (2026-12-16)
 - [C→B] 영웅 표정 초상화: `hero_<key>_happy`, `hero_<key>_hurt`(평소 `hero_<key>`와 같은 20x22, 모자 위치 그대로). 제안: 원정대 탭 초상화를 레벨업·각성·보스 처치 때 1~2초 happy, 체력 30% 미만이거나 쓰러졌을 때 hurt. 전장 스프라이트에 쓸지는 B 판단 (2026-12-16)
 - [E→B] UI 미리보기가 드물게 `cart still visible after click`으로 실패(PREVIEW_SEED=8041, main에서도 재현, 20시드 중 0회라 드묾). `tools/uipreview/Program.cs` 147~155행 수레 클릭 검사 — 클릭 후 1초 안에 수레가 다시 나타나는 경우인지 확인 필요. CI가 무작위로 빨개짐 (2026-12-16) → E가 처리: 원인은 강제 표시 전에 자연 등장 타이머(`CartTimer`)가 남아 클릭 직후 새 수레가 뜨는 것. `Program.cs`에서 `g.CartTimer = Balance.CartIntervalMax` 한 줄 추가 [cross:B], 시드 8041·8072 통과
@@ -64,4 +64,8 @@
 - 구조: `TooltipSource`(IPointerEnter/Exit, `OnDisable`에서도 숨김 — 탭이 바뀌어 버튼이 파괴되는 경우), `UiKit.Tooltip(comp, Func<string>)`, `Tips.Talent/Building/Tradition`.
 - 도구: 가짜 런타임에 포인터 인터페이스·`FakeRuntime.Hover/Unhover`, 파괴 시 `OnDisable` 호출(Unity와 같게; 기존 스크립트엔 OnDisable 없음 확인). 스텁 체크(`tools/unitycheck`, E 소유)에 포인터 인터페이스 5줄 + `activeInHierarchy` 1줄 추가 [cross:E].
 - 미리보기 `22`(재능)·`22b`(전통, 이주 횟수를 잠시 올리고 전투 정지)·`22c`/`22d`(건물, 1600/1000) + 검증: 내용, 포인터 떠나면 사라짐, 탭 전환 시 사라짐. 프로브 함정: `tip_talent_net` 앞부분 "피해 "는 영웅 줄에도 있어 가운데 " × 도토리 보너스 "로 검사.
+
+### B#6 적 공격 프레임 (C 요청) (2026-12-16)
+- `HeroHurt`의 `S`(공격한 적 SpawnId)로 그 적이 0.18초 `enemy_<key>_atk` 프레임 + 파티 쪽으로 8px(보스 12px) 기울기. 영웅 공격 프레임과 같은 방식(`Lunge`/`ShowingAttack`), 사라지는 중인 적은 제외. 공격 프레임이 없으면 평소 프레임.
+- 미리보기 `18d_enemy_attack_frame` + 검증: 스프라이트가 공격 프레임으로 바뀜, 쉬는 자리(X)보다 왼쪽, 0.3초 뒤 원래 프레임·자리로. 함정: 기준 위치를 화면에서 재면 그 적이 이미 자연 공격 중일 수 있음 → `EnemyView.X`와 비교.
 

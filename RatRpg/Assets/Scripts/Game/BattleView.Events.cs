@@ -39,6 +39,9 @@ namespace RatRpg.Unity
                 {
                     var hv = _heroes[e.A];
                     if (hv != null) hv.Hurt = 0.15f;
+                    long id;
+                    EnemyView ev;
+                    if (long.TryParse(e.S, out id) && _enemies.TryGetValue(id, out ev) && ev.Dying <= 0) ev.Lunge = 0.18f; // S = attacker
                     break;
                 }
                 case GameEventType.HeroHealed:

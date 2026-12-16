@@ -265,6 +265,35 @@ public static class PreviewProgram
         FakeRuntime.Click(Loc.Get("tab_party"));
         FakeRuntime.Run(0.3f);
 
+        // enemy attack frame: a hit on a hero flashes the attacker's _atk sprite and leans it toward the party
+        {
+            runner.enabled = false;
+            var enemy = g.Enemies.FirstOrDefault(u => u.Alive);
+            if (enemy != null)
+            {
+                var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+                var dict = (System.Collections.IDictionary)typeof(RatRpg.Unity.BattleView).GetField("_enemies", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(battle);
+                var view = dict[enemy.SpawnId];
+                var img = (UnityEngine.UI.Image)view.GetType().GetField("Sprite").GetValue(view);
+                var atk = SpriteFactory.Get("enemy_" + enemy.SpriteKey + "_atk");
+                if (atk == null) throw new Exception("missing attack frame for " + enemy.SpriteKey);
+                float x0 = (float)view.GetType().GetField("X").GetValue(view); // resting x (it may already be mid-attack)
+                var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+                typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance)
+                    .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.HeroHurt, A = 0, V = 1, S = enemy.SpawnId.ToString() } });
+                FakeRuntime.Run(0.07f);
+                if (img.sprite != atk) throw new Exception("enemy did not show its attack frame");
+                float x1 = ((RectTransform)img.rectTransform.parent).anchoredPosition.x;
+                if (!(x1 < x0)) throw new Exception("enemy did not lean toward the party (" + x0 + " -> " + x1 + ")");
+                Shot("18d_enemy_attack_frame");
+                FakeRuntime.Run(0.3f);
+                if (img.sprite == atk) throw new Exception("enemy attack frame did not end");
+                if (((RectTransform)img.rectTransform.parent).anchoredPosition.x != x0) throw new Exception("enemy did not return to its spot");
+            }
+            else Console.WriteLine("[preview] no live enemy for the attack-frame check");
+            runner.enabled = true;
+        }
+
         // cheese cart: appears, gets clicked, gives a reward toast
         g.CartTimer = Balance.CartIntervalMax; // keep the natural spawn away, or a new cart can pop up right after the click
         g.CartVisibleTimer = Balance.CartVisibleTime * 0.6;
