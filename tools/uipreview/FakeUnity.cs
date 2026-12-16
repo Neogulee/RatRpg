@@ -152,6 +152,8 @@ namespace UnityEngine
         internal void DestroyTree()
         {
             foreach (var ch in _t.Children.ToList()) ch.gameObject.DestroyTree();
+            // Unity calls OnDisable on active behaviours of a destroyed object
+            foreach (var c in Components.ToList()) if (c is MonoBehaviour mb && !mb._destroyed && mb.enabled && activeInHierarchy) FakeRuntime.CallLifecycle(mb, "OnDisable");
             _destroyed = true;
             foreach (var c in Components) c._destroyed = true;
             if (_t.parent != null) _t.parent.Children.Remove(_t);
@@ -450,6 +452,11 @@ namespace UnityEngine.EventSystems
     public class EventSystem : UIBehaviour { }
     public class BaseInputModule : UIBehaviour { }
     public class StandaloneInputModule : BaseInputModule { }
+    public class BaseEventData { public BaseEventData(EventSystem eventSystem) { } }
+    public class PointerEventData : BaseEventData { public PointerEventData(EventSystem eventSystem) : base(eventSystem) { } }
+    public interface IEventSystemHandler { }
+    public interface IPointerEnterHandler : IEventSystemHandler { void OnPointerEnter(PointerEventData eventData); }
+    public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData eventData); }
 }
 
 namespace UnityEngine.UI

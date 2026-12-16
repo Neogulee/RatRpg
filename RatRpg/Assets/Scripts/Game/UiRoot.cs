@@ -11,6 +11,7 @@ namespace RatRpg.Unity
     /// <summary>Builds the whole interface: battlefield on the left, tabbed panel on the right.</summary>
     public sealed class UiRoot : MonoBehaviour
     {
+        public static UiRoot Current { get; private set; }
         public GameRunner Runner { get; private set; }
         public Game Game { get { return Runner.Game; } }
 
@@ -87,6 +88,7 @@ namespace RatRpg.Unity
         public void Init(GameRunner runner)
         {
             Runner = runner;
+            Current = this;
             EnsureEventSystem();
             var go = new GameObject("Canvas", typeof(RectTransform));
             go.transform.SetParent(transform, false);
@@ -143,8 +145,40 @@ namespace RatRpg.Unity
             vl.childForceExpandHeight = false; vl.childForceExpandWidth = false;
             vl.spacing = 2;
 
+            // hover help: one box in the battlefield's upper-right sky, right next to the panel's buttons
+            _tipBox = UiKit.Image("Tooltip", _root, UiKit.WithAlpha(UiKit.Panel, 0.96f));
+            _tipBox.rectTransform.anchorMin = _tipBox.rectTransform.anchorMax = new Vector2(0.58f, 1);
+            _tipBox.rectTransform.pivot = new Vector2(1, 1);
+            _tipText = UiKit.Text("T", _tipBox.transform, "", 11, TextAnchor.UpperLeft);
+            UiKit.Place(_tipText.rectTransform, 0, 0, 1, 1, 7, 4, 7, 4);
+            _tipBox.gameObject.SetActive(false);
+            _tipSource = null;
+
             _popupLayer = UiKit.Rect("Popups", _root);
             UiKit.Place(_popupLayer, 0, 0, 1, 1);
+        }
+
+        private Image _tipBox;
+        private Text _tipText;
+        private TooltipSource _tipSource;
+        private float _tipRefresh;
+        public const float TipWidth = 360f;
+
+        public void ShowTip(TooltipSource src) { _tipSource = src; _tipRefresh = 0; UpdateTip(); }
+        public void HideTip(TooltipSource src) { if (_tipSource != src) return; _tipSource = null; if (_tipBox != null) _tipBox.gameObject.SetActive(false); }
+
+        private void UpdateTip()
+        {
+            if (_tipBox == null) return;
+            string text = _tipSource != null && _tipSource.Text != null ? _tipSource.Text() : null;
+            if (string.IsNullOrEmpty(text)) { _tipBox.gameObject.SetActive(false); return; }
+            UiKit.SetText(_tipText, text);
+            int lines = text.Split('\n').Length;
+            _tipBox.rectTransform.sizeDelta = new Vector2(TipWidth, lines * 15 + 9);
+            _tipBox.rectTransform.anchoredPosition = new Vector2(-8, -62);
+            _tipBox.transform.SetAsLastSibling();
+            _popupLayer.SetAsLastSibling(); // popups stay above the tip
+            if (!_tipBox.gameObject.activeSelf) _tipBox.gameObject.SetActive(true);
         }
 
         public void Rebuild()
@@ -158,6 +192,11 @@ namespace RatRpg.Unity
         private void Update()
         {
             _toastCooldown -= Time.unscaledDeltaTime;
+            if (_tipSource != null)
+            {
+                if (!_tipSource.gameObject.activeInHierarchy) HideTip(_tipSource);
+                else if ((_tipRefresh -= Time.unscaledDeltaTime) <= 0) { _tipRefresh = 0.25f; UpdateTip(); } // costs and shortfalls move
+            }
             if (_pendingCloser >= 0 && Time.unscaledTime - _lastCloserToast >= CloserWindow)
             {
                 if (!QuietToasts) Toast(CloserText(_pendingCloser));
@@ -323,6 +362,15 @@ namespace RatRpg.Unity
             }
             return null;
         }
+    }
+
+    /// <summary>Shows <see cref="Text"/> in the tooltip box while the pointer is over this element.</summary>
+    public sealed class TooltipSource : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        public Func<string> Text;
+        public void OnPointerEnter(PointerEventData eventData) { if (UiRoot.Current != null) UiRoot.Current.ShowTip(this); }
+        public void OnPointerExit(PointerEventData eventData) { if (UiRoot.Current != null) UiRoot.Current.HideTip(this); }
+        private void OnDisable() { if (UiRoot.Current != null) UiRoot.Current.HideTip(this); } // tab rebuilt or hidden under the pointer
     }
 
     /// <summary>Fades out a UI element and destroys it.</summary>
