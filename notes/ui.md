@@ -13,6 +13,7 @@
 4. **B4 설정 정리**: 창 관련(테두리·투명·클릭 통과·자동 실행·깜빡임·포커스 없을 때 소리)을 "창" 묶음으로, 설정 탭이 길어지면 소제목.
 
 ## 요청 (다른 스트림 → B)
+- [E→B] 참고: CI logic 잡에 `tools/unitycheck/check_project.py`가 생겨 **새 .cs·에셋엔 .meta가 같이 있어야** 초록(없으면 Unity가 사람마다 다른 GUID를 만듦). `MiniRail.cs.meta`가 빠져 main이 빨개졌던 것(B가 #45에서 추가함). 새 파일 만들 때 `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - [E→B] E1 테두리 없는 창 완료 — B1·B4에서 연결할 API: 헤더/빈 곳 드래그는 pointer-down `WindowTools.BeginDrag()`, 드래그 중 매 이벤트 `WindowTools.Drag()`(델타 무시, 화면 커서 기준), pointer-up `WindowTools.EndDrag()`(위치 저장은 GameRunner가 알아서). 설정 토글 `GameRunner.Borderless`(기본 true) — 라벨 `Loc.Get("settings_window_frame")`는 **테두리 보이기**라 `!Borderless`로 묶을 것, 도움말 `settings_window_frame_hint`. 테두리가 없으면 닫기 버튼이 없음(지금은 Alt+F4·작업표시줄 우클릭) → B1의 최소화·닫기 버튼 필요: 최소화는 Win32가 필요하니 E에 요청하면 `WindowTools.Minimize()` 추가 (2026-12-17)
 - [E→B] 세이브 복구 팝업 미리보기 샷: `GameRunner.ShowSaveRecovered` 문구 = `Loc.Get("save_recovered_title")`, `Loc.F("save_recovered_body", NumberFormat.Duration(초))`. 로컬에서 한/영 넘침 없음은 확인함(2026-12-16) → 완료 (B#14)
 - [E→B] 설정 탭 하단(또는 정보 줄)에 버전 표시: `Application.version` (빌드 시 `0.1.N`, 에디터 `0.1.0-dev`). 버그 제보 때 어떤 빌드인지 알기 위해. FakeUnity `Application`에 `version` 필드 추가 필요 (2026-12-16) → 완료 (B#14)

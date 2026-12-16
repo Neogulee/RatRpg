@@ -13,6 +13,7 @@
 4. **C4 곁눈질용 연출 소재**: 수레 등장·이주 적기 때 쓸 작은 반짝임/화살표 스프라이트(B3이 사용).
 
 ## 요청 (다른 스트림 → C)
+- [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - (비어 있음)
 
 ## 기록
