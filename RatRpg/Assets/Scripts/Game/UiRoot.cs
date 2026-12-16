@@ -24,6 +24,47 @@ namespace RatRpg.Unity
             set { PlayerPrefs.SetInt("ui_scale", value); PlayerPrefs.Save(); ApplyUiScale(); }
         }
 
+        /// <summary>"Fewer notifications": only first discoveries, migration, the ending, wall hints and legendaries.</summary>
+        public static bool QuietToasts
+        {
+            get { return PlayerPrefs.GetInt("quiet_toasts", 0) == 1; }
+            set { PlayerPrefs.SetInt("quiet_toasts", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Toasts that still show with <see cref="QuietToasts"/> on. Replies to the player's own clicks (cart, tradition) count too.</summary>
+        public static bool IsImportant(GameEvent e)
+        {
+            switch (e.Type)
+            {
+                // first discoveries and one-time unlock tips
+                case GameEventType.HeroUnlocked:
+                case GameEventType.SkillUnlocked:
+                case GameEventType.SkillReady:
+                case GameEventType.NewSpecies:
+                case GameEventType.BiomeEntered:
+                case GameEventType.HatUnlocked:
+                case GameEventType.AutoLevelUnlocked:
+                case GameEventType.AutoMigrateUnlocked:
+                case GameEventType.PrestigeAvailable:
+                case GameEventType.VillageAffordable:
+                case GameEventType.TraditionAvailable:
+                case GameEventType.CartAppeared:
+                // migration, the ending, legendaries
+                case GameEventType.Prestige:
+                case GameEventType.Ending:
+                case GameEventType.WorldEnd:
+                case GameEventType.RelicFound:
+                case GameEventType.ItemDropped:
+                // answers to a click
+                case GameEventType.CartClicked:
+                case GameEventType.TraditionChosen:
+                    return true;
+                case GameEventType.NewZone:
+                    return BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0; // a new lap brings a new enemy trick
+            }
+            return false;
+        }
+
         private void ApplyUiScale()
         {
             float k = UiScales[UiScaleIndex];
@@ -163,7 +204,8 @@ namespace RatRpg.Unity
         private void HandleEvent(GameEvent e)
         {
             if (_battle != null) _battle.OnGameEvent(e);
-            string msg = ToastFor(e);
+            string msg = ToastFor(e); // always run: it keeps the failure throttle and queues wall hints
+            if (msg != null && QuietToasts && !IsImportant(e)) msg = null;
             bool tip = e.Type == GameEventType.AutoMigrateUnlocked || e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
             if (msg != null) Toast(msg, tip ? 8f : 3.2f);
             if (_pendingHint != null) { Toast(UiKit.Rich(_pendingHint, UiKit.Accent), 8f); _pendingHint = null; } // a separate line: toasts are one line high

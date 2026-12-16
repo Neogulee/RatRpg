@@ -5,6 +5,8 @@ namespace RatRpg.Core
     {
         static partial void AddUi()
         {
+            Add("set_toasts_all", "알림: 전부", "Notifications: all");
+            Add("set_toasts_quiet", "알림: 중요한 것만", "Notifications: important only");
         }
     }
 }
