@@ -181,6 +181,50 @@ public static class PreviewProgram
         FakeRuntime.Run(2);
         Shot("10_after_migration");
 
+        // hover help: talent (net effect after the held-acorn bonus), building (before → after), tradition (permanent)
+        {
+            FakeRuntime.Click(Loc.Get("tab_migrate"));
+            FakeRuntime.Run(0.3f);
+            if (!FakeRuntime.Hover(Prefix("talent_buy"))) throw new Exception("no talent button to hover");
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.Get("talent_0") + "  " + Loc.F("level", g.S.Talents[0]) + " → ", "talent tooltip header");
+            string netProbe = Loc.F("tip_talent_net", "\u0001", "\u0002", "").Split('\u0001')[1].Split('\u0002')[0]; // " × acorn bonus "
+            ExpectText(netProbe, "talent net-effect line");
+            Shot("22_tooltip_talent");
+            FakeRuntime.Unhover();
+            FakeRuntime.Run(0.3f);
+            ExpectNoText(netProbe, "talent tooltip after pointer left");
+            ExpectNoText(Loc.Get("talent_0") + "  " + Loc.F("level", g.S.Talents[0]) + " → ", "talent tooltip header after pointer left");
+
+            // tradition tier 0 needs two migrations: pretend, with the fight frozen
+            runner.enabled = false;
+            int prest = g.S.Prestiges;
+            g.S.Prestiges = Math.Max(prest, Balance.TraditionUnlockPrestiges[0]);
+            FakeRuntime.Run(0.3f);
+            if (!FakeRuntime.Hover(Loc.Get("trad_0_0"))) throw new Exception("no tradition button to hover");
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.Get("tip_trad_permanent"), "tradition permanence warning");
+            Shot("22b_tooltip_tradition");
+            // switching tabs under the pointer destroys the button: the tip must go with it
+            FakeRuntime.Click(Loc.Get("tab_village"));
+            FakeRuntime.Run(0.3f);
+            ExpectNoText(Loc.Get("tip_trad_permanent"), "tradition tooltip after its tab closed");
+            g.S.Prestiges = prest;
+            runner.enabled = true;
+
+            if (!FakeRuntime.Hover(Prefix("upgrade_cost"))) throw new Exception("no building button to hover");
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.Get("bld_0") + "  " + Loc.F("level", g.S.Buildings[0]) + " → ", "building tooltip header");
+            ExpectText("  →  ", "building before/after line");
+            Shot("22c_tooltip_building");
+            Screen.width = 1000; Screen.height = 280;
+            FakeRuntime.Run(0.3f);
+            Shot("22d_tooltip_building_compact");
+            Screen.width = 1600; Screen.height = 300;
+            FakeRuntime.Unhover();
+            FakeRuntime.Run(0.3f);
+        }
+
         // English + large window
         FakeRuntime.Click(Loc.Get("tab_settings"));
         FakeRuntime.Run(0.3f);
@@ -470,6 +514,9 @@ public static class PreviewProgram
         string full = Loc.F("wall_closer", NumberFormat.Pct(v));
         return full.Substring(full.IndexOf(NumberFormat.Pct(v), StringComparison.Ordinal));
     }
+
+    /// <summary>A format string's fixed text before its first placeholder ("배우기 (" from "배우기 ({0})").</summary>
+    private static string Prefix(string key) { return Loc.F(key, "\u0001", "\u0001", "\u0001").Split('\u0001')[0]; }
 
     private static void ExpectText(string text, string what)
     {

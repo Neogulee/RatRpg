@@ -42,6 +42,7 @@ namespace UnityEngine
         public T GetComponent<T>() { return default(T); }
         public void SetActive(bool v) { }
         public bool activeSelf { get { return true; } }
+        public bool activeInHierarchy { get { return true; } }
         public Transform transform { get { return null; } }
         public string tag { get; set; }
     }
@@ -216,6 +217,11 @@ namespace UnityEngine.EventSystems
     public class EventSystem : UIBehaviour { }
     public class BaseInputModule : UIBehaviour { }
     public class StandaloneInputModule : BaseInputModule { }
+    public class BaseEventData { public BaseEventData(EventSystem eventSystem) { } }
+    public class PointerEventData : BaseEventData { public PointerEventData(EventSystem eventSystem) : base(eventSystem) { } }
+    public interface IEventSystemHandler { }
+    public interface IPointerEnterHandler : IEventSystemHandler { void OnPointerEnter(PointerEventData eventData); }
+    public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData eventData); }
 }
 
 namespace UnityEngine.UI

@@ -302,6 +302,7 @@ namespace RatRpg.Unity
                 UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, 8, 0, 150, 0);
                 _buttons[i] = UiKit.Button("Up", row, "", () => _ui.Runner.Act(() => _ui.Game.BuyBuilding((BuildingType)b)), 12);
                 UiKit.PlaceAt(_buttons[i].GetComponent<RectTransform>(), 1, 0.5f, -6, 0, 140, 34, 1, 0.5f);
+                UiKit.Tooltip(_buttons[i], () => Tips.Building(_ui.Game, (BuildingType)b));
             }
         }
 
