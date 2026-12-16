@@ -42,6 +42,7 @@ namespace RatRpg.Unity
             var b = BiomeDef.ForZone(G.S.Zone);
             if (b.Key == _biomeKey) { ApplyTimeOfDay(); return; }
             _biomeKey = b.Key;
+            _tilesFor = -1; // new biome, new ground tile
             string sky, ground;
             string[] groundDeco, skyDeco;
             switch (b.Key)

@@ -495,6 +495,8 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.5f);
         ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First(); // rebuilt
         if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Sky" && im.gameObject.activeInHierarchy)) throw new Exception("sky still drawn in transparent mode");
+        if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Tile" && im.gameObject.activeInHierarchy && im.sprite != null)) throw new Exception("no ground tiles in transparent mode");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.name == "Halo" && im.gameObject.activeInHierarchy) < 4 * (1 + G.Enemies.Count(u => u.Alive))) throw new Exception("fighters without a rim in transparent mode");
         var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
         var heroes = (System.Collections.IList)typeof(RatRpg.Unity.BattleView).GetField("_heroes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(battle);
         var hv = heroes.Cast<object>().First(h => h != null && ((RectTransform)h.GetType().GetField("Root").GetValue(h)).gameObject.activeInHierarchy);
