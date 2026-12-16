@@ -214,6 +214,18 @@ namespace RatRpg.Sim
             A.True(SaveCodec.Deserialize(SaveCodec.Serialize(new GameState { AutoMigrate = true })).AutoMigrate);
         }
 
+        [Test] public static void AutoMigrate_SwitchesOnWhenUnlocked()
+        {
+            var g = Play(4, 3600 * 1.5);
+            A.True(!g.S.AutoMigrate);
+            g.S.Prestiges = Balance.AutoMigrateUnlockPrestiges - 1;
+            g.Events.Clear();
+            A.True(g.Prestige());
+            A.True(g.AutoMigrateUnlocked && g.S.AutoMigrate, "unlocked and on without visiting the tab");
+            A.True(g.Events.Any(e => e.Type == GameEventType.AutoMigrateUnlocked));
+            A.True(Loc.Get("auto_migrate_unlocked_on") != "auto_migrate_unlocked_on");
+        }
+
         [Test] public static void WorldEnd_CapsDepth_NumbersStaySafe()
         {
             var g = Game.NewGame(2);

@@ -22,6 +22,7 @@ namespace RatRpg.Sim
 
         public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8 }; }
         public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15 }; }
+        public static Persona Mini() { return new Persona { Name = "mini", CheckInterval = 2 * 3600, CartClickProb = 0.01, UsesSkills = false }; } // mini-mode strip: opens the panel every ~2h
         public static Persona Idle() { return new Persona { Name = "idle", CheckInterval = 3600, CartClickProb = 0.02 }; }
         public static Persona RandomActive() { return new Persona { Name = "random", CheckInterval = 60, CartClickProb = 0.8, RandomPlayer = true }; }
     }
@@ -45,6 +46,7 @@ namespace RatRpg.Sim
         public int BestZone { get { return Game.ZoneOf(BestStage); } }
         public List<Sample> Samples = new List<Sample>();
         public List<double> MeaningfulTimes = new List<double>();   // only while online
+        public List<double> PrestigeCountTimes = new List<double>(); // time of the n-th migration (index n-1)
         public List<(double t, string kind)> GlanceTimes = new List<(double, string)>(); // online moments worth looking up for (see GlanceKind)
         public List<(double start, double end)> OnlineWindows = new List<(double, double)>();
         public List<double> PrestigeTimes = new List<double>();
@@ -237,6 +239,7 @@ namespace RatRpg.Sim
                 {
                     case GameEventType.Prestige:
                         res.PrestigeTimes.Add(e.Time);
+                        res.PrestigeCountTimes.Add(e.Time);
                         res.RunLog.Add($"{e.Time / 60:0}m z{int.Parse(e.S) / Balance.StagesPerZone} +{NumberFormat.Short(e.V)}");
                         res.RunMaxStages.Add(int.Parse(e.S));
                         if (res.FirstPrestigeTime < 0) res.FirstPrestigeTime = e.Time;

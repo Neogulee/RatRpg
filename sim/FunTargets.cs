@@ -35,6 +35,7 @@ namespace RatRpg.Sim
             new Target("walls_active",        "15분 이상 막힘 횟수, 10시간 (적극형)",      0, 2, "count"),
             new Target("strategy_gap",        "최적/무작위 진행 비율 (3~6h 평균)",                1.05, 2.5, "x"),
             new Target("idle_vs_active",      "방치형/적극형 진행 비율 @20h",              0.6, 1.0, "x"),
+            new Target("mini_vs_active",      "미니 모드(2시간마다 패널)/적극형 진행 비율 @20h", 0.5, 1.0, "x") { Info = true }, // hands-off cost; 5 seeds of chaos
             new Target("class_min_impact",    "영웅 1명 제외 시 최소 진행 감소 (3~6h)",        8, 80, "%"),
             new Target("gear_impact",         "장비 없이 플레이 시 진행 감소 (3~6h)",          15, 85, "%"),
             new Target("cart_value",          "치즈 수레 클릭의 진행 이득 (3~6h)",          3, 30, "%"),
