@@ -423,6 +423,7 @@ public static class PreviewProgram
         }
 
         // render every music loop and sound effect to WAV; check levels
+        for (int lap = 1; lap <= 4; lap++) Music.PlayBiome("catcastle", lap);   // [audio] every post-ending lap's boss layer gets level-checked too
         foreach (var b in BiomeDef.All)
         {
             Music.PlayBiome(b.Key);
