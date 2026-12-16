@@ -7,7 +7,7 @@
 단위 테스트 + `balance`(23개 게이트) 필수. 수치를 바꿨으면 `endings`, `tradvalue`, `lapablate`, `story` 중 관련 도구로 근거를 남긴다. Core는 UnityEngine 금지·C# 9.
 
 ## 백로그 (위에서부터)
-1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤). 리포트 5시드 지표 중 효과가 작은 것은 skill_value처럼 짝 시드를 늘릴지 검토. 약한 곳: biome_wall(A15, 구조적), deadair_early, first_prestige.
+1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤). 약한 곳: biome_wall(A15, 구조적), first_prestige(BossTimeLimit+10%에서 45.1분).
 
 ## 요청 (다른 스트림 → A)
 - [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
@@ -153,3 +153,19 @@
 - 부엉이탑 특성 하나씩 끄기(Defs 임시 변경): 보호막(owl_sage) 끔 2.33, 독(snake) 끔 2.44, 뒷줄(bat) 끔 2.23 → 특성이 원인 아님.
 - "한 지역짜리 벽" 지표도 시도(지역 시간 / 주변 6지역 중앙값): 25배가 나왔는데 원인은 첫 이주 전 지역 9~10(0.4h vs 앞 지역 3~6분)과 이주 뒤 재등반 지역(1분 미만) — 이주 구조 때문에 의미 없는 지표라 버림.
 - 결론: biome_wall의 민감도는 구조적(쉬운 쪽 노브는 앞 바이옴을 더 줄여 분모가 작아짐). 수치·지표 변경 없음. 쉬운 쪽으로 크게 바꿀 때는 이 게이트가 먼저 걸린다는 것만 기억.
+
+### A16 첫 1시간 게이트를 짝 시드 24개로 (2026-12-17)
+- `first_prestige_min`·`deadair_early_min`이 적극형 5시드 중앙값이라 민감도에서 노이즈로 깨지는지 확인. 전용 잡 `early`(적극형 1.5h × 시드 24개, 리포트 +2초 정도, 전체 14초)로 바꿈.
+- 값: 첫 이주 39.1 → **37.1분**, 첫 1시간 정체 3.1 → 3.1분. 게이트 26/26.
+- sensitivity(성장률류 제외) 비교:
+
+| 노브 ±10% | 이전(5시드) | 지금(24시드) |
+|---|---|---|
+| ItemDropChance -10% | 정체 5.02 ❌ | 통과 |
+| FarmRetrySeconds -10% | 첫 이주 54.1 · 정체 5.38 ❌ | 통과 |
+| SlingerMarkPerMilestone -10% | 정체 5.35 ❌ | 통과 |
+| SlingerMarkPerMilestone +10% | 첫 이주 48.1 ❌ | 통과 |
+| BossTimeLimit -10% | 첫 이주 48.1 ❌ | 통과 |
+| BossTimeLimit +10% | 첫 이주 60.2 · 정체 5.16 ❌ | 첫 이주 45.1 ❌(상한 45.0) |
+
+- 결론: 앞서 "가장 여유 없는 게이트"로 본 것 대부분이 시드 5개 잡음이었음. 남은 건 BossTimeLimit+10%의 첫 이주(0.1분 초과) 하나. 수치 변경 없음.

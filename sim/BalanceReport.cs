@@ -37,6 +37,8 @@ namespace RatRpg.Sim
                 jobs.Add(("idle", Persona.Idle(), longH, s));
                 jobs.Add(("mini", Persona.Mini(), 20, s));
             }
+            // first-hour gates (first migration, early dead air) sit near their caps: judge them on many short runs, not 5 seeds
+            for (int i = 0; i < (quick ? 4 : 24); i++) jobs.Add(("early", Persona.Active(), 1.5, (ulong)(5000 + i)));
             // skills: small early effect, so many short paired runs (5 seeds gave the sign of the noise)
             for (int i = 0; i < (quick ? 4 : 24); i++)
             {
@@ -86,12 +88,12 @@ namespace RatRpg.Sim
 
             var values = new Dictionary<string, double>();
             values["first_upgrade_s"] = Med(by["active"].Select(r => r.FirstLevelUpTime));
-            values["first_prestige_min"] = Med(by["active"].Select(r => r.FirstPrestigeTime < 0 ? double.PositiveInfinity : r.FirstPrestigeTime / 60));
+            values["first_prestige_min"] = Med(by["early"].Select(r => r.FirstPrestigeTime < 0 ? double.PositiveInfinity : r.FirstPrestigeTime / 60));
             values["ending_active_h"] = Med(by["active"].Select(EndH));
             values["ending_casual_h"] = Med(by["casual"].Select(EndH));
             values["ending_idle_h"] = Med(by["idle"].Select(EndH));
             values["ending_idle_vs_active"] = values["ending_idle_h"] / values["ending_active_h"];
-            values["deadair_early_min"] = Med(by["active"].Select(r => Runner.LongestDeadAir(r, 0, 3600) / 60));
+            values["deadair_early_min"] = Med(by["early"].Select(r => Runner.LongestDeadAir(r, 0, 3600) / 60));
             {
                 double n = 0, h = 0;
                 foreach (var r in by["active"]) { var st = Runner.GlanceStats(r, 0.5, 6); n += st.gaps.Count; h += st.onlineHours; }
