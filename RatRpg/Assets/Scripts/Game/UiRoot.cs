@@ -201,7 +201,9 @@ namespace RatRpg.Unity
                     if (e.V >= 1 && BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0)
                         return UiKit.Rich(Loc.Get("lap_tip_" + Math.Min(4, BiomeDef.Lap(e.A))), UiKit.Accent); // a new lap: new enemy trick
                     return e.V >= 1 ? Loc.F("new_zone", Loc.BiomeTitle(e.A) + " " + e.A) : null; // re-climbs after migrating are routine
-                case GameEventType.BossKilled: return e.V >= 1 ? Loc.F("boss_down", Loc.EnemyName(e.S)) : null; // re-kills on the climb back are routine
+                case GameEventType.BossKilled:
+                    if (RatRpg.Core.Game.ZoneOf(e.A) == Balance.FinalZone && Math.Abs(Game.S.EndingPlayTime - e.Time) < 1) return null; // the ending popup says it
+                    return e.V >= 1 ? Loc.F("boss_down", Loc.EnemyName(e.S)) : null; // re-kills on the climb back are routine
                 case GameEventType.WallCloser:
                     _lastFailToast = Time.unscaledTime; // replaces the plain failure message
                     return UiKit.Rich(Loc.F("wall_closer", NumberFormat.Pct(e.V)), UiKit.Good);
