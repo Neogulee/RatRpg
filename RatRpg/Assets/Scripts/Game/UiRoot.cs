@@ -266,6 +266,19 @@ namespace RatRpg.Unity
             return lines;
         }
 
+        /// <summary>Estimated width of the longest line (same glyph widths as <see cref="TipLines"/>).</summary>
+        public static float TipTextWidth(string text)
+        {
+            float best = 0;
+            foreach (var raw in System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "").Split('\n'))
+            {
+                float w = 0;
+                foreach (char ch in raw) w += ch >= 0x1100 ? 11f : 6f;
+                if (w > best) best = w;
+            }
+            return best;
+        }
+
         public void ShowTip(TooltipSource src) { _tipSource = src; _tipRefresh = 0; UpdateTip(); }
         public void HideTip(TooltipSource src) { if (_tipSource != src) return; _tipSource = null; if (_tipBox != null) _tipBox.gameObject.SetActive(false); }
 
@@ -276,7 +289,8 @@ namespace RatRpg.Unity
             if (string.IsNullOrEmpty(text)) { _tipBox.gameObject.SetActive(false); return; }
             UiKit.SetText(_tipText, text);
             int lines = TipLines(text);
-            _tipBox.rectTransform.sizeDelta = new Vector2(TipWidth, lines * 15 + 9);
+            float width = Math.Min(TipWidth, TipTextWidth(text) + 18); // a one-word tip gets a small box
+            _tipBox.rectTransform.sizeDelta = new Vector2(width, lines * 15 + 9);
             _tipBox.rectTransform.anchoredPosition = new Vector2(-8, -62);
             _tipBox.transform.SetAsLastSibling();
             _popupLayer.SetAsLastSibling(); // popups stay above the tip
