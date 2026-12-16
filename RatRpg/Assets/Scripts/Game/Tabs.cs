@@ -227,6 +227,7 @@ namespace RatRpg.Unity
                     var b = UiKit.Button("Choice", row, "", () => AskTradition(tt, cc), 10);
                     UiKit.Place(b.GetComponent<RectTransform>(), c * 0.5f, 0, c * 0.5f + 0.5f, 1, 3, 3, 3, 3);
                     _tradBtn[tier, c] = b;
+                    UiKit.Tooltip(b, () => Tips.Tradition(_ui.Game, tt, cc));
                 }
             }
 
@@ -241,6 +242,7 @@ namespace RatRpg.Unity
                 _tText[i] = UiKit.Text("T", row, "", 11, TextAnchor.MiddleLeft);
                 UiKit.Place(_tText[i].rectTransform, 0, 0, 1, 1, 8, 0, 112, 0);
                 _tBtn[i] = UiKit.Button("Buy", row, "", () => _ui.Runner.Act(() => _ui.Game.BuyTalent((TalentType)t)), 11);
+                UiKit.Tooltip(_tBtn[i], () => Tips.Talent(_ui.Game, (TalentType)t));
                 UiKit.PlaceAt(_tBtn[i].GetComponent<RectTransform>(), 1, 0.5f, -6, 0, 100, 28, 1, 0.5f);
             }
         }
@@ -489,5 +491,77 @@ namespace RatRpg.Unity
         }
 
         public void OnGameEvent(GameEvent e) { }
+    }
+
+    // ======================================================================== Hover help
+
+    /// <summary>Tooltip texts: what the row does not already say (before → after, the hidden cost, what is still missing).</summary>
+    public static class Tips
+    {
+        private static string X(double m) { return "x" + m.ToString(m >= 100 ? "0" : "0.00", System.Globalization.CultureInfo.InvariantCulture); }
+
+        private static string Missing(double have, double cost, string currencyKey)
+        {
+            string line = Loc.F("tip_cost", NumberFormat.Short(cost), Loc.Get(currencyKey), NumberFormat.Short(have));
+            if (have < cost) line += "  " + UiKit.Rich(Loc.F("tip_short", NumberFormat.Short(cost - have)), UiKit.BadText);
+            return line;
+        }
+
+        public static string Talent(Game g, TalentType t)
+        {
+            int lv = g.S.Talents[(int)t];
+            var sb = new StringBuilder();
+            sb.Append(UiKit.Rich(Loc.Get("talent_" + (int)t) + "  " + Loc.F("level", lv) + " → " + Loc.F("level", lv + 1), UiKit.Accent));
+            if (lv >= Enums.TalentMaxLevel[(int)t]) return UiKit.Rich(Loc.Get("talent_" + (int)t), UiKit.Accent) + "\n" + Loc.Get("talent_max");
+            double cost = Game.TalentCost(t, lv);
+            // spent acorns stop counting toward the held-acorn damage bonus: show the net effect, not just the gain
+            double acornLoss = Game.AcornDamageMult(Math.Max(0, g.S.Acorns - cost)) / Game.AcornDamageMult(g.S.Acorns);
+            double gain = 1;
+            string stat = null;
+            if (t == TalentType.SharpTeeth) { gain = (1 + Balance.TalentDmgPerLevel * (lv + 1)) / (1 + Balance.TalentDmgPerLevel * lv); stat = "dmg"; }
+            else if (t == TalentType.GoldenWhiskers) { gain = (1 + Balance.TalentGoldPerLevel * (lv + 1)) / (1 + Balance.TalentGoldPerLevel * lv); stat = "gold"; }
+            else if (t == TalentType.ThickFur) { gain = (1 + Balance.TalentHpPerLevel * (lv + 1)) / (1 + Balance.TalentHpPerLevel * lv); stat = "hp"; }
+            if (stat == "dmg")
+            {
+                double net = gain * acornLoss;
+                sb.Append('\n').Append(Loc.F("tip_talent_net", X(gain), X(acornLoss), UiKit.Rich(X(net), net >= 1 ? UiKit.Good : UiKit.BadText)));
+            }
+            else
+            {
+                if (stat != null) sb.Append('\n').Append(UiKit.Rich(Loc.F("tip_gain_" + stat, X(gain)), UiKit.Good));
+                if (acornLoss < 0.9995) sb.Append('\n').Append(UiKit.Rich(Loc.F("tip_talent_cost", X(acornLoss)), UiKit.BadText));
+            }
+            sb.Append('\n').Append(Missing(g.S.Acorns, cost, "cur_acorn"));
+            return sb.ToString();
+        }
+
+        public static string Building(Game g, BuildingType b)
+        {
+            int lv = g.S.Buildings[(int)b];
+            var sb = new StringBuilder();
+            sb.Append(UiKit.Rich(Loc.Get("bld_" + (int)b) + "  " + Loc.F("level", lv) + " → " + Loc.F("level", lv + 1), UiKit.Accent)).Append('\n');
+            string now, next;
+            switch (b)
+            {
+                case BuildingType.Forge: now = Loc.F("blddesc_0", Math.Round(Balance.ForgePerLevel * lv * 100)); next = Loc.F("blddesc_0", Math.Round(Balance.ForgePerLevel * (lv + 1) * 100)); break;
+                case BuildingType.TrainingHall: now = Loc.F("blddesc_1", Math.Round(Balance.TrainingPerLevel * lv * 100)); next = Loc.F("blddesc_1", Math.Round(Balance.TrainingPerLevel * (lv + 1) * 100)); break;
+                case BuildingType.Granary:
+                    now = Loc.F("blddesc_2", (Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * lv).ToString("0"));
+                    next = Loc.F("blddesc_2", (Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * (lv + 1)).ToString("0")); break;
+                default: now = Loc.F("blddesc_3", Math.Round(Balance.TreasuryPerLevel * lv * 100)); next = Loc.F("blddesc_3", Math.Round(Balance.TreasuryPerLevel * (lv + 1) * 100)); break;
+            }
+            sb.Append(now).Append("  →  ").Append(UiKit.Rich(next, UiKit.Good)).Append('\n');
+            sb.Append(Missing(g.S.Ore, Game.BuildingCost(lv), "cur_ore"));
+            return sb.ToString();
+        }
+
+        public static string Tradition(Game g, int tier, int choice)
+        {
+            string head = UiKit.Rich(Loc.Get("trad_" + tier + "_" + choice), UiKit.Accent) + "\n" + Loc.Get("tradd_" + tier + "_" + choice);
+            int chosen = g.S.Traditions[tier];
+            if (chosen == choice) return head + "\n" + UiKit.Rich(Loc.Get("tip_trad_chosen"), UiKit.Good);
+            if (chosen >= 0) return head + "\n" + UiKit.Rich(Loc.Get("tip_trad_other"), UiKit.TextDim);
+            return head + "\n" + UiKit.Rich(Loc.Get("tip_trad_permanent"), UiKit.BadText);
+        }
     }
 }

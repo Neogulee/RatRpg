@@ -28,6 +28,17 @@ namespace RatRpg.Core
             Add("cmp_stat_3", "치명타", "Crit");
             Add("cmp_stat_4", "공속", "Speed");
             Add("cmp_stat_5", "흡혈", "Leech");
+            Add("tip_cost", "비용 {0} {1} (보유 {2})", "Cost {0} {1} (have {2})");
+            Add("tip_short", "{0} 부족", "{0} short");
+            Add("cur_acorn", "도토리", "acorns");
+            Add("cur_ore", "광석", "ore");
+            Add("tip_talent_net", "피해 {0} × 도토리 보너스 {1} = {2}", "Damage {0} × acorn bonus {1} = {2}");
+            Add("tip_talent_cost", "대가: 보유 도토리 보너스로 피해 {0}", "Cost: held-acorn bonus, damage {0}");
+            Add("tip_gain_gold", "골드 {0}", "Gold {0}");
+            Add("tip_gain_hp", "체력 {0}", "HP {0}");
+            Add("tip_trad_permanent", "한 번 고르면 바꿀 수 없어요 (이주해도 유지)", "Permanent once chosen (kept through migrations)");
+            Add("tip_trad_chosen", "선택한 전통", "Your tradition");
+            Add("tip_trad_other", "다른 쪽을 골랐어요", "You chose the other one");
         }
     }
 }

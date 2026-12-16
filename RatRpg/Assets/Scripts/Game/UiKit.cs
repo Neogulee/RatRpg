@@ -84,6 +84,13 @@ namespace RatRpg.Unity
             return rt;
         }
 
+        /// <summary>Hover help for a button: the text is rebuilt while shown, so costs and shortfalls stay current.</summary>
+        public static void Tooltip(Component c, Func<string> text)
+        {
+            var t = c.gameObject.AddComponent<TooltipSource>();
+            t.Text = text;
+        }
+
         public static Image Image(string name, Transform parent, Color color, bool raycast = false)
         {
             var rt = Rect(name, parent);

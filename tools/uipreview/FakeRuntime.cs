@@ -24,6 +24,33 @@ public static class FakeRuntime
         Invoke(mb, "Awake");
     }
 
+    internal static void CallLifecycle(MonoBehaviour mb, string method) { Invoke(mb, method); }
+
+    /// <summary>Move the pointer onto the first active button whose label contains the text (fires IPointerEnterHandler).</summary>
+    public static bool Hover(string labelContains)
+    {
+        foreach (var b in All<Button>())
+        {
+            var t = b.GetComponentInChildren<Text>();
+            if (t == null || !StripTags(t.text).Contains(labelContains)) continue;
+            foreach (var c in b.gameObject.Components.ToList())
+                if (c is UnityEngine.EventSystems.IPointerEnterHandler h)
+                    try { h.OnPointerEnter(new UnityEngine.EventSystems.PointerEventData(null)); } catch (Exception e) { Record("hover " + labelContains, e); }
+            return true;
+        }
+        Console.WriteLine("[preview] no button to hover with label containing '" + labelContains + "'");
+        return false;
+    }
+
+    /// <summary>Move the pointer off every hovered element (fires IPointerExitHandler).</summary>
+    public static void Unhover()
+    {
+        foreach (var go in UnityEngine.Object.AllObjects.ToList())
+            foreach (var c in go.Components.ToList())
+                if (c is UnityEngine.EventSystems.IPointerExitHandler h && !c._destroyed)
+                    try { h.OnPointerExit(new UnityEngine.EventSystems.PointerEventData(null)); } catch (Exception e) { Record("unhover", e); }
+    }
+
     private static void Invoke(object target, string method)
     {
         var m = target.GetType().GetMethod(method, Any, null, Type.EmptyTypes, null);
