@@ -168,6 +168,36 @@ public static class PreviewProgram
             Shot("20b_wall_hint");
             g.S.FailStreak = streak;
         }
+        // "notifications: important only": routine toasts vanish, wall hints and discoveries stay
+        {
+            FakeRuntime.Click(Loc.Get("tab_settings"));
+            FakeRuntime.Run(0.3f);
+            FakeRuntime.Click(Loc.Get("set_toasts_all"));
+            FakeRuntime.Run(0.3f);
+            if (!RatRpg.Unity.UiRoot.QuietToasts) throw new Exception("quiet toggle did not switch on");
+            ExpectOnScreen(Loc.Get("set_toasts_quiet"), "quiet toggle label");
+            Shot("13c_settings_quiet_toasts");
+            FakeRuntime.Click(Loc.Get("tab_party"));
+            FakeRuntime.Run(46f); // old toasts fade, failure throttle passes
+            int streak = g.S.FailStreak;
+            g.S.FailStreak = 5;
+            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            var handle = typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            // one round at a time: only 3 toasts fit, so a 4th would push the evidence out
+            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.BossFailed } });
+            FakeRuntime.Run(1.5f);
+            ExpectOnScreen(Loc.Get("hint_wait").Substring(0, 3), "wall hint in quiet mode");
+            ExpectNotOnScreen(Loc.Get("boss_failed"), "failure toast in quiet mode");
+            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.HeroMilestone, A = 0, V = 50 } });
+            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.NewSpecies, S = "beetle" } });
+            FakeRuntime.Run(1.5f);
+            ExpectOnScreen(Loc.F("new_species", Loc.EnemyName("beetle")), "discovery in quiet mode");
+            ExpectNotOnScreen(Loc.F("milestone", Loc.HeroName((HeroClass)0), 50), "milestone toast in quiet mode");
+            Shot("20c_quiet_toasts");
+            g.S.FailStreak = streak;
+            RatRpg.Unity.UiRoot.QuietToasts = false;
+            FakeRuntime.Run(4f);
+        }
 
         // coming back after 3 hours away
         runner.RunOffline(3 * 3600);
@@ -271,6 +301,12 @@ public static class PreviewProgram
     {
         string probe = text.Length > 10 ? text.Substring(0, 10) : text;
         if (!FakeRuntime.DrawList().Contains(probe)) throw new Exception(what + ": expected to see \"" + probe + "\"");
+    }
+
+    private static void ExpectNotOnScreen(string text, string what)
+    {
+        string probe = text.Length > 10 ? text.Substring(0, 10) : text;
+        if (FakeRuntime.DrawList().Contains(probe)) throw new Exception(what + ": did not expect \"" + probe + "\"");
     }
 
     private static void Shot(string name)
