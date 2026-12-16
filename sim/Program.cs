@@ -297,7 +297,7 @@ namespace RatRpg.Sim
                     // last lap (zones 241..300): casual player, when does each biome of the final lap start, and is the world's end reachable?
                     int n = args.Length > 1 ? int.Parse(args[1]) : 6;
                     double hours = args.Length > 2 ? double.Parse(args[2]) : 480;
-                    int[] marks = { 181, 241, 253, 265, 277, 289, 300 };
+                    int[] marks = args.Length > 3 ? Array.ConvertAll(args[3].Split(','), int.Parse) : new[] { 181, 241, 253, 265, 277, 289, 300 };
                     var at = new double[marks.Length][];
                     for (int m = 0; m < marks.Length; m++) at[m] = new double[n];
                     var wipes = new double[n];
