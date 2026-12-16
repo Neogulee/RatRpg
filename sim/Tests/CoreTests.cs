@@ -297,6 +297,30 @@ namespace RatRpg.Sim
             A.Eq(0, back.BestLap);
         }
 
+        [Test] public static void LostPup_AppearsRarely_RescueGivesAcorns_IgnoringIsHarmless()
+        {
+            var g = Play(4, 3600 * 1.5);
+            A.True(g.S.MaxZone >= Balance.PupFirstZone, "play reached pup zones");
+            int appeared = 0; double tick = 0.5;
+            for (double t = 0; t < Balance.PupIntervalMax + 1 && !g.PupVisible; t += tick) { g.Tick(tick); appeared += g.Events.Count(e => e.Type == GameEventType.PupAppeared); g.Events.Clear(); }
+            A.True(g.PupVisible && appeared == 1, "a pup shows up within the interval");
+            double acorns = g.S.Acorns, reward = g.PupReward();
+            A.True(reward >= Balance.PupMinAcorns);
+            A.True(g.ClickPup());
+            A.Near(acorns + reward, g.S.Acorns, 1e-9);
+            A.Eq(1, g.S.PupsRescued);
+            A.True(!g.ClickPup(), "only once");
+            A.Eq(1, SaveCodec.Deserialize(SaveCodec.Serialize(g.S)).PupsRescued);
+            // not during offline fast-forward, and not before the first walls
+            var off = Play(4, 3600 * 1.5);
+            off.SimulateOffline(3 * Balance.PupIntervalMax);
+            A.True(!off.PupVisible);
+            var fresh = Game.NewGame(5);
+            for (double t = 0; t < Balance.PupIntervalMax + 1; t += 1) { fresh.Tick(1); fresh.Events.Clear(); if (fresh.S.MaxZone >= Balance.PupFirstZone) break; }
+            A.True(!fresh.PupVisible || fresh.S.MaxZone >= Balance.PupFirstZone);
+            foreach (var k in new[] { "pup_appeared", "pup_rescued", "pup_missed" }) A.True(Loc.Get(k) != k, k);
+        }
+
         [Test] public static void CartTalent_FrequencyCapped_ExcessBecomesValue()
         {
             var g = Game.NewGame(3);

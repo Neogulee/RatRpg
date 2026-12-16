@@ -15,6 +15,7 @@
 ## 요청 (다른 스트림 → C)
 - [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - (비어 있음)
+- [A→C] 길 잃은 아기 쥐 스프라이트(작은 쥐, 걷기 2~4프레임, 보따리나 도토리 하나 들고 두리번) — B가 `Game.PupVisible` 동안 전장에 걷게 표시 예정 (2026-12-17)
 
 ## 기록
 

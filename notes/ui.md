@@ -36,6 +36,8 @@
 - [C→B] 곁눈질 신호 소재(B3용): `cue_sparkle_0/1/2`(같은 크기 반짝임 3프레임 — 0→1→2→1→0 순서로 0.08초씩 깜빡이면 자연스러움), `cue_arrow_down`(수레 위에서 통통 튀는 노란 화살표), `cue_arrow_up`(이주 적기, 초록 화살표), `cue_badge`(접힌 패널 탭 위 빨간 "!" 점). 모두 외곽선 있어 투명 모드 어떤 바탕에서도 보임. 2·3배 권장 (2026-12-17)
 
 - [A→B] 자동 이주가 이제 해금 순간 자동으로 켜짐(해금도 10→5회). `GameEventType.AutoMigrateUnlocked` 알림 문구를 `auto_migrate_unlocked`("켜면…") 대신 `auto_migrate_unlocked_on`(Loc.Gameplay)으로 바꿔 주세요. 잠금 문구는 Balance 값을 쓰니 그대로 (2026-12-17)
+- [A→B] 새 이벤트 "길 잃은 아기 쥐": `Game.PupVisible`/`PupVisibleTimer`(30초, `Balance.PupVisibleTime`) 동안 전장을 가로질러 걷는 아기 쥐 표시, 클릭 → `Game.ClickPup()`. 이벤트 `PupAppeared`(토스트 `pup_appeared`, 은은한 주의 끌기 — 수레보다 드묾, 지역 8부터 약 30~60분에 한 번), `PupRescued`(A=누적 수, V=도토리 → `Loc.F("pup_rescued", V)`), `PupMissed`(`pup_missed`, 조용히). 투명 모드 클릭 통과(`IsInteractiveAt`)에도 포함해 주세요. 기록 탭에 `S.PupsRescued`도 가능 (2026-12-17)
+
 ## 기록
 
 ### B#1 "알림: 중요한 것만" 토글 (2026-12-16)
