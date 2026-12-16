@@ -89,6 +89,12 @@ namespace RatRpg.Sim
             values["ending_casual_h"] = Med(by["casual"].Select(EndH));
             values["ending_idle_h"] = Med(by["idle"].Select(EndH));
             values["deadair_early_min"] = Med(by["active"].Select(r => Runner.LongestDeadAir(r, 0, 3600) / 60));
+            {
+                double n = 0, h = 0;
+                foreach (var r in by["active"]) { var st = Runner.GlanceStats(r, 0.5, 6); n += st.gaps.Count; h += st.onlineHours; }
+                values["glance_rate_h"] = h > 0 ? n / h : 0;
+                values["glance_quiet_min"] = Med(by["casual"].Select(r => Runner.GlanceStats(r, 0.5, 6).longest / 60));
+            }
             values["deadair_mid_min"] = Med(by["active"].Select(r => Runner.LongestDeadAir(r, 3600, 36000) / 60));
             values["walls_active"] = Med(by["active"].Select(r => (double)Runner.CountWalls(r, 15, 36000)));
             values["strategy_gap"] = Prog("active6") / Prog("random");

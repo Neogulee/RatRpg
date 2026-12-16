@@ -285,6 +285,19 @@ namespace RatRpg.Sim
             A.Eq(0, back.BestLap);
         }
 
+        [Test] public static void CartTalent_FrequencyCapped_ExcessBecomesValue()
+        {
+            var g = Game.NewGame(3);
+            A.Eq(1.0, g.CartFrequency); A.Eq(1.0, g.CartValueMult);
+            g.S.Talents[(int)TalentType.CartRegular] = 1;
+            A.Near(1.2, g.CartFrequency, 1e-9); A.Near(1.5, g.CartValueMult, 1e-9);
+            g.S.Talents[(int)TalentType.CartRegular] = 10;
+            A.Eq(Balance.CartRegularFreqMax, g.CartFrequency);
+            // carts per hour x value per cart is what an uncapped talent would give
+            double raw = 1 + Balance.CartRegularFreqPerLevel * 10, value = 1 + Balance.CartRegularValuePerLevel * 10;
+            A.Near(raw * value, g.CartFrequency * g.CartValueMult, 1e-9);
+        }
+
         [Test] public static void PersonalRecords_SurviveDataReset()
         {
             var old = new GameState { FastestMigration = 600, BestMigrationGain = 3.5, EndingReached = true, EndingPlayTime = 7 * 3600,

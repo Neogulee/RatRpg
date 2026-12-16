@@ -138,6 +138,10 @@ namespace RatRpg.Core
         public static double CartIntervalMin = 120;
         public static double CartIntervalMax = 300;
         public static double CartVisibleTime = 15;
+        public static double CartRegularFreqPerLevel = 0.2;  // "regular cart" talent: cart frequency +20% per level...
+        public static double CartRegularFreqMax = 1.4;       // ...up to this (glance rhythm: an uncapped cart nagged every ~70s late game);
+                                                             // frequency past the cap turns into a richer cart (gold, frenzy length), same output per hour
+        public static double CartRegularValuePerLevel = 0.5; // cart gold / frenzy length +50% per level
         public static double CartGoldSeconds = 90;       // gold burst = this many seconds of income
         public static double CartFrenzyMult = 3.0;
         // Active skills (click to use). 0 = Rally Horn (damage), 1 = Cheese Sniffer (gold).

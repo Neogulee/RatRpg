@@ -122,6 +122,12 @@ namespace RatRpg.Core
             CheckStageState();
         }
 
+        private double CartFrequencyRaw { get { return 1 + Balance.CartRegularFreqPerLevel * S.Talents[(int)TalentType.CartRegular]; } }
+        /// <summary>How much more often than base the cart comes (capped so it doesn't nag).</summary>
+        public double CartFrequency { get { return Math.Min(Balance.CartRegularFreqMax, CartFrequencyRaw); } }
+        /// <summary>Cart reward multiplier: the talent's value bonus, plus any frequency lost to the cap.</summary>
+        public double CartValueMult { get { return (1 + Balance.CartRegularValuePerLevel * S.Talents[(int)TalentType.CartRegular]) * (CartFrequencyRaw / CartFrequency); } }
+
         private void TickCart(double dt)
         {
             if (Offline) return;
@@ -134,7 +140,7 @@ namespace RatRpg.Core
             CartTimer -= dt;
             if (CartTimer <= 0)
             {
-                double freq = 1 + 0.2 * S.Talents[(int)TalentType.CartRegular];
+                double freq = CartFrequency;
                 CartTimer = Rng.Range(Balance.CartIntervalMin, Balance.CartIntervalMax) / freq;
                 CartVisibleTimer = Balance.CartVisibleTime;
                 S.CartsSeen++;

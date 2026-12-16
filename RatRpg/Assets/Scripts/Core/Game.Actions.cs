@@ -191,7 +191,8 @@ namespace RatRpg.Core
             if (CartVisibleTimer <= 0) return false;
             CartVisibleTimer = 0;
             double r = Rng.NextDouble();
-            double bonus = 1 + 0.5 * S.Talents[(int)TalentType.CartRegular];
+            double bonus = CartValueMult;
+            double luckBonus = 1 + Balance.CartRegularValuePerLevel * S.Talents[(int)TalentType.CartRegular];
             if (r < 0.5)
             {
                 double est = Math.Max(GoldPerSecEma, GoldPerKill(S.Stage) * 0.5) * Balance.CartGoldSeconds * bonus;
@@ -206,7 +207,7 @@ namespace RatRpg.Core
             }
             else
             {
-                var it = ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck + 2 + bonus, false);
+                var it = ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck + 2 + luckBonus, false);
                 Emit(GameEventType.CartClicked, 2, (int)it.Rarity);
                 ReceiveItem(it);
             }

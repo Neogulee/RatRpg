@@ -30,6 +30,8 @@ namespace RatRpg.Sim
             new Target("ending_idle_h",       "엔딩 도달 (방치형)",                      12, 48, "h"),
             new Target("deadair_early_min",   "최장 정체, 첫 1시간 (적극형)",             0, 5, "min"),
             new Target("deadair_mid_min",     "최장 정체, 1~10시간 (적극형)",             0, 8, "min"),
+            new Target("glance_rate_h",       "곁눈질 리듬: 볼 가치 있는 순간/시간 (적극형 0.5~6h, 1분 내 묶음)", 10, 30, "count"), // more = nagging a person at work, fewer = forgotten
+            new Target("glance_quiet_min",    "곁눈질 리듬: 가장 긴 무소식 (캐주얼 0.5~6h, 창 켜둔 동안)", 0, 15, "min"),
             new Target("walls_active",        "15분 이상 막힘 횟수, 10시간 (적극형)",      0, 2, "count"),
             new Target("strategy_gap",        "최적/무작위 진행 비율 (3~6h 평균)",                1.05, 2.5, "x"),
             new Target("idle_vs_active",      "방치형/적극형 진행 비율 @20h",              0.6, 1.0, "x"),

@@ -317,6 +317,29 @@ namespace RatRpg.Sim
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
                     return 0;
                 }
+                case "glance":
+                {
+                    // rhythm of "worth a glance" moments while the window is open: rate, gaps, what they are
+                    string who = args.Length > 1 ? args[1] : "active";
+                    int n = args.Length > 2 ? int.Parse(args[2]) : 8;
+                    double h0 = args.Length > 3 ? double.Parse(args[3]) : 0.5, h1 = args.Length > 4 ? double.Parse(args[4]) : 6;
+                    var gaps = new System.Collections.Generic.List<double>();
+                    var kinds = new System.Collections.Generic.Dictionary<string, int>();
+                    double onlineH = 0; var longest = new double[n];
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var p = who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : Persona.Active();
+                        var r = Runner.Run(p, h1, (ulong)(200 + i));
+                        var st = Runner.GlanceStats(r, h0, h1);
+                        lock (gaps) { gaps.AddRange(st.gaps); onlineH += st.onlineHours; longest[i] = st.longest; foreach (var kv in st.kinds) { kinds.TryGetValue(kv.Key, out var c); kinds[kv.Key] = c + kv.Value; } }
+                    });
+                    gaps.Sort(); Array.Sort(longest);
+                    double Q(double q) { return gaps.Count == 0 ? 0 : gaps[Math.Min(gaps.Count - 1, (int)(q * gaps.Count))] / 60; }
+                    Console.WriteLine($"{who} {h0}~{h1}h, {n} seeds, online {onlineH:0.0}h: {gaps.Count / onlineH:0.0} glances/h (moments within {Runner.GlanceMergeSeconds:0}s merged)");
+                    Console.WriteLine($"gap minutes p10 {Q(0.1):0.0}  median {Q(0.5):0.0}  p90 {Q(0.9):0.0}  <2min {100.0 * gaps.Count(x => x < 120) / Math.Max(1, gaps.Count):0}%  longest/seed median {longest[n / 2] / 60:0.0}");
+                    Console.WriteLine("kinds: " + string.Join("  ", kinds.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value / onlineH:0.0}/h")));
+                    return 0;
+                }
                 case "deadair":
                 {
                     // where the longest quiet stretch of the first hour sits (active persona): start minute, length, stage then
