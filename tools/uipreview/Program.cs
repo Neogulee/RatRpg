@@ -67,6 +67,8 @@ public static partial class PreviewProgram
         MiniMode();
         // transparent mode (B2): ground strip + fighters over three desktops, and the click-through hit test (E3)
         TransparentMode();
+        // glance signals (B3): edge pulse for the cart / a wall hint, off for the cart in "important only"
+        GlanceSignals();
         // hover help on the party buttons: next level, the distance to the awakening, what "max" buys
         PartyTooltips();
         // the Rally skill unlocks at zone 5: click it like a player would

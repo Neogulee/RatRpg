@@ -513,4 +513,43 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.3f);
         if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Sky" && im.gameObject.activeInHierarchy)) throw new Exception("sky did not come back after transparent mode");
     }
+
+    private static void GlanceSignals()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        var heard = new System.Collections.Generic.List<string>();
+        Action<string> listen = w => heard.Add(w);
+        RatRpg.Unity.UiRoot.AttentionWanted += listen;
+        Runner.enabled = false;
+        ui.SetPanelOpen(false, -1);
+        g.CartVisibleTimer = 10;
+        FakeRuntime.Run(1.0f);
+        if (ui.GlowReason != RatRpg.Unity.EdgeGlow.Reason.Cart) throw new Exception("no edge pulse for the cart: " + ui.GlowReason);
+        if (!heard.Contains("cart")) throw new Exception("cart did not raise AttentionWanted");
+        var edge = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "Edge0");
+        if (edge.color.a < 0.05f) throw new Exception("cart pulse not visible (alpha " + edge.color.a + ")");
+        Shot("31a_glow_cart");
+        RatRpg.Unity.UiRoot.QuietToasts = true;
+        FakeRuntime.Run(0.6f);
+        if (ui.GlowReason == RatRpg.Unity.EdgeGlow.Reason.Cart) throw new Exception("cart pulse should stay off in important-only mode");
+        RatRpg.Unity.UiRoot.QuietToasts = false;
+        g.CartVisibleTimer = 0;
+        // stuck at a wall: the hint toast comes with a few seconds of pulse
+        FakeRuntime.Run(46f);
+        int streak = g.S.FailStreak;
+        g.S.FailStreak = 5;
+        Fire(new GameEvent { Type = GameEventType.BossFailed });
+        FakeRuntime.Run(1.2f);
+        if (ui.GlowReason != RatRpg.Unity.EdgeGlow.Reason.Wall) throw new Exception("no edge pulse with the wall hint: " + ui.GlowReason);
+        if (!heard.Contains("wall")) throw new Exception("wall hint did not raise AttentionWanted");
+        Shot("31b_glow_wall");
+        FakeRuntime.Run(RatRpg.Unity.EdgeGlow.WallPulseTime + 1);
+        if (ui.GlowReason == RatRpg.Unity.EdgeGlow.Reason.Wall) throw new Exception("wall pulse did not end");
+        g.S.FailStreak = streak;
+        RatRpg.Unity.UiRoot.AttentionWanted -= listen;
+        Runner.enabled = true;
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
+    }
 }

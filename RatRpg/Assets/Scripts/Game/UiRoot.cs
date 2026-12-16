@@ -157,6 +157,12 @@ namespace RatRpg.Unity
             vl.childForceExpandHeight = false; vl.childForceExpandWidth = false;
             vl.spacing = 2;
 
+            // glance signals along the strip's edges (B3)
+            var glowRt = UiKit.Rect("EdgeGlow", battleRt);
+            UiKit.Place(glowRt, 0, 0, 1, 1);
+            _glow = glowRt.gameObject.AddComponent<EdgeGlow>();
+            _glow.Init(this);
+
             // hover help: one box in the battlefield's upper-right sky, right next to the panel's (or rail's) buttons
             _tipBox = UiKit.Image("Tooltip", battleRt, UiKit.WithAlpha(UiKit.Panel, 0.96f));
             _tipBox.rectTransform.anchorMin = _tipBox.rectTransform.anchorMax = new Vector2(1, 1);
@@ -170,6 +176,17 @@ namespace RatRpg.Unity
             UiKit.Place(_popupLayer, 0, 0, 1, 1);
             ApplyPanelLayout();
         }
+
+        // ---- glance signals (B3)
+        private EdgeGlow _glow;
+        public EdgeGlow.Reason GlowReason { get { return _glow == null ? EdgeGlow.Reason.None : _glow.Current; } }
+
+        /// <summary>
+        /// Something worth a look began: "migrate" (a good moment to migrate), "cart", "wall" (stuck, hint shown), "ending".
+        /// The platform may flash the taskbar button when the window is not focused (E5).
+        /// </summary>
+        public static event Action<string> AttentionWanted;
+        public static void RaiseAttention(string what) { if (AttentionWanted != null) AttentionWanted(what); }
 
         // ---- transparent mode (B2): drawing side only; the window itself (alpha, click-through) is the platform's (E3)
         public static bool Transparent
@@ -340,9 +357,10 @@ namespace RatRpg.Unity
             if (msg != null && QuietToasts && !IsImportant(e)) msg = null;
             bool tip = e.Type == GameEventType.AutoMigrateUnlocked || e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
             if (msg != null) Toast(msg, tip ? 8f : 3.2f);
-            if (_pendingHint != null) { Toast(UiKit.Rich(_pendingHint, UiKit.Accent), 8f); _pendingHint = null; } // a separate line: toasts are one line high
+            if (_pendingHint != null) { Toast(UiKit.Rich(_pendingHint, UiKit.Accent), 8f); _pendingHint = null; if (_glow != null) _glow.PulseWall(); } // a separate line: toasts are one line high
             Sfx.OnGameEvent(e);
             Music.OnGameEvent(e, Game);
+            if (e.Type == GameEventType.Ending) RaiseAttention("ending");
             if (e.Type == GameEventType.Ending)
                 ShowPopup(Loc.Get("ending_title"), Loc.F("ending_body", NumberFormat.Duration(Game.S.EndingPlayTime)), Loc.Get("ok"), null, null, null);
             if (_panel != null) _panel.OnGameEvent(e);
