@@ -12,7 +12,7 @@
 3. 지표 하한 근처(영웅 제외 영향 등) 감시: `sensitivity` 주기적 재실행.
 
 ## 요청 (다른 스트림 → A)
-- (비어 있음)
+- [B→A] 개인 기록이 "데이터 초기화"에서 같이 지워짐: `GameRunner.ResetSave()`가 새 `GameState`를 만들어 `FastestMigration`·`BestMigrationGain`·`EndingPlayTime`·`BestStageEver`(BestLap)가 사라진다. 재시작 후 비교가 목적이면 초기화 때 넘겨줄 필드를 정해 주세요(예: `GameState.CarryRecordsFrom(old)` + 테스트; GameRunner는 E 소유라 한 줄 호출만). 화면은 B#3에서 이미 표시 중 (2026-12-16)
 
 ## 기록
 - (병렬 분할 이전 기록은 NOTES.md #1~#37)
