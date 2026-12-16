@@ -64,6 +64,17 @@ namespace RatRpg.Unity
         [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern IntPtr MonitorFromRect(ref RECT rect, uint flags);
         [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
+        [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+        [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hWnd, ref POINT p);
+        [DllImport("user32.dll")] private static extern bool AdjustWindowRectEx(ref RECT rect, uint style, bool menu, uint exStyle);
+        [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X, Y; }
 
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT { public int Left, Top, Right, Bottom; }
@@ -73,6 +84,11 @@ namespace RatRpg.Unity
 
         private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
         private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
+        private const uint SWP_FRAMECHANGED = 0x0020;
+        private const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
+        private const uint WS_POPUP = 0x80000000, WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000,
+            WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000;
+        private const int VK_LBUTTON = 0x01, VK_MENU = 0x12;
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
         private static IntPtr _hwnd;
 
@@ -175,7 +191,101 @@ namespace RatRpg.Unity
             }
             catch (Exception e) { Debug.LogWarning("Restore position failed: " + e.Message); return false; }
         }
+        /// <summary>
+        /// Remove (or restore) the title bar and frame. The client area keeps its size and screen position, so the
+        /// game does not jump or resize. The taskbar button stays (the window is still a normal top-level window).
+        /// WS_SYSMENU|WS_MINIMIZEBOX are kept so clicking the taskbar button still minimizes/restores it.
+        /// </summary>
+        public static void SetBorderless(bool on)
+        {
+            try
+            {
+                var h = Handle;
+                if (h == IntPtr.Zero || IsIconic(h) || IsZoomed(h)) return;
+                uint style = (uint)GetWindowLongPtr(h, GWL_STYLE).ToInt64();
+                uint ex = (uint)GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
+                uint want = on
+                    ? (style & ~(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX)) | WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX
+                    : (style & ~WS_POPUP) | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME;
+                if (want == style) return;
+
+                RECT client;
+                if (!GetClientRect(h, out client)) return;
+                var origin = new POINT();
+                if (!ClientToScreen(h, ref origin)) return;
+                // outer rect that gives the same client rect under the new style
+                var outer = new RECT { Left = origin.X, Top = origin.Y, Right = origin.X + client.Right, Bottom = origin.Y + client.Bottom };
+                if (!AdjustWindowRectEx(ref outer, want, false, ex)) return;
+
+                SetWindowLongPtr(h, GWL_STYLE, new IntPtr(unchecked((int)want)));
+                SetWindowPos(h, IntPtr.Zero, outer.Left, outer.Top, outer.Right - outer.Left, outer.Bottom - outer.Top,
+                    SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            catch (Exception e) { Debug.LogWarning("Borderless failed: " + e.Message); }
+        }
+
+        // ---- moving a borderless window: by a drag the UI forwards (BeginDrag/Drag/EndDrag), or Alt+drag anywhere
+        private static bool _dragging;
+        private static POINT _dragCursor0;
+        private static WinRect _dragWin0;
+
+        /// <summary>Start moving the window with the mouse (call on pointer-down on an empty part of the game).</summary>
+        public static void BeginDrag()
+        {
+            WinRect win;
+            POINT p;
+            if (!TryGetWindowRect(out win) || !GetCursorPos(out p)) return;
+            _dragging = true;
+            _dragCursor0 = p;
+            _dragWin0 = win;
+        }
+
+        /// <summary>Follow the cursor (call every drag event / frame while held). Uses the screen cursor, not UI deltas,
+        /// so it stays exact while the window moves under the pointer.</summary>
+        public static void Drag()
+        {
+            POINT p;
+            if (!_dragging || !GetCursorPos(out p)) return;
+            MoveTo(new WinRect(_dragWin0.X + p.X - _dragCursor0.X, _dragWin0.Y + p.Y - _dragCursor0.Y, _dragWin0.W, _dragWin0.H));
+        }
+
+        /// <summary>Stop moving. Returns true if a drag was in progress (caller remembers the new position).</summary>
+        public static bool EndDrag()
+        {
+            bool was = _dragging;
+            _dragging = false;
+            return was;
+        }
+
+        public static bool IsDragging { get { return _dragging; } }
+
+        /// <summary>
+        /// Escape hatch that needs no UI: hold Alt and drag anywhere in the (focused) window. Call once per frame.
+        /// Returns true on the frame a drag ends.
+        /// </summary>
+        public static bool TickAltDrag()
+        {
+            try
+            {
+                bool lmb = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+                if (_dragging) { if (lmb) { Drag(); return false; } return EndDrag(); }
+                if (!lmb || (GetAsyncKeyState(VK_MENU) & 0x8000) == 0 || GetForegroundWindow() != Handle) return false;
+                WinRect win;
+                POINT p;
+                if (!TryGetWindowRect(out win) || !GetCursorPos(out p)) return false;
+                if (p.X < win.X || p.Y < win.Y || p.X >= win.Right || p.Y >= win.Bottom) return false;
+                BeginDrag();
+            }
+            catch (Exception e) { Debug.LogWarning("Alt-drag failed: " + e.Message); }
+            return false;
+        }
 #else
+        public static void SetBorderless(bool on) { }
+        public static void BeginDrag() { }
+        public static void Drag() { }
+        public static bool EndDrag() { return false; }
+        public static bool IsDragging { get { return false; } }
+        public static bool TickAltDrag() { return false; }
         public static void SetAlwaysOnTop(bool on) { }
         public static void DockBottom(int w, int h) { }
         public static bool TryGetWindowRect(out WinRect rect) { rect = default(WinRect); return false; }

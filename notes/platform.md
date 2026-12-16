@@ -7,13 +7,12 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. **E1 테두리 없는 창**: 시작 시 Win32 `SetWindowLong(GWL_STYLE)`로 제목 표시줄·테두리 제거(WS_POPUP), 작업표시줄 버튼은 유지. 게임 화면 빈 곳(헤더) 드래그로 이동(B가 드래그 이벤트 제공 → `WindowTools.BeginDrag/DragBy`), 크기 조절은 프리셋으로만. 설정에 "창 테두리 보이기" 탈출구(PlayerPrefs). Windows 외 플랫폼·에디터에서는 아무것도 안 함.
-2. **E2 작업표시줄 위 도킹 다듬기**: 작업 영역(이미 `MONITORINFO.rcWork` 사용) 기준 아래/위 가장자리에 정확히 붙이기, 가장자리 근처 드래그 시 달라붙기(스냅), 작업표시줄 위치(아래/위/옆)·자동 숨김 대응, 모니터 이동 시 재도킹.
-3. **E3 투명 배경 + 클릭 통과(선택 옵션)**: 카메라 배경 알파 0, PlayerSettings `useFlipModelSwapchain=false`, `DwmExtendFrameIntoClientArea(-1)`; 매 프레임 마우스가 UI/캐릭터 위면 클릭 받기, 아니면 `WS_EX_LAYERED|WS_EX_TRANSPARENT`로 통과. B가 "지금 커서 아래가 상호작용 영역인가" 함수를 제공. 참고: MIT 라이선스 UniWindowController(kirurobo) 방식. 실패 시(구형 GPU 등) 자동으로 불투명 모드.
-4. **E4 다른 일 배려**: 전경 창이 전체화면(게임·영상)이면 렌더 멈춤/숨김(시뮬레이션은 계속), 최소화 중 렌더 0fps. 현재 30/10fps 정책과 함께 실제 CPU·GPU 사용률을 로그로(설정 "성능 정보" 한 줄은 B 요청).
-5. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
-6. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
-7. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
+1. **E2 작업표시줄 위 도킹 다듬기**: 작업 영역(이미 `MONITORINFO.rcWork` 사용) 기준 아래/위 가장자리에 정확히 붙이기, 가장자리 근처 드래그 시 달라붙기(스냅), 작업표시줄 위치(아래/위/옆)·자동 숨김 대응, 모니터 이동 시 재도킹.
+2. **E3 투명 배경 + 클릭 통과(선택 옵션)**: 카메라 배경 알파 0, PlayerSettings `useFlipModelSwapchain=false`, `DwmExtendFrameIntoClientArea(-1)`; 매 프레임 마우스가 UI/캐릭터 위면 클릭 받기, 아니면 `WS_EX_LAYERED|WS_EX_TRANSPARENT`로 통과. B가 "지금 커서 아래가 상호작용 영역인가" 함수를 제공. 참고: MIT 라이선스 UniWindowController(kirurobo) 방식. 실패 시(구형 GPU 등) 자동으로 불투명 모드.
+3. **E4 다른 일 배려**: 전경 창이 전체화면(게임·영상)이면 렌더 멈춤/숨김(시뮬레이션은 계속), 최소화 중 렌더 0fps. 현재 30/10fps 정책과 함께 실제 CPU·GPU 사용률을 로그로(설정 "성능 정보" 한 줄은 B 요청).
+4. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
+5. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
+6. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17)
@@ -74,4 +73,12 @@
 - 빠져 있던 `Core/Loc.{Content,Gameplay,Platform,Ui}.cs.meta` 커밋(없으면 사람마다 다른 GUID가 생김).
 - `tools/unitycheck/check_project.py`(라이선스 불필요)를 CI logic 잡에 추가: 빌드 씬 존재·등록·GUID 일치·0번, 씬 YAML 참조 무결성·MainCamera, 모든 에셋↔meta 짝, GUID 중복. main 상태로 돌리면 6건을 잡는 것 확인.
 - 경위: 이 변경은 2026-12-16 23:01에 이 작업 폴더에 미커밋으로 남아 있던 것(다른 세션 추정)을 main 위로 옮겨 검토·검증 후 이어받음.
+
+### E1(데스크탑) 테두리 없는 창 (2026-12-17)
+- `WindowTools.SetBorderless(on)`: `GWL_STYLE`에서 캡션·리사이즈 테두리·최대화 빼고 `WS_POPUP`. `WS_SYSMENU|WS_MINIMIZEBOX`는 남김(작업표시줄 버튼 클릭 최소화·Alt+F4 유지). 바꾸기 전 클라이언트 영역의 화면 위치·크기를 재고 `AdjustWindowRectEx`로 새 스타일의 바깥 사각형을 계산해 `SWP_FRAMECHANGED` → 게임 화면이 튀거나 크기가 바뀌지 않음. 끄면 반대로 일반 창.
+- `GameRunner.Borderless`(PlayerPrefs `window_borderless`, 기본 켜짐). Unity가 해상도 변경 때 프레임을 다시 만들 수 있어 `ApplyWindow`에서 크기 적용 2프레임 뒤 매번 다시 적용 → 그다음 위치 복구/도킹.
+- 이동: UI용 `BeginDrag/Drag/EndDrag`(화면 커서 절대좌표 기준이라 창이 움직여도 오차 없음) + UI 없이도 되는 **Alt+드래그**(`TickAltDrag`, 창이 전경이고 커서가 창 안일 때만; `GetAsyncKeyState`라 Input System·가짜 런타임과 무관). 드래그가 끝나면 GameRunner가 위치 저장.
+- 설정 문자열 `settings_window_frame`/`_hint`를 `Loc.Platform.cs`에 추가, UI 연결은 B(요청 칸). 닫기 버튼이 생길 때까지는 Alt+F4·작업표시줄 우클릭.
+- 검증: 스텁·실제 Unity DLL 타입체크 둘 다 `UNITY_STANDALONE_WIN` 정의로 Win32 블록까지 컴파일. 동작은 실기 전용 → `real-unity-checklist.md` "창"에 4줄 추가(+E 이전 항목 위치·크기·로그·씬 4줄).
+- 알려진 한계: 보이는/안 보이는 전환 때 저장된 바깥 좌표가 테두리 두께만큼 어긋날 수 있음(다음 저장에서 바로잡힘). DPI 배율이 다른 모니터 사이 이동은 Windows가 처리(Unity 기본 DPI 인식).
 
