@@ -7,10 +7,10 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. Windows 빌드 잡 준비: 라이선스 시크릿 설정 가이드를 README에, 빌드 결과물 이름·아이콘·버전(PlayerSettings.bundleVersion) 정리.
-2. itch.io 배포 스크립트(butler, 시크릿 있을 때만 실행되는 잡).
-3. 세이브 백업 회전(최근 3개) + 손상 시 이전 백업에서 복구 알림.
-4. 시작 시간·메모리 점검: 절차 생성(스프라이트·소리·음악) 비용을 로그로 측정, 필요하면 지연 생성.
+1. itch.io 배포 스크립트(butler, 시크릿 있을 때만 실행되는 잡).
+2. 세이브 백업 회전(최근 3개) + 손상 시 이전 백업에서 복구 알림.
+3. 시작 시간·메모리 점검: 절차 생성(스프라이트·소리·음악) 비용을 로그로 측정, 필요하면 지연 생성.
+4. 창 크기도 기억: 빌드는 `resizableWindow = true`(BuildScript)라 사용자가 끌어서 바꾼 크기가 재시작 시 프리셋 크기로 돌아감. 프리셋별 W/H 저장 → 복구(작업 영역보다 크면 줄이기).
 
 ## 요청 (다른 스트림 → E)
 - (비어 있음)
@@ -24,4 +24,15 @@
 - 사용자 확인 필요(실기): 듀얼 모니터에서 오른쪽 모니터에 두고 종료 → 모니터 분리 후 실행 시 주 모니터로 돌아오는지.
 - 진행: PR #3에서 CI 4잡(unity-api-check 포함) 초록 확인 → main이 다른 스트림 머지로 앞서가 rebase(ui.md 요청 칸 충돌만, 양쪽 유지) → 재푸시 후 **GitHub Actions가 결제 문제로 잡을 시작하지 않음**("recent account payments have failed or your spending limit needs to be increased", 모든 스트림 브랜치 동일). CI 초록 전 머지 금지 규칙대로 PR #3은 열어 둠. 결제가 풀리면 PR #3 Re-run → 초록 → 머지.
 - 참고: UI 미리보기 시드 8041에서 수레 클릭 검사가 드물게 실패(main에서도 재현) → notes/ui.md 요청 칸에 [E→B]로 넘김.
+- 정정: 위 "리사이즈 불가"는 ProjectSettings 값이고, 빌드 때 `BuildScript.ApplyPlayerSettings`가 `resizableWindow = true`로 덮는다 → 크기 기억은 백로그로.
+- PR #3 머지(결제 문제는 레포 public 전환으로 해소). CI 초록을 막던 UI 미리보기 수레 플레이크(시드 8041·8072)는 원인이 테스트 쪽 자연 등장 타이머라 `[cross:B]` 한 줄로 고침.
+
+### E2 Windows 빌드 준비 (2026-12-16)
+- 버전: `BuildScript.BaseVersion = "0.1"` 한 곳. CI는 `-buildNumber ${{ github.run_number }}` → `0.1.N`, `v*` 태그 푸시는 태그가 버전(`-buildVersion`), 로컬은 `0.1.0-dev`. game-ci가 자기 인자(`-buildVersion none`)를 먼저 넘기므로 `GetArg`는 **마지막** 값을 쓰게 바꿈. ProjectSettings `bundleVersion`도 `0.1.0-dev`로 맞춰 에디터 열 때 diff가 안 생기게.
+- 빌드 성공 시 exe 옆에 `version.txt` → CI가 아티팩트 이름 `BurrowBrigade-Windows-<버전>`에 사용(3번 itch.io 업로드도 재사용 예정). `*_DoNotShip` 폴더 제거, exe 없으면 실패.
+- `unity` 잡: main 푸시·태그·수동 실행에서만(라이선스 활성화·15분 절약), 6000.5 이미지용 디스크 비우기 추가, `unityVersion` 명시, 캐시 키에 플랫폼.
+- README에 라이선스 시크릿 가이드(Personal: `.ulf` 경로 3 OS, Pro: serial, 좌석 반환) + 버전·태그 사용법. game.ci 활성화 문서(2026-12 기준) 확인.
+- actionlint 통과. 실제 빌드는 시크릿이 있어야 확인 가능.
+- **사용자 할 일**: README "Windows 빌드"대로 시크릿 3개 등록 → Actions → CI → Run workflow(main) → 아티팩트 zip 받아 실행 확인.
+- [E→B] 요청: 설정 탭 하단에 `Application.version` 표시(버그 제보용).
 

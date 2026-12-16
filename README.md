@@ -49,9 +49,27 @@ dotnet run -c Release -- timeline 45          # 초반 45분 이벤트 타임라
 ```
 
 ## CI
-- `logic` 잡: Unity 스크립트 스텁 타입 체크 → 단위 테스트 → 밸런스 게이트(22개 재미/밸런스 지표 중 하나라도 목표 범위 밖이면 실패). 리포트는 잡 요약과 아티팩트로 올라감.
+- `logic` 잡: Unity 스크립트 스텁 타입 체크 → 단위 테스트 → 밸런스 게이트(재미/밸런스 지표 중 하나라도 목표 범위 밖이면 실패). 리포트는 잡 요약과 아티팩트로 올라감.
 - `ui-preview` 잡: 실제 게임 UI 코드를 가짜 Unity 런타임에서 스크립트대로 조작(25분 플레이, 모든 탭, 이주, 언어 전환, 창 크기 3종)하고 스크린샷을 아티팩트로 올림. 예외가 나거나 글자가 칸을 넘치면 실패.
-- `unity-api-check` 잡: GameCI 에디터 도커 이미지의 **실제 Unity 6.3 DLL**로 모든 스크립트를 컴파일 (라이선스 불필요).
-- `unity` 잡: 레포 Secrets에 Unity 라이선스가 있으면 GameCI로 Windows 빌드 후 아티팩트 업로드.
-  - Personal 라이선스: `UNITY_LICENSE`(Unity Hub로 활성화한 `.ulf` 파일 내용), `UNITY_EMAIL`, `UNITY_PASSWORD`
-  - Pro 라이선스: `UNITY_SERIAL`, `UNITY_EMAIL`, `UNITY_PASSWORD`
+- `unity-api-check` 잡: GameCI 에디터 도커 이미지의 **실제 Unity 6000.5.6f1 DLL**과 Input System 패키지 소스로 모든 스크립트를 컴파일 (라이선스 불필요).
+- `unity` 잡: 라이선스 시크릿이 있을 때만 Windows 빌드 (main 푸시, `v*` 태그, 수동 실행에서만 — 브랜치·PR에서는 건너뜀).
+
+## Windows 빌드 (라이선스 시크릿 설정)
+CI의 `unity` 잡은 레포 **Settings → Secrets and variables → Actions → New repository secret** 에 아래 값이 있어야 돈다. 없으면 잡 요약에 "skipping" 안내만 남기고 넘어간다.
+
+**Unity Personal(무료)** — 시크릿 3개
+1. Unity Hub에 CI에서 쓸 Unity 계정으로 로그인.
+2. Hub 설정(Preferences) → Licenses → Add → *Get a free personal license*. 이미 라이선스가 보여도 한 번 더 해서 `.ulf` 파일이 생기게 한다.
+3. `.ulf` 파일을 메모장 등으로 열어 **내용 전체**를 복사:
+   - Windows `C:\ProgramData\Unity\Unity_lic.ulf` · macOS `/Library/Application Support/Unity/Unity_lic.ulf` · Linux `~/.local/share/unity3d/Unity/Unity_lic.ulf` (숨김 폴더일 수 있음)
+4. 시크릿: `UNITY_LICENSE` = 파일 내용, `UNITY_EMAIL` = 계정 이메일, `UNITY_PASSWORD` = 계정 비밀번호.
+5. 복사 후 Hub에서 로그아웃(좌석 반환).
+
+**Unity Pro/Plus** — `UNITY_SERIAL`(XX-XXXX-…), `UNITY_EMAIL`, `UNITY_PASSWORD`. 첫 CI 실행 전에 Hub에서 로컬 활성화를 *Return license* 해서 좌석을 비워 둘 것.
+
+**확인**: Actions → CI → *Run workflow*(main) → `Unity Windows build` 잡 요약에 `Windows build 0.1.N` 이 찍히고 아티팩트 `BurrowBrigade-Windows-0.1.N` (zip, 안에 `BurrowBrigade.exe`·`BurrowBrigade_Data`·`version.txt`)이 생기면 성공.
+
+**버전·이름·아이콘** (`RatRpg/Assets/Editor/BuildScript.cs`)
+- 버전 = `BaseVersion`(지금 `0.1`) + `.` + CI 실행 번호 → `PlayerSettings.bundleVersion`(게임 안 `Application.version`). 로컬 빌드는 `0.1.0-dev`. 큰 변경 때 `BaseVersion`만 올린다.
+- `v0.2.0` 같은 태그를 푸시하면 그 태그가 버전이 된다(`git tag v0.2.0 && git push origin v0.2.0`).
+- 실행 파일 `BurrowBrigade.exe`, 제품명 *Burrow Brigade*, 회사 *Neogulee*, 아이콘 `Assets/Art/icon.png`(256×256).
