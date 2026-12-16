@@ -346,6 +346,12 @@ namespace RatRpg.Unity
                 case GameEventType.CartAppeared: return e.A <= 3 ? Loc.Get("cart_hint") : null; // teach it, then stop nagging
                 case GameEventType.BiomeEntered:
                     if (e.V < 1) return null; // only the first time: the tip is old news on later runs
+                    {
+                        // the last lap: each biome echoes one earlier trick on top (A); replaces the first-lap tip
+                        var echo = BiomeDef.LapEchoTrait(e.A);
+                        if (echo != EnemyTrait.None && Loc.Has("lap_echo_" + (int)echo))
+                            return UiKit.Rich(Loc.F("lap_echo_" + (int)echo, Loc.Get("biome_" + BiomeDef.ForZone(e.A).Key)), UiKit.Accent);
+                    }
                     return Loc.Has("biome_tip_" + e.S) ? UiKit.Rich(Loc.Get("biome_tip_" + e.S), UiKit.Accent) : null;
                 case GameEventType.WorldEnd: return UiKit.Rich(Loc.Get("world_end"), UiKit.Accent);
                 case GameEventType.RelicFound: return UiKit.Rich(Loc.F("relic_found", (int)e.V, NumberFormat.Short(Game.RelicPower)), UiKit.RarityColors[4]);
