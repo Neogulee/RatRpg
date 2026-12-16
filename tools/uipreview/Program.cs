@@ -154,6 +154,20 @@ public static class PreviewProgram
         FakeRuntime.Run(1f);
         if (g.CartVisible) throw new Exception("cart still visible after click");
         Shot("20_cart_clicked");
+        // stuck at a wall: the failure toast carries a concrete hint (two lines must fit)
+        {
+            int streak = g.S.FailStreak;
+            FakeRuntime.Run(46f); // past the failure-toast throttle
+            g.S.FailStreak = 5;   // (after running: progress resets the streak)
+            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.BossFailed } });
+            FakeRuntime.Run(1.5f); // toasts come out of a queue one by one
+            ExpectOnScreen(Loc.Get("boss_failed"), "failure toast");
+            ExpectOnScreen(Loc.Get("hint_wait").Substring(0, 3), "wall hint toast");
+            Shot("20b_wall_hint");
+            g.S.FailStreak = streak;
+        }
 
         // coming back after 3 hours away
         runner.RunOffline(3 * 3600);

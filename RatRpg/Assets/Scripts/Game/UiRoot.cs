@@ -37,6 +37,7 @@ namespace RatRpg.Unity
         private readonly Queue<KeyValuePair<string, float>> _toastQueue = new Queue<KeyValuePair<string, float>>();
         private float _toastCooldown;
         private float _lastFailToast = -999f;
+        private string _pendingHint;
 
         public void Init(GameRunner runner)
         {
@@ -165,11 +166,23 @@ namespace RatRpg.Unity
             string msg = ToastFor(e);
             bool tip = e.Type == GameEventType.AutoMigrateUnlocked || e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
             if (msg != null) Toast(msg, tip ? 8f : 3.2f);
+            if (_pendingHint != null) { Toast(UiKit.Rich(_pendingHint, UiKit.Accent), 8f); _pendingHint = null; } // a separate line: toasts are one line high
             Sfx.OnGameEvent(e);
             Music.OnGameEvent(e, Game);
             if (e.Type == GameEventType.Ending)
                 ShowPopup(Loc.Get("ending_title"), Loc.F("ending_body", NumberFormat.Duration(Game.S.EndingPlayTime)), Loc.Get("ok"), null, null, null);
             if (_panel != null) _panel.OnGameEvent(e);
+        }
+
+        /// <summary>The most useful thing to do at a wall, in order: migrate, use a skill, buy a talent/building, else just wait.</summary>
+        private string WallHint()
+        {
+            var g = Game;
+            if (AutoPlayer.ShouldPrestige(g, g.SecondsSinceProgress) || (g.CanPrestige() && g.SecondsSinceProgress > 600)) return Loc.Get("hint_migrate");
+            if (g.SkillReady(0)) return Loc.Get("hint_rally");
+            for (int i = 0; i < Enums.TalentCount; i++) if (g.CanBuyTalent((TalentType)i)) return Loc.Get("hint_talent");
+            for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= RatRpg.Core.Game.BuildingCost(g.S.Buildings[b])) return Loc.Get("hint_village");
+            return Loc.Get("hint_wait");
         }
 
         private string ToastFor(GameEvent e)
@@ -197,7 +210,10 @@ namespace RatRpg.Unity
                     // a wall should be noticed, not nagged about
                     if (Time.unscaledTime - _lastFailToast < 45f) return null;
                     _lastFailToast = Time.unscaledTime;
-                    return Loc.Get(e.Type == GameEventType.BossFailed ? "boss_failed" : "wiped");
+                    {
+                        if (Game.S.FailStreak >= 3) _pendingHint = WallHint(); // stuck for a while: say what actually helps
+                        return Loc.Get(e.Type == GameEventType.BossFailed ? "boss_failed" : "wiped");
+                    }
                 case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementName(e.S));
                 case GameEventType.Prestige:
                 {
