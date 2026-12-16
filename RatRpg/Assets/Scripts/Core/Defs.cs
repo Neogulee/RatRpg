@@ -152,7 +152,7 @@ namespace RatRpg.Core
         public static readonly int[] TalentMaxLevel = { 999, 999, 999, 20, 10, 10, 10 };
     }
 
-    public enum AchievementKind { MaxZone, TotalKills, Prestiges, LegendariesFound, BossKills, HeroLevel }
+    public enum AchievementKind { MaxZone, TotalKills, Prestiges, LegendariesFound, BossKills, HeroLevel, Lap, LegendaryCodex, Bestiary }
 
     public sealed class AchievementDef
     {
@@ -177,6 +177,13 @@ namespace RatRpg.Core
                 list.Add(new AchievementDef { Id = "boss_" + b, Kind = AchievementKind.BossKills, Threshold = b });
             foreach (var h in new[] { 25, 50, 100, 200, 400 })
                 list.Add(new AchievementDef { Id = "herolv_" + h, Kind = AchievementKind.HeroLevel, Threshold = h });
+            // post-ending and collection goals
+            for (int lap = 1; lap <= 4; lap++)
+                list.Add(new AchievementDef { Id = "lap_" + lap, Kind = AchievementKind.Lap, Threshold = lap });
+            foreach (var c in new[] { 6, 12, 24 })
+                list.Add(new AchievementDef { Id = "codex_" + c, Kind = AchievementKind.LegendaryCodex, Threshold = c });
+            foreach (var n in new[] { 10, BiomeDef.EnemyKindCount })
+                list.Add(new AchievementDef { Id = "bestiary_" + n, Kind = AchievementKind.Bestiary, Threshold = n });
             return list.ToArray();
         }
     }
@@ -187,15 +194,21 @@ namespace RatRpg.Core
     /// <summary>Purely cosmetic hats, unlocked by achievements (the crown by finishing the game).</summary>
     public static class Hats
     {
-        public static readonly string[] Keys = { "flower", "leaf", "acorn", "beret", "helmet", "wizard", "bow", "crown" };
-        public static readonly int[] RequiredAchievements = { 3, 6, 10, 14, 18, 22, 26, -1 };
+        public static readonly string[] Keys = { "flower", "leaf", "acorn", "beret", "helmet", "wizard", "bow", "crown", "feather", "halo" };
+        // >= 0: that many achievements; -1: the ending; -2: World's End lap reached; -3: legendary codex complete
+        public static readonly int[] RequiredAchievements = { 3, 6, 10, 14, 18, 22, 26, -1, -2, -3 };
         public const int SpriteHeadRow = 6; // hero sprite row (from the top) where a hat's bottom row sits
         public const int SpriteHeadCol = 9;
 
         public static bool IsUnlocked(GameState s, int hat)
         {
             if (hat < 0 || hat >= Keys.Length) return false;
-            if (RequiredAchievements[hat] < 0) return s.EndingReached;
+            switch (RequiredAchievements[hat])
+            {
+                case -1: return s.EndingReached;
+                case -2: return BiomeDef.Lap(Game.ZoneOf(s.BestStageEver)) >= 4;
+                case -3: return s.LegendaryCodexCount() >= HeroDef.Count * GameState.LegendaryPowerKinds;
+            }
             return s.Achievements.Count >= RequiredAchievements[hat];
         }
 

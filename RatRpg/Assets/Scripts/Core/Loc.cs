@@ -243,6 +243,8 @@ namespace RatRpg.Core
             ["hat_wizard"] = new[] { "마법사 모자", "Wizard Hat" },
             ["hat_bow"] = new[] { "리본", "Ribbon" },
             ["hat_crown"] = new[] { "왕관", "Crown" },
+            ["hat_feather"] = new[] { "부엉이 깃털", "Owl Feather" },
+            ["hat_halo"] = new[] { "전설의 후광", "Legend's Halo" },
             ["auto_migrate"] = new[] { "자동 이주: {0}", "Auto-migrate: {0}" },
             ["auto_migrate_locked"] = new[] { "자동 이주: 이주 {0}회 후 해금", "Auto-migrate: unlocks after {0} migrations" },
             ["auto_migrate_unlocked"] = new[] { "자동 이주 해금! [이주] 탭에서 켜면 막혔을 때 알아서 이주해요.", "Auto-migrate unlocked! Turn it on in the Migrate tab to migrate automatically when stuck." },
@@ -295,6 +297,13 @@ namespace RatRpg.Core
             ["ach_legend"] = new[] { "전설 장비 {0}개", "Find {0} legendaries" },
             ["ach_boss"] = new[] { "보스 {0}마리 처치", "Defeat {0} bosses" },
             ["ach_herolv"] = new[] { "영웅 Lv.{0}", "Hero level {0}" },
+            ["ach_lap"] = new[] { "{0}에 발을 딛다", "Set foot in {0}" },
+            ["ach_codex"] = new[] { "전설 능력 도감 {0}칸", "Legendary powers: {0}" },
+            ["ach_bestiary"] = new[] { "도감 {0}종", "Bestiary: {0} species" },
+            ["lap_land_1"] = new[] { "고대의 땅", "the Ancient lands" },
+            ["lap_land_2"] = new[] { "전설의 땅", "the Legendary lands" },
+            ["lap_land_3"] = new[] { "신화의 땅", "the Mythic lands" },
+            ["lap_land_4"] = new[] { "세계의 끝", "World's End" },
 
             // ---------- settings
             ["set_language"] = new[] { "언어: 한국어", "Language: English" },
@@ -444,6 +453,9 @@ namespace RatRpg.Core
                 case AchievementKind.LegendariesFound: return F("ach_legend", a.Threshold);
                 case AchievementKind.BossKills: return F("ach_boss", a.Threshold);
                 case AchievementKind.HeroLevel: return F("ach_herolv", a.Threshold);
+                case AchievementKind.Lap: return F("ach_lap", Get("lap_land_" + (int)a.Threshold));
+                case AchievementKind.LegendaryCodex: return F("ach_codex", a.Threshold);
+                case AchievementKind.Bestiary: return F("ach_bestiary", a.Threshold);
             }
             return a.Id;
         }

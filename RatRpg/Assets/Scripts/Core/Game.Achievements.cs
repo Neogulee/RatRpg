@@ -26,6 +26,9 @@ namespace RatRpg.Core
                     case AchievementKind.LegendariesFound: v = S.LegendariesFound; break;
                     case AchievementKind.BossKills: v = S.BossKills; break;
                     case AchievementKind.HeroLevel: v = maxHeroLv; break;
+                    case AchievementKind.Lap: v = BiomeDef.Lap(ZoneOf(S.BestStageEver)); break;
+                    case AchievementKind.LegendaryCodex: v = S.LegendaryCodexCount(); break;
+                    case AchievementKind.Bestiary: v = S.Bestiary.Count; break;
                 }
                 if (v >= a.Threshold)
                 {

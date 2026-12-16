@@ -433,6 +433,21 @@ PROPS = {
   "kyryyryk.",
   "kkkkkkkk.",
  ], {}),
+ 'hat_feather': ([
+  "......wu.",
+  ".....wuk.",
+  "....wuk..",
+  "..kkukkk.",
+  ".kMMMMMk.",
+  "kkkkkkkkk",
+ ], {}),
+ 'hat_halo': ([
+  "..yyyyy..",
+  ".y.....y.",
+  "..yyyyy..",
+  ".........",
+  ".........",
+ ], {}),
  'coin': ([
   "..kkkk..",
   ".kyyyyk.",

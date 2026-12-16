@@ -104,7 +104,7 @@ namespace RatRpg.Sim
             A.Eq(2, Hats.UnlockedCount(s));
             A.Eq(0, Hats.Next(s, -1)); A.Eq(1, Hats.Next(s, 0)); A.Eq(-1, Hats.Next(s, 1));
             s.EndingReached = true;
-            A.True(Hats.IsUnlocked(s, Hats.Keys.Length - 1), "crown after ending");
+            A.True(Hats.IsUnlocked(s, Array.IndexOf(Hats.Keys, "crown")), "crown after ending");
             foreach (var k in Hats.Keys) { A.True(PixelArt.Get("prop_hat_" + k) != null, k); A.True(Loc.Has("hat_" + k), k); }
             s.HeroHats[2] = 1;
             A.Eq(1, SaveCodec.Deserialize(SaveCodec.Serialize(s)).HeroHats[2]);
@@ -174,6 +174,21 @@ namespace RatRpg.Sim
             A.True(ec.V < 2, "already in the codex");
             var rt = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
             A.Eq(1, rt.LegendaryCodexCount());
+        }
+
+        [Test] public static void PostEndingGoals_AchievementsAndHats()
+        {
+            var g = Game.NewGame(41);
+            int feather = Array.IndexOf(Hats.Keys, "feather"), halo = Array.IndexOf(Hats.Keys, "halo");
+            A.True(!Hats.IsUnlocked(g.S, feather) && !Hats.IsUnlocked(g.S, halo));
+            g.S.BestStageEver = (Balance.FinalZone * 4 + 1) * Balance.StagesPerZone;
+            for (int i = 0; i < HeroDef.Count; i++) g.S.LegendaryPowers[i] = 0x7E;
+            A.Eq(24, g.S.LegendaryCodexCount());
+            A.True(Hats.IsUnlocked(g.S, feather), "World's End feather");
+            A.True(Hats.IsUnlocked(g.S, halo), "codex halo");
+            for (int i = 0; i < 25; i++) g.Tick(0.1);
+            foreach (var id in new[] { "lap_4", "codex_24" }) A.True(g.S.Achievements.Contains(id), "achievement " + id);
+            foreach (var a in AchievementDef.All) { Loc.Lang = "ko"; A.True(Loc.AchievementName(a).Length > 0); }
         }
     }
 }

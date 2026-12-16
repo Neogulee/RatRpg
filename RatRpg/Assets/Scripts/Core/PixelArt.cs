@@ -836,6 +836,23 @@ namespace RatRpg.Core
                 "kyryyryk.",
                 "kkkkkkkk.",
             });
+            Add("prop_hat_feather", new Dictionary<char, string> { {'.', null}, {'M', "7d8a99"}, {'k', "2b1d24"}, {'u', "6fb6ff"}, {'w', "ffffff"} }, new[]
+            {
+                "......wu.",
+                ".....wuk.",
+                "....wuk..",
+                "..kkukkk.",
+                ".kMMMMMk.",
+                "kkkkkkkkk",
+            });
+            Add("prop_hat_halo", new Dictionary<char, string> { {'.', null}, {'y', "ffd75e"} }, new[]
+            {
+                "..yyyyy..",
+                ".y.....y.",
+                "..yyyyy..",
+                ".........",
+                ".........",
+            });
             Add("prop_coin", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'y', "ffd75e"} }, new[]
             {
                 "..kkkk..",
