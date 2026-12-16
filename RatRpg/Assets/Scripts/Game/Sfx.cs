@@ -64,6 +64,9 @@ namespace RatRpg.Unity
             // ending: short fanfare, I - IV - V - I with the last chord held
             Clips["ending"] = Norm(Make("ending", 1.7f, t => Jingle(t, new[] { 72f, 76f, 79f, 77f, 81f, 79f, 83f, 84f }, new[] { 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.72f }, 1f)
                 + Chord(t, 1.0f, new[] { 60f, 64f, 67f, 72f }, 0.7f)), JinglePeak, JingleRms);
+            // glance sounds: soft bells that cut through when the window is in the background (D2)
+            Clips["chime"] = Norm(Make("chime", 1.0f, t => Bell(t, 0f, 1319f, 0.55f) + Bell(t, 0.22f, 1047f, 0.75f)), BellPeak, BellRms);              // "ding-dong": migration is ready
+            Clips["discover"] = Norm(Make("discover", 0.8f, t => Bell(t, 0f, 1047f, 0.35f) + Bell(t, 0.09f, 1319f, 0.35f) + Bell(t, 0.18f, 1568f, 0.6f)), BellPeak, BellRms);   // rising sparkle: first sighting / relic
         }
 
         private static readonly Dictionary<string, float> LastPlayed = new Dictionary<string, float>();
@@ -89,8 +92,13 @@ namespace RatRpg.Unity
             if (recent >= (isHit ? MaxBusyForHits : MaxBusy)) { Dropped++; return; }
             Recent[_recentIdx] = now;
             _recentIdx = (_recentIdx + 1) % Recent.Length;
-            float bg = Focused ? 1f : BackgroundFactor(BackgroundMode);
-            if (bg <= 0f) return;
+            float bg = 1f;
+            if (!Focused)
+            {
+                int mode = BackgroundMode;
+                if (mode == 2) return;   // off means off, glance sounds too
+                if (mode == 1 && !IsGlance(key)) bg = BackgroundFactor(1) * (IsCombat(key) ? 0.5f : 1f);
+            }
             LastPlayed[key] = now;
             LastVolume = vol * Volume * bg;
             _src.PlayOneShot(c, LastVolume);
@@ -113,6 +121,8 @@ namespace RatRpg.Unity
                 case GameEventType.BossSlam: Play("slam", 1f); break;
                 case GameEventType.SkillUsed: Play("milestone", 0.8f); break;
                 case GameEventType.CartAppeared: case GameEventType.CartClicked: Play("cart"); break;
+                case GameEventType.PrestigeAvailable: Play("chime", 0.8f); break;
+                case GameEventType.NewSpecies: case GameEventType.RelicFound: Play("discover", 0.7f); break;
                 case GameEventType.ItemDropped:
                     if (e.V >= 2) Play("legend"); // fanfare only for upgrades
                     break;
@@ -122,6 +132,21 @@ namespace RatRpg.Unity
 
         private const float HitPeak = 0.35f, HitRms = 0.085f;
         private const float JinglePeak = 0.35f, JingleRms = 0.12f;
+        private const float BellPeak = 0.32f, BellRms = 0.07f;
+
+        /// <summary>Bell strike at <paramref name="at"/>: fundamental + inharmonic partials (2.76x, 5.4x) that die faster.</summary>
+        private static float Bell(float t, float at, float hz, float len)
+        {
+            if (t < at) return 0f;
+            float u = t - at, a = Math.Min(1f, u * 600f);
+            return a * (Sine(u, hz) * Env(u, len) * 0.6f + Sine(u, hz * 2.76f) * Env(u, len * 0.45f) * 0.25f + Sine(u, hz * 5.4f) * Env(u, len * 0.2f) * 0.12f);
+        }
+
+        /// <summary>Sounds that are a reason to look at the window: kept at full volume while it is in the background ("quieter" mode).</summary>
+        public static bool IsGlance(string key) { return key == "cart" || key == "chime" || key == "discover" || key == "ending" || key == "migrate"; }
+
+        /// <summary>Repetitive fight noise: extra quiet while the window is in the background ("quieter" mode).</summary>
+        public static bool IsCombat(string key) { return key.StartsWith("hit", StringComparison.Ordinal) || key == "slam"; }
 
         private static float Midi(float m) { return 440f * (float)Math.Pow(2, (m - 69f) / 12.0); }
 

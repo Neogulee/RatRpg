@@ -86,8 +86,26 @@ public static partial class PreviewProgram
         float mBack = Music.FocusLevel;
         Sfx.BackgroundMode = sm; Music.BackgroundMode = mm;
         Console.WriteLine($"[audio] background: music quiet {mQuiet:0.00} off {mOff:0.00} refocused {mBack:0.00}; hit vol focused {focused:0.000} quiet {sQuiet:0.000} same {sSame:0.000} off-silent {sfxSilent}");
-        if (Math.Abs(mQuiet - 0.35f) > 0.01f || mOff > 0.001f || mBack < 0.999f || Math.Abs(sQuiet - focused * 0.35f) > 0.001f
+        if (Math.Abs(mQuiet - 0.35f) > 0.01f || mOff > 0.001f || mBack < 0.999f || Math.Abs(sQuiet - focused * 0.35f * 0.5f) > 0.001f
             || Math.Abs(sSame - focused) > 0.001f || !sfxSilent)
             throw new Exception("background sound policy wrong");
+    }
+
+    // [audio] glance sounds: in the background ("quieter") they keep full volume while fight noise drops further
+    private static void AudioGlance()
+    {
+        int sm = Sfx.BackgroundMode;
+        Sfx.BackgroundMode = 1;
+        float Vol(GameEventType t) { FakeRuntime.Run(0.5f); Sfx.LastVolume = -1f; Sfx.OnGameEvent(new GameEvent { Type = t, S = "x" }); return Sfx.LastVolume; }
+        float chimeF = Vol(GameEventType.PrestigeAvailable), discF = Vol(GameEventType.NewSpecies);
+        Music.SetFocused(false);
+        float chimeB = Vol(GameEventType.PrestigeAvailable), discB = Vol(GameEventType.NewSpecies), cartB = Vol(GameEventType.CartAppeared), coinB = Vol(GameEventType.Achievement);
+        Sfx.BackgroundMode = 2;
+        float chimeOff = Vol(GameEventType.PrestigeAvailable);
+        Music.SetFocused(true);
+        Sfx.BackgroundMode = sm;
+        FakeRuntime.Run(1.5f);
+        Console.WriteLine($"[audio] glance (background, quieter): chime {chimeF:0.000}->{chimeB:0.000}, discover {discF:0.000}->{discB:0.000}, cart {cartB:0.000}, coin {coinB:0.000}; off mode chime played {chimeOff >= 0}");
+        if (chimeB != chimeF || discB != discF || chimeF <= 0 || cartB <= 0 || coinB >= cartB || chimeOff >= 0) throw new Exception("glance sounds wrong");
     }
 }
