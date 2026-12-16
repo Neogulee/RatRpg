@@ -6,9 +6,11 @@
 ## 검사
 단위 테스트 + `balance`(23개 게이트) 필수. 수치를 바꿨으면 `endings`, `tradvalue`, `lapablate`, `story` 중 관련 도구로 근거를 남긴다. Core는 UnityEngine 금지·C# 9.
 
-## 백로그 (위에서부터)
-1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤). 약한 곳: biome_wall(A15, 구조적), first_prestige(BossTimeLimit+10%에서 45.1분).
-2. 낮은 띠(B5)에서 보이는 정보가 줄어듦 → "곁눈질 리듬"(A1) 지표를 낮은 띠 기준(알림 적게 + 패널 접힘)으로 다시 재서 반응할 순간 간격이 대역 안인지 확인.
+## 백로그 (위에서부터) — 재설계 3 (근거: notes/benchmark.md)
+1. **R1 화면 폭과 밸런스 분리 확인**: 넓은 세계에서 행군(적 사이 걸어가는 시간)을 B가 그리게 됨 → Core의 전투·이동 시간은 **시간 기준**이어야 하고 화면 폭·줌과 무관해야 함. 테스트로 고정(같은 시드, 폭 1280/3440 가정에서 동일 결과).
+2. **R2 보이는 진행 데이터**: 캠프 그림 단계(C R4)와 땅굴 방에 쓸 "마을 건물 → 시각 단계(0~2)" 매핑, 진행 깃발용 지역 내 진행률을 Core에서 한 곳에(`Goals`/`Defs`) 제공. B·C가 그대로 읽게.
+3. **R3 곁눈질 리듬 재측정**: 상시 글자가 사라지고(B R5) 알림이 말풍선이 되면 "반응할 순간" 간격이 대역 안인지 다시 재기(A10 지표, 패널 없음 기준).
+4. 지표 하한 감시: 큰 수치 변경 뒤 `sensitivity` 재실행(biome_wall, first_prestige).
 
 ## 요청 (다른 스트림 → A)
 - [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
