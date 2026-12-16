@@ -17,6 +17,7 @@ namespace RatRpg.Sim
         public double[] HeroWeights;        // null = default. 0 weight = never level that hero (ablation)
         public double[] HeroWeightsAfterEnding; // switch to these once the ending is reached (post-ending ablation)
         public bool NoGear;                 // ablation: never equip items
+        public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
 
         public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8 }; }
@@ -52,6 +53,7 @@ namespace RatRpg.Sim
         public List<double> FailTimes = new List<double>();   // max stage reached in each finished run
         public int BossFails, Wipes, CartsSeen, CartsClicked, Legendaries;
         public double GearShare;
+        public List<int> SameBiomeMax = new List<int>(); // per sample and hired hero: most equipped items sharing one biome (0..3)
         public double[] HeroLevelsAtEnd;
         public Dictionary<int, int> RarityDrops = new Dictionary<int, int>();
 
@@ -152,11 +154,13 @@ namespace RatRpg.Sim
                     // everyone plays attentively during the first 15 minutes (onboarding)
                     nextCheck = g.S.PlayTime + (g.S.PlayTime < 900 ? Math.Min(p.CheckInterval, 20) : p.CheckInterval);
                     PlayerTurn(g, p, rng, g.S.PlayTime - lastProgressTime);
+                    if (p.ShuffleGear) ShuffleGear(g, rng);
                     Drain(g, res, true, ref lastMax, ref lastProgressTime);
                 }
                 if (g.S.PlayTime >= nextSample)
                 {
                     nextSample += sampleEvery;
+                    for (int h = 0; h < HeroDef.Count; h++) if (g.S.IsHired((HeroClass)h)) res.SameBiomeMax.Add(SameBiomeMax(g, (HeroClass)h));
                     res.Samples.Add(new Sample
                     {
                         Time = g.S.PlayTime, Stage = g.S.Stage, MaxStage = g.S.MaxStage, BestStage = g.S.BestStageEver,
@@ -199,6 +203,36 @@ namespace RatRpg.Sim
             g.Events.Clear();
             if (g.S.MaxStage > lastMax) { lastMax = g.S.MaxStage; lastProgressTime = g.S.PlayTime; }
             if (g.S.MaxStage < lastMax) { lastMax = g.S.MaxStage; lastProgressTime = g.S.PlayTime; } // after prestige
+        }
+
+        public static int SameBiomeMax(Game g, HeroClass h)
+        {
+            var counts = new Dictionary<string, int>();
+            int best = 0;
+            for (int sl = 0; sl < 3; sl++)
+            {
+                var it = g.S.GetEquipped(h, (ItemSlot)sl);
+                if (it == null) continue;
+                string k = BiomeDef.ForZone(it.Zone).Key;
+                counts.TryGetValue(k, out var c);
+                counts[k] = ++c;
+                if (c > best) best = c;
+            }
+            return best;
+        }
+
+        private static void ShuffleGear(Game g, Rng rng)
+        {
+            var hired = new List<HeroClass>();
+            for (int h = 0; h < HeroDef.Count; h++) if (g.S.IsHired((HeroClass)h)) hired.Add((HeroClass)h);
+            for (int sl = 0; sl < 3; sl++)
+            {
+                var items = new List<Item>();
+                foreach (var h in hired) items.Add(g.S.GetEquipped(h, (ItemSlot)sl));
+                for (int i = items.Count - 1; i > 0; i--) { int j = rng.Range(0, i + 1); var t = items[i]; items[i] = items[j]; items[j] = t; }
+                for (int i = 0; i < hired.Count; i++) g.S.SetEquipped(hired[i], (ItemSlot)sl, items[i]);
+            }
+            g.RefreshHeroStats(false);
         }
 
         private static void StripGear(Game g)
