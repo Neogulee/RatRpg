@@ -7,10 +7,16 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-(비어 있음 — 새 일은 요청 칸이나 NOTES.md 다음 후보에서)
+1. **E8 낮은 띠 프리셋 + 위로 펼치기**(재검토 2, B5와 짝): 크기 프리셋 "낮은 띠"(약 1280×150, 작업표시줄 위 도킹). 패널을 펼치면 **아래 가장자리는 고정한 채 창을 위로** 키우고(작업 영역 위로 넘치지 않게), 접으면 원래 높이로. 위 가장자리에 붙어 있을 땐 아래로 펼침. `WindowPlacement`에 순수 함수로 넣고 테스트.
+2. 실기 결과가 오면 `real-unity-checklist.md` 실패 줄부터. 체크리스트에 B5/E8 항목 추가(펼치기 시 창 위치, 투명 모드에서 위로 펼친 패널 클릭).
+3. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인(사용자 할 일 목록은 README에 이미 있음).
 
 ## 요청 (다른 스트림 → E)
-- (비어 있음)
+- [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
+- [B→E] 투명 모드 그리기 쪽 준비됨(B2): `UiRoot.Current.SetTransparent(bool)` — 하늘·언덕·하늘 소품·헤더 그늘을 끄고 전장 글자에 외곽선, 배경 이미지 알파 0(다시 만듦). 클릭 통과용 `UiRoot.Current.IsInteractiveAt(Vector2 화면픽셀, 왼쪽 아래 원점)` — 팝업이 떠 있으면 창 전체, 그 외엔 패널/레일·전장 헤더(나중 드래그 손잡이)·캐릭터·수레 위만 true. 설정 버튼은 E3(창 알파·클릭 통과)가 들어올 때 붙일 테니 준비되면 알려 주세요(그 전엔 하늘 자리가 카메라 배경색으로 보임) (2026-12-17) → 완료 (E3): 설정 토글은 `GameRunner.Transparent`(get/set, 켜면 테두리 없음 강제, 지원 안 되면 스스로 불투명으로 되돌림). 클릭 통과는 GameRunner가 매 프레임 `IsInteractiveAt`으로 처리하므로 B는 토글만 붙이면 됨
+- [B→E] 창 크기 프리셋 재정의(B1): 관리 패널이 이제 캔버스 안에서 접히고(기본 접힘, `UiRoot.PanelOpen`), 넓어진 전장에선 캐릭터가 가운데로 옮겨감(`BattleView.SceneOffset`, 어떤 폭이든 대응). 그래서 제안: `SizePreset` = 띠 1280×300(기본) / **화면 너비 띠**(작업 영역 폭 × 300, 작업표시줄 위 가장자리에 붙임 — 목표 폼팩터) / 소형 1000×280. 하늘만 넓어지는 "큰 창" 1280×640은 제거. 설정 버튼 문구(`size_*`, Loc.cs)는 B가 맞춤. 테두리 없는 창(E1) 뒤엔 B가 최소화·닫기·항상 위 버튼과 헤더 드래그를 붙일 테니 `WindowTools`에 `Minimize()`, `Close()`, `BeginDrag()/DragBy(dx,dy)` 공개 함수 부탁 (2026-12-17) → 완료 (E#8): `SizePreset.FullWidth`(값 2, 옛 Large 자리) = 작업 영역 폭×300, 기본 아래 도킹, 폭은 저장 안 하고 늘 모니터를 따라감(작업표시줄·모니터 바뀌면 다시 맞춤). 띠 = 1280×300. `Minimize()`·`Close()` 추가. 드래그는 `DragBy(dx,dy)` 대신 `BeginDrag()/Drag()/EndDrag()` — UI 델타는 창이 커서를 따라 움직이는 동안 0 근처로 흔들려서 화면 커서 절대좌표로 따라감
+- [C→E] 앱 아이콘 크기별: `Assets/Art/icon_<16|24|32|48|128|256|512|1024>.png`(정확한 크기, 점 필터, 밉맵 없음; `tools/appicon.py`가 생성). `BuildScript.ApplyPlayerSettings`에서 `PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application)` 순서대로 같은 크기 파일을 골라 `SetIcons(NamedBuildTarget.Standalone, …, IconKind.Application)` 해주면 작은 크기가 뭉개지지 않음(없는 크기는 가장 가까운 큰 것). `icon.png`(256)는 새 그림으로 바뀌었고 지금 코드도 그대로 동작. 실제 Unity 확인 목록에 "작업표시줄·Alt+Tab 아이콘이 16/32에서 쥐 얼굴로 보이는지" 추가 부탁 (2026-12-17) → 완료 (E#9): `BuildScript.ApplySizedIcons` — `GetIconSizes(Standalone, Application)` 슬롯마다 `PickIconSize`(같은 크기 → 가장 가까운 큰 것 → 최대)로 `icon_N.png`, 하나라도 없으면 경고 후 기본 아이콘 유지. 체크리스트 추가함
+
 
 ## 기록
 ### E1 창 위치 기억 + 화면 밖 복구 (2026-12-16)
@@ -59,4 +65,69 @@
 - 복구 시 `WindowPlacement.ClampSize`로 [640×200, 모니터 너비 × (높이−80)] 안으로(작은 모니터로 옮겨도 화면 안). Alt+Enter 전체화면 크기는 저장 안 함, 최소화 중도 저장 안 함.
 - 주의: 한 번 저장되면 프리셋 기본값을 나중에 바꿔도 그 사용자에겐 저장값이 우선. 기본값을 바꿀 땐 키 이름을 바꾸면 초기화됨.
 - 검증: 임시 콘솔 클램프 3케이스 추가(총 10) 통과, 스텁·미리보기 통과. 실기 확인 필요: 창을 끌어 키운 뒤 재시작 → 같은 크기·위치.
+
+### E0 빌드 씬·메타 커밋 + 프로젝트 구조 검사 (2026-12-17)
+- main에 `Assets/Scenes/Main.unity`가 없었음(`Scenes.meta`만, `EditorBuildSettings` 비어 있음) → 새 클론은 빈 Untitled 씬으로 열리고, 배치 빌드는 `EnsureScene`이 매번 새로 만들어 GUID가 흔들림. 카메라만 있는 최소 씬(+meta, GUID 고정)을 커밋하고 빌드 목록 0번에 등록. 게임은 `GameRunner`의 `RuntimeInitializeOnLoadMethod`로 코드 생성이라 씬은 비어 있어도 됨.
+- 에디터 첫 로드 때 씬이 Untitled(경로 없음·수정 없음)면 Main을 자동으로 연다(`OpenMainSceneIfUntitled`) → 클론 후 바로 Play.
+- 빠져 있던 `Core/Loc.{Content,Gameplay,Platform,Ui}.cs.meta` 커밋(없으면 사람마다 다른 GUID가 생김).
+- `tools/unitycheck/check_project.py`(라이선스 불필요)를 CI logic 잡에 추가: 빌드 씬 존재·등록·GUID 일치·0번, 씬 YAML 참조 무결성·MainCamera, 모든 에셋↔meta 짝, GUID 중복. main 상태로 돌리면 6건을 잡는 것 확인.
+- 경위: 이 변경은 2026-12-16 23:01에 이 작업 폴더에 미커밋으로 남아 있던 것(다른 세션 추정)을 main 위로 옮겨 검토·검증 후 이어받음.
+
+### E1(데스크탑) 테두리 없는 창 (2026-12-17)
+- `WindowTools.SetBorderless(on)`: `GWL_STYLE`에서 캡션·리사이즈 테두리·최대화 빼고 `WS_POPUP`. `WS_SYSMENU|WS_MINIMIZEBOX`는 남김(작업표시줄 버튼 클릭 최소화·Alt+F4 유지). 바꾸기 전 클라이언트 영역의 화면 위치·크기를 재고 `AdjustWindowRectEx`로 새 스타일의 바깥 사각형을 계산해 `SWP_FRAMECHANGED` → 게임 화면이 튀거나 크기가 바뀌지 않음. 끄면 반대로 일반 창.
+- `GameRunner.Borderless`(PlayerPrefs `window_borderless`, 기본 켜짐). Unity가 해상도 변경 때 프레임을 다시 만들 수 있어 `ApplyWindow`에서 크기 적용 2프레임 뒤 매번 다시 적용 → 그다음 위치 복구/도킹.
+- 이동: UI용 `BeginDrag/Drag/EndDrag`(화면 커서 절대좌표 기준이라 창이 움직여도 오차 없음) + UI 없이도 되는 **Alt+드래그**(`TickAltDrag`, 창이 전경이고 커서가 창 안일 때만; `GetAsyncKeyState`라 Input System·가짜 런타임과 무관). 드래그가 끝나면 GameRunner가 위치 저장.
+- 설정 문자열 `settings_window_frame`/`_hint`를 `Loc.Platform.cs`에 추가, UI 연결은 B(요청 칸). 닫기 버튼이 생길 때까지는 Alt+F4·작업표시줄 우클릭.
+- 검증: 스텁·실제 Unity DLL 타입체크 둘 다 `UNITY_STANDALONE_WIN` 정의로 Win32 블록까지 컴파일. 동작은 실기 전용 → `real-unity-checklist.md` "창"에 4줄 추가(+E 이전 항목 위치·크기·로그·씬 4줄).
+- 알려진 한계: 보이는/안 보이는 전환 때 저장된 바깥 좌표가 테두리 두께만큼 어긋날 수 있음(다음 저장에서 바로잡힘). DPI 배율이 다른 모니터 사이 이동은 Windows가 처리(Unity 기본 DPI 인식).
+
+### E2(데스크탑) 작업표시줄 위 도킹 (2026-12-17)
+- 도킹 영역 = 창이 있는 모니터의 작업 영역(`rcWork`라 작업표시줄이 아래·위·옆 어디든 제외됨). 작업표시줄 자동 숨김이면 `SHAppBarMessage(ABM_GETAUTOHIDEBAREX)`로 그 가장자리를 찾아 2px 비워 둠(마우스로 작업표시줄을 다시 띄울 수 있게, 항상 위일 때도).
+- 끌기 자석: 드래그 중 영역 위/아래 가장자리 16px 안이면 붙고, 좌우도 16px 안이면 맞춤. 영역 밖(다른 모니터 쪽)은 건드리지 않아 모니터 사이 이동 가능.
+- 붙은 가장자리(`DockEdge` 없음/아래/위)를 프리셋별 `window_pos_<p>_edge`에 저장 → 다음 실행엔 그 날의 작업 영역 같은 가장자리에 붙임(작업표시줄을 옮겼거나 해상도가 바뀌어도).
+- 2초마다 `KeepDocked`: 붙어 있는 창이고 **도킹 영역이 바뀌었을 때만**(작업표시줄 이동·자동 숨김 전환·해상도/배율·Win+Shift+화살표로 다른 모니터) 다시 붙임 → 사용자가 떼어 놓은 창과 싸우지 않음.
+- 순수 계산 `WindowPlacement.DockTo/EdgeOf/Snap/ReserveAutoHide`, 임시 콘솔 8케이스 추가(총 18) 통과: 10px 위 → 아래 붙음, 가운데 안 붙음, 모서리, 다른 모니터 X 유지, 왼쪽 작업표시줄, 자동 숨김 2px, 영역보다 큰 창.
+
+### E8 창 크기 프리셋 재정의 + 최소화·닫기 (B 요청, 2026-12-17)
+- `SizePreset { Bar=0 1280×300, Compact=1 1000×280, FullWidth=2 작업영역폭×300 }`. 저장값 2(옛 Large 1280×640)는 자연스럽게 FullWidth로 바뀜. FullWidth·Bar는 저장 위치가 없으면 아래 도킹, FullWidth는 크기 기억에서 높이만 사용.
+- `KeepDocked`가 도킹 영역 변화를 알려주면 FullWidth는 `ApplyWindow`를 다시 돌려 폭까지 맞춤.
+- `WindowTools.Minimize()`(ShowWindow SW_MINIMIZE), `WindowTools.Close()`(Application.Quit → 기존 OnApplicationQuit 저장). 스텁·가짜 런타임에 `Application.Quit` 한 줄씩([cross:B], 가짜는 호출 횟수 기록).
+- 설정 문구(`size_large` → 화면 너비 띠)는 B가 맞추기로 함.
+
+### E9 크기별 앱 아이콘 (C 요청, 2026-12-17)
+- 기본 아이콘(`icon.png`, Unknown/Any)은 그대로 두고, Standalone Application 슬롯마다 손으로 그린 같은 크기 파일 사용. 크기 고르기는 순수 함수 `PickIconSize`(임시 콘솔 8케이스 통과: 20→24, 64→128, 2048→1024, 1→16 등). 스텁에 `GetIconSizes` 추가. 실제 슬롯 목록은 Unity 버전이 정하므로 실기 확인.
+- 곁가지: PR #61 CI에서 UI 미리보기 `GlanceSignals`가 시드 8274로 실패(main에서도 재현) → 테스트 보강을 만들었으나 B가 같은 검사를 동시에 고치고 있어(B#24·#66) 내 변경은 버림. 최신 main에서 8274·8249·8041 통과 확인.
+
+### E3(데스크탑) 투명 배경 + 클릭 통과 (2026-12-17)
+- 창: `DwmExtendFrameIntoClientArea(-1)`로 DWM이 창을 픽셀 알파로 합성. 카메라는 단색 클리어 알파 0(색은 유지, 끄면 알파 1). 빌드는 `useFlipModelSwapchain=false` + Windows 그래픽 API를 **D3D11만**(플립 모델·D3D12에선 알파가 안 나옴). 실행 중 D3D11이 아니거나 DWM 호출이 실패하면 경고 후 불투명으로 되돌림(B의 그리기도 끔).
+- 클릭 통과: 투명 모드 동안 `WS_EX_LAYERED`(알파 255라 보이는 건 그대로)를 켜 두고, 매 프레임 커서를 클라이언트 좌표(왼쪽 아래 원점)로 바꿔 `UiRoot.IsInteractiveAt` → 아니면 `WS_EX_TRANSPARENT`를 켜 클릭이 뒤 창으로. 버튼을 누르고 있는 동안·드래그 중엔 바꾸지 않음(클릭이 반쯤 넘어가는 일 방지). 커서가 창 밖이면 그대로. 비활성 창 10fps에서도 0.1초 안에 반응.
+- `GameRunner.Transparent`(값은 B의 `transparent_bg` PlayerPrefs): 켜면 테두리 없음 강제, "테두리 보이기"를 켜면 투명이 꺼짐. 시작 시 테두리 처리 직후 적용. 클릭 판정 대리자는 캐시(프레임당 할당 0).
+- 스텁: `SystemInfo.graphicsDeviceType`, `Rendering.GraphicsDeviceType`, `PlayerSettings.useFlipModelSwapchain/SetGraphicsAPIs/SetUseDefaultGraphicsAPIs`. 실제 이름은 unity-api-check(실제 DLL)가 확인.
+- 참고: kirurobo UniWindowController(MIT)의 DWM 알파 방식과 같은 원리, 코드는 직접 작성.
+
+### E4(데스크탑) 다른 일 배려 (2026-12-17)
+- 1초마다 `ApplyFramePolicy`: `WindowPlacement.FrameRate(포커스, 최소화, 남의 전체화면)` → 최소화·전체화면 앱 밑 2fps / 비활성 10 / 활성 30(기존 정책을 한 곳으로). 시뮬레이션은 고정 스텝 따라잡기라 그대로 진행.
+- 전체화면 판정: 셸의 방해 금지 상태 `SHQueryUserNotificationState`(BUSY·D3D 전체화면·프레젠테이션) **그리고** 전경 창이 우리 창이 있는 모니터를 다 덮을 때(다른 모니터의 전체화면 영상엔 반응 안 함). 그동안 `GameRunner.Yielding = true`, 항상 위였다면 잠시 내려가고(게임을 가리지 않게) 끝나면 복귀. 로그 `[window] ... yielding`.
+- `[perf]` 줄에 CPU(한 코어 대비 %, `Process.TotalProcessorTime` 차이), 평균 fps, 양보·최소화한 초 추가. GPU 사용률은 API가 없어 작업 관리자로(체크리스트).
+- [E→D] 요청: 양보 중(`GameRunner.Yielding`) 소리 정책은 D 판단.
+
+### E5(데스크탑) 작업표시줄 깜빡임 (2026-12-17)
+- `UiRoot.AttentionWanted`(B3) 구독 → `WindowPlacement.ShouldFlash`: 켜져 있고·창이 비활성이고·전체화면 앱 양보 중이 아닐 때, `migrate`·`wall`은 90초에 한 번까지, `ending`은 항상, `cart`는 안 함(15초면 사라짐). `FlashWindowEx(FLASHW_TRAY, 3번)` → Windows가 그 뒤 창을 열 때까지 주황 강조 유지.
+- 설정 `GameRunner.FlashTaskbar`(PlayerPrefs `flash_taskbar`, 기본 켜짐), 문자열 `settings_flash`/`_hint`(B가 "창" 묶음에 연결). 정적 이벤트라 `OnDestroy`에서 구독 해제.
+- 판단 함수 7케이스 임시 콘솔 통과.
+
+### E6(데스크탑) Windows 시작 시 자동 실행 (2026-12-17)
+- `WindowTools.AutoStart`(get/set, 기본 꺼짐): `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`의 값 `Burrow Brigade` = 따옴표 친 exe 경로(`GetModuleFileNameW`). 관리자 권한 불필요. Unity의 .NET Standard 2.1엔 `Microsoft.Win32.Registry`가 없어 advapi32 `RegSetKeyValueW/RegDeleteKeyValueW/RegGetValueW` 직접 호출.
+- 시작할 때 `RepairAutoStart`: 켜져 있는데 경로가 다르면(새 빌드를 다른 폴더에 풀었을 때) 지금 exe로 고침.
+- `SupportsAutoStart`(Windows 빌드만 true) — B는 이게 true일 때만 토글 표시. 문자열 `settings_autostart`/`_hint`.
+
+### E7(데스크탑) 실제 Unity 확인 목록 정리 (2026-12-17)
+- `notes/real-unity-checklist.md`를 주제별에서 **실행 순서**로 재구성: 0 준비 → 1 에디터 Play → 2 빌드(메뉴 RatRpg > Build Windows) → 3 exe 첫 실행 → 4 이동·도킹 → 5 설정 "창" 묶음 → 6 재시작 → 7 다른 일 하면서 → 8 20분 켜 두기. 항목 번호(예: 5.5)로 실패를 알려주면 담당 스트림이 바로 찾게.
+- 기존 30개 항목 전부 유지(B·C·D 항목 포함) + 빌드 산출물·D3D11 확인·크기 끌기·투명+테두리 상호작용 등 추가, 로그 위치와 창 설정 초기화(레지스트리 키) 방법 명시. 에디터에선 Win32 기능이 꺼져 있다는 점을 맨 위에.
+- 다른 스트림은 앞으로 "알맞은 단계"에 줄 추가.
+
+### E10 창 핸들 찾기 견고화 (자체 점검, 2026-12-17)
+- 버그: 모든 창 기능이 `GetActiveWindow()`로 창을 찾았는데, 이건 **게임이 포커스를 가졌을 때만** 핸들을 줌. "Windows 시작 시 실행"(E6)으로 로그인 때 포커스 없이 켜지거나 스플래시 중 다른 창을 누르면 테두리 제거·도킹·위치 복구가 조용히 전부 무시됨.
+- 수정: 활성 창이 우리 프로세스 것이면 그것, 아니면 `FindWindowExW`로 최상위 `UnityWndClass` 창을 훑어 `GetWindowThreadProcessId == 현재 PID`인 것(콜백 없는 방식이라 Mono/IL2CPP 무관, 게임을 여러 개 띄워도 자기 창). 못 찾으면 0을 캐시하지 않고 다음 호출에 다시 찾고, 캐시한 핸들은 `IsWindow`로 확인.
+- 실기 확인은 체크리스트 6.3(자동 실행 후 작업표시줄 위에 붙는지)이 그대로 덮음.
 

@@ -317,6 +317,77 @@ namespace RatRpg.Sim
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
                     return 0;
                 }
+                case "pupvalue":
+                {
+                    // lost pup: progress gain from rescuing (paired seeds), pups per online hour, acorns per rescue
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 12;
+                    double h0 = args.Length > 2 ? double.Parse(args[2]) : 3, h1 = args.Length > 3 ? double.Parse(args[3]) : 6;
+                    var on = new double[n]; var off = new double[n]; int seen = 0, saved = 0; double onlineH = 0;
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var a = Runner.Run(Persona.Active(), h1, (ulong)(900 + i));
+                        var pb = Persona.Active(); pb.PupClickProb = 0;
+                        var b = Runner.Run(pb, h1, (ulong)(900 + i));
+                        double P(RunResult r) { double s2 = 0; for (int q = 0; q <= 3; q++) s2 += r.BestStageAt(h0 + (h1 - h0) * q / 3); return s2 / 4; }
+                        on[i] = P(a); off[i] = P(b);
+                        lock (on) { seen += a.PupsSeen; saved += a.PupsRescued; onlineH += a.OnlineWindows.Sum(w => Math.Min(w.end, h1 * 3600) - w.start) / 3600; }
+                    });
+                    Console.WriteLine($"rescue vs ignore {h0}~{h1}h: {(on.Average() / off.Average() - 1) * 100:+0.0;-0.0}%  (paired better {Enumerable.Range(0, n).Count(i => on[i] > off[i])}/{n}), pups seen {seen / onlineH:0.0}/h, rescued {saved}");
+                    return 0;
+                }
+                case "handsoff":
+                {
+                    // how much does not touching the game cost? progress vs active, and when automation unlocks per persona
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 6;
+                    double[] hs = { 2, 4, 6, 10, 20, 40 };
+                    var names = new[] { "active", "casual", "idle", "mini" };
+                    var zone = new double[names.Length, hs.Length];
+                    var unlockSkill = new double[names.Length][]; var unlockMig = new double[names.Length][];
+                    for (int k = 0; k < names.Length; k++)
+                    {
+                        unlockSkill[k] = new double[n]; unlockMig[k] = new double[n];
+                        var z = new double[hs.Length, n]; int kk = k;
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = kk == 0 ? Persona.Active() : kk == 1 ? Persona.Casual() : kk == 2 ? Persona.Idle() : Persona.Mini();
+                            var r = Runner.Run(p, hs[hs.Length - 1], (ulong)(400 + i));
+                            for (int j = 0; j < hs.Length; j++) z[j, i] = r.BestStageAt(hs[j]);
+                            double At(int c) { return r.PrestigeCountTimes.Count >= c ? r.PrestigeCountTimes[c - 1] / 3600 : double.PositiveInfinity; }
+                            unlockSkill[kk][i] = At(Balance.AutoSkillUnlockPrestiges); unlockMig[kk][i] = At(Balance.AutoMigrateUnlockPrestiges);
+                        });
+                        for (int j = 0; j < hs.Length; j++) { var col = new double[n]; for (int i = 0; i < n; i++) col[i] = z[j, i]; Array.Sort(col); zone[k, j] = col[n / 2]; }
+                        Array.Sort(unlockSkill[k]); Array.Sort(unlockMig[k]);
+                    }
+                    Console.WriteLine("best stage / active (median of " + n + " seeds)");
+                    Console.WriteLine("persona  " + string.Join("", hs.Select(h => $"{h + "h",8}")) + "   autoSkill@  autoMig@");
+                    for (int k = 0; k < names.Length; k++)
+                        Console.WriteLine($"{names[k],-8} " + string.Join("", Enumerable.Range(0, hs.Length).Select(j => $"{zone[k, j] / zone[0, j],8:0.00}")) +
+                            $"   {unlockSkill[k][n / 2],8:0.0}h  {unlockMig[k][n / 2],7:0.0}h");
+                    return 0;
+                }
+                case "glance":
+                {
+                    // rhythm of "worth a glance" moments while the window is open: rate, gaps, what they are
+                    string who = args.Length > 1 ? args[1] : "active";
+                    int n = args.Length > 2 ? int.Parse(args[2]) : 8;
+                    double h0 = args.Length > 3 ? double.Parse(args[3]) : 0.5, h1 = args.Length > 4 ? double.Parse(args[4]) : 6;
+                    var gaps = new System.Collections.Generic.List<double>();
+                    var kinds = new System.Collections.Generic.Dictionary<string, int>();
+                    double onlineH = 0; var longest = new double[n];
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var p = who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : Persona.Active();
+                        var r = Runner.Run(p, h1, (ulong)(200 + i));
+                        var st = Runner.GlanceStats(r, h0, h1);
+                        lock (gaps) { gaps.AddRange(st.gaps); onlineH += st.onlineHours; longest[i] = st.longest; foreach (var kv in st.kinds) { kinds.TryGetValue(kv.Key, out var c); kinds[kv.Key] = c + kv.Value; } }
+                    });
+                    gaps.Sort(); Array.Sort(longest);
+                    double Q(double q) { return gaps.Count == 0 ? 0 : gaps[Math.Min(gaps.Count - 1, (int)(q * gaps.Count))] / 60; }
+                    Console.WriteLine($"{who} {h0}~{h1}h, {n} seeds, online {onlineH:0.0}h: {gaps.Count / onlineH:0.0} glances/h (moments within {Runner.GlanceMergeSeconds:0}s merged)");
+                    Console.WriteLine($"gap minutes p10 {Q(0.1):0.0}  median {Q(0.5):0.0}  p90 {Q(0.9):0.0}  <2min {100.0 * gaps.Count(x => x < 120) / Math.Max(1, gaps.Count):0}%  longest/seed median {longest[n / 2] / 60:0.0}");
+                    Console.WriteLine("kinds: " + string.Join("  ", kinds.OrderByDescending(kv => kv.Value).Select(kv => $"{kv.Key} {kv.Value / onlineH:0.0}/h")));
+                    return 0;
+                }
                 case "deadair":
                 {
                     // where the longest quiet stretch of the first hour sits (active persona): start minute, length, stage then
@@ -350,18 +421,19 @@ namespace RatRpg.Sim
                     var wipes = new double[n];
                     System.Threading.Tasks.Parallel.For(0, n, i =>
                     {
-                        var r = Runner.Run(Persona.Casual(), hours, (ulong)(5 + i * 11), 0.25, 1800);
+                        var who = args.Length > 4 ? args[4] : "casual";
+                        var r = Runner.Run(who == "active" ? Persona.Active() : who == "idle" ? Persona.Idle() : Persona.Casual(), hours, (ulong)(5 + i * 11), 0.25, who == "active" ? 120 : 1800);
                         for (int m = 0; m < marks.Length; m++)
                         {
                             var hit = r.Samples.FirstOrDefault(x => Game.ZoneOf(x.BestStage) >= marks[m]);
-                            at[m][i] = hit == null ? double.PositiveInfinity : hit.Time / 86400.0;
+                            at[m][i] = hit == null ? double.PositiveInfinity : hit.Time / (hours <= 72 ? 3600.0 : 86400.0);
                         }
                         wipes[i] = r.Wipes;
                     });
                     for (int m = 0; m < marks.Length; m++)
                     {
                         Array.Sort(at[m]);
-                        Console.WriteLine($"zone {marks[m],3}: day median {Fmt(at[m][n / 2])}  [{string.Join(" ", at[m].Select(Fmt))}]");
+                        Console.WriteLine($"zone {marks[m],3}: {(hours <= 72 ? "hour" : "day")} median {Fmt(at[m][n / 2])}  [{string.Join(" ", at[m].Select(Fmt))}]");
                     }
                     Array.Sort(wipes);
                     Console.WriteLine($"wipes median {wipes[n / 2]}");

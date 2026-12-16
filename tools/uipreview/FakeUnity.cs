@@ -328,6 +328,7 @@ namespace UnityEngine
     public static class Application
     {
         public static bool runInBackground; public static int targetFrameRate;
+        public static int QuitCalls; public static void Quit() { QuitCalls++; } // WindowTools.Close (E)
         public static SystemLanguage systemLanguage = SystemLanguage.Korean;
         public static string persistentDataPath { get { return FakeRuntime.DataPath; } }
         public static string version { get { return "0.1.0-preview"; } }
@@ -401,6 +402,19 @@ namespace UnityEngine
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
     public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } }
     public enum CameraClearFlags { Skybox, SolidColor }
+    public static class RectTransformUtility
+    {
+        /// <summary>Screen pixels (bottom-left origin) against the rect as laid out on the scaled canvas; inactive = miss.</summary>
+        public static bool RectangleContainsScreenPoint(RectTransform rect, Vector2 screenPoint, Camera cam)
+        {
+            if (rect == null || !rect.gameObject.activeInHierarchy) return false;
+            float k = FakeRuntime.CanvasScale;
+            var r = rect.WorldRect;
+            float x = screenPoint.x / k, y = screenPoint.y / k;
+            return x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
+        }
+    }
+
     public sealed class Camera : Behaviour
     {
         public static Camera main { get { return null; } }
@@ -458,6 +472,9 @@ namespace UnityEngine.EventSystems
     public interface IEventSystemHandler { }
     public interface IPointerEnterHandler : IEventSystemHandler { void OnPointerEnter(PointerEventData eventData); }
     public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData eventData); }
+    public interface IPointerDownHandler : IEventSystemHandler { void OnPointerDown(PointerEventData eventData); }
+    public interface IPointerUpHandler : IEventSystemHandler { void OnPointerUp(PointerEventData eventData); }
+    public interface IDragHandler : IEventSystemHandler { void OnDrag(PointerEventData eventData); }
 }
 
 namespace UnityEngine.UI

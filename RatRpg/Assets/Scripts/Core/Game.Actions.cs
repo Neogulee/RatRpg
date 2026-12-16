@@ -180,7 +180,7 @@ namespace RatRpg.Core
             ResetCombat();
             RefreshHeroStats(true);
             Emit(GameEventType.Prestige, S.Prestiges, gain, prevMax.ToString());
-            if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) Emit(GameEventType.AutoMigrateUnlocked);
+            if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) { S.AutoMigrate = true; Emit(GameEventType.AutoMigrateUnlocked); } // on by default: hands-off players shouldn't need to find the toggle
             if (S.Prestiges == Balance.AutoSkillUnlockPrestiges) Emit(GameEventType.SkillReady, -1, 2); // V=2: skills now auto-cast
             _lastProgressTime = S.PlayTime;
             return true;
@@ -191,7 +191,8 @@ namespace RatRpg.Core
             if (CartVisibleTimer <= 0) return false;
             CartVisibleTimer = 0;
             double r = Rng.NextDouble();
-            double bonus = 1 + 0.5 * S.Talents[(int)TalentType.CartRegular];
+            double bonus = CartValueMult;
+            double luckBonus = 1 + Balance.CartRegularValuePerLevel * S.Talents[(int)TalentType.CartRegular];
             if (r < 0.5)
             {
                 double est = Math.Max(GoldPerSecEma, GoldPerKill(S.Stage) * 0.5) * Balance.CartGoldSeconds * bonus;
@@ -206,7 +207,7 @@ namespace RatRpg.Core
             }
             else
             {
-                var it = ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck + 2 + bonus, false);
+                var it = ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck + 2 + luckBonus, false);
                 Emit(GameEventType.CartClicked, 2, (int)it.Rarity);
                 ReceiveItem(it);
             }
@@ -214,6 +215,23 @@ namespace RatRpg.Core
         }
 
         public bool CartVisible { get { return CartVisibleTimer > 0; } }
+        public bool PupVisible { get { return PupVisibleTimer > 0; } }
+
+        /// <summary>Acorns a rescued pup brings: a share of what you hold or would get by migrating now.</summary>
+        public double PupReward() { return Math.Max(Balance.PupMinAcorns, Math.Ceiling(Balance.PupAcornShare * Math.Max(S.Acorns, PendingAcorns()))); }
+
+        /// <summary>Walk the lost pup home: acorns now (they count toward the damage bonus straight away).</summary>
+        public bool ClickPup()
+        {
+            if (PupVisibleTimer <= 0) return false;
+            PupVisibleTimer = 0;
+            double a = PupReward();
+            S.Acorns += a;
+            S.PupsRescued++;
+            RefreshHeroStats(false);
+            Emit(GameEventType.PupRescued, S.PupsRescued, a);
+            return true;
+        }
 
         public void SetPush(bool push)
         {

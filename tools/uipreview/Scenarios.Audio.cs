@@ -39,13 +39,13 @@ public static partial class PreviewProgram
             {
                 var from = Music.CurrentBiome;
                 var to = BiomeDef.All.First(b => b.Key != from).Key;
-                Music.PlayBiome(to);
+                Music.PlayBiome(to); Music.FinishPending();
                 FakeRuntime.Run(0.4f);
                 float mid = Music.SwitchLevel;
                 FakeRuntime.Run(2.5f);
                 Console.WriteLine($"[audio] music switch {from}->{to}: level mid-fade {mid:0.00}, settled {Music.SwitchLevel:0.00}");
                 if (mid > 0.8f || Music.SwitchLevel < 0.99f) throw new Exception("music switch did not fade");
-                Music.PlayBiome(from);
+                Music.PlayBiome(from); Music.FinishPending();
                 FakeRuntime.Run(3f);
             }
     }
@@ -62,5 +62,96 @@ public static partial class PreviewProgram
                 Console.WriteLine($"[audio] burst of 7: played {AudioSource.Plays - plays}, dropped {Sfx.Dropped - before}");
                 if (AudioSource.Plays - plays > 4) throw new Exception("too many sounds at once");
             }
+    }
+
+    // [audio] window not focused: music and sound effects follow their own background modes
+    private static void AudioBackgroundPolicy()
+    {
+        int sm = Sfx.BackgroundMode, mm = Music.BackgroundMode;
+        float Hit() { FakeRuntime.Run(0.5f); Sfx.Play(Sfx.HitKey(), 0.8f); return Sfx.LastVolume; }
+        float focused = Hit();
+        // defaults: both "quieter"
+        Music.SetFocused(false);
+        FakeRuntime.Run(1.5f);
+        float mQuiet = Music.FocusLevel, sQuiet = Hit();
+        // music off, sound effects unchanged
+        Music.BackgroundMode = 2; Sfx.BackgroundMode = 0;
+        FakeRuntime.Run(1.5f);
+        float mOff = Music.FocusLevel, sSame = Hit();
+        int before = AudioSource.Plays;
+        Sfx.BackgroundMode = 2; FakeRuntime.Run(0.5f); Sfx.Play(Sfx.HitKey(), 0.8f);
+        bool sfxSilent = AudioSource.Plays == before;
+        Music.SetFocused(true);
+        FakeRuntime.Run(1.5f);
+        float mBack = Music.FocusLevel;
+        Sfx.BackgroundMode = sm; Music.BackgroundMode = mm;
+        Console.WriteLine($"[audio] background: music quiet {mQuiet:0.00} off {mOff:0.00} refocused {mBack:0.00}; hit vol focused {focused:0.000} quiet {sQuiet:0.000} same {sSame:0.000} off-silent {sfxSilent}");
+        if (Math.Abs(mQuiet - 0.35f) > 0.01f || mOff > 0.001f || mBack < 0.999f || Math.Abs(sQuiet - focused * 0.35f * 0.5f) > 0.001f
+            || Math.Abs(sSame - focused) > 0.001f || !sfxSilent)
+            throw new Exception("background sound policy wrong");
+    }
+
+    // [audio] glance sounds: in the background ("quieter") they keep full volume while fight noise drops further
+    private static void AudioGlance()
+    {
+        int sm = Sfx.BackgroundMode;
+        Sfx.BackgroundMode = 1;
+        bool wasRunning = Runner.enabled;
+        Runner.enabled = false;   // no game sounds in between: each Vol() measures exactly one sound
+        float Vol(GameEventType t) { FakeRuntime.Run(0.5f); Sfx.ResetBusy(); Sfx.LastVolume = -1f; Sfx.OnGameEvent(new GameEvent { Type = t, S = "x" }); return Sfx.LastVolume; }
+        float chimeF = Vol(GameEventType.PrestigeAvailable), discF = Vol(GameEventType.NewSpecies);
+        Music.SetFocused(false);
+        float chimeB = Vol(GameEventType.PrestigeAvailable), discB = Vol(GameEventType.NewSpecies), cartB = Vol(GameEventType.CartAppeared), pupB = Vol(GameEventType.PupAppeared), coinB = Vol(GameEventType.Achievement);
+        Sfx.BackgroundMode = 2;
+        float chimeOff = Vol(GameEventType.PrestigeAvailable);
+        Music.SetFocused(true);
+        Sfx.BackgroundMode = sm;
+        FakeRuntime.Run(1.5f);
+        Runner.enabled = wasRunning;
+        Console.WriteLine($"[audio] glance (background, quieter): chime {chimeF:0.000}->{chimeB:0.000}, discover {discF:0.000}->{discB:0.000}, cart {cartB:0.000}, pup {pupB:0.000}, coin {coinB:0.000}; off mode chime played {chimeOff >= 0}");
+        if (chimeB != chimeF || discB != discF || chimeF <= 0 || cartB <= 0 || Math.Abs(pupB - 0.8f * Sfx.Volume) > 0.001f || coinB >= cartB || chimeOff >= 0) throw new Exception("glance sounds wrong");
+    }
+
+    // [audio] music cache stays small: after visiting every biome only the playing tune (+ one incoming) is kept
+    private static void AudioCache()
+    {
+        // main-thread cost of switching to a tune not heard yet vs the worker's compute time
+        var back = Music.CurrentBiome;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Music.PlayBiome("owltower", 3);
+        double callMs = sw.Elapsed.TotalMilliseconds;
+        Music.FinishPending();
+        double totalMs = sw.Elapsed.TotalMilliseconds;
+        Music.PlayBiome(back); Music.FinishPending();
+        Console.WriteLine($"[audio] new tune: PlayBiome {callMs:0.0} ms on the main thread, ready after {totalMs:0} ms on a worker");
+        FakeRuntime.Run(3f);
+        Console.WriteLine($"[audio] music cache: {Music.CachedClipCount} clips held after {AudioClip.Created.Count(c => c.name.StartsWith("music_"))} made");
+        if (Music.CachedClipCount > 4) throw new Exception("music cache keeps old tunes");
+    }
+
+    // [audio] another app fullscreen (E's GameRunner.Yielding): music fades out, every sound skipped, all back afterwards
+    private static void AudioYield()
+    {
+        bool wasRunning = Runner.enabled;
+        Runner.enabled = false;
+        Music.YieldOverride = true;
+        FakeRuntime.Run(1.5f);
+        float mYield = Music.FocusLevel;
+        Sfx.ResetBusy();
+        int before = AudioSource.Plays;
+        Sfx.OnGameEvent(new GameEvent { Type = GameEventType.CartAppeared });
+        Sfx.OnGameEvent(new GameEvent { Type = GameEventType.PrestigeAvailable });
+        bool silent = AudioSource.Plays == before;
+        Music.YieldOverride = false;
+        FakeRuntime.Run(1.5f);
+        float mBack = Music.FocusLevel;
+        Sfx.ResetBusy();
+        before = AudioSource.Plays;
+        Sfx.OnGameEvent(new GameEvent { Type = GameEventType.CartAppeared });
+        bool back = AudioSource.Plays == before + 1;
+        Music.YieldOverride = null;
+        Runner.enabled = wasRunning;
+        Console.WriteLine($"[audio] yield to fullscreen: music {mYield:0.00}, cart/chime silent {silent}; after: music {mBack:0.00}, cart plays {back}");
+        if (mYield > 0.001f || !silent || mBack < 0.999f || !back) throw new Exception("yield sound policy wrong");
     }
 }

@@ -372,6 +372,7 @@ namespace RatRpg.Unity
             sb.Append(Loc.Get("stat_legends")).Append(": ").Append(s.LegendariesFound).Append("  (")
               .Append(Loc.F("stat_legcodex", s.LegendaryCodexCount(), HeroDef.Count * GameState.LegendaryPowerKinds)).Append(")\n");
             sb.Append(Loc.F("stat_achievements", s.Achievements.Count, AchievementDef.All.Length, Math.Round(Balance.AchievementGoldBonus * 100 * s.Achievements.Count)));
+            if (s.PupsRescued > 0) sb.Append("    ").Append(Loc.F("stat_pups", s.PupsRescued));
             UiKit.SetText(_stats, sb.ToString());
             // records survive a data reset (A): the title says how many restarts they span
             UiKit.SetText(_recTitle, Loc.Get("rec_title") + (s.Restarts > 0 ? "  " + UiKit.Rich(Loc.F("rec_restarts", s.Restarts), UiKit.TextDim) : ""));
@@ -428,7 +429,7 @@ namespace RatRpg.Unity
     public sealed class SettingsTab : ITab
     {
         private UiRoot _ui;
-        private Button _lang, _top, _size, _keep, _vol, _scale, _music, _quiet;
+        private Button _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart;
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -436,13 +437,33 @@ namespace RatRpg.Unity
             ScrollRect sr;
             var list = UiKit.ScrollList("List", area, out sr);
             UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1);
-            _lang = Option(list, () => _ui.Runner.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"));
+            // grouped with small headings (B4); window options from the platform stream (E1~E6) go under "window"
+            Section(list, "set_sec_window");
             _size = Option(list, () => _ui.Runner.WindowPreset = (WindowTools.SizePreset)(((int)_ui.Runner.WindowPreset + 1) % 3));
             _top = Option(list, () => _ui.Runner.AlwaysOnTop = !_ui.Runner.AlwaysOnTop);
+            // the platform's window switches (E): frame, see-through, taskbar flash, start with Windows; hints on hover
+            _frame = Option(list, () => { _ui.Runner.Borderless = !_ui.Runner.Borderless; _ui.RefreshWindowChrome(); });
+            UiKit.Tooltip(_frame, () => Loc.Get("settings_window_frame_hint"));
+            _clear = Option(list, () => _ui.Runner.Transparent = !_ui.Runner.Transparent); // rebuilds the UI (this tab too)
+            UiKit.Tooltip(_clear, () => Loc.Get("set_transparent_hint"));
+            _flash = Option(list, () => _ui.Runner.FlashTaskbar = !_ui.Runner.FlashTaskbar);
+            UiKit.Tooltip(_flash, () => Loc.Get("settings_flash_hint"));
+            if (WindowTools.SupportsAutoStart)
+            {
+                _autostart = Option(list, () => WindowTools.AutoStart = !WindowTools.AutoStart);
+                UiKit.Tooltip(_autostart, () => Loc.Get("settings_autostart_hint"));
+            }
+            // sound while working in another window (D): same / quieter / off
+            _bgMusic = Option(list, () => Music.BackgroundMode = Music.BackgroundMode + 1);
+            _bgSfx = Option(list, () => Sfx.BackgroundMode = Sfx.BackgroundMode + 1);
+            Section(list, "set_sec_sound");
             _quiet = Option(list, () => UiRoot.QuietToasts = !UiRoot.QuietToasts);
-            _scale = Option(list, () => _ui.UiScaleIndex = (_ui.UiScaleIndex + 1) % UiRoot.UiScales.Length);
             _vol = Option(list, () => { Sfx.Volume = Sfx.Volume >= 0.95f ? 0f : Sfx.Volume + 0.1f; Sfx.Play("coin"); });
             _music = Option(list, () => Music.Volume = Music.Volume >= 0.95f ? 0f : Music.Volume + 0.1f);
+            Section(list, "set_sec_display");
+            _lang = Option(list, () => _ui.Runner.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"));
+            _scale = Option(list, () => _ui.UiScaleIndex = (_ui.UiScaleIndex + 1) % UiRoot.UiScales.Length);
+            Section(list, "set_sec_game");
             _keep = Option(list, () =>
             {
                 var s = _ui.Game.S;
@@ -451,6 +472,7 @@ namespace RatRpg.Unity
             var help = Option(list, () => ShowHelp(1));
             UiKit.SetButton(help, Loc.Get("set_help"), true);
             help.GetComponent<Image>().color = UiKit.Hex("4e6a8f");
+            Section(list, "set_sec_data");
             var export = Option(list, () =>
             {
                 GUIUtility.systemCopyBuffer = SaveSystem.Export(_ui.Game);
@@ -482,6 +504,13 @@ namespace RatRpg.Unity
                 last ? null : Loc.Get("close"), null);
         }
 
+        private static void Section(RectTransform list, string key)
+        {
+            var row = UiKit.Row("Section", list, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var t = UiKit.Text("T", row, Loc.Get(key), 11, TextAnchor.LowerLeft, UiKit.Accent);
+            UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 1, 4, 0);
+        }
+
         private Button Option(RectTransform list, Action a)
         {
             var row = UiKit.Row("Opt", list, 32, UiKit.WithAlpha(UiKit.Bg, 0f));
@@ -493,13 +522,20 @@ namespace RatRpg.Unity
         public void Refresh()
         {
             UiKit.SetButton(_lang, Loc.Get("set_language"), true);
-            string size = _ui.Runner.WindowPreset == WindowTools.SizePreset.Bar ? Loc.Get("size_bar") : _ui.Runner.WindowPreset == WindowTools.SizePreset.Compact ? Loc.Get("size_compact") : Loc.Get("size_large");
+            string size = _ui.Runner.WindowPreset == WindowTools.SizePreset.Bar ? Loc.Get("size_bar") : _ui.Runner.WindowPreset == WindowTools.SizePreset.Compact ? Loc.Get("size_compact") : Loc.Get("size_fullwidth");
+            string OnOff(bool v) { return Loc.Get(v ? "on" : "off"); }
+            UiKit.SetButton(_frame, Loc.Get("settings_window_frame") + ": " + OnOff(!_ui.Runner.Borderless), true);
+            UiKit.SetButton(_clear, Loc.F("set_transparent", OnOff(_ui.Runner.Transparent)), true); // reread: falls back to off if unsupported
+            UiKit.SetButton(_flash, Loc.Get("settings_flash") + ": " + OnOff(_ui.Runner.FlashTaskbar), true);
+            if (_autostart != null) UiKit.SetButton(_autostart, Loc.Get("settings_autostart") + ": " + OnOff(WindowTools.AutoStart), true);
             UiKit.SetButton(_size, Loc.F("set_size", size), true);
             UiKit.SetButton(_top, Loc.F("set_ontop", Loc.Get(_ui.Runner.AlwaysOnTop ? "on" : "off")), WindowTools.SupportsAlwaysOnTop);
             UiKit.SetButton(_scale, Loc.F("set_uiscale", Mathf.RoundToInt(UiRoot.UiScales[_ui.UiScaleIndex] * 100)), true);
             UiKit.SetButton(_vol, Loc.F("set_volume", Mathf.RoundToInt(Sfx.Volume * 10)), true);
             UiKit.SetButton(_music, Loc.F("set_music", Mathf.RoundToInt(Music.Volume * 10)), true);
             UiKit.SetButton(_quiet, Loc.Get(UiRoot.QuietToasts ? "set_toasts_quiet" : "set_toasts_all"), true);
+            UiKit.SetButton(_bgMusic, Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), true);
+            UiKit.SetButton(_bgSfx, Loc.F("set_bg_sfx", Loc.Get("bgmode_" + Sfx.BackgroundMode)), true);
             UiKit.SetButton(_keep, Loc.F("set_keep", Loc.Get("rarity_" + _ui.Game.S.KeepMinRarity)), true);
         }
 

@@ -214,6 +214,18 @@ namespace RatRpg.Sim
             A.True(SaveCodec.Deserialize(SaveCodec.Serialize(new GameState { AutoMigrate = true })).AutoMigrate);
         }
 
+        [Test] public static void AutoMigrate_SwitchesOnWhenUnlocked()
+        {
+            var g = Play(4, 3600 * 1.5);
+            A.True(!g.S.AutoMigrate);
+            g.S.Prestiges = Balance.AutoMigrateUnlockPrestiges - 1;
+            g.Events.Clear();
+            A.True(g.Prestige());
+            A.True(g.AutoMigrateUnlocked && g.S.AutoMigrate, "unlocked and on without visiting the tab");
+            A.True(g.Events.Any(e => e.Type == GameEventType.AutoMigrateUnlocked));
+            A.True(Loc.Get("auto_migrate_unlocked_on") != "auto_migrate_unlocked_on");
+        }
+
         [Test] public static void WorldEnd_CapsDepth_NumbersStaySafe()
         {
             var g = Game.NewGame(2);
@@ -283,6 +295,43 @@ namespace RatRpg.Sim
             A.Eq(1, back.BestLap);
             back.BestStageEver = 1;
             A.Eq(0, back.BestLap);
+        }
+
+        [Test] public static void LostPup_AppearsRarely_RescueGivesAcorns_IgnoringIsHarmless()
+        {
+            var g = Play(4, 3600 * 1.5);
+            A.True(g.S.MaxZone >= Balance.PupFirstZone, "play reached pup zones");
+            int appeared = 0; double tick = 0.5;
+            for (double t = 0; t < Balance.PupIntervalMax + 1 && !g.PupVisible; t += tick) { g.Tick(tick); appeared += g.Events.Count(e => e.Type == GameEventType.PupAppeared); g.Events.Clear(); }
+            A.True(g.PupVisible && appeared == 1, "a pup shows up within the interval");
+            double acorns = g.S.Acorns, reward = g.PupReward();
+            A.True(reward >= Balance.PupMinAcorns);
+            A.True(g.ClickPup());
+            A.Near(acorns + reward, g.S.Acorns, 1e-9);
+            A.Eq(1, g.S.PupsRescued);
+            A.True(!g.ClickPup(), "only once");
+            A.Eq(1, SaveCodec.Deserialize(SaveCodec.Serialize(g.S)).PupsRescued);
+            // not during offline fast-forward, and not before the first walls
+            var off = Play(4, 3600 * 1.5);
+            off.SimulateOffline(3 * Balance.PupIntervalMax);
+            A.True(!off.PupVisible);
+            var fresh = Game.NewGame(5);
+            for (double t = 0; t < Balance.PupIntervalMax + 1; t += 1) { fresh.Tick(1); fresh.Events.Clear(); if (fresh.S.MaxZone >= Balance.PupFirstZone) break; }
+            A.True(!fresh.PupVisible || fresh.S.MaxZone >= Balance.PupFirstZone);
+            foreach (var k in new[] { "pup_appeared", "pup_rescued", "pup_missed" }) A.True(Loc.Get(k) != k, k);
+        }
+
+        [Test] public static void CartTalent_FrequencyCapped_ExcessBecomesValue()
+        {
+            var g = Game.NewGame(3);
+            A.Eq(1.0, g.CartFrequency); A.Eq(1.0, g.CartValueMult);
+            g.S.Talents[(int)TalentType.CartRegular] = 1;
+            A.Near(1.2, g.CartFrequency, 1e-9); A.Near(1.5, g.CartValueMult, 1e-9);
+            g.S.Talents[(int)TalentType.CartRegular] = 10;
+            A.Eq(Balance.CartRegularFreqMax, g.CartFrequency);
+            // carts per hour x value per cart is what an uncapped talent would give
+            double raw = 1 + Balance.CartRegularFreqPerLevel * 10, value = 1 + Balance.CartRegularValuePerLevel * 10;
+            A.Near(raw * value, g.CartFrequency * g.CartValueMult, 1e-9);
         }
 
         [Test] public static void PersonalRecords_SurviveDataReset()

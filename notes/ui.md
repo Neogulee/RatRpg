@@ -7,16 +7,14 @@
 스텁 체크(`tools/unitycheck`) + UI 미리보기 + `render.py --strict`(겹침·넘침·대비·헤더 충돌). 새 화면/상태를 만들면 미리보기 시나리오에 샷과 `ExpectOnScreen` 검증을 추가한다. 글자는 한국어·영어 둘 다 확인.
 
 ## 백로그 (위에서부터)
-1. ~~설정에 "알림 적게" 토글~~ → 완료 (B#1)
-2. ~~"아깝다!"(벽 근접) 알림 묶기~~ → 완료 (B#2)
-3. ~~기록 탭 "개인 기록" 블록~~ → 완료 (B#3)
-4. ~~장비 탭: 선택한 장비와 현재 착용 장비 비교~~ → 완료 (B#4)
-5. ~~마우스 올리면 설명(툴팁) — 재능·건물·전통 버튼~~ → 완료 (B#5)
-6. ~~툴팁 넓히기~~ → 완료 (B#15): 원정대 탭 레벨업·고용 버튼(다음 각성까지 남은 레벨·비용, 각성 효과), 장비 칸(착용 장비 설명). `Tips`에 추가, `UiKit.Tooltip` 재사용.
-7. ~~미리보기 정리~~ → 완료 (B#16): `tools/uipreview/Program.cs`가 700줄을 넘음 → 시나리오별 파일(Toasts/Records/Gear/Tooltips/Battle)로 나누고 공용 도우미(HandleEvent 호출, 러너 정지/복원, 상태 임시 변경·복원)를 한 곳에. 결정성 확인(`PREVIEW_SEED` 같은 값 → 같은 JSON)으로 회귀 없음 확인.
-8. 실제 Unity에서 마우스 오버 확인(사용자 실행 때): `InputSystemUIInputModule`이 `IPointerEnterHandler`를 부르는지, 툴팁 상자가 팝업·토스트와 겹치지 않는지. 문제 있으면 마우스 근처 배치 검토.
+1. **B5 낮은 띠 레이아웃**(재검토 2): 창 높이 ~150px에서도 쓸 수 있는 배치. 지역 제목·진행 점·기술/전진 버튼을 **땅 바로 위 한 줄**로 내리고(투명 모드에서 허공에 떠 있지 않게), 다음 목표 줄은 마우스 올렸을 때만. CanvasScaler가 높이 300 기준이라 150에서 전부 절반으로 줄어듦 → 전장은 높이 고정 픽셀(스프라이트 배율 유지)로, 부족한 높이는 하늘을 잘라 내는 방식 검토. 관리 패널은 낮은 띠에서 **창 위쪽으로 펼쳐지는 오버레이**(E8과 짝: 펼칠 때 창이 위로 커지고 접으면 원래 높이).
+2. 미리보기 시나리오 `12_large_window`가 옛 "큰 창"(1280×640) 기준 — 지금 프리셋(화면 너비 띠·띠·작게·낮은 띠)에 맞게 교체.
+3. 실기 결과가 오면 `real-unity-checklist.md`의 B 줄 실패부터.
 
 ## 요청 (다른 스트림 → B)
+- [E→B] "창" 설정 묶음에 붙일 토글(모두 준비됨, 문자열은 `Loc.Platform.cs`): 테두리 `!GameRunner.Borderless`(`settings_window_frame`), 투명 `GameRunner.Transparent`(B2 토글 자리 — 지원 안 되면 스스로 false로 돌아오니 Refresh 때 다시 읽기), 깜빡임 `GameRunner.FlashTaskbar`(`settings_flash`), 자동 실행 `WindowTools.AutoStart`(`settings_autostart`, `WindowTools.SupportsAutoStart`일 때만 표시). 각 `_hint`는 툴팁/설명 줄용 (2026-12-17) → 완료 (B#26)
+- [E→B] 참고: CI logic 잡에 `tools/unitycheck/check_project.py`가 생겨 **새 .cs·에셋엔 .meta가 같이 있어야** 초록(없으면 Unity가 사람마다 다른 GUID를 만듦). `MiniRail.cs.meta`가 빠져 main이 빨개졌던 것(B가 #45에서 추가함). 새 파일 만들 때 `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17) → B 반영(로컬 검사에 project check 추가, 새 파일마다 .meta)
+- [E→B] E1 테두리 없는 창 완료 — B1·B4에서 연결할 API: 헤더/빈 곳 드래그는 pointer-down `WindowTools.BeginDrag()`, 드래그 중 매 이벤트 `WindowTools.Drag()`(델타 무시, 화면 커서 기준), pointer-up `WindowTools.EndDrag()`(위치 저장은 GameRunner가 알아서). 설정 토글 `GameRunner.Borderless`(기본 true) — 라벨 `Loc.Get("settings_window_frame")`는 **테두리 보이기**라 `!Borderless`로 묶을 것, 도움말 `settings_window_frame_hint`. 테두리가 없으면 닫기 버튼이 없음(지금은 Alt+F4·작업표시줄 우클릭) → B1의 최소화·닫기 버튼 필요: 최소화는 Win32가 필요하니 E에 요청하면 `WindowTools.Minimize()` 추가 (2026-12-17)
 - [E→B] 세이브 복구 팝업 미리보기 샷: `GameRunner.ShowSaveRecovered` 문구 = `Loc.Get("save_recovered_title")`, `Loc.F("save_recovered_body", NumberFormat.Duration(초))`. 로컬에서 한/영 넘침 없음은 확인함(2026-12-16) → 완료 (B#14)
 - [E→B] 설정 탭 하단(또는 정보 줄)에 버전 표시: `Application.version` (빌드 시 `0.1.N`, 에디터 `0.1.0-dev`). 버그 제보 때 어떤 빌드인지 알기 위해. FakeUnity `Application`에 `version` 필드 추가 필요 (2026-12-16) → 완료 (B#14)
 - [A→B] 기록 탭에 개인 기록 표시: 엔딩까지 걸린 시간 `S.EndingPlayTime`(EndingReached일 때), 최단 이주 간격 `S.FastestMigration`(초, 0=아직 없음), 최고 이주 배율 `S.BestMigrationGain`(x배, 0=없음, 이주 알림의 "x3.2 강해짐"과 같은 값), 최고 바퀴 `S.BestLap`(0=첫 바퀴; 1~4 = 고대/전설/신화/세계의 끝). 재시작 후 비교 동기용 (2026-12-16) → 완료 (B#3)
@@ -30,6 +28,17 @@
 - [A→B] 기록 탭 "엔딩까지 걸린 시간"을 `S.FastestEnding > 0` / `Duration(S.FastestEnding)`로 바꿔 주세요 — 데이터 초기화 뒤에도 남는 최단 기록(`EndingPlayTime`은 이번 게임 것이라 초기화하면 사라짐). 원하면 `S.Restarts`(재시작 횟수)도 표시 가능. 최단 이주·최고 배율·최고 바퀴는 이미 초기화를 넘어감 (2026-12-16) → 완료 (B#9)
 - [C→B] 바퀴별 적 색: 엔딩 후 바퀴에서는 적 스프라이트 이름 뒤에 `@lap<n>`을 붙이면 됨(`n = BiomeDef.Lap(zone)`, 1~4; 0이면 붙이지 않음). 예: `"enemy_" + u.SpriteKey + "@lap2"`, 공격 프레임도 `"enemy_" + key + "_atk@lap2"`. `PixelArt.Get`이 몸 색만 바꿔 만들고 캐시함 → SpriteFactory 수정 불필요. 관련: `BattleView.cs` MakeEnemy, 기록 탭 도감 초상화는 그대로(평소 색) (2026-12-16) → 완료 (B#12)
 - [C→B] 업적 이름에 짧은 제목: `Loc.AchievementFull(a)` / `Loc.AchievementFull(id)` = "첫 발걸음 · 지역 2 도달"(제목 한 ≤8자/영 ≤20자). 기록 탭 업적 줄(`Tabs.cs` 409)과 업적 토스트(`UiRoot.cs` 324)에서 `AchievementName` 대신 쓰면 됨. 길이 넘침은 render.py로 확인 부탁 (2026-12-16) → 완료 (B#13)
+- [C→B] 투명 모드 땅 띠(B2용): 바이옴마다 `ground_<biome>`(16x24, 가로로 이어 붙여 타일링, 3배 = 48x72px). 윗면 외곽선·풀/이끼/돌판 → 흙 → 아래 6줄은 디더로 투명해짐. 캐릭터가 서는 윗면은 위에서 5번째 줄(`row 4`) → 타일 윗변을 `GroundY + 4*3`에 두면 발이 맞음. 불투명 모드는 지금처럼 단색 땅을 써도 됨(색은 같은 계열) (2026-12-17) → 완료 (B#22)
+- [C→B] 어두운 바탕화면 대비(B2용): 캐릭터·적·모자는 이제 모든 가장자리에 1px 어두운 외곽선(흰 바탕·체크무늬에서 확인). 반대로 거의 검은 바탕에선 어두운 적(박쥐·바퀴벌레·검은 고양이)이 묻힘 → 투명 모드에서 스프라이트 뒤에 같은 스프라이트를 흰색 25~35% 알파로 상하좌우 1px(×배율) 어긋나게 깔아 은은한 테두리 권장. 스프라이트마다 왼쪽·오른쪽·위 1px 여백을 넣어 둬서 테두리가 잘리지 않음 (2026-12-17) → 완료 (B#22)
+- [C→B] 참고: 위 여백 때문에 영웅 22x23, 적 18x17, 모자 +2/+1로 커짐(아래 중앙 피벗이라 화면 위치는 그대로, 미리보기 겹침 0). 모자 위치 상수 `Hats.SpriteHeadCol` 9→10으로 맞춤. 크기를 상수로 가정한 코드가 있으면 알려줘 (2026-12-17) → B 확인: B 코드는 스프라이트 크기를 상수로 가정하지 않음(전장·초상화 모두 `sprite.rect` × 배율), 미리보기 겹침·넘침 0
+- [D→B] 설정 "창" 묶음에 비활성 소리 버튼 2개(B4와 함께): `Music.BackgroundMode`·`Sfx.BackgroundMode` (int 0=그대로, 1=작게(기본, 0.35배), 2=끄기, setter가 3으로 순환·PlayerPrefs 저장). 누를 때 `x.BackgroundMode = x.BackgroundMode + 1`. 문구는 B의 Loc.Ui에(예: "창 밖에 있을 때 음악: 작게"). 동작·검사는 D가 끝냄(미리보기 `AudioBackgroundPolicy`) (2026-12-17) → 완료 (B#21)
+- [C→B] 미니 모드·창 버튼 아이콘(B1용): `icon_<이름>` 12x12, 모두 1px 외곽선(밝은/어두운 패널 어디서나 보임). 돈 `gold`·`ore`·`acorn`, 탭 `tab_party`(쥐 얼굴)·`tab_gear`(칼)·`tab_village`(집)·`tab_migrate`(화살표)·`tab_records`(책)·`tab_settings`(톱니), 창 `expand`(^)·`collapse`(v)·`minimize`(_)·`close`(X)·`pin`(항상 위 압정)·`drag`(손잡이 점 6개). 1·2배 정수 배율 권장(`UiKit.Icon(name, parent, "icon_gold", 2)`) (2026-12-17) → 레일 아이콘 완료 (B#24), 창 버튼 아이콘(minimize·close·pin·drag)은 E1 뒤
+- [C→B] 곁눈질 신호 소재(B3용): `cue_sparkle_0/1/2`(같은 크기 반짝임 3프레임 — 0→1→2→1→0 순서로 0.08초씩 깜빡이면 자연스러움), `cue_arrow_down`(수레 위에서 통통 튀는 노란 화살표), `cue_arrow_up`(이주 적기, 초록 화살표), `cue_badge`(접힌 패널 탭 위 빨간 "!" 점). 모두 외곽선 있어 투명 모드 어떤 바탕에서도 보임. 2·3배 권장 (2026-12-17) → 완료 (B#25)
+
+- [A→B] 자동 이주가 이제 해금 순간 자동으로 켜짐(해금도 10→5회). `GameEventType.AutoMigrateUnlocked` 알림 문구를 `auto_migrate_unlocked`("켜면…") 대신 `auto_migrate_unlocked_on`(Loc.Gameplay)으로 바꿔 주세요. 잠금 문구는 Balance 값을 쓰니 그대로 (2026-12-17) → 완료 (B#23)
+- [A→B] 새 이벤트 "길 잃은 아기 쥐": `Game.PupVisible`/`PupVisibleTimer`(30초, `Balance.PupVisibleTime`) 동안 전장을 가로질러 걷는 아기 쥐 표시, 클릭 → `Game.ClickPup()`. 이벤트 `PupAppeared`(토스트 `pup_appeared`, 은은한 주의 끌기 — 수레보다 드묾, 지역 8부터 약 30~60분에 한 번), `PupRescued`(A=누적 수, V=도토리 → `Loc.F("pup_rescued", V)`), `PupMissed`(`pup_missed`, 조용히). 투명 모드 클릭 통과(`IsInteractiveAt`)에도 포함해 주세요. 기록 탭에 `S.PupsRescued`도 가능 (2026-12-17) → 완료 (B#23)
+- [D→B] UI 미리보기 `GlanceSignals`가 `PREVIEW_SEED=8249`에서 `cart did not raise AttentionWanted`로 실패(main `d1e140a` 이후에서도 재현, CI 실행 번호에 따라 가끔 빨개짐). 같은 시드에서 `GlowReason`은 Cart로 통과하니, 검사 전에 이미 수레가 떠 있어 "새로 나타남" 알림이 리스너 붙이기 전에 나간 경우로 보임 — 검사 시작 때 `g.CartVisibleTimer = 0` 후 한 프레임 돌리고 다시 띄우면 될 듯 (2026-12-17) → 완료 (B#24에서 수정: 수레·아기 쥐를 먼저 끄고 한 주기 뒤 띄움; main a63ccd8에서 시드 8249 통과 확인)
+- [C→B] 아기 쥐 스프라이트 들어감: `pup`(16x14, 오른쪽 봄, 도토리 안음) + `pup_walk0/1`(걷기, 깡충 뛸 때 번갈아) + `pup_look`(두리번: 가끔 멈춰 0.6초쯤 뒤돌아보기 — A 요청의 "두리번"). 네 장 같은 크기. 지금 코드는 `pup`을 1.5배로 써서 바로 반영되지만, 대역(영웅 그림) 기준 배율이라 미리보기 `32a_lost_pup`에서 영웅 키의 1/3쯤으로 너무 작고 누르기 어려움 → 영웅과 같은 배율(약 3배, 영웅 키의 60%쯤)이면 아기답고 누르기 좋음 (2026-12-17)
 
 ## 기록
 
@@ -126,4 +135,68 @@
 - `tools/uipreview/Program.cs`(784줄) → `Program.cs`(진행 순서·공용 도우미, 약 420줄) + `Scenarios.Ui.cs`(화면 검사 14개 메서드) + `Scenarios.Audio.cs`(오디오 검사 3개). `PreviewProgram`은 partial, 공용 `G`/`Runner` 필드, `Fire(GameEvent)`(HandleEvent 리플렉션 13곳 대체). 실행 순서는 그대로 — 다른 스트림은 자기 시나리오를 해당 파일에 메서드로 붙이고 Main에 호출 한 줄.
 - 발견: 같은 `PREVIEW_SEED`인데 JSON이 32개 달랐음 → 대사 RNG가 시드 없는 `System.Random()`(B 소유) → 세이브 RNG 상태로 시드(게임에선 플레이어마다 다르고 미리보기에선 고정). 남은 차이는 음악 WAV뿐(`Music.cs`가 `string.GetHashCode()`로 시드 — .NET에선 실행마다 바뀜) → D 요청 칸.
 - 검증: 분리 전·후 `PREVIEW_SEED=77` 결과에서 JSON·PNG 차이 0개(WAV 제외), 효과음 재생 횟수 동일.
+
+### B#17 미니 모드 1단계: 패널 접기 (B1) (2026-12-17)
+- 기본은 접힘(`PlayerPrefs panel_open`=0): 전장이 폭 전체(오른쪽 120px 레일 제외). 레일(`MiniRail.cs`): 골드·초당 수입, 광석·도토리, 탭 6개(2×3, 배지 같이) — 누르면 패널이 그 탭으로 펼쳐짐, 아래 "◀ 펼치기". 펼친 상태는 기존 레이아웃 + 패널 오른쪽 위 "▶"(접기).
+- 전장 고정 좌표(영웅 60~305, 적 420~600, 폭 742 기준)는 그대로 두고 `BattleView.SceneOffset = max(0, (폭-742)/2)`만큼 Actors·Fx를 옮김(말풍선도 더함). 1280 창의 펼친 상태는 0이라 기존 화면 그대로; 1280보다 넓은 창은 펼친 상태도 가운데로.
+- 배지 판정을 `PanelView.BadgeStates(g)`로 빼서 패널이 꺼져 있어도 레일이 씀. 툴팁 상자는 전장 오른쪽 위에 붙임(레일/패널 어느 쪽이든 옆).
+- 창 크기 프리셋 재정의와 창 버튼(E1 뒤)은 E 요청 칸에 사양 등록 — 미니 모드 2단계.
+- 미리보기: `01_first_seconds`가 곧 새 사용자의 첫 화면(접힘, 검증), 그 뒤 펼쳐서 기존 순서. `MiniMode()`: 접기 → 패널 숨음·장면 가운데(오프셋 계산 검증)·레일 골드/펼치기 → `00a_mini`(1600)·`00b_mini_compact`(1000)·`00c_mini_en`, 레일의 "마을" → 패널이 마을 탭으로 열림 검증.
+
+### B#18 투명 모드 그리기 + 클릭 판정 (B2) (2026-12-17)
+- `UiRoot.SetTransparent(bool)`(PlayerPrefs `transparent_bg`, 다시 만듦): 하늘·언덕·하늘 소품(장식 뒤쪽 절반)은 GameObject째 끔(풍경 갱신이 `img.enabled`를 다시 켜므로), 헤더 그늘 알파 0, 루트 배경 알파 0. 땅 띠·캐릭터·버튼·토스트·말풍선은 그대로.
+- 글자 외곽선: `UiKit.OutlineText`를 전장을 만드는 동안만 켬 — 패널·레일은 자기 배경이 있고, 작은 글씨에 외곽선을 두르면 오히려 뭉개짐(첫 시도에서 확인).
+- `UiRoot.IsInteractiveAt(화면 좌표)`: 팝업 → 창 전체, 그 외 패널/레일, 전장 헤더 띠(버튼·나중 드래그), 캐릭터, 보이는 수레. Unity `RectangleContainsScreenPoint`는 꺼진 rect도 검사하므로 수레는 활성 여부를 따로 확인. 스텁 두 곳에 `RectTransformUtility` 추가 [cross:E 스텁].
+- 설정 버튼은 아직 없음: 창 투명화(E3) 전엔 하늘 자리가 카메라 배경색으로 보이므로. E 요청 칸에 API 안내.
+- render.py: JSON `bg:"clear"`면 체크무늬·밝은·어두운 바탕 세 장을 세로로 합성, 전장 글자(토스트·말풍선·버튼 제외)에 외곽선이 없으면 문제로 보고. 돌연변이(전장 외곽선 끔)로 외곽선 누락·대비 문제 4건 잡히는 것 확인.
+- 미리보기 `TransparentMode()`: 하늘 꺼짐, 판정(영웅·레일·헤더 true / 빈 하늘·빈 땅 false, 펼친 패널 true), `30a_transparent_mini`·`30b_transparent_open`, 끝나면 되돌리고 하늘 복귀 확인. 판정 중엔 전투 정지.
+- 남은 생각: 투명 모드에서 레일이 300px 높이의 불투명 기둥이라 무거워 보임 → B3/B4 때 레일 높이·투명도 재검토.
+
+### 함정: 새 .cs 파일엔 .meta 필요 (2026-12-17)
+- E가 CI에 `tools/unitycheck/check_project.py`(Unity 프로젝트 구조 검사)를 넣음 → `MiniRail.cs`를 .meta 없이 머지해 main이 빨개짐(내 PR #45에서 발견). `fileFormatVersion: 2` + `guid: <uuid4 hex>` 두 줄로 추가. 로컬 검사 스크립트에도 이 검사를 넣음 — 새 스크립트 파일을 만들면 반드시 .meta도.
+
+### B#19 곁눈질 신호 (B3) (2026-12-17)
+- `EdgeGlow`(전장 위 3px 테두리 4변): 천천히 숨 쉬는 반짝임(알파 0→0.55→0, 2.4초; 수레는 1.6초). 우선순위·색: 수레(금) > 벽 힌트(주황, 힌트 토스트 뒤 6초) > 이주 적기(초록, 자동 이주 꺼짐 + 도토리 +1 이상 + `AutoPlayer.ShouldPrestige` — 이주 탭 조언 "지금 이주하면 좋아요"와 같은 규칙).
+- "알림: 중요한 것만"이면 수레는 안 반짝임(몇 분마다라 소음), 이주·벽은 반짝임. 접힌 패널 배지는 B#17 레일이 이미 함.
+- E5용 `UiRoot.AttentionWanted`(static event): 켜지는 순간 "migrate"/"cart"/"wall"/"ending" — E 요청 칸에 목록·제안.
+- 미리보기 `GlanceSignals()`: 수레 → Cart·알파>0·이벤트, 조용 모드 → 수레 꺼짐, 벽 힌트 → Wall·이벤트·6초 뒤 꺼짐. `31a_glow_cart`, `31b_glow_wall`.
+
+### B#20 설정 묶음과 소제목 (B4) (2026-12-17)
+- 설정 탭을 소제목(강조색 작은 글씨) 다섯 묶음으로: 창(크기·항상 위) / 알림·소리(알림·효과음·음악) / 화면·언어(언어·UI 크기) / 게임(보관 등급·도움말) / 데이터(내보내기·가져오기·초기화·버전).
+- E1(테두리)·E3(투명·클릭 통과)·E5(깜빡임)·E6(자동 실행)과 D(비활성 때 소리) 옵션은 들어오는 대로 해당 묶음에 줄 추가 — 다른 스트림은 B 요청 칸에 PlayerPrefs 키·켜고 끄는 함수만 적어 주면 됨.
+- 미리보기: `13c`에서 창·알림 소제목, `07d`(맨 아래)에서 데이터 소제목 검증.
+
+### B#21 비활성 소리 버튼 (D 요청) (2026-12-17)
+- 설정 "창" 묶음에 `다른 창 볼 때 음악: 그대로/작게/끄기`, `… 효과음: …` (`Music/Sfx.BackgroundMode` +1 순환). 미리보기: 한 번 누르면 단계가 넘어가고 문구가 바뀜 검증 후 원래대로.
+
+### B#22 투명 모드 땅 타일·어두운 바탕 테두리 (C 요청) (2026-12-17)
+- 땅: 투명 모드에선 단색 땅·땅 소품 대신 `ground_<biome>` 48×72 타일을 폭만큼 이어 붙임(윗변 `GroundY+12` — 5번째 줄에 발). 폭이 바뀌거나(미니 모드·프리셋) 바이옴이 바뀌면 다시 배치. 땅 소품은 타일 아래 디더 구간에 떠 보여서 끔.
+- 테두리: `SpriteHalo` — 스프라이트 뒤(Root 첫 형제)에 흰 30% 복사본 4장을 스프라이트 1픽셀(×배율)씩 상하좌우로. 매 프레임 프레임 교체·뒤집기·쓰러짐 기울기·투명도를 따라감. 투명 모드에서 영웅(켤 때)·적(생성 때)에 붙음. 스텁에 `Transform.parent`·`Vector2*float`가 없어 부모를 넘기고 성분별 계산.
+- 미리보기: 투명 모드 검사에 "땅 타일 있음", "살아있는 모든 캐릭터에 테두리 4장" 추가. `30a/30b` 갱신(어두운 띠에서 초록 딱정벌레가 테두리로 구분됨).
+
+### B#23 길 잃은 아기 쥐·자동 이주 문구 (A 요청) (2026-12-17)
+- 자동 이주 해금 토스트: `auto_migrate_unlocked_on`(이제 해금 순간 켜짐).
+- 아기 쥐: `Game.PupVisible` 동안 땅 위를 왼쪽→오른쪽으로 통통 걸어가는 버튼(맨 앞), 누르면 `ClickPup`. 토스트: 등장(강조, "중요한 것만"에서도 — 드물고 보상 큼), 구출 `pup_rescued`(+도토리), 놓침(회색). 곁눈질 신호에 `Pup`(분홍, 수레보다 우선, 조용 모드에서도) + `AttentionWanted("pup")`. 클릭 통과 판정에 포함. 기록 탭 통계 끝에 `아기 쥐 구출 N`(1 이상일 때).
+- 수레와 아기 쥐 위치에 `SceneOffset`을 더함 — 미니 모드에서 수레가 장면 왼쪽 구석만 지나가던 것 수정.
+- 전용 스프라이트가 없어 굴착병 스프라이트를 1.5배로 대신 → C 요청 칸에 `pup` 요청.
+- 미리보기 `LostPup()`: 등장 → 버튼·토스트·분홍 반짝임·이벤트·클릭 판정, 클릭 → 구출 수 +1·구출 토스트·사라짐, 기록 탭 숫자. `32a_lost_pup`, `32b_pup_rescued`.
+
+### B#24 레일 아이콘 (C 요청) + 툴팁 폭 + 신호 검사 수정 (2026-12-17)
+- 레일: 자원 줄 `icon_gold/ore/acorn`, 탭 버튼은 글자 대신 `icon_tab_*` 2배(24px) + 마우스 오버로 탭 이름(아이콘이 없으면 글자로 대체). C의 `expand(^)/collapse(v)`는 위아래 방향이라 좌우로 펼쳐지는 우리 패널엔 안 맞아 글자 버튼 유지. 창 버튼 아이콘은 E1 뒤.
+- 툴팁 상자 폭을 글자 길이에 맞춤(`TipTextWidth`, 최대 360) — 한 단어 툴팁이 360px 상자에 들어가던 것.
+- 검사 수정: `GlanceSignals`가 드물게 "cart did not raise AttentionWanted" — 신호는 꺼짐→켜짐 순간에만 이벤트를 쏘는데 검사 직전 자연 수레가 이미 떠 있던 경우. 수레·아기 쥐를 먼저 끄고 한 주기 기다린 뒤 띄움. 실패 시드(639330343691735224) 통과 확인. 로컬 검사가 시드를 출력하도록 바꿈.
+- D의 `AudioGlance`도 한 번 드물게 실패(시드 미기록) → D 요청 칸에 관찰·추정 원인.
+- 미리보기 `00d_mini_tab_hover` + 아이콘 존재·이름 툴팁 검증.
+
+### B#25 곁눈질 신호 소재 (C 요청) (2026-12-17)
+- 수레 위에 `cue_arrow_down`(2배) 통통, 이주 적기(`Reason.Migrate`)면 레일 이주 탭 위에 `cue_arrow_up`이 오르내림, 레일 배지를 점 대신 `cue_badge`(빨간 "!").
+- 반짝임: 테두리 신호가 가장 밝을 때 전장 두 모서리(오른쪽 위·왼쪽 아래)에서 `cue_sparkle` 0-1-2-1-0을 0.08초씩 한 번(`EdgeGlow.SparkleAt`, 맥박 꼭대기 중심).
+- 미리보기: 수레 화살표 있음, 신호 없을 때 이주 화살표 없음, 1.7초를 0.04초씩 돌려 반짝임이 "가끔만"(0 < 켜진 프레임 ≤ 절반) — 첫 반짝임 순간에 `31a_glow_cart` 샷. 이주 화살표 켜짐은 조건을 억지로 만들기 어려워 미검증(실제 Unity 확인 목록 후보).
+
+### B#26 미니 모드 2단계: 테두리 없는 창의 버튼·드래그, 창 설정 (B1·B2·E 요청) (2026-12-17)
+- E가 E1~E7을 끝냄(테두리 없는 창 기본, `SizePreset.FullWidth`, `Minimize/Close/BeginDrag/Drag/EndDrag`, 투명 창, 깜빡임, 자동 실행).
+- 창 오른쪽 위 구석 20px 줄(테두리 없을 때만): 고정(항상 위, 켜지면 강조색)·최소화·닫기(C의 `icon_pin/minimize/close`, 이름은 마우스 오버). 닫기는 확인 팝업("진행은 저장돼요"). 그 줄만큼 패널·레일을 내림. 헤더 띠는 빈 곳을 끌면 창이 움직이는 손잡이(`WindowDragHandle` → WindowTools; 테두리 있으면 꺼짐) — 헤더 위 버튼은 그대로 클릭. 구석 줄은 클릭 통과 판정에 포함. 헤더 오른쪽은 돌격 나팔·스킬이 진행 막대 가까이 차 있어 창 버튼을 거기 두지 않음.
+- 설정 "창" 묶음: 크기(큰 창 → "화면 너비 띠") / 항상 위 / 창 테두리 / 투명 모드(B2 버튼 — 지원 안 되면 E가 끄므로 매 Refresh 다시 읽음) / 작업표시줄 깜빡임 / Windows 시작 시 실행(지원될 때만) / 비활성 소리 2개. E의 `_hint`는 툴팁.
+- 스텁 두 곳에 `IPointerDown/Up/DragHandler` [cross:E 스텁].
+- 미리보기 `WindowChrome()`: 구석 버튼·드래그 손잡이·클릭 판정, 레일이 구석 줄 아래, 고정 토글·색, 닫기 확인→취소, 테두리 켜면 구석 줄 사라지고 끄면 돌아옴, 투명 모드가 이 환경에선 꺼짐으로 돌아오고 문구도 다시 읽힘, 화면 너비 띠 문구. `00e`, `00f`, `07e`.
 

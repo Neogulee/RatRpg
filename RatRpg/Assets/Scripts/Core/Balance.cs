@@ -122,7 +122,7 @@ namespace RatRpg.Core
         public static double RelicMult = 1.2;            // per relic shard (one per new best zone after the ending), damage and gold
 
         // ---------- Automation ----------
-        public static int AutoMigrateUnlockPrestiges = 10;
+        public static int AutoMigrateUnlockPrestiges = 5; // was 10; switched on by default when unlocked (A11: hands-off players, notes/gameplay.md)
 
         // ---------- Burrow traditions (pick one of two per tier) ----------
         public static int[] TraditionUnlockPrestiges = { 2, 5, 9 };
@@ -138,6 +138,17 @@ namespace RatRpg.Core
         public static double CartIntervalMin = 120;
         public static double CartIntervalMax = 300;
         public static double CartVisibleTime = 15;
+        // lost pup: rare "look up" moment (A12). Separate dice from the fight.
+        public static int PupFirstZone = 8;              // after the first walls: acorns already mean something
+        public static double PupIntervalMin = 1800;      // online seconds between pups
+        public static double PupIntervalMax = 3600;
+        public static double PupVisibleTime = 30;        // twice the cart: someone at work needs time to notice
+        public static double PupAcornShare = 0.05;       // of max(held acorns, acorns a migration now would give)
+        public static double PupMinAcorns = 1;
+        public static double CartRegularFreqPerLevel = 0.2;  // "regular cart" talent: cart frequency +20% per level...
+        public static double CartRegularFreqMax = 1.4;       // ...up to this (glance rhythm: an uncapped cart nagged every ~70s late game);
+                                                             // frequency past the cap turns into a richer cart (gold, frenzy length), same output per hour
+        public static double CartRegularValuePerLevel = 0.5; // cart gold / frenzy length +50% per level
         public static double CartGoldSeconds = 90;       // gold burst = this many seconds of income
         public static double CartFrenzyMult = 3.0;
         // Active skills (click to use). 0 = Rally Horn (damage), 1 = Cheese Sniffer (gold).

@@ -113,8 +113,12 @@ namespace RatRpg.Unity
             t.verticalOverflow = VerticalWrapMode.Overflow;
             t.supportRichText = true;
             t.raycastTarget = false;
+            if (OutlineText) rt.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
             return t;
         }
+
+        /// <summary>Transparent mode: every label gets a dark outline so it reads on any desktop.</summary>
+        public static bool OutlineText;
 
         public static Button Button(string name, Transform parent, string label, Action onClick, int size = 13, Color? color = null)
         {

@@ -77,7 +77,8 @@ namespace RatRpg.Unity
         private RectTransform _bossBar;
         private Button _push;
         private readonly Button[] _skills = new Button[GameState.SkillCount];
-        private Button _cart;
+        private Button _cart, _pup;
+        private Image _cartArrow;
         private readonly HeroView[] _heroes = new HeroView[HeroDef.Count];
         private readonly Dictionary<long, EnemyView> _enemies = new Dictionary<long, EnemyView>();
         private readonly List<Floater> _floaters = new List<Floater>();
@@ -108,6 +109,10 @@ namespace RatRpg.Unity
             UiKit.Place(_sky.rectTransform, 0, 0, 1, 1);
             _ground = UiKit.Image("Ground", _rt, Color.green);
             UiKit.Place(_ground.rectTransform, 0, 0, 1, 0, 0, 0, 0, -GroundY);
+            // transparent mode's ground: the biome's tile repeated (C); its 5th row is where feet stand
+            _groundTiles = UiKit.Rect("GroundTiles", _rt);
+            UiKit.Place(_groundTiles, 0, 0, 1, 1);
+            _groundTiles.gameObject.SetActive(false);
             // distant hills sit on the horizon, behind everything else
             for (int i = 0; i < 5; i++)
             {
@@ -142,6 +147,9 @@ namespace RatRpg.Unity
 
             var band = UiKit.Image("HeaderBand", _rt, new Color(0.08f, 0.06f, 0.1f, 0.45f));
             UiKit.Place(band.rectTransform, 0, 1, 1, 1, 0, -54, 0, 0);
+            _headerBand = band.rectTransform;
+            band.raycastTarget = true; // the drag handle for a frameless window
+            band.gameObject.AddComponent<WindowDragHandle>();
             _header = UiKit.Text("Header", _rt, "", 16, TextAnchor.UpperLeft);
             UiKit.Place(_header.rectTransform, 0, 1, 1, 1, 10, -30, 180, 6);
             _header.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -180,7 +188,18 @@ namespace RatRpg.Unity
             cartImg.preserveAspect = true;
             UiKit.Label(_cart).text = "";
             UiKit.PlaceAt(_cart.GetComponent<RectTransform>(), 0, 0, 0, GroundY + 70, 60, 42, 0.5f, 0);
+            // a bouncing yellow arrow over the cart (C's cue), so it reads at a glance
+            _cartArrow = UiKit.Icon("CueArrow", _cart.transform, "cue_arrow_down", 2);
+            UiKit.PlaceAt(_cartArrow.rectTransform, 0.5f, 1, 0, 6, 18, 18, 0.5f, 0);
             _cart.gameObject.SetActive(false);
+            // the lost pup (A): a small rat that wanders across; click to walk it home
+            _pup = UiKit.Button("Pup", _rt, "", () => _ui.Runner.Act(() => G.ClickPup()), 1, Color.white);
+            var pupImg = _pup.GetComponent<Image>();
+            pupImg.sprite = SpriteFactory.Get("pup") ?? SpriteFactory.Get("hero_" + HeroDef.Get((HeroClass)0).Key);
+            UiKit.Label(_pup).text = "";
+            float pw = pupImg.sprite != null ? pupImg.sprite.rect.width * 1.5f : 24f, ph = pupImg.sprite != null ? pupImg.sprite.rect.height * 1.5f : 24f;
+            UiKit.PlaceAt(_pup.GetComponent<RectTransform>(), 0, 0, 0, GroundY, pw, ph, 0.5f, 0);
+            _pup.gameObject.SetActive(false);
 
             ApplyBiome();
         }
@@ -266,6 +285,7 @@ namespace RatRpg.Unity
             srt.pivot = new Vector2(0.5f, 0);
             srt.anchoredPosition = Vector2.zero;
             if (SpriteFactory.FacesRight(u.SpriteKey)) srt.localScale = new Vector3(-1, 1, 1);
+            if (_transparent) SpriteHalo.Attach(v.Sprite, v.Root);
             if (u.IsBoss)
             {
                 var crown = UiKit.Icon("Crown", v.Root, "prop_crown", 4);
@@ -290,9 +310,77 @@ namespace RatRpg.Unity
             return v;
         }
 
+        private RectTransform _headerBand;
+        private RectTransform _groundTiles;
+        private readonly List<Image> _tiles = new List<Image>();
+        private float _tilesFor = -1;
+        private bool _transparent;
+        private const float TileW = 48f, TileH = 72f, TileSurface = 12f; // 16x24 at 3x; feet on row 4
+
+        /// <summary>Enough tiles to cover the strip, re-laid out when it gets wider (mini mode, window presets).</summary>
+        private void LayoutGroundTiles()
+        {
+            if (!_transparent) return;
+            float w = _rt.rect.width;
+            if (w == _tilesFor) return;
+            _tilesFor = w;
+            int need = (int)System.Math.Ceiling(w / TileW) + 1;
+            while (_tiles.Count < need) _tiles.Add(UiKit.Image("Tile", _groundTiles, Color.white));
+            var sp = SpriteFactory.Get("ground_" + _biomeKey);
+            for (int i = 0; i < _tiles.Count; i++)
+            {
+                _tiles[i].gameObject.SetActive(i < need);
+                _tiles[i].sprite = sp;
+                _tiles[i].enabled = sp != null;
+                UiKit.PlaceAt(_tiles[i].rectTransform, 0, 0, i * TileW, GroundY + TileSurface, TileW, TileH, 0, 1);
+            }
+        }
+
+        /// <summary>
+        /// Transparent mode (the desktop shows through): no sky, hills, sky props or header shade — only the ground
+        /// strip, the fighters and the controls. Text outlines come from <see cref="UiKit.OutlineText"/>.
+        /// </summary>
+        public void ApplyTransparent(bool on)
+        {
+            _transparent = on;
+            _sky.gameObject.SetActive(!on);
+            foreach (var h in _hills) h.gameObject.SetActive(!on);
+            foreach (var d in _decor) d.gameObject.SetActive(!on); // ground props would hang under the tiles' fade
+            _ground.gameObject.SetActive(!on);
+            _groundTiles.gameObject.SetActive(on);
+            _tilesFor = -1;
+            LayoutGroundTiles();
+            if (on) foreach (var hv in _heroes) if (hv != null && hv.Sprite.GetComponent<SpriteHalo>() == null) SpriteHalo.Attach(hv.Sprite, hv.Root);
+            _headerBand.GetComponent<Image>().color = on ? new Color(0, 0, 0, 0) : new Color(0.08f, 0.06f, 0.1f, 0.45f);
+        }
+
+        /// <summary>Is this screen point on something that should take the click (header, a fighter, the cart)?</summary>
+        public bool HitsInteractive(Vector2 screenPos)
+        {
+            if (RectTransformUtility.RectangleContainsScreenPoint(_headerBand, screenPos, null)) return true; // buttons, and the drag handle (E1)
+            if (_cart != null && _cart.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_cart.transform, screenPos, null)) return true; // Unity tests hidden rects too
+            if (_pup != null && _pup.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_pup.transform, screenPos, null)) return true;
+            foreach (var hv in _heroes) if (hv != null && RectTransformUtility.RectangleContainsScreenPoint(hv.Root, screenPos, null)) return true;
+            foreach (var ev in _enemies.Values) if (RectTransformUtility.RectangleContainsScreenPoint(ev.Root, screenPos, null)) return true;
+            return false;
+        }
+
+        /// <summary>Width the fighters' slots were laid out for (the battle area beside an open panel at 1280).</summary>
+        public const float DesignWidth = 742f;
+        /// <summary>How far the fighters are moved right so they stand in the middle of a wider field (mini mode).</summary>
+        public float SceneOffset { get; private set; }
+
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            LayoutGroundTiles();
+            float off = Mathf.Max(0f, (_rt.rect.width - DesignWidth) / 2f);
+            if (off != SceneOffset)
+            {
+                SceneOffset = off;
+                _actors.anchoredPosition = new Vector2(off, 0);
+                _fx.anchoredPosition = new Vector2(off, 0);
+            }
             UpdateQuips(dt);
             // keyboard shortcuts for the skills
             var kb = Keyboard.current; // null when no keyboard is attached
@@ -447,7 +535,17 @@ namespace RatRpg.Unity
             {
                 float frac = (float)(G.CartVisibleTimer / Balance.CartVisibleTime);
                 var crt = _cart.GetComponent<RectTransform>();
-                crt.anchoredPosition = new Vector2(Mathf.Lerp(120, 700, frac), GroundY + 60 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
+                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(120, 700, frac), GroundY + 60 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
+                _cartArrow.rectTransform.anchoredPosition = new Vector2(0, 6 + Mathf.Abs(Mathf.Sin(Time.time * 5)) * 5);
+            }
+
+            // lost pup: hops left to right in front of everyone while it is visible
+            bool pup = G.PupVisible;
+            if (_pup.gameObject.activeSelf != pup) { _pup.gameObject.SetActive(pup); if (pup) _pup.transform.SetAsLastSibling(); }
+            if (pup)
+            {
+                float k = 1f - (float)(G.PupVisibleTimer / Balance.PupVisibleTime);
+                _pup.GetComponent<RectTransform>().anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(30, DesignWidth - 30, k), GroundY - 6 + Mathf.Abs(Mathf.Sin(Time.time * 9)) * 4);
             }
 
             _uiTimer -= dt;

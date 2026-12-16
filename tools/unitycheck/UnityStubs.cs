@@ -129,7 +129,7 @@ namespace UnityEngine
     public enum SystemLanguage { English = 10, Korean = 23, Unknown = 43 }
     public static class Application
     {
-        public static bool runInBackground; public static int targetFrameRate;
+        public static bool runInBackground; public static int targetFrameRate; public static void Quit() { }
         public static SystemLanguage systemLanguage { get { return SystemLanguage.English; } }
         public static string persistentDataPath { get { return ""; } }
         public static string version { get { return ""; } }
@@ -182,6 +182,8 @@ namespace UnityEngine
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
     public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } }
     public enum CameraClearFlags { Skybox, SolidColor }
+    public static class SystemInfo { public static UnityEngine.Rendering.GraphicsDeviceType graphicsDeviceType; }
+    public static class RectTransformUtility { public static bool RectangleContainsScreenPoint(RectTransform rect, Vector2 screenPoint, Camera cam) { return false; } }
     public sealed class Camera : Behaviour
     {
         public static Camera main { get { return null; } }
@@ -223,6 +225,9 @@ namespace UnityEngine.EventSystems
     public interface IEventSystemHandler { }
     public interface IPointerEnterHandler : IEventSystemHandler { void OnPointerEnter(PointerEventData eventData); }
     public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData eventData); }
+    public interface IPointerDownHandler : IEventSystemHandler { void OnPointerDown(PointerEventData eventData); }
+    public interface IPointerUpHandler : IEventSystemHandler { void OnPointerUp(PointerEventData eventData); }
+    public interface IDragHandler : IEventSystemHandler { void OnDrag(PointerEventData eventData); }
 }
 
 namespace UnityEngine.UI
@@ -313,7 +318,7 @@ namespace UnityEditor
 {
     [AttributeUsage(AttributeTargets.Class)] public sealed class InitializeOnLoadAttribute : Attribute { }
     [AttributeUsage(AttributeTargets.Method)] public sealed class MenuItem : Attribute { public MenuItem(string p) { } }
-    public static class EditorApplication { public static Action delayCall; public static void Exit(int code) { } }
+    public static class EditorApplication { public static Action delayCall; public static bool isPlayingOrWillChangePlaymode; public static void Exit(int code) { } }
     public static class AssetDatabase
     {
         public static void Refresh() { }
@@ -349,10 +354,13 @@ namespace UnityEditor
     public static class PlayerSettings
     {
         public static string companyName, productName, bundleVersion;
-        public static bool runInBackground, resizableWindow, visibleInBackground, allowFullscreenSwitch;
+        public static bool runInBackground, resizableWindow, visibleInBackground, allowFullscreenSwitch, useFlipModelSwapchain;
+        public static void SetUseDefaultGraphicsAPIs(BuildTarget t, bool on) { }
+        public static void SetGraphicsAPIs(BuildTarget t, UnityEngine.Rendering.GraphicsDeviceType[] apis) { }
         public static UnityEngine.FullScreenMode fullScreenMode;
         public static int defaultScreenWidth, defaultScreenHeight;
         public static void SetIcons(UnityEditor.Build.NamedBuildTarget t, UnityEngine.Texture2D[] icons, IconKind kind) { }
+        public static int[] GetIconSizes(UnityEditor.Build.NamedBuildTarget t, IconKind kind) { return new int[0]; }
     }
 }
 namespace UnityEditor
@@ -373,11 +381,13 @@ namespace UnityEditor.SceneManagement
 {
     public enum NewSceneSetup { EmptyScene, DefaultGameObjects }
     public enum NewSceneMode { Single, Additive }
+    public enum OpenSceneMode { Single, Additive, AdditiveWithoutLoading }
     public static class EditorSceneManager
     {
         public static UnityEngine.SceneManagement.Scene NewScene(NewSceneSetup s, NewSceneMode m) { return new UnityEngine.SceneManagement.Scene(); }
         public static bool SaveScene(UnityEngine.SceneManagement.Scene s, string path) { return true; }
         public static bool CloseScene(UnityEngine.SceneManagement.Scene s, bool removeScene) { return true; }
+        public static UnityEngine.SceneManagement.Scene OpenScene(string path, OpenSceneMode mode) { return new UnityEngine.SceneManagement.Scene(); }
     }
 }
 
@@ -400,4 +410,9 @@ namespace UnityEngine.InputSystem
 namespace UnityEngine.InputSystem.UI
 {
     public class InputSystemUIInputModule : UnityEngine.EventSystems.BaseInputModule { }
+}
+
+namespace UnityEngine.Rendering
+{
+    public enum GraphicsDeviceType { Direct3D11 = 2, Null = 4, Direct3D12 = 18, Vulkan = 21 }
 }

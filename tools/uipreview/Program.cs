@@ -32,7 +32,10 @@ public static partial class PreviewProgram
         // what Unity does at startup
         typeof(Bootstrap).GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
         FakeRuntime.Run(3);
-        Shot("01_first_seconds");
+        Shot("01_first_seconds"); // mini mode: what a new player sees first
+        if (RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("the panel should start folded (mini mode)");
+        FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, 0); // the rest of the tour works in the open panel
+        FakeRuntime.Run(0.3f);
 
         // self-test of the blocked-button checker: cover a tab button and expect a report
         var tab = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Tab2");
@@ -60,6 +63,16 @@ public static partial class PreviewProgram
         for (int p = 0; p < portraits.Count; p++) for (int k = 0; k <= p * 2 + 1; k++) portraits[p].onClick.Invoke();
         FakeRuntime.Run(2);
         Shot("02_party_after_25min");
+        // mini mode: fold the panel, the battle strip takes the width, the rail opens tabs
+        MiniMode();
+        // transparent mode (B2): ground strip + fighters over three desktops, and the click-through hit test (E3)
+        TransparentMode();
+        // glance signals (B3): edge pulse for the cart / a wall hint, off for the cart in "important only"
+        GlanceSignals();
+        // the lost pup (A): wanders across, pink pulse, click → acorns, counted on the Records tab
+        LostPup();
+        // frameless window (B1 step 2): corner pin/minimize/close, header drag handle, window switches in Settings
+        WindowChrome();
         // hover help on the party buttons: next level, the distance to the awakening, what "max" buys
         PartyTooltips();
         // the Rally skill unlocks at zone 5: click it like a player would
@@ -317,12 +330,16 @@ public static partial class PreviewProgram
 
         // [audio] burst: six different sounds in one frame -> only a few get through
         AudioBurst();
+        AudioBackgroundPolicy();
+        AudioGlance();
+        AudioYield();
 
         // render every music loop and sound effect to WAV; check levels
-        for (int lap = 1; lap <= 4; lap++) Music.PlayBiome("catcastle", lap);   // [audio] every post-ending lap's boss layer gets level-checked too
+        for (int lap = 1; lap <= 4; lap++) { Music.PlayBiome("catcastle", lap); Music.FinishPending(); }   // [audio] every post-ending lap's boss layer gets level-checked too
         foreach (var b in BiomeDef.All)
         {
             Music.PlayBiome(b.Key);
+            Music.FinishPending();   // loops are computed on a worker thread
             string hk = Sfx.HitKey();   // [audio] each biome has its own hit sound
             if (hk != "hit:" + b.Key && !(b.Key == "meadow" && hk == "hit")) throw new Exception("biome " + b.Key + " plays hit sound " + hk);
         }
@@ -340,6 +357,7 @@ public static partial class PreviewProgram
             if (clip.Data.Count(v => Math.Abs(v) >= peak * 0.999f) > clip.Data.Length / 50) throw new Exception(clip.name + " is flat-topped (hard clipped) for more than 2% of samples");
             if (clip.name.StartsWith("music_") || clip.name.StartsWith("sfx_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
         }
+        AudioCache();
         // boss mixes (loop + boss layer, as heard in game) so the overlay can be judged in context
         foreach (var layer in AudioClip.Created.Where(c => c.Data != null && c.name.EndsWith("_boss")))
         {

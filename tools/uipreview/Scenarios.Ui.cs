@@ -311,6 +311,7 @@ public static partial class PreviewProgram
                 sr.content.anchoredPosition = new Vector2(c0.x, c0.y + Math.Max(0, over));
                 FakeRuntime.Run(0.3f);
                 ExpectText(Loc.F("set_version", Application.version), "version line");
+            ExpectText(Loc.Get("set_sec_data"), "settings section heading (data)");
                 Shot("07d_settings_version");
                 sr.content.anchoredPosition = c0;
                 FakeRuntime.Click(Loc.Get("tab_party"));
@@ -346,7 +347,17 @@ public static partial class PreviewProgram
                 FakeRuntime.Run(0.3f);
                 if (!RatRpg.Unity.UiRoot.QuietToasts) throw new Exception("quiet toggle did not switch on");
                 ExpectOnScreen(Loc.Get("set_toasts_quiet"), "quiet toggle label");
-                Shot("13c_settings_quiet_toasts");
+                ExpectText(Loc.Get("set_sec_window"), "settings section heading (window)");
+            ExpectText(Loc.Get("set_sec_sound"), "settings section heading (sound)");
+            // background sound (D): one press steps quieter → off → same
+            int bgWas = Music.BackgroundMode;
+            FakeRuntime.Click(Prefix("set_bg_music"));
+            FakeRuntime.Run(0.3f);
+            if (Music.BackgroundMode != (bgWas + 1) % 3) throw new Exception("background music button did not step the mode");
+            ExpectText(Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), "background music label");
+            Music.BackgroundMode = bgWas;
+            FakeRuntime.Run(0.3f);
+            Shot("13c_settings_quiet_toasts");
                 FakeRuntime.Click(Loc.Get("tab_party"));
                 FakeRuntime.Run(46f); // old toasts fade, failure throttle passes
                 int streak = g.S.FailStreak;
@@ -423,5 +434,250 @@ public static partial class PreviewProgram
                 runner.SetLanguage("ko");
                 FakeRuntime.Run(0.3f);
             }
+    }
+
+    private static void MiniMode()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        FakeRuntime.Click(Loc.Get("mini_fold"));
+        FakeRuntime.Run(0.5f);
+        if (RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("fold button did not fold the panel");
+        if (FakeRuntime.All<RatRpg.Unity.PanelView>().Any(p => p.gameObject.activeInHierarchy)) throw new Exception("panel still visible in mini mode");
+        // the fighters stand in the middle of the wider field
+        float w = ((RectTransform)battle.transform).rect.width;
+        if (Math.Abs(battle.SceneOffset - (w - RatRpg.Unity.BattleView.DesignWidth) / 2) > 0.5f) throw new Exception("scene not centred in mini mode: offset " + battle.SceneOffset + " width " + w);
+        ExpectText(NumberFormat.Short(g.S.Gold).Substring(0, 2), "gold on the rail");
+        ExpectText(Loc.Get("mini_expand"), "expand button");
+        Shot("00a_mini");
+        Screen.width = 1000; Screen.height = 280;
+        FakeRuntime.Run(0.3f);
+        Shot("00b_mini_compact");
+        Screen.width = 1600; Screen.height = 300;
+        FakeRuntime.Run(0.3f);
+        // rail tabs are icons (C) with the name on hover; one opens the panel right on that tab
+        var railVillage = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "RailTab2");
+        if (railVillage.transform.Children.OfType<RectTransform>().All(c => c.gameObject.name != "Icon")) throw new Exception("rail tab without an icon");
+        railVillage.gameObject.Components.OfType<RatRpg.Unity.TooltipSource>().First().OnPointerEnter(null);
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("tab_village"), "rail tab name on hover");
+        Shot("00d_mini_tab_hover");
+        FakeRuntime.Unhover();
+        railVillage.onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        var panel = FakeRuntime.All<RatRpg.Unity.PanelView>().First();
+        if (!RatRpg.Unity.UiRoot.PanelOpen || panel.CurrentTab != 2) throw new Exception("rail tab did not open the village tab (open " + RatRpg.Unity.UiRoot.PanelOpen + ", tab " + panel.CurrentTab + ")");
+        float wOpen = ((RectTransform)battle.transform).rect.width; // beside the open panel (wider than 742 only in windows over 1280)
+        if (Math.Abs(battle.SceneOffset - Math.Max(0, (wOpen - RatRpg.Unity.BattleView.DesignWidth) / 2)) > 0.5f) throw new Exception("scene offset wrong with the panel open: " + battle.SceneOffset);
+        // English rail, then back to the open party tab for the rest of the tour
+        FakeRuntime.Click(Loc.Get("mini_fold"));
+        Runner.SetLanguage("en");
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("mini_expand"), "expand button (en)");
+        Shot("00c_mini_en");
+        Runner.SetLanguage("ko");
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.Click(Loc.Get("mini_expand"));
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.All<RatRpg.Unity.PanelView>().First().Select(0);
+        FakeRuntime.Run(0.3f);
+        if (!RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("expand button did not open the panel");
+    }
+
+    private static Vector2 ScreenCenter(RectTransform rt)
+    {
+        var r = rt.WorldRect;
+        float k = FakeRuntime.CanvasScale;
+        return new Vector2((r.x + r.width / 2) * k, (r.y + r.height / 2) * k);
+    }
+
+    private static void TransparentMode()
+    {
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1);
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Runner.enabled = false; // a still scene: the hit test must not race the fighters
+        FakeRuntime.Run(0.5f);
+        ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First(); // rebuilt
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Sky" && im.gameObject.activeInHierarchy)) throw new Exception("sky still drawn in transparent mode");
+        if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Tile" && im.gameObject.activeInHierarchy && im.sprite != null)) throw new Exception("no ground tiles in transparent mode");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.name == "Halo" && im.gameObject.activeInHierarchy) < 4 * (1 + G.Enemies.Count(u => u.Alive))) throw new Exception("fighters without a rim in transparent mode");
+        var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        var heroes = (System.Collections.IList)typeof(RatRpg.Unity.BattleView).GetField("_heroes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(battle);
+        var hv = heroes.Cast<object>().First(h => h != null && ((RectTransform)h.GetType().GetField("Root").GetValue(h)).gameObject.activeInHierarchy);
+        var heroRoot = (RectTransform)hv.GetType().GetField("Root").GetValue(hv);
+        var rail = FakeRuntime.All<RatRpg.Unity.MiniRail>().First();
+        var band = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "HeaderBand");
+        var brt = (RectTransform)battle.transform;
+        float k = FakeRuntime.CanvasScale;
+        var emptySky = new Vector2((brt.WorldRect.x + 30) * k, (brt.WorldRect.y + brt.WorldRect.height * 0.62f) * k);  // left edge, under the header
+        var emptyGround = new Vector2((brt.WorldRect.x + 12) * k, (brt.WorldRect.y + 8) * k);
+        if (!ui.IsInteractiveAt(ScreenCenter(heroRoot))) throw new Exception("a fighter should take clicks");
+        if (!ui.IsInteractiveAt(ScreenCenter((RectTransform)rail.transform))) throw new Exception("the rail should take clicks");
+        if (!ui.IsInteractiveAt(ScreenCenter(band.rectTransform))) throw new Exception("the header should take clicks");
+        if (ui.IsInteractiveAt(emptySky)) throw new Exception("empty sky should let clicks through");
+        if (ui.IsInteractiveAt(emptyGround)) throw new Exception("empty ground should let clicks through");
+        Shot("30a_transparent_mini");
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
+        if (!ui.IsInteractiveAt(ScreenCenter((RectTransform)FakeRuntime.All<RatRpg.Unity.PanelView>().First().transform))) throw new Exception("the open panel should take clicks");
+        Shot("30b_transparent_open");
+        ui.SetTransparent(false);
+        FakeRuntime.ClearBackground = false;
+        Runner.enabled = true;
+        FakeRuntime.Run(0.3f);
+        ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
+        if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Sky" && im.gameObject.activeInHierarchy)) throw new Exception("sky did not come back after transparent mode");
+    }
+
+    private static void GlanceSignals()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        var heard = new System.Collections.Generic.List<string>();
+        Action<string> listen = w => heard.Add(w);
+        RatRpg.Unity.UiRoot.AttentionWanted += listen;
+        Runner.enabled = false;
+        ui.SetPanelOpen(false, -1);
+        g.CartVisibleTimer = 0; g.PupVisibleTimer = 0; // a natural cart may already be up: start from "off" so the signal has an edge
+        FakeRuntime.Run(0.7f);
+        g.CartVisibleTimer = 10;
+        FakeRuntime.Run(1.0f);
+        if (ui.GlowReason != RatRpg.Unity.EdgeGlow.Reason.Cart) throw new Exception("no edge pulse for the cart: " + ui.GlowReason);
+        if (!heard.Contains("cart")) throw new Exception("cart did not raise AttentionWanted");
+        var edge = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "Edge0");
+        if (edge.color.a < 0.05f) throw new Exception("cart pulse not visible (alpha " + edge.color.a + ")");
+        var arrow = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "CueArrow");
+        if (!arrow.gameObject.activeInHierarchy || arrow.sprite == null) throw new Exception("no arrow over the cart");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "CueUp" && im.gameObject.activeInHierarchy)) throw new Exception("migrate arrow shown without a migrate signal");
+        // the twinkle: shows near each pulse's peak, not all the time
+        var glow = FakeRuntime.All<RatRpg.Unity.EdgeGlow>().First();
+        int on = 0, steps = 0;
+        bool shot = false;
+        for (float t = 0; t < 1.7f; t += 0.04f, steps++)
+        {
+            FakeRuntime.Run(0.04f);
+            if (glow.SparkleShowing) { on++; if (!shot) { Shot("31a_glow_cart"); shot = true; } }
+        }
+        if (on == 0 || on > steps / 2) throw new Exception("sparkle should twinkle briefly each pulse (" + on + "/" + steps + " frames)");
+        RatRpg.Unity.UiRoot.QuietToasts = true;
+        FakeRuntime.Run(0.6f);
+        if (ui.GlowReason == RatRpg.Unity.EdgeGlow.Reason.Cart) throw new Exception("cart pulse should stay off in important-only mode");
+        RatRpg.Unity.UiRoot.QuietToasts = false;
+        g.CartVisibleTimer = 0;
+        // stuck at a wall: the hint toast comes with a few seconds of pulse
+        FakeRuntime.Run(46f);
+        int streak = g.S.FailStreak;
+        g.S.FailStreak = 5;
+        Fire(new GameEvent { Type = GameEventType.BossFailed });
+        FakeRuntime.Run(1.2f);
+        if (ui.GlowReason != RatRpg.Unity.EdgeGlow.Reason.Wall) throw new Exception("no edge pulse with the wall hint: " + ui.GlowReason);
+        if (!heard.Contains("wall")) throw new Exception("wall hint did not raise AttentionWanted");
+        Shot("31b_glow_wall");
+        FakeRuntime.Run(RatRpg.Unity.EdgeGlow.WallPulseTime + 1);
+        if (ui.GlowReason == RatRpg.Unity.EdgeGlow.Reason.Wall) throw new Exception("wall pulse did not end");
+        g.S.FailStreak = streak;
+        RatRpg.Unity.UiRoot.AttentionWanted -= listen;
+        Runner.enabled = true;
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
+    }
+
+    private static void LostPup()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        var heard = new System.Collections.Generic.List<string>();
+        Action<string> listen = w => heard.Add(w);
+        RatRpg.Unity.UiRoot.AttentionWanted += listen;
+        Runner.enabled = false;
+        g.CartVisibleTimer = 0; g.PupVisibleTimer = 0;
+        FakeRuntime.Run(4f); // let older toasts fade (and the signal see "off")
+        g.PupVisibleTimer = Balance.PupVisibleTime;
+        Fire(new GameEvent { Type = GameEventType.PupAppeared });
+        FakeRuntime.Run(1.0f);
+        var pup = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Pup");
+        if (!pup.gameObject.activeInHierarchy) throw new Exception("pup not shown while visible");
+        ExpectText(Loc.Get("pup_appeared").Substring(0, 10), "pup toast");
+        if (ui.GlowReason != RatRpg.Unity.EdgeGlow.Reason.Pup) throw new Exception("no pink pulse for the pup: " + ui.GlowReason);
+        if (!heard.Contains("pup")) throw new Exception("pup did not raise AttentionWanted");
+        if (!ui.IsInteractiveAt(ScreenCenter((RectTransform)pup.transform))) throw new Exception("the pup should take clicks (click-through)");
+        Shot("32a_lost_pup");
+        int before = g.S.PupsRescued;
+        Runner.enabled = true; // the click's events reach the UI through the runner
+        pup.onClick.Invoke();
+        FakeRuntime.Run(1.0f);
+        if (g.S.PupsRescued != before + 1) throw new Exception("clicking the pup did not rescue it");
+        ExpectText(Prefix("pup_rescued"), "pup rescued toast");
+        if (pup.gameObject.activeInHierarchy) throw new Exception("pup still shown after the rescue");
+        Shot("32b_pup_rescued");
+        FakeRuntime.Click(Loc.Get("tab_records"));
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("stat_pups", g.S.PupsRescued), "pups rescued on the Records tab");
+        FakeRuntime.Click(Loc.Get("tab_party"));
+        FakeRuntime.Run(0.3f);
+        RatRpg.Unity.UiRoot.AttentionWanted -= listen;
+    }
+
+    private static void WindowChrome()
+    {
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        if (!Runner.Borderless) throw new Exception("the window should start frameless");
+        var bar = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "WindowButtons");
+        if (!bar.gameObject.activeInHierarchy) throw new Exception("no window buttons on a frameless window");
+        var band = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "HeaderBand");
+        if (!band.raycastTarget || band.gameObject.Components.OfType<RatRpg.Unity.WindowDragHandle>().FirstOrDefault() == null) throw new Exception("header is not a drag handle");
+        if (!ui.IsInteractiveAt(ScreenCenter(bar))) throw new Exception("window buttons should take clicks");
+        // the panel and the rail start below the corner buttons
+        ui.SetPanelOpen(false, -1);
+        FakeRuntime.Run(0.3f);
+        var rail = (RectTransform)FakeRuntime.All<RatRpg.Unity.MiniRail>().First().transform;
+        if (rail.WorldRect.y + rail.WorldRect.height > bar.WorldRect.y + 0.5f) throw new Exception("rail runs under the window buttons");
+        // pin lights up with always-on-top
+        bool top = Runner.AlwaysOnTop;
+        var pin = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Win0");
+        pin.onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        if (Runner.AlwaysOnTop == top) throw new Exception("pin did not toggle always-on-top");
+        if ((pin.GetComponent<UnityEngine.UI.Image>().color.r == RatRpg.Unity.UiKit.Accent.r) != Runner.AlwaysOnTop) throw new Exception("pin colour does not follow always-on-top");
+        Shot("00e_frameless_buttons");
+        pin.onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        // close asks first
+        FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Win2").onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("win_close_title"), "close confirmation");
+        Shot("00f_close_confirm");
+        FakeRuntime.Click(Loc.Get("cancel"));
+        FakeRuntime.Run(0.3f);
+        // Settings, window group: frame on hides the corner buttons; see-through falls back to off here (no DWM)
+        ui.SetPanelOpen(true, 5);
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("settings_window_frame") + ": " + Loc.Get("off"), "frame switch");
+        ExpectText(Loc.Get("settings_flash") + ": ", "taskbar flash switch");
+        Shot("07e_settings_window");
+        FakeRuntime.Click(Loc.Get("settings_window_frame"));
+        FakeRuntime.Run(0.3f);
+        if (Runner.Borderless || bar.gameObject.activeInHierarchy) throw new Exception("showing the frame should hide the corner buttons");
+        FakeRuntime.Click(Loc.Get("settings_window_frame"));
+        FakeRuntime.Run(0.3f);
+        if (!Runner.Borderless || !bar.gameObject.activeInHierarchy) throw new Exception("frameless again should bring the corner buttons back");
+        FakeRuntime.Click(Prefix("set_transparent"));
+        FakeRuntime.Run(0.5f);
+        if (RatRpg.Unity.UiRoot.Transparent) throw new Exception("see-through should fall back to off where the window cannot do it");
+        ExpectText(Loc.F("set_transparent", Loc.Get("off")), "see-through label reread after fallback");
+        var preset = Runner.WindowPreset;
+        Runner.WindowPreset = WindowTools.SizePreset.FullWidth;
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("set_size", Loc.Get("size_fullwidth")), "full-width preset label");
+        Runner.WindowPreset = preset;
+        FakeRuntime.Run(0.3f);
+        ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
     }
 }

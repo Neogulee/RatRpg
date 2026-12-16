@@ -44,6 +44,7 @@ namespace RatRpg.EditorTools
             {
                 if (Application.isBatchMode) return;
                 EnsureScene();
+                OpenMainSceneIfUntitled();
                 ApplyPlayerSettings();
             };
         }
@@ -84,9 +85,25 @@ namespace RatRpg.EditorTools
             }
         }
 
+        /// <summary>
+        /// A fresh clone opens on an empty "Untitled" scene; switch to Main so Play just works.
+        /// Leaves the editor alone if a scene is already open or the Untitled scene has edits.
+        /// </summary>
+        private static void OpenMainSceneIfUntitled()
+        {
+            var active = SceneManager.GetActiveScene();
+            if (!string.IsNullOrEmpty(active.path) || active.isDirty || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (File.Exists(ScenePath)) EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+        }
+
         public static void ApplyPlayerSettings()
         {
             PlayerSettings.bundleVersion = ResolveVersion();
+            // transparent window (E3): DWM composes the window with per-pixel alpha only from a D3D11 bit-blt swapchain,
+            // so no flip model and no D3D12/Vulkan. The 2D game loses nothing by it.
+            PlayerSettings.useFlipModelSwapchain = false;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
             PlayerSettings.companyName = "Neogulee";
             PlayerSettings.productName = "Burrow Brigade";
             PlayerSettings.runInBackground = true;
@@ -100,6 +117,40 @@ namespace RatRpg.EditorTools
             DisableDynamicBatching();
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/icon.png");
             if (icon != null) PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            ApplySizedIcons();
+        }
+
+        /// <summary>Pixel sizes drawn by hand in Assets/Art/icon_N.png (tools/appicon.py makes them).</summary>
+        public static readonly int[] IconSizes = { 16, 24, 32, 48, 128, 256, 512, 1024 };
+
+        /// <summary>The drawn size to use for a slot of <paramref name="want"/> px: exact, else the nearest larger one,
+        /// else the largest (downscaling a bigger drawing beats upscaling a smaller one).</summary>
+        public static int PickIconSize(int want, int[] have)
+        {
+            int best = -1;
+            foreach (int h in have) if (h >= want && (best < 0 || h < best)) best = h;
+            if (best > 0) return best;
+            foreach (int h in have) if (h > best) best = h;
+            return best;
+        }
+
+        /// <summary>
+        /// One icon per Windows slot (taskbar 16/24/32, Alt+Tab 48, explorer 256...), each from its own pixel drawing,
+        /// so the small ones stay crisp instead of being squashed from 256.
+        /// </summary>
+        private static void ApplySizedIcons()
+        {
+            var target = UnityEditor.Build.NamedBuildTarget.Standalone;
+            int[] slots = PlayerSettings.GetIconSizes(target, IconKind.Application);
+            if (slots == null || slots.Length == 0) return;
+            var icons = new Texture2D[slots.Length];
+            for (int i = 0; i < slots.Length; i++)
+            {
+                int size = PickIconSize(slots[i], IconSizes);
+                icons[i] = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/icon_" + size + ".png");
+                if (icons[i] == null) { Debug.LogWarning("Missing Assets/Art/icon_" + size + ".png; keeping the default icon"); return; }
+            }
+            PlayerSettings.SetIcons(target, icons, IconKind.Application);
         }
 
         /// <summary>

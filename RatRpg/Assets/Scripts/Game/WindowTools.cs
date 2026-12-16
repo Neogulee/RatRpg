@@ -10,7 +10,11 @@ namespace RatRpg.Unity
     /// </summary>
     public static class WindowTools
     {
-        public enum SizePreset { Bar = 0, Compact = 1, Large = 2 }
+        /// <summary>
+        /// Bar 1280x300 (default) / Compact 1000x280 / FullWidth = the monitor's work-area width x 300, docked on the
+        /// taskbar edge (the target "desktop strip" form factor; replaced the old 1280x640 "Large", same saved value 2).
+        /// </summary>
+        public enum SizePreset { Bar = 0, Compact = 1, FullWidth = 2 }
 
         /// <summary>Smallest window the user may drag it down to; the layout is designed for 1280x300.</summary>
         public const int MinWidth = 640, MinHeight = 200;
@@ -24,13 +28,14 @@ namespace RatRpg.Unity
             switch (preset)
             {
                 case SizePreset.Compact: w = 1000; h = 280; break;
-                case SizePreset.Large: w = 1280; h = 640; break;
-                default: w = Mathf.Min(sw, 1600); h = 300; break;
+                case SizePreset.FullWidth: w = DockAreaWidth(sw); h = 300; break;
+                default: w = 1280; h = 300; break;
             }
             string k = SizeKey(preset);
             if (PlayerPrefs.GetInt(k + "ok", 0) == 1)
             {
-                w = PlayerPrefs.GetInt(k + "w", w);
+                // full width always follows the monitor; only its height is the user's
+                if (preset != SizePreset.FullWidth) w = PlayerPrefs.GetInt(k + "w", w);
                 h = PlayerPrefs.GetInt(k + "h", h);
             }
             // a smaller monitor than last time: shrink to fit (the title bar and taskbar need ~80 px)
@@ -64,6 +69,40 @@ namespace RatRpg.Unity
         [DllImport("user32.dll")] private static extern bool IsZoomed(IntPtr hWnd);
         [DllImport("user32.dll")] private static extern IntPtr MonitorFromRect(ref RECT rect, uint flags);
         [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MONITORINFO info);
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int index);
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int index, IntPtr value);
+        [DllImport("user32.dll")] private static extern bool GetClientRect(IntPtr hWnd, out RECT rect);
+        [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hWnd, ref POINT p);
+        [DllImport("user32.dll")] private static extern bool AdjustWindowRectEx(ref RECT rect, uint style, bool menu, uint exStyle);
+        [DllImport("user32.dll")] private static extern bool GetCursorPos(out POINT p);
+        [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
+        [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("shell32.dll")] private static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
+        [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr hWnd, ref MARGINS margins);
+        [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr hWnd, uint colorKey, byte alpha, uint flags);
+        [DllImport("user32.dll")] private static extern bool ScreenToClient(IntPtr hWnd, ref POINT p);
+        [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+        [DllImport("user32.dll")] private static extern bool FlashWindowEx(ref FLASHWINFO info);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegSetKeyValueW(IntPtr hKey, string subKey, string valueName, uint type, string data, uint bytes);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegDeleteKeyValueW(IntPtr hKey, string subKey, string valueName);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegGetValueW(IntPtr hKey, string subKey, string valueName, uint flags, IntPtr type, System.Text.StringBuilder data, ref uint bytes);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern uint GetModuleFileNameW(IntPtr module, System.Text.StringBuilder name, uint size);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct FLASHWINFO { public uint cbSize; public IntPtr hwnd; public uint dwFlags; public uint uCount; public uint dwTimeout; }
+        private const uint FLASHW_TRAY = 0x2;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MARGINS { public int Left, Right, Top, Bottom; }
+        private const uint WS_EX_LAYERED = 0x00080000, WS_EX_TRANSPARENT = 0x00000020, LWA_ALPHA = 0x2;
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT { public int X, Y; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint uCallbackMessage; public uint uEdge; public RECT rc; public IntPtr lParam; }
+        private const uint ABM_GETAUTOHIDEBAREX = 0x0000000B, ABE_TOP = 1, ABE_BOTTOM = 3;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT { public int Left, Top, Right, Bottom; }
@@ -73,16 +112,57 @@ namespace RatRpg.Unity
 
         private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
         private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
+        private const uint SWP_FRAMECHANGED = 0x0020;
+        private const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
+        private const uint WS_POPUP = 0x80000000, WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000,
+            WS_SYSMENU = 0x00080000, WS_MINIMIZEBOX = 0x00020000, WS_MAXIMIZEBOX = 0x00010000;
+        private const int VK_LBUTTON = 0x01, VK_MENU = 0x12;
         private static readonly IntPtr HWND_TOPMOST = new IntPtr(-1), HWND_NOTOPMOST = new IntPtr(-2);
         private static IntPtr _hwnd;
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string className, string title);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint pid);
+        [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hWnd);
+        [DllImport("kernel32.dll")] private static extern uint GetCurrentProcessId();
+
+        /// <summary>
+        /// This game's main window. GetActiveWindow() only works while the game has focus, which it often does not
+        /// at startup (started with Windows, or the player clicked elsewhere during the splash) — then every window
+        /// feature silently did nothing. So: our process's top-level "UnityWndClass" window, found without callbacks.
+        /// </summary>
         private static IntPtr Handle
         {
             get
             {
-                if (_hwnd == IntPtr.Zero) _hwnd = GetActiveWindow();
+                if (_hwnd != IntPtr.Zero && IsWindow(_hwnd)) return _hwnd;
+                _hwnd = FindOwnWindow();
                 return _hwnd;
             }
+        }
+
+        private static bool IsOurs(IntPtr h, uint pid)
+        {
+            uint owner;
+            return h != IntPtr.Zero && GetWindowThreadProcessId(h, out owner) != 0 && owner == pid;
+        }
+
+        private static IntPtr FindOwnWindow()
+        {
+            try
+            {
+                uint pid = GetCurrentProcessId();
+                var active = GetActiveWindow();
+                if (IsOurs(active, pid)) return active;
+                IntPtr h = IntPtr.Zero;
+                for (int guard = 0; guard < 4096; guard++)
+                {
+                    h = FindWindowExW(IntPtr.Zero, h, "UnityWndClass", null);
+                    if (h == IntPtr.Zero) break;
+                    if (IsOurs(h, pid)) return h;
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("Window lookup failed: " + e.Message); }
+            return IntPtr.Zero; // not created yet: try again next call
         }
 
         private static WinRect ToWin(RECT r) { return new WinRect(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top); }
@@ -109,17 +189,45 @@ namespace RatRpg.Unity
             catch (Exception e) { Debug.LogWarning("GetWindowRect failed: " + e.Message); return false; }
         }
 
-        /// <summary>Work area (screen minus taskbar) of the monitor nearest to <paramref name="r"/>; Windows picks it even if r is off every screen.</summary>
-        private static bool TryWorkArea(WinRect r, out WinRect area)
+        /// <summary>Work area (screen minus taskbar) and full rect of the monitor nearest to <paramref name="r"/>;
+        /// Windows picks one even if r is off every screen.</summary>
+        private static bool TryMonitor(WinRect r, out WinRect work, out WinRect full)
         {
-            area = default(WinRect);
+            work = full = default(WinRect);
             var rr = new RECT { Left = r.X, Top = r.Y, Right = r.Right, Bottom = r.Bottom };
             IntPtr mon = MonitorFromRect(ref rr, MONITOR_DEFAULTTONEAREST);
             if (mon == IntPtr.Zero) return false;
             var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
             if (!GetMonitorInfo(mon, ref info)) return false;
-            area = ToWin(info.rcWork);
-            return area.W > 0 && area.H > 0;
+            work = ToWin(info.rcWork);
+            full = ToWin(info.rcMonitor);
+            return work.W > 0 && work.H > 0;
+        }
+
+        private static bool AutoHideBarOn(WinRect monitor, uint edge)
+        {
+            var d = new APPBARDATA
+            {
+                cbSize = Marshal.SizeOf(typeof(APPBARDATA)), uEdge = edge,
+                rc = new RECT { Left = monitor.X, Top = monitor.Y, Right = monitor.Right, Bottom = monitor.Bottom },
+            };
+            return SHAppBarMessage(ABM_GETAUTOHIDEBAREX, ref d) != IntPtr.Zero;
+        }
+
+        /// <summary>Area a window may dock in: the work area (taskbar excluded wherever it is), minus a 2 px strip on
+        /// an edge with an auto-hidden taskbar so it can still pop up.</summary>
+        private static bool TryDockArea(WinRect r, out WinRect area)
+        {
+            WinRect full;
+            if (!TryMonitor(r, out area, out full)) return false;
+            try
+            {
+                area = WindowPlacement.ReserveAutoHide(area,
+                    area.Bottom == full.Bottom && AutoHideBarOn(full, ABE_BOTTOM),
+                    area.Y == full.Y && AutoHideBarOn(full, ABE_TOP));
+            }
+            catch (Exception) { } // shell call unavailable: plain work area
+            return true;
         }
 
         private static void MoveTo(WinRect r)
@@ -135,8 +243,9 @@ namespace RatRpg.Unity
                 WinRect win;
                 if (!TryGetWindowRect(out win)) return;
                 WinRect area;
-                if (!TryWorkArea(win, out area)) return;
+                if (!TryDockArea(win, out area)) return;
                 MoveTo(WindowPlacement.DockBottom(Mathf.Max(w, win.W), Mathf.Max(h, win.H), area));
+                _lastDockArea = area;
             }
             catch (Exception e) { Debug.LogWarning("Dock failed: " + e.Message); }
         }
@@ -150,6 +259,8 @@ namespace RatRpg.Unity
             PlayerPrefs.SetInt(k + "x", win.X);
             PlayerPrefs.SetInt(k + "y", win.Y);
             PlayerPrefs.SetInt(k + "ok", 1);
+            WinRect area;
+            PlayerPrefs.SetInt(k + "edge", TryDockArea(win, out area) ? (int)WindowPlacement.EdgeOf(win, area) : 0);
         }
 
         /// <summary>
@@ -166,8 +277,11 @@ namespace RatRpg.Unity
                 if (!TryGetWindowRect(out win)) return false;
                 var saved = new WinRect(PlayerPrefs.GetInt(k + "x", win.X), PlayerPrefs.GetInt(k + "y", win.Y), win.W, win.H);
                 WinRect area;
-                if (!TryWorkArea(saved, out area)) return false;
-                var target = WindowPlacement.ClampInto(saved, area);
+                if (!TryDockArea(saved, out area)) return false;
+                var edge = (WindowPlacement.DockEdge)PlayerPrefs.GetInt(k + "edge", 0);
+                // docked last time: stick to the same edge of today's work area (taskbar moved, resolution changed...)
+                var target = edge != WindowPlacement.DockEdge.None ? WindowPlacement.DockTo(saved, area, edge) : WindowPlacement.ClampInto(saved, area);
+                _lastDockArea = area;
                 if (target.X != saved.X || target.Y != saved.Y)
                     Debug.Log("Window position " + saved + " was off-screen; moved into " + area);
                 MoveTo(target);
@@ -175,13 +289,346 @@ namespace RatRpg.Unity
             }
             catch (Exception e) { Debug.LogWarning("Restore position failed: " + e.Message); return false; }
         }
+        /// <summary>
+        /// Remove (or restore) the title bar and frame. The client area keeps its size and screen position, so the
+        /// game does not jump or resize. The taskbar button stays (the window is still a normal top-level window).
+        /// WS_SYSMENU|WS_MINIMIZEBOX are kept so clicking the taskbar button still minimizes/restores it.
+        /// </summary>
+        /// <summary>Width of the dock area (work area) of the monitor the window is on.</summary>
+        private static int DockAreaWidth(int fallback)
+        {
+            try
+            {
+                WinRect win, area;
+                if (TryGetWindowRect(out win) && TryDockArea(win, out area)) return area.W;
+            }
+            catch (Exception) { }
+            return fallback;
+        }
+
+        private const int SW_MINIMIZE = 6;
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int cmd);
+
+        /// <summary>Minimize to the taskbar (for the frameless window's own button).</summary>
+        public static void Minimize()
+        {
+            try { ShowWindow(Handle, SW_MINIMIZE); }
+            catch (Exception e) { Debug.LogWarning("Minimize failed: " + e.Message); }
+        }
+
+        public static void SetBorderless(bool on)
+        {
+            try
+            {
+                var h = Handle;
+                if (h == IntPtr.Zero || IsIconic(h) || IsZoomed(h)) return;
+                uint style = (uint)GetWindowLongPtr(h, GWL_STYLE).ToInt64();
+                uint ex = (uint)GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
+                uint want = on
+                    ? (style & ~(WS_CAPTION | WS_THICKFRAME | WS_MAXIMIZEBOX)) | WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX
+                    : (style & ~WS_POPUP) | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_THICKFRAME;
+                if (want == style) return;
+
+                RECT client;
+                if (!GetClientRect(h, out client)) return;
+                var origin = new POINT();
+                if (!ClientToScreen(h, ref origin)) return;
+                // outer rect that gives the same client rect under the new style
+                var outer = new RECT { Left = origin.X, Top = origin.Y, Right = origin.X + client.Right, Bottom = origin.Y + client.Bottom };
+                if (!AdjustWindowRectEx(ref outer, want, false, ex)) return;
+
+                SetWindowLongPtr(h, GWL_STYLE, new IntPtr(unchecked((int)want)));
+                SetWindowPos(h, IntPtr.Zero, outer.Left, outer.Top, outer.Right - outer.Left, outer.Bottom - outer.Top,
+                    SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            catch (Exception e) { Debug.LogWarning("Borderless failed: " + e.Message); }
+        }
+
+        // ---- moving a borderless window: by a drag the UI forwards (BeginDrag/Drag/EndDrag), or Alt+drag anywhere
+        private static bool _dragging;
+        private static POINT _dragCursor0;
+        private static WinRect _dragWin0;
+
+        /// <summary>Start moving the window with the mouse (call on pointer-down on an empty part of the game).</summary>
+        public static void BeginDrag()
+        {
+            WinRect win;
+            POINT p;
+            if (!TryGetWindowRect(out win) || !GetCursorPos(out p)) return;
+            _dragging = true;
+            _dragCursor0 = p;
+            _dragWin0 = win;
+        }
+
+        /// <summary>Follow the cursor (call every drag event / frame while held). Uses the screen cursor, not UI deltas,
+        /// so it stays exact while the window moves under the pointer.</summary>
+        public static void Drag()
+        {
+            POINT p;
+            if (!_dragging || !GetCursorPos(out p)) return;
+            var target = new WinRect(_dragWin0.X + p.X - _dragCursor0.X, _dragWin0.Y + p.Y - _dragCursor0.Y, _dragWin0.W, _dragWin0.H);
+            WinRect area;
+            if (TryDockArea(target, out area))
+            {
+                WindowPlacement.DockEdge edge;
+                target = WindowPlacement.Snap(target, area, WindowPlacement.SnapDistance, out edge);
+                _lastDockArea = area;
+            }
+            MoveTo(target);
+        }
+
+        private static WinRect _lastDockArea;
+
+        /// <summary>
+        /// Call every couple of seconds. If this preset is docked and the dock area changed under it (taskbar moved or
+        /// auto-hide toggled, resolution or scaling changed, window sent to another monitor with Win+Shift+Arrow),
+        /// stick it to the same edge again. Only reacts to area changes, so it never fights the user. True if moved.
+        /// </summary>
+        public static bool KeepDocked(SizePreset preset, out bool areaChanged)
+        {
+            areaChanged = false;
+            try
+            {
+                if (_dragging) return false;
+                var edge = (WindowPlacement.DockEdge)PlayerPrefs.GetInt(PosKey(preset) + "edge", 0);
+                WinRect win, area;
+                if (!TryGetWindowRect(out win) || !TryDockArea(win, out area)) return false;
+                bool changed = area.X != _lastDockArea.X || area.Y != _lastDockArea.Y || area.W != _lastDockArea.W || area.H != _lastDockArea.H;
+                _lastDockArea = area;
+                areaChanged = changed && edge != WindowPlacement.DockEdge.None;
+                if (!areaChanged) return false;
+                var target = WindowPlacement.DockTo(win, area, edge);
+                if (target.X == win.X && target.Y == win.Y) return false;
+                MoveTo(target);
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("KeepDocked failed: " + e.Message); return false; }
+        }
+
+        /// <summary>Stop moving. Returns true if a drag was in progress (caller remembers the new position).</summary>
+        public static bool EndDrag()
+        {
+            bool was = _dragging;
+            _dragging = false;
+            return was;
+        }
+
+        public static bool IsDragging { get { return _dragging; } }
+
+        /// <summary>
+        /// Escape hatch that needs no UI: hold Alt and drag anywhere in the (focused) window. Call once per frame.
+        /// Returns true on the frame a drag ends.
+        /// </summary>
+        public static bool TickAltDrag()
+        {
+            try
+            {
+                bool lmb = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+                if (_dragging) { if (lmb) { Drag(); return false; } return EndDrag(); }
+                if (!lmb || (GetAsyncKeyState(VK_MENU) & 0x8000) == 0 || GetForegroundWindow() != Handle) return false;
+                WinRect win;
+                POINT p;
+                if (!TryGetWindowRect(out win) || !GetCursorPos(out p)) return false;
+                if (p.X < win.X || p.Y < win.Y || p.X >= win.Right || p.Y >= win.Bottom) return false;
+                BeginDrag();
+            }
+            catch (Exception e) { Debug.LogWarning("Alt-drag failed: " + e.Message); }
+            return false;
+        }
+        // ---- transparent window (E3) ------------------------------------------------------------------------------
+        private static bool _transparent, _clickThrough;
+
+        /// <summary>
+        /// Let the desktop show through wherever the game draws alpha 0 (camera clear + B's transparent drawing).
+        /// Needs the D3D11 bit-blt swapchain that BuildScript selects. False if it cannot work here (caller falls back
+        /// to the opaque window).
+        /// </summary>
+        public static bool SetTransparentWindow(bool on)
+        {
+            try
+            {
+                var h = Handle;
+                if (h == IntPtr.Zero) return false;
+                if (on && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Direct3D11)
+                {
+                    Debug.LogWarning("Transparent window needs Direct3D11, running on " + SystemInfo.graphicsDeviceType);
+                    return false;
+                }
+                var m = on ? new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 } : new MARGINS();
+                int hr = DwmExtendFrameIntoClientArea(h, ref m);
+                if (hr != 0) { Debug.LogWarning("DwmExtendFrameIntoClientArea failed 0x" + hr.ToString("X8")); if (on) return false; }
+                uint ex = (uint)GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
+                // layered stays on for the whole transparent session (alpha 255 = fully visible); only TRANSPARENT toggles
+                uint want = on ? ex | WS_EX_LAYERED : ex & ~(WS_EX_LAYERED | WS_EX_TRANSPARENT);
+                if (want != ex) SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(unchecked((int)want)));
+                if (on) SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA);
+                _transparent = on;
+                _clickThrough = false;
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("Transparent window failed: " + e.Message); return false; }
+        }
+
+        /// <summary>
+        /// Once per frame in transparent mode: mouse over something the game reacts to (asked through
+        /// <paramref name="isInteractive"/>, Unity screen pixels, bottom-left origin) → the window takes the click;
+        /// over empty desktop → clicks go to the window behind. Never flips while a button is held (drags, clicks in flight).
+        /// </summary>
+        public static void TickClickThrough(Func<Vector2, bool> isInteractive)
+        {
+            if (!_transparent) return;
+            try
+            {
+                var h = Handle;
+                if (_dragging || (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) return;
+                POINT p;
+                if (!GetCursorPos(out p) || !ScreenToClient(h, ref p)) return;
+                RECT c;
+                if (!GetClientRect(h, out c)) return;
+                bool inside = p.X >= 0 && p.Y >= 0 && p.X < c.Right && p.Y < c.Bottom;
+                bool through = inside && !isInteractive(new Vector2(p.X, c.Bottom - 1 - p.Y));
+                if (!inside || through == _clickThrough) return;
+                uint ex = (uint)GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
+                ex = through ? ex | WS_EX_TRANSPARENT | WS_EX_LAYERED : ex & ~WS_EX_TRANSPARENT;
+                SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(unchecked((int)ex)));
+                _clickThrough = through;
+            }
+            catch (Exception e) { Debug.LogWarning("Click-through failed: " + e.Message); _transparent = false; }
+        }
+        // ---- stepping aside for other work (E4) ----------------------------------------------------------------------
+        private const int QUNS_BUSY = 2, QUNS_RUNNING_D3D_FULL_SCREEN = 3, QUNS_PRESENTATION_MODE = 4;
+
+        /// <summary>
+        /// Another app is fullscreen (game, video, slideshow) on the monitor this window is on. Uses the shell's own
+        /// "don't disturb" state plus a check that the foreground window really covers our monitor (multi-monitor).
+        /// </summary>
+        public static bool OtherAppFullscreen()
+        {
+            try
+            {
+                int state;
+                if (SHQueryUserNotificationState(out state) != 0) return false;
+                if (state != QUNS_BUSY && state != QUNS_RUNNING_D3D_FULL_SCREEN && state != QUNS_PRESENTATION_MODE) return false;
+                var fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero || fg == Handle) return false;
+                RECT fr;
+                WinRect win, work, full;
+                if (!GetWindowRect(fg, out fr) || !TryGetWindowRect(out win) || !TryMonitor(win, out work, out full)) return state == QUNS_RUNNING_D3D_FULL_SCREEN;
+                var f = ToWin(fr);
+                return f.X <= full.X && f.Y <= full.Y && f.Right >= full.Right && f.Bottom >= full.Bottom;
+            }
+            catch (Exception) { return false; }
+        }
+
+        public static bool IsMinimized()
+        {
+            try { var h = Handle; return h != IntPtr.Zero && IsIconic(h); }
+            catch (Exception) { return false; }
+        }
+        /// <summary>
+        /// Blink the taskbar button a few times; Windows then leaves it highlighted until the window is activated.
+        /// No-op if this window is in front.
+        /// </summary>
+        public static void FlashTaskbar()
+        {
+            try
+            {
+                var h = Handle;
+                if (h == IntPtr.Zero || GetForegroundWindow() == h) return;
+                var info = new FLASHWINFO { cbSize = (uint)Marshal.SizeOf(typeof(FLASHWINFO)), hwnd = h, dwFlags = FLASHW_TRAY, uCount = 3, dwTimeout = 0 };
+                FlashWindowEx(ref info);
+            }
+            catch (Exception e) { Debug.LogWarning("Flash failed: " + e.Message); }
+        }
+        // ---- start with Windows (E6): HKCU\...\Run, per user, no admin rights -----------------------------------------
+        private static readonly IntPtr HKEY_CURRENT_USER = new IntPtr(unchecked((int)0x80000001));
+        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string RunValue = "Burrow Brigade";
+        private const uint REG_SZ = 1, RRF_RT_REG_SZ = 0x2;
+
+        public static bool SupportsAutoStart { get { return true; } }
+
+        /// <summary>Command line Windows runs at sign-in: this exe, quoted.</summary>
+        private static string AutoStartCommand()
+        {
+            var sb = new System.Text.StringBuilder(1024);
+            uint n = GetModuleFileNameW(IntPtr.Zero, sb, (uint)sb.Capacity);
+            return n == 0 ? null : "\"" + sb.ToString() + "\"";
+        }
+
+        private static string ReadRunValue()
+        {
+            uint bytes = 2048;
+            var sb = new System.Text.StringBuilder((int)bytes / 2);
+            return RegGetValueW(HKEY_CURRENT_USER, RunKey, RunValue, RRF_RT_REG_SZ, IntPtr.Zero, sb, ref bytes) == 0 ? sb.ToString() : null;
+        }
+
+        /// <summary>On = start this game when the user signs in to Windows (default off).</summary>
+        public static bool AutoStart
+        {
+            get { try { return ReadRunValue() != null; } catch (Exception) { return false; } }
+            set
+            {
+                try
+                {
+                    int rc;
+                    if (value)
+                    {
+                        string cmd = AutoStartCommand();
+                        if (cmd == null) return;
+                        rc = RegSetKeyValueW(HKEY_CURRENT_USER, RunKey, RunValue, REG_SZ, cmd, (uint)((cmd.Length + 1) * 2));
+                    }
+                    else rc = RegDeleteKeyValueW(HKEY_CURRENT_USER, RunKey, RunValue);
+                    if (rc != 0 && !(rc == 2 && !value)) Debug.LogWarning("AutoStart registry write failed: " + rc); // 2 = already absent
+                }
+                catch (Exception e) { Debug.LogWarning("AutoStart failed: " + e.Message); }
+            }
+        }
+
+        /// <summary>The game folder moved (unzipped a newer build elsewhere): point the Run entry at this exe.</summary>
+        public static void RepairAutoStart()
+        {
+            try
+            {
+                string have = ReadRunValue(), want = AutoStartCommand();
+                if (have != null && want != null && !string.Equals(have, want, StringComparison.OrdinalIgnoreCase)) AutoStart = true;
+            }
+            catch (Exception) { }
+        }
 #else
+        public static bool SupportsAutoStart { get { return false; } }
+        public static bool AutoStart { get { return false; } set { } }
+        public static void RepairAutoStart() { }
+        public static void FlashTaskbar() { }
+        public static bool OtherAppFullscreen() { return false; }
+        public static bool IsMinimized() { return false; }
+        public static bool SetTransparentWindow(bool on) { return !on; }
+        public static void TickClickThrough(Func<Vector2, bool> isInteractive) { }
+        public static void SetBorderless(bool on) { }
+        public static void BeginDrag() { }
+        public static void Drag() { }
+        public static bool EndDrag() { return false; }
+        public static bool IsDragging { get { return false; } }
+        public static bool TickAltDrag() { return false; }
+        public static bool KeepDocked(SizePreset preset, out bool areaChanged) { areaChanged = false; return false; }
+        private static int DockAreaWidth(int fallback) { return fallback; }
+        public static void Minimize() { }
         public static void SetAlwaysOnTop(bool on) { }
         public static void DockBottom(int w, int h) { }
         public static bool TryGetWindowRect(out WinRect rect) { rect = default(WinRect); return false; }
         public static void RememberPosition(SizePreset preset) { }
         public static bool RestorePosition(SizePreset preset) { return false; }
 #endif
+
+        /// <summary>Quit (for the frameless window's own close button); saving happens in GameRunner.OnApplicationQuit.</summary>
+        public static void Close()
+        {
+#if UNITY_EDITOR
+            Debug.Log("WindowTools.Close (ignored in the editor)");
+#else
+            Application.Quit();
+#endif
+        }
 
         private static string PosKey(SizePreset preset) { return "window_pos_" + (int)preset + "_"; }
 

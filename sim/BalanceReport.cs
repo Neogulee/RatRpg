@@ -35,7 +35,10 @@ namespace RatRpg.Sim
                 jobs.Add(("active", Persona.Active(), longH, s));
                 jobs.Add(("casual", Persona.Casual(), longH, s));
                 jobs.Add(("idle", Persona.Idle(), longH, s));
+                jobs.Add(("mini", Persona.Mini(), 20, s));
             }
+            // first-hour gates (first migration, early dead air) sit near their caps: judge them on many short runs, not 5 seeds
+            for (int i = 0; i < (quick ? 4 : 24); i++) jobs.Add(("early", Persona.Active(), 1.5, (ulong)(5000 + i)));
             // skills: small early effect, so many short paired runs (5 seeds gave the sign of the noise)
             for (int i = 0; i < (quick ? 4 : 24); i++)
             {
@@ -49,7 +52,8 @@ namespace RatRpg.Sim
                 jobs.Add(("tradA", new Persona { Name = "tradA", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = 0 }, 12, s));
                 jobs.Add(("tradB", new Persona { Name = "tradB", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = 1 }, 12, s));
                 jobs.Add(("tradNone", new Persona { Name = "tradNone", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = -2 }, 12, s));
-                jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, CartClickProb = 0 }, 6, s));
+                jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, CartClickProb = 0, PupClickProb = 0.8 }, 6, s));
+                jobs.Add(("nopup", new Persona { Name = "nopup", CheckInterval = 60, CartClickProb = 0.8, PupClickProb = 0 }, 6, s));
                 jobs.Add(("nogear", new Persona { Name = "nogear", CheckInterval = 60, CartClickProb = 0.8, NoGear = true }, 6, s));
                 for (int h = 0; h < HeroDef.Count; h++)
                 {
@@ -84,15 +88,23 @@ namespace RatRpg.Sim
 
             var values = new Dictionary<string, double>();
             values["first_upgrade_s"] = Med(by["active"].Select(r => r.FirstLevelUpTime));
-            values["first_prestige_min"] = Med(by["active"].Select(r => r.FirstPrestigeTime < 0 ? double.PositiveInfinity : r.FirstPrestigeTime / 60));
+            values["first_prestige_min"] = Med(by["early"].Select(r => r.FirstPrestigeTime < 0 ? double.PositiveInfinity : r.FirstPrestigeTime / 60));
             values["ending_active_h"] = Med(by["active"].Select(EndH));
             values["ending_casual_h"] = Med(by["casual"].Select(EndH));
             values["ending_idle_h"] = Med(by["idle"].Select(EndH));
-            values["deadair_early_min"] = Med(by["active"].Select(r => Runner.LongestDeadAir(r, 0, 3600) / 60));
+            values["ending_idle_vs_active"] = values["ending_idle_h"] / values["ending_active_h"];
+            values["deadair_early_min"] = Med(by["early"].Select(r => Runner.LongestDeadAir(r, 0, 3600) / 60));
+            {
+                double n = 0, h = 0;
+                foreach (var r in by["active"]) { var st = Runner.GlanceStats(r, 0.5, 6); n += st.gaps.Count; h += st.onlineHours; }
+                values["glance_rate_h"] = h > 0 ? n / h : 0;
+                values["glance_quiet_min"] = Med(by["casual"].Select(r => Runner.GlanceStats(r, 0.5, 6).longest / 60));
+            }
             values["deadair_mid_min"] = Med(by["active"].Select(r => Runner.LongestDeadAir(r, 3600, 36000) / 60));
             values["walls_active"] = Med(by["active"].Select(r => (double)Runner.CountWalls(r, 15, 36000)));
             values["strategy_gap"] = Prog("active6") / Prog("random");
             values["idle_vs_active"] = StageAt("idle", 20) / StageAt("active", 20);
+            values["mini_vs_active"] = StageAt("mini", 20) / StageAt("active", 20);
             double baseStage = Prog("active6");
             double minImpact = double.MaxValue;
             var classImpact = new double[HeroDef.Count];
@@ -104,6 +116,7 @@ namespace RatRpg.Sim
             values["class_min_impact"] = minImpact;
             values["gear_impact"] = (1 - Prog("nogear") / baseStage) * 100;
             values["cart_value"] = (Prog("active6") / Prog("nocart") - 1) * 100;
+            values["pup_value"] = (Prog("active6") / Prog("nopup") - 1) * 100;
             // skills are cast by hand only until auto-cast unlocks (6th migration, ~3h): after that "noskill" casts too, so measure the hand-cast window
             double ProgEarly(string k) { return by[k].Average(r => (r.BestStageAt(0.5) + r.BestStageAt(1) + r.BestStageAt(1.5) + r.BestStageAt(2)) / 4.0); }
             values["skill_value"] = (ProgEarly("skillOn") / ProgEarly("skillOff") - 1) * 100;

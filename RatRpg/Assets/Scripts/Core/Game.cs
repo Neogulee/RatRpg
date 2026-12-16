@@ -15,6 +15,7 @@ namespace RatRpg.Core
         BiomeEntered, BossEnraged, BossSummoned, EnemyShielded, HeroPoisoned, NewSpecies,
         TraditionAvailable, TraditionChosen, HatUnlocked, WallCloser, AutoMigrateUnlocked, RelicFound, WorldEnd,
         BossSlamWindup, BossSlam, SkillUsed, SkillReady,
+        PupAppeared, PupRescued, PupMissed,
     }
 
     public struct GameEvent
@@ -87,6 +88,9 @@ namespace RatRpg.Core
         public bool BossSpawned;
         public double CartTimer;
         public double CartVisibleTimer;
+        public double PupTimer;          // until a lost pup wanders by (online only)
+        public double PupVisibleTimer;   // > 0 while it is on screen
+        private readonly Rng _pupRng;    // own stream: a pup never shifts the fight's dice
         public double FrenzyTimer;
         public double ReviveTimer;
         public double GoldPerSecEma;
@@ -127,6 +131,8 @@ namespace RatRpg.Core
             if (S.HeroLevels[0] <= 0) S.HeroLevels[0] = 1; // the digger is always with you
             RefreshHeroStats(true);
             CartTimer = Rng.Range(Balance.CartIntervalMin, Balance.CartIntervalMax) * 0.5;
+            _pupRng = new Rng((seed ?? state.RngState) ^ 0x9E3779B97F4A7C15UL);
+            PupTimer = _pupRng.Range(Balance.PupIntervalMin, Balance.PupIntervalMax);
         }
 
         public static Game NewGame(ulong seed)

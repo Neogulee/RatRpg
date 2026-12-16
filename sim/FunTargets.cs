@@ -27,12 +27,17 @@ namespace RatRpg.Sim
             new Target("first_prestige_min",  "첫 이주까지 (적극형)",                    12, 45, "min"),
             new Target("ending_active_h",     "엔딩 도달 (적극형)",                      5, 16, "h"),
             new Target("ending_casual_h",     "엔딩 도달 (캐주얼)",                      8, 26, "h"),
-            new Target("ending_idle_h",       "엔딩 도달 (방치형)",                      12, 48, "h"),
+            new Target("ending_idle_h",       "엔딩 도달 (방치형)",                      10, 48, "h"), // was 12: A11 made hands-off play cost less on purpose; the relative guard below keeps attention worth something
+            new Target("ending_idle_vs_active", "엔딩 도달 방치형/적극형 배수",            1.5, 4, "x"),
             new Target("deadair_early_min",   "최장 정체, 첫 1시간 (적극형)",             0, 5, "min"),
             new Target("deadair_mid_min",     "최장 정체, 1~10시간 (적극형)",             0, 8, "min"),
+            new Target("glance_rate_h",       "곁눈질 리듬: 볼 가치 있는 순간/시간 (적극형 0.5~6h, 1분 내 묶음)", 10, 30, "count"), // more = nagging a person at work, fewer = forgotten
+            new Target("glance_quiet_min",    "곁눈질 리듬: 가장 긴 무소식 (캐주얼 0.5~6h, 창 켜둔 동안)", 0, 15, "min"),
             new Target("walls_active",        "15분 이상 막힘 횟수, 10시간 (적극형)",      0, 2, "count"),
             new Target("strategy_gap",        "최적/무작위 진행 비율 (3~6h 평균)",                1.05, 2.5, "x"),
             new Target("idle_vs_active",      "방치형/적극형 진행 비율 @20h",              0.6, 1.0, "x"),
+            new Target("pup_value",           "길 잃은 아기 쥐 구하기의 진행 이득 (3~6h)", 0, 6, "%") { Info = true }, // rare look-up reward: ignoring it must cost little (felt value is the +acorns toast)
+            new Target("mini_vs_active",      "미니 모드(2시간마다 패널)/적극형 진행 비율 @20h", 0.5, 1.0, "x") { Info = true }, // hands-off cost; 5 seeds of chaos
             new Target("class_min_impact",    "영웅 1명 제외 시 최소 진행 감소 (3~6h)",        8, 80, "%"),
             new Target("gear_impact",         "장비 없이 플레이 시 진행 감소 (3~6h)",          15, 85, "%"),
             new Target("cart_value",          "치즈 수레 클릭의 진행 이득 (3~6h)",          3, 30, "%"),

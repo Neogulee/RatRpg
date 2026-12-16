@@ -46,6 +46,62 @@ namespace RatRpg.Unity
             set { PlayerPrefs.SetInt("always_on_top", value ? 1 : 0); PlayerPrefs.Save(); WindowTools.SetAlwaysOnTop(value); }
         }
 
+        /// <summary>
+        /// No title bar or frame (default): the game is a strip on the desktop. Move it by dragging an empty part of the
+        /// game (UI calls WindowTools.BeginDrag/Drag/EndDrag) or Alt+drag anywhere. Off = normal window ("show frame").
+        /// </summary>
+        public bool Borderless
+        {
+            get { return PlayerPrefs.GetInt("window_borderless", 1) == 1; }
+            set
+            {
+                if (!value && Transparent) Transparent = false; // a framed window cannot be see-through
+                PlayerPrefs.SetInt("window_borderless", value ? 1 : 0);
+                PlayerPrefs.Save();
+                WindowTools.SetBorderless(value);
+                RememberWindow();
+            }
+        }
+
+        /// <summary>
+        /// Transparent window (E3, opt-in): the desktop shows through the sky, and clicks on empty spots go to the window
+        /// behind. Drawing is UiRoot's (B2); this side does the window alpha, camera clear and click-through.
+        /// Implies borderless. Falls back to opaque if the machine cannot do it.
+        /// </summary>
+        public bool Transparent
+        {
+            get { return UiRoot.Transparent; }
+            set
+            {
+                if (value && !Borderless) Borderless = true;
+                if (UiRoot.Current != null) UiRoot.Current.SetTransparent(value);
+                ApplyTransparentWindow(value);
+            }
+        }
+
+        // cached so the per-frame click-through check allocates nothing
+        private static readonly Func<Vector2, bool> HitsGame = p => UiRoot.Current != null && UiRoot.Current.IsInteractiveAt(p);
+
+        private void ApplyTransparentWindow(bool on)
+        {
+            bool ok = WindowTools.SetTransparentWindow(on);
+            if (on && !ok)
+            {
+                Debug.LogWarning("Transparent window not supported here; staying opaque");
+                if (UiRoot.Current != null) UiRoot.Current.SetTransparent(false);
+                on = false;
+            }
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                var c = cam.backgroundColor;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(c.r, c.g, c.b, on ? 0f : 1f);
+            }
+        }
+
+        private bool _wasDragging;
+        private float _dockTimer;
         private float _acc;
         private float _saveTimer;
         private bool _windowPlaced; // false while a resize/move is in flight, so we never remember a half-applied rect
@@ -71,6 +127,7 @@ namespace RatRpg.Unity
         {
             Application.runInBackground = true;
             Application.targetFrameRate = 30;
+            try { _perfCpu0 = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime; } catch (Exception) { }
             QualitySettings.vSyncCount = 0;
 
             var state = SaveSystem.Load();
@@ -97,6 +154,8 @@ namespace RatRpg.Unity
             Mark("offline");
             StartCoroutine(ApplyWindow());
             StartCoroutine(StartMusicAfterFirstFrame());
+            UiRoot.AttentionWanted += OnAttention;
+            WindowTools.RepairAutoStart(); // start-with-Windows entry follows the exe if the folder moved
         }
 
         /// <summary>
@@ -120,8 +179,11 @@ namespace RatRpg.Unity
             WindowTools.ApplySize(preset);
             yield return null;
             yield return null;
+            // after the resize: Unity may rebuild the frame when it changes resolution, so (re)apply the style each time
+            WindowTools.SetBorderless(Borderless || Transparent);
+            if (Transparent) ApplyTransparentWindow(true);
             // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
-            if (!WindowTools.RestorePosition(preset) && preset == WindowTools.SizePreset.Bar)
+            if (!WindowTools.RestorePosition(preset) && preset != WindowTools.SizePreset.Compact)
                 WindowTools.DockBottom(Screen.width, Screen.height);
             if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(true);
             _windowPlaced = true;
@@ -174,6 +236,22 @@ namespace RatRpg.Unity
 
         private void Update()
         {
+            // window moves: Alt+drag fallback here, UI-forwarded drags end in WindowTools; remember where it landed
+            if (WindowTools.TickAltDrag() || (_wasDragging && !WindowTools.IsDragging)) RememberWindow();
+            _wasDragging = WindowTools.IsDragging;
+            _perfFrames++;
+            _policyTimer += Time.unscaledDeltaTime;
+            if (_policyTimer >= 1f) { _policyTimer = 0; ApplyFramePolicy(); }
+            if (_windowPlaced) WindowTools.TickClickThrough(HitsGame);
+            _dockTimer += Time.unscaledDeltaTime;
+            if (_dockTimer >= 2f)
+            {
+                _dockTimer = 0;
+                bool areaChanged = false;
+                if (_windowPlaced && WindowTools.KeepDocked(WindowPreset, out areaChanged)) RememberWindow();
+                // the full-width strip must also take the new width (taskbar moved to a side, other monitor...)
+                if (areaChanged && WindowPreset == WindowTools.SizePreset.FullWidth) StartCoroutine(ApplyWindow());
+            }
             float dt = Time.unscaledDeltaTime;
             if (dt > 10f)
             {
@@ -198,7 +276,7 @@ namespace RatRpg.Unity
             if (_perfTimer >= PerfLogEvery)
             {
                 _perfTimer = 0;
-                Debug.Log("[perf] managed heap " + ManagedMb() + ", zone " + Game.S.Zone);
+                Debug.Log("[perf] managed heap " + ManagedMb() + ", " + PerfLine() + ", zone " + Game.S.Zone);
             }
         }
 
@@ -256,9 +334,72 @@ namespace RatRpg.Unity
         private void OnApplicationPause(bool paused) { if (paused) SaveAll(); }
         private void OnApplicationFocus(bool focus)
         {
-            // a desktop idle game mostly sits in the background: render less, simulate the same (fixed step)
-            Application.targetFrameRate = focus ? 30 : 10;
+            _focused = focus;
+            ApplyFramePolicy();
             if (!focus) SaveAll();
+        }
+
+        // ---- stepping aside (E4): fullscreen apps, minimized ------------------------------------------------------
+        private bool _focused = true;
+        private float _policyTimer;
+
+        // ---- taskbar flash (E5) ----------------------------------------------------------------------------------
+        /// <summary>Blink the taskbar button for important moments while the window is in the background (default on).</summary>
+        public bool FlashTaskbar
+        {
+            get { return PlayerPrefs.GetInt("flash_taskbar", 1) == 1; }
+            set { PlayerPrefs.SetInt("flash_taskbar", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        private float _lastFlash = -1000f;
+
+        private void OnAttention(string what)
+        {
+            float since = Time.unscaledTime - _lastFlash;
+            if (!WindowPlacement.ShouldFlash(what, FlashTaskbar, _focused, Yielding, since)) return;
+            _lastFlash = Time.unscaledTime;
+            WindowTools.FlashTaskbar();
+        }
+
+        private void OnDestroy() { UiRoot.AttentionWanted -= OnAttention; }
+
+        /// <summary>True while another app is fullscreen on our monitor: 2 fps and not on top (audio may read this).</summary>
+        public bool Yielding { get; private set; }
+
+        private void ApplyFramePolicy()
+        {
+            bool busy = WindowTools.OtherAppFullscreen();
+            bool mini = WindowTools.IsMinimized();
+            if (busy != Yielding)
+            {
+                Yielding = busy;
+                // an always-on-top strip would sit over the fullscreen game: step back, come back afterwards
+                if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(!busy);
+                Debug.Log(busy ? "[window] fullscreen app in front: yielding" : "[window] fullscreen app gone");
+            }
+            Application.targetFrameRate = WindowPlacement.FrameRate(_focused, mini, busy);
+            if (busy) _perfYield += 1f; else if (mini) _perfMini += 1f;
+        }
+
+        // ---- [perf] counters: CPU share of one core and frames since the last line
+        private TimeSpan _perfCpu0;
+        private int _perfFrames;
+        private float _perfYield, _perfMini;
+
+        private string PerfLine()
+        {
+            string cpu = "?";
+            try
+            {
+                var now = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime;
+                if (_perfCpu0 != TimeSpan.Zero) cpu = ((now - _perfCpu0).TotalSeconds / PerfLogEvery * 100.0).ToString("0.0") + "%";
+                _perfCpu0 = now;
+            }
+            catch (Exception) { }
+            string line = "cpu " + cpu + " of one core, " + (_perfFrames / PerfLogEvery).ToString("0.0") + " fps avg, yielded " +
+                          _perfYield.ToString("0") + "s, minimized " + _perfMini.ToString("0") + "s";
+            _perfFrames = 0; _perfYield = 0; _perfMini = 0;
+            return line;
         }
         private void OnApplicationQuit() { SaveAll(); }
     }

@@ -18,6 +18,32 @@ namespace RatRpg.Unity
             set { PlayerPrefs.SetInt("sfx_volume", Mathf.Clamp((int)Math.Round(value * 10), 0, 10)); PlayerPrefs.Save(); }
         }
 
+        /// <summary>While the window is not focused: 0 = same as focused, 1 = quieter (default), 2 = off. Kept per player.</summary>
+        public static int BackgroundMode
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt("sfx_bg", 1), 0, 2); }
+            set { PlayerPrefs.SetInt("sfx_bg", ((value % 3) + 3) % 3); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Volume factor for a background mode (shared with music): same / quieter / off.</summary>
+        public static float BackgroundFactor(int mode) { return mode <= 0 ? 1f : mode == 1 ? 0.35f : 0f; }
+
+        /// <summary>Window focus as last reported by Unity (see MusicDriver). Starts focused.</summary>
+        public static bool Focused { get; internal set; } = true;
+
+        /// <summary>Another app is fullscreen on our monitor (set each frame by Music): every sound is skipped, glance sounds too.</summary>
+        public static bool Yielding { get; internal set; }
+
+        /// <summary>Checks only: forget recent plays so the next sound is not dropped as "too busy" or throttled.</summary>
+        public static void ResetBusy()
+        {
+            for (int i = 0; i < Recent.Length; i++) Recent[i] = -9f;
+            LastPlayed.Clear();
+        }
+
+        /// <summary>Effective volume of the last sound started (for checks).</summary>
+        public static float LastVolume;
+
         public static void Init(GameObject host)
         {
             _src = host.AddComponent<AudioSource>();
@@ -48,6 +74,13 @@ namespace RatRpg.Unity
             // ending: short fanfare, I - IV - V - I with the last chord held
             Clips["ending"] = Norm(Make("ending", 1.7f, t => Jingle(t, new[] { 72f, 76f, 79f, 77f, 81f, 79f, 83f, 84f }, new[] { 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.72f }, 1f)
                 + Chord(t, 1.0f, new[] { 60f, 64f, 67f, 72f }, 0.7f)), JinglePeak, JingleRms);
+            // glance sounds: soft bells that cut through when the window is in the background (D2)
+            Clips["chime"] = Norm(Make("chime", 1.0f, t => Bell(t, 0f, 1319f, 0.55f) + Bell(t, 0.22f, 1047f, 0.75f)), BellPeak, BellRms);              // "ding-dong": migration is ready
+            Clips["discover"] = Norm(Make("discover", 0.8f, t => Bell(t, 0f, 1047f, 0.35f) + Bell(t, 0.09f, 1319f, 0.35f) + Bell(t, 0.18f, 1568f, 0.6f)), BellPeak, BellRms);   // rising sparkle: first sighting / relic
+            // lost pup (A's event): tiny squeaks — high, short, gliding up; kept soft because high tones carry
+            Clips["pup"] = Norm(Make("pup", 0.45f, t => Squeak(t, 0f, 2100f, 0.09f) + Squeak(t, 0.16f, 2300f, 0.11f)), SqueakPeak, SqueakRms);
+            Clips["rescue"] = Norm(Make("rescue", 0.55f, t => Squeak(t, 0f, 1900f, 0.07f) + Squeak(t, 0.1f, 2300f, 0.07f) + Squeak(t, 0.2f, 2800f, 0.14f)
+                + Bell(t, 0.22f, 2093f, 0.3f) * 0.5f), SqueakPeak, SqueakRms);
         }
 
         private static readonly Dictionary<string, float> LastPlayed = new Dictionary<string, float>();
@@ -73,8 +106,17 @@ namespace RatRpg.Unity
             if (recent >= (isHit ? MaxBusyForHits : MaxBusy)) { Dropped++; return; }
             Recent[_recentIdx] = now;
             _recentIdx = (_recentIdx + 1) % Recent.Length;
+            if (Yielding) return;
+            float bg = 1f;
+            if (!Focused)
+            {
+                int mode = BackgroundMode;
+                if (mode == 2) return;   // off means off, glance sounds too
+                if (mode == 1 && !IsGlance(key)) bg = BackgroundFactor(1) * (IsCombat(key) ? 0.5f : 1f);
+            }
             LastPlayed[key] = now;
-            _src.PlayOneShot(c, vol * Volume);
+            LastVolume = vol * Volume * bg;
+            _src.PlayOneShot(c, LastVolume);
         }
 
         public static void OnGameEvent(GameEvent e)
@@ -94,6 +136,10 @@ namespace RatRpg.Unity
                 case GameEventType.BossSlam: Play("slam", 1f); break;
                 case GameEventType.SkillUsed: Play("milestone", 0.8f); break;
                 case GameEventType.CartAppeared: case GameEventType.CartClicked: Play("cart"); break;
+                case GameEventType.PrestigeAvailable: Play("chime", 0.8f); break;
+                case GameEventType.PupAppeared: Play("pup", 0.8f); break;
+                case GameEventType.PupRescued: Play("rescue", 0.8f); break;   // PupMissed stays silent: no point nagging
+                case GameEventType.NewSpecies: case GameEventType.RelicFound: Play("discover", 0.7f); break;
                 case GameEventType.ItemDropped:
                     if (e.V >= 2) Play("legend"); // fanfare only for upgrades
                     break;
@@ -103,6 +149,33 @@ namespace RatRpg.Unity
 
         private const float HitPeak = 0.35f, HitRms = 0.085f;
         private const float JinglePeak = 0.35f, JingleRms = 0.12f;
+        private const float BellPeak = 0.32f, BellRms = 0.07f;
+        private const float SqueakPeak = 0.26f, SqueakRms = 0.06f;
+
+        /// <summary>One squeak at <paramref name="at"/>: sine gliding up ~35% with a little vibrato, quick attack.</summary>
+        private static float Squeak(float t, float at, float hz, float len)
+        {
+            if (t < at || t > at + len) return 0f;
+            float u = t - at, k = u / len;
+            // integrate the glide so the phase stays continuous
+            float phase = hz * (u + 0.35f * u * k * 0.5f) + 0.004f * (float)Math.Sin(u * 2 * Math.PI * 30) * hz / 30f;
+            float env = Math.Min(1f, u * 300f) * (float)Math.Sin(Math.PI * k);
+            return (float)Math.Sin(2 * Math.PI * phase) * env * 0.7f;
+        }
+
+        /// <summary>Bell strike at <paramref name="at"/>: fundamental + inharmonic partials (2.76x, 5.4x) that die faster.</summary>
+        private static float Bell(float t, float at, float hz, float len)
+        {
+            if (t < at) return 0f;
+            float u = t - at, a = Math.Min(1f, u * 600f);
+            return a * (Sine(u, hz) * Env(u, len) * 0.6f + Sine(u, hz * 2.76f) * Env(u, len * 0.45f) * 0.25f + Sine(u, hz * 5.4f) * Env(u, len * 0.2f) * 0.12f);
+        }
+
+        /// <summary>Sounds that are a reason to look at the window: kept at full volume while it is in the background ("quieter" mode).</summary>
+        public static bool IsGlance(string key) { return key == "cart" || key == "pup" || key == "chime" || key == "discover" || key == "ending" || key == "migrate"; }
+
+        /// <summary>Repetitive fight noise: extra quiet while the window is in the background ("quieter" mode).</summary>
+        public static bool IsCombat(string key) { return key.StartsWith("hit", StringComparison.Ordinal) || key == "slam"; }
 
         private static float Midi(float m) { return 440f * (float)Math.Pow(2, (m - 69f) / 12.0); }
 

@@ -7,9 +7,11 @@
 단위 테스트 + `balance`(23개 게이트) 필수. 수치를 바꿨으면 `endings`, `tradvalue`, `lapablate`, `story` 중 관련 도구로 근거를 남긴다. Core는 UnityEngine 금지·C# 9.
 
 ## 백로그 (위에서부터)
-1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤). 리포트 5시드 지표 중 효과가 작은 것은 skill_value처럼 짝 시드를 늘릴지 검토.
+1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤). 약한 곳: biome_wall(A15, 구조적), first_prestige(BossTimeLimit+10%에서 45.1분).
+2. 낮은 띠(B5)에서 보이는 정보가 줄어듦 → "곁눈질 리듬"(A1) 지표를 낮은 띠 기준(알림 적게 + 패널 접힘)으로 다시 재서 반응할 순간 간격이 대역 안인지 확인.
 
 ## 요청 (다른 스트림 → A)
+- [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - [B→A] 개인 기록이 "데이터 초기화"에서 같이 지워짐: `GameRunner.ResetSave()`가 새 `GameState`를 만들어 `FastestMigration`·`BestMigrationGain`·`EndingPlayTime`·`BestStageEver`(BestLap)가 사라진다. 재시작 후 비교가 목적이면 초기화 때 넘겨줄 필드를 정해 주세요(예: `GameState.CarryRecordsFrom(old)` + 테스트; GameRunner는 E 소유라 한 줄 호출만). 화면은 B#3에서 이미 표시 중 (2026-12-16) → 완료 (A9)
 
 ## 기록
@@ -62,7 +64,7 @@
   - `first_prestige_min`(39.1분/상한 45분): BossTimeLimit±, FarmRetrySeconds-, HerbHaste+ 에서 48~60분.
   - `class_min_impact`(11.3%/하한 8%): ItemMainPerZonePct-10% → 7.37.
   - `cart_value`(18.1%/상한 30%): 몇몇 노브에서 30~38%.
-- 참고 지표인 액티브 스킬 이득이 -1.4%로 목표 범위(2~25%) 밖 → 백로그 1번으로.
+- 참고 지표인 액티브 스킬 이득이 -1.4%로 목표 범위(2~25%) 밖 → A15에서 조사.
 
 ### A7 액티브 스킬 이득 지표 바로잡기 (2026-12-16)
 - 리포트의 skill_value가 -1.4%. 새 도구 `skillvalue N [h0 h1]`(스킬 안 씀 / 될 때마다 / 보스에만 나팔, 같은 시드 짝 비교):
@@ -101,3 +103,70 @@
 ### 버그: 에디터 "type is not a supported int value" (2026-12-16, 사용자 제보) [cross:E]
 - 원인: `Editor/BuildScript.cs`의 `DisableDynamicBatching()`이 ProjectSettings의 `m_StaticBatching`/`m_DynamicBatching`(Unity 6에선 bool 프로퍼티)를 `SerializedProperty.intValue`로 읽고 써서 예외. 에디터가 설정을 적용할 때마다 콘솔에 오류.
 - 수정: `GetInt/SetInt` 도우미가 `propertyType == Boolean`이면 `boolValue`, 아니면 `intValue`를 씀(`activeInputHandler`도 같은 경로). unitycheck 스텁에 `boolValue`/`propertyType`/`SerializedPropertyType` 추가. E 소유 파일이라 몇 줄만 고침.
+
+### A10 곁눈질 리듬 지표 + 수레 빈도 상한 (2026-12-17, 백로그 A1)
+- "볼 가치 있는 순간" 정의(`Runner.GlanceKind`): 수레 등장, 손으로 쓸 기술 준비(자동 시전 전), 이주 가능(자동 이주 꺼짐), 전통 선택 가능, 첫 발견(새 종·영웅 해금·유물). 창이 켜진 동안만, 60초 안의 순간은 한 번 보면 되니 한 번으로 묶음. 새 도구 `glance <persona> N [h0 h1]`.
+- 측정(시드 8개): 상한 없을 때 적극형 0.5~6h **37.8회/h**, 6~24h 38.7회/h, 간격 83%가 2분 미만. 원인은 "단골 수레" 재능의 빈도 +20%/레벨에 상한이 없어 후반엔 수레가 약 70초마다 옴(수레만 43~48회/h).
+- 변경(Balance): `CartRegularFreqMax = 1.4`(빈도는 2레벨까지만), 상한을 넘는 빈도는 수레 보상(골드·광란 시간)으로 바꿈 → 시간당 수레 산출은 같음(`Game.CartFrequency/CartValueMult`, 테스트). 하드코딩 0.2/0.5도 Balance로(`CartRegularFreqPerLevel`, `CartRegularValuePerLevel`).
+- 결과: 적극형 0.5~6h 25.7회/h(간격 중앙 2.2분), 캐주얼 23.0, 방치 21.1, 적극형 6~24h 23.6회/h. 가장 긴 무소식 4~5분.
+- 보상 전환 없이 상한만 두면 엔딩 +0.8h, 바이옴 벽 3.28 ❌ → 전환 후 엔딩 6.7h, 바이옴 벽 2.46, 수레 가치 18.5%.
+- 새 게이트 2개(FunTargets): `glance_rate_h` 10~30회/h(적극형 0.5~6h; 넘으면 일하는 사람에게 방해), `glance_quiet_min` ≤15분(캐주얼 창 켜둔 동안 최장 무소식; 넘으면 잊힘). 리포트 25/25.
+
+### A11 손 안 대도 손해 적게: 자동 이주 해금 10→5회 + 해금 시 자동으로 켜짐 (2026-12-17, 백로그 A2)
+- 새 페르소나 `mini`(2시간마다 패널 열기, 수레 1%, 기술 안 씀)와 도구 `handsoff N [Name=value]`: 적극형 대비 최고 스테이지 비율(2~40h)과 자동 기술·자동 이주 해금 시각.
+- 변경 전(해금 10회): mini 0.30@4h · 0.55@10h · 0.60@20h · 0.50@40h, 자동 이주 해금 30h. 이주가 체크인 때만 일어나서 2시간에 한 번이 상한이었음.
+- 시도:
+
+| 자동 이주 해금 | mini @10h/20h/40h | idle @10h | 게이트 | 비고 |
+|---|---|---|---|---|
+| 10 (이전) | 0.55 / 0.60 / 0.50 | 0.75 | 25/25 | |
+| 5 + 기본 켜짐 | 0.55 / 0.69 / 0.64 | 0.81 | 25/25 | **채택** |
+| 3 + 기본 켜짐 | 0.65 / 0.71 / 0.65 | 0.83 | 24/25 | 방치형 엔딩 10.6h ❌(하한 12h) |
+| 1 + 기본 켜짐 | 0.79 / 0.76 / 0.71 | 0.84 | 23/25 | 방치형 엔딩 10.5h ❌, 최적/무작위 1.02 ❌ — 이주 타이밍이 핵심 판단이라 너무 일찍 자동화하면 잘 하든 못 하든 같아짐 |
+
+- 해금되는 순간 `S.AutoMigrate = true`(이주 탭에서 끌 수 있음). 미니 모드 사용자는 토글을 찾지 않아도 됨. 새 문구 `auto_migrate_unlocked_on`(B에 교체 요청).
+- 결과 게이트 25/25: 엔딩 적극 6.4h·캐주얼 8.9h·방치 12.1h, 최적/무작위 1.60, 방치/적극 0.76. 참고 지표 `mini_vs_active` @20h 0.66 추가(5시드 잡음이 커서 게이트 제외).
+- 초반(4~6h) mini 0.3~0.4는 그대로 — 처음 5번 이주가 손으로 하는 것이라서. 더 당기려면 "첫 이주 몇 번" 자체를 줄여야 하는데 판단 가치(최적/무작위)와 맞바꿈.
+
+### A12 "고개 들 이유": 길 잃은 아기 쥐 (2026-12-17, 백로그 A3)
+- 지역 8부터 창이 켜진 동안 30~60분마다 아기 쥐가 30초 동안 지나감(수레의 2배 — 일하던 사람이 알아챌 시간). 클릭하면 도토리 max(1, ⌈5% × max(보유, 지금 이주하면 받을 양)⌉) — 바로 피해 보너스(+3%/개)로 들어감. 오프라인 중엔 안 나옴. `Game.ClickPup/PupReward/PupVisible`, 이벤트 `PupAppeared/PupRescued/PupMissed`(enum 끝에 추가), `S.PupsRescued`(세이브 `pups`). 문구 Loc.Gameplay. 수치는 Balance `Pup*`.
+- 아기 쥐는 **별도 난수열**(`_pupRng`)을 써서 전투 주사위를 밀지 않음 → 구하지 않은 판은 이전과 같은 결과(다른 지표 흔들림 최소).
+- 새 도구 `pupvalue N [h0 h1]`(같은 시드 구함/무시 짝 비교). 지분별(16~24시드, 3~6h): 3% +0.8%, 5% +0.5%(13/24), 6% +1.6%, 10% +0.5% — 모두 잡음 수준. 0.5~3h 3%: +2.1%. 진행은 이주가 좌우해 작은 도토리 보상은 거의 안 보임 → "무시해도 손해 작게"는 충족, 체감 보상은 "+N 도토리" 알림이 담당. 5% 채택.
+- 참고 지표 `pup_value`(0~6%, 리포트 1.0%), 곁눈질 리듬 25회/h(아기 쥐 1.3회/h 추가) 범위 안. 게이트 25/25. 테스트 73개.
+- 표시·클릭은 B, 스프라이트는 C에 요청.
+
+### A13 방치형 엔딩 하한 재검토 (2026-12-17)
+- A11 뒤 방치형 엔딩 12.1h(하한 12h). `endings idle 12`: 11.5~13.9h, 중앙 12.7h — 시드 12개 중 3개가 하한 아래.
+- 원인 분리(시드 12개 중앙값): 자동 이주 해금 10 → 15.0h, 9 → 14.5h, 8 → 13.9h, 7 → 13.0h, 6 → 12.9h, 5 → 12.7h. 수레 상한(A10)·아기 쥐(A12)는 영향 없음(14.8h / 12.4h).
+- 맞바꿈: 미니 모드 이득은 해금 ≤6에서만 생김(@20h mini/적극: 5 → 0.69, 6 → 0.63, 7 → 0.57, 8~9 → 0.59, 10 → 0.60; @40h 5 → 0.64, 8 → 0.50). 즉 "방치형 엔딩 ≥12h"와 "손 안 대도 손해 적게"(A2)가 정면으로 부딪힘.
+- 결정: 해금 5 유지. 절대 하한 12h는 근거 기록이 없었고(DESIGN §4에도 없음), 지키려던 것은 "신경 써서 하면 확실히 빠르다"라고 보고 **상대 게이트**로 바꿈: `ending_idle_vs_active` 1.5~4배(현재 1.92). `ending_idle_h` 하한은 10h로(시드 최저 11.5h). 게이트 26/26.
+- 영향: 방치형 플레이어는 첫 접속일(14h) 안에 엔딩 도달 — 데스크탑 방치형으로 하루 켜 두면 1막이 끝나는 속도. 더 길게 원하면 엔딩 전 전체 속도(EnemyHpGrowth 등)로 조정할 일이지 자동화를 늦출 일은 아님.
+
+### A14 sensitivity 재실행 (A10~A13 뒤, 2026-12-17)
+- 기본 26/26. 성장률류(EnemyHpGrowth·GoldGrowth·HeroCostGrowth·MilestoneDmgMult·AcornExponent)는 여전히 ±10%에 크게 반응(원래 그럼).
+- A6 대비 바뀐 점: **biome_wall이 가장 약함** — EnemyAtkGrowth-10% 3.02, MilestoneHpMult+10% 3.67, BossHpMult-10% 3.22, BossAtkMult-10% 4.11, BossTimeLimit+10% 3.26, TalentDmgPerLevel+10% 3.59, EmberAura+10% 4.41, HerbAura+10% 3.35. 대부분 "더 쉽게" 방향 → 비율 지표의 분모(중앙 바이옴 시간)가 줄어서. 백로그 1번으로.
+- 그대로인 약한 곳: `deadair_early_min`(ItemDropChance-, FarmRetrySeconds-, SlingerMark-, BossTimeLimit+에서 5.0~5.4), `first_prestige_min`(BossTimeLimit±, FarmRetry-, HerbHaste+, MilestoneDmg+에서 45~60).
+- 새 게이트 `ending_idle_vs_active`는 성장률 노브 외엔 안 깨짐. `class_min_impact`는 Slinger+10% 6.02, 성장률 몇 개에서 7 안팎.
+
+### A15 biome_wall 취약성 조사 → 유지 (2026-12-17)
+- 바이옴별 첫 돌파(적극형): 초원 1.50h, 버섯숲 0.75h, 하수도 0.67h, 고양이성 1.00h, **부엉이탑 2.44h**(→ 2.44배).
+- `finalstretch 8 10 <지역들> active`(PR #65: 페르소나 인자 추가, 72h 이하는 시간 단위로 출력): 지역 49 3.9h → 55 4.8h → 58 5.7h → 60 6.4h. 지역당 0.2~0.5h로 **서서히** 느려질 뿐 튀는 지역 없음 = 엔딩 직전 등반 곡선.
+- 부엉이탑 특성 하나씩 끄기(Defs 임시 변경): 보호막(owl_sage) 끔 2.33, 독(snake) 끔 2.44, 뒷줄(bat) 끔 2.23 → 특성이 원인 아님.
+- "한 지역짜리 벽" 지표도 시도(지역 시간 / 주변 6지역 중앙값): 25배가 나왔는데 원인은 첫 이주 전 지역 9~10(0.4h vs 앞 지역 3~6분)과 이주 뒤 재등반 지역(1분 미만) — 이주 구조 때문에 의미 없는 지표라 버림.
+- 결론: biome_wall의 민감도는 구조적(쉬운 쪽 노브는 앞 바이옴을 더 줄여 분모가 작아짐). 수치·지표 변경 없음. 쉬운 쪽으로 크게 바꿀 때는 이 게이트가 먼저 걸린다는 것만 기억.
+
+### A16 첫 1시간 게이트를 짝 시드 24개로 (2026-12-17)
+- `first_prestige_min`·`deadair_early_min`이 적극형 5시드 중앙값이라 민감도에서 노이즈로 깨지는지 확인. 전용 잡 `early`(적극형 1.5h × 시드 24개, 리포트 +2초 정도, 전체 14초)로 바꿈.
+- 값: 첫 이주 39.1 → **37.1분**, 첫 1시간 정체 3.1 → 3.1분. 게이트 26/26.
+- sensitivity(성장률류 제외) 비교:
+
+| 노브 ±10% | 이전(5시드) | 지금(24시드) |
+|---|---|---|
+| ItemDropChance -10% | 정체 5.02 ❌ | 통과 |
+| FarmRetrySeconds -10% | 첫 이주 54.1 · 정체 5.38 ❌ | 통과 |
+| SlingerMarkPerMilestone -10% | 정체 5.35 ❌ | 통과 |
+| SlingerMarkPerMilestone +10% | 첫 이주 48.1 ❌ | 통과 |
+| BossTimeLimit -10% | 첫 이주 48.1 ❌ | 통과 |
+| BossTimeLimit +10% | 첫 이주 60.2 · 정체 5.16 ❌ | 첫 이주 45.1 ❌(상한 45.0) |
+
+- 결론: 앞서 "가장 여유 없는 게이트"로 본 것 대부분이 시드 5개 잡음이었음. 남은 건 BossTimeLimit+10%의 첫 이주(0.1분 초과) 하나. 수치 변경 없음.

@@ -2,23 +2,23 @@
 
 | 값 | -10% | +10% |
 |---|---|---|
-| EnemyHpGrowth | first_prestige_min=10.74, ending_active_h=3.02, ending_casual_h=4.65, ending_idle_h=5.69, class_min_impact=7.98, post_ending_zones=188 | ending_active_h=Infinity, ending_casual_h=Infinity, ending_idle_h=Infinity, deadair_mid_min=17.81, cart_value=67.45, zone_gap_active_h=23.42, zone_gap_casual_h=17.42, biome_wall=13.16, post_ending_zones=0 |
-| EnemyAtkGrowth | OK | OK |
-| GoldGrowth | ending_active_h=Infinity, ending_casual_h=Infinity, ending_idle_h=Infinity, cart_value=55.28, zone_gap_active_h=15.75, zone_gap_casual_h=12.08, biome_wall=12.05, post_ending_zones=0 | first_prestige_min=10.74, ending_active_h=3.36, ending_casual_h=4.69, ending_idle_h=6.72, skill_value=1.99, post_ending_zones=161 |
-| HeroCostGrowth | ending_active_h=3.59, ending_casual_h=4.92, ending_idle_h=8.68, idle_vs_active=0.53, skill_value=1.27, post_ending_zones=146 | ending_active_h=33.88, ending_casual_h=Infinity, ending_idle_h=Infinity, cart_value=41.97, zone_gap_active_h=11.33, zone_gap_casual_h=11, biome_wall=15.12, post_ending_zones=2 |
-| MilestoneDmgMult | ending_active_h=51.41, ending_casual_h=Infinity, ending_idle_h=Infinity, class_min_impact=5.88, skill_value=-4.4, zone_gap_active_h=18.17, zone_gap_casual_h=19.33, biome_wall=20.84 | first_prestige_min=11.4, ending_active_h=4.27, ending_casual_h=5.9, ending_idle_h=8.66, deadair_early_min=5.81, idle_vs_active=0.55, skill_value=-1.43, post_ending_zones=123 |
-| MilestoneHpMult | fails_per_hour=21.2 | OK |
-| BossHpMult | skill_value=-3.88, biome_wall=3.16 | OK |
-| BossAtkMult | OK | OK |
-| BossTimeLimit | OK | skill_value=1.12 |
-| AcornExponent | ending_active_h=29.69, ending_casual_h=55.89, ending_idle_h=Infinity, class_min_impact=-1.03, skill_value=-10.15, zone_gap_active_h=11.17, zone_gap_casual_h=14.08, biome_wall=10.42 | ending_active_h=4.21, ending_casual_h=6.9, ending_idle_h=10.7, idle_vs_active=0.49, post_ending_zones=104 |
-| AcornDmgBonus | class_min_impact=6.93, skill_value=-4.29 | skill_value=1.9 |
+| EnemyHpGrowth | ending_active_h=3.16, ending_casual_h=3.47, ending_idle_h=5.81, class_min_impact=7.07, cart_value=1.71, post_ending_zones=171 | first_prestige_min=75.21, ending_active_h=Infinity, ending_casual_h=Infinity, ending_idle_h=Infinity, ending_idle_vs_active=NaN, deadair_early_min=6.15, cart_value=38.39, zone_gap_active_h=17.92, zone_gap_casual_h=12, biome_wall=9.04, post_ending_zones=0 |
+| EnemyAtkGrowth | biome_wall=3.02 | OK |
+| GoldGrowth | first_prestige_min=50.62, ending_active_h=Infinity, ending_casual_h=Infinity, ending_idle_h=Infinity, ending_idle_vs_active=NaN, cart_value=47.8, zone_gap_active_h=15.42, zone_gap_casual_h=11.67, biome_wall=4.83, post_ending_zones=0 | ending_active_h=3.32, ending_casual_h=4.05, ending_idle_h=6.81, class_min_impact=6.85, post_ending_zones=157 |
+| HeroCostGrowth | first_prestige_min=55.14, ending_active_h=3.35, ending_casual_h=4.33, ending_idle_h=6.86, post_ending_zones=114 | first_prestige_min=45.11, ending_active_h=29.17, ending_casual_h=50.36, ending_idle_h=54.25, cart_value=31.14, zone_gap_active_h=11.5, zone_gap_casual_h=14.92, biome_wall=11.13 |
+| MilestoneDmgMult | first_prestige_min=46.11, ending_active_h=32.17, ending_casual_h=Infinity, ending_idle_h=Infinity, ending_idle_vs_active=Infinity, cart_value=36.77, zone_gap_active_h=11.58, zone_gap_casual_h=13.58, biome_wall=12.52 | ending_active_h=4.01, ending_casual_h=5.47, ending_idle_h=7.35, post_ending_zones=115 |
+| MilestoneHpMult | fails_per_hour=21.6 | biome_wall=3.67 |
+| BossHpMult | biome_wall=3.22 | OK |
+| BossAtkMult | biome_wall=4.11 | OK |
+| BossTimeLimit | OK | first_prestige_min=45.11, biome_wall=3.26 |
+| AcornExponent | ending_active_h=21.87, ending_casual_h=48.78, ending_idle_h=59.49, zone_gap_active_h=8.12, zone_gap_casual_h=12.53, biome_wall=10.55 | ending_active_h=4.36, ending_casual_h=5.12, ending_idle_h=9.42, idle_vs_active=0.56, post_ending_zones=102 |
+| AcornDmgBonus | OK | OK |
 | ItemDropChance | OK | OK |
-| ItemMainPerZonePct | class_min_impact=3.28, skill_value=-3.47 | skill_value=0.67 |
-| KillsPerStage | first_prestige_min=11.74, class_min_impact=6.78, skill_value=-2.7 | class_min_impact=4.68 |
+| ItemMainPerZonePct | OK | OK |
+| KillsPerStage | OK | OK |
 | FarmRetrySeconds | OK | OK |
-| TalentDmgPerLevel | OK | OK |
-| SlingerMarkPerMilestone | OK | OK |
-| EmberAuraPerMilestone | class_min_impact=6.47 | class_min_impact=6.93 |
-| HerbAuraPerMilestone | OK | OK |
-| HerbHastePerMilestone | deadair_early_min=5.21 | class_min_impact=5.99, skill_value=0.72, biome_wall=3.29 |
+| TalentDmgPerLevel | OK | biome_wall=3.59 |
+| SlingerMarkPerMilestone | OK | class_min_impact=6.02 |
+| EmberAuraPerMilestone | OK | biome_wall=4.41 |
+| HerbAuraPerMilestone | OK | biome_wall=3.35 |
+| HerbHastePerMilestone | OK | OK |
