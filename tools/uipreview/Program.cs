@@ -312,6 +312,16 @@ public static class PreviewProgram
             if (inBoss < 0.9f || Music.BossLayerLevel > 0.01f) throw new Exception("boss music layer did not fade in/out");
         }
 
+        // [audio] burst: six different sounds in one frame -> only a few get through
+        {
+            FakeRuntime.Run(1f);
+            int before = Sfx.Dropped, plays = AudioSource.Plays;
+            foreach (var k in new[] { "coin", "level", "milestone", "cart", "fail", "legend" }) Sfx.Play(k);
+            Sfx.Play(Sfx.HitKey());
+            Console.WriteLine($"[audio] burst of 7: played {AudioSource.Plays - plays}, dropped {Sfx.Dropped - before}");
+            if (AudioSource.Plays - plays > 4) throw new Exception("too many sounds at once");
+        }
+
         // render every music loop and sound effect to WAV; check levels
         foreach (var b in BiomeDef.All)
         {
@@ -340,7 +350,7 @@ public static class PreviewProgram
             WriteWav(Path.Combine(_out, main.name + "_bossmix.wav"), mix, main.Frequency);
         }
 
-        Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors, sfx plays {AudioSource.Plays}");
+        Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors, sfx plays {AudioSource.Plays}, dropped as too busy {Sfx.Dropped}");
         return FakeRuntime.Exceptions.Count + Debug.Errors.Count == 0 ? 0 : 1;
     }
 

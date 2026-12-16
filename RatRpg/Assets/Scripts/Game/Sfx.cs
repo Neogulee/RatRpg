@@ -51,6 +51,12 @@ namespace RatRpg.Unity
         }
 
         private static readonly Dictionary<string, float> LastPlayed = new Dictionary<string, float>();
+        private const float BusyWindow = 0.12f;
+        private const int MaxBusyForHits = 2, MaxBusy = 4;
+        private static readonly float[] Recent = { -9f, -9f, -9f, -9f, -9f, -9f };
+        private static int _recentIdx;
+        /// <summary>Sounds skipped because too many were already playing (for checks).</summary>
+        public static int Dropped;
 
         public static void Play(string key, float vol = 1f)
         {
@@ -59,7 +65,15 @@ namespace RatRpg.Unity
             // never stack the same sound: auto-training can buy dozens of levels per second
             float last;
             if (LastPlayed.TryGetValue(key, out last) && Time.unscaledTime - last < 0.25f) return;
-            LastPlayed[key] = Time.unscaledTime;
+            // and never more than a few sounds at once: a busy moment drops hits first, events still come through
+            float now = Time.unscaledTime;
+            int recent = 0;
+            for (int i = 0; i < Recent.Length; i++) if (now - Recent[i] < BusyWindow) recent++;
+            bool isHit = key.StartsWith("hit", StringComparison.Ordinal);
+            if (recent >= (isHit ? MaxBusyForHits : MaxBusy)) { Dropped++; return; }
+            Recent[_recentIdx] = now;
+            _recentIdx = (_recentIdx + 1) % Recent.Length;
+            LastPlayed[key] = now;
             _src.PlayOneShot(c, vol * Volume);
         }
 
