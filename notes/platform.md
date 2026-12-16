@@ -7,7 +7,7 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
+(비어 있음 — 요청 칸이 우선. 실기 결과가 오면 `real-unity-checklist.md` 실패 줄부터 처리)
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
@@ -118,4 +118,9 @@
 - `WindowTools.AutoStart`(get/set, 기본 꺼짐): `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`의 값 `Burrow Brigade` = 따옴표 친 exe 경로(`GetModuleFileNameW`). 관리자 권한 불필요. Unity의 .NET Standard 2.1엔 `Microsoft.Win32.Registry`가 없어 advapi32 `RegSetKeyValueW/RegDeleteKeyValueW/RegGetValueW` 직접 호출.
 - 시작할 때 `RepairAutoStart`: 켜져 있는데 경로가 다르면(새 빌드를 다른 폴더에 풀었을 때) 지금 exe로 고침.
 - `SupportsAutoStart`(Windows 빌드만 true) — B는 이게 true일 때만 토글 표시. 문자열 `settings_autostart`/`_hint`.
+
+### E7(데스크탑) 실제 Unity 확인 목록 정리 (2026-12-17)
+- `notes/real-unity-checklist.md`를 주제별에서 **실행 순서**로 재구성: 0 준비 → 1 에디터 Play → 2 빌드(메뉴 RatRpg > Build Windows) → 3 exe 첫 실행 → 4 이동·도킹 → 5 설정 "창" 묶음 → 6 재시작 → 7 다른 일 하면서 → 8 20분 켜 두기. 항목 번호(예: 5.5)로 실패를 알려주면 담당 스트림이 바로 찾게.
+- 기존 30개 항목 전부 유지(B·C·D 항목 포함) + 빌드 산출물·D3D11 확인·크기 끌기·투명+테두리 상호작용 등 추가, 로그 위치와 창 설정 초기화(레지스트리 키) 방법 명시. 에디터에선 Win32 기능이 꺼져 있다는 점을 맨 위에.
+- 다른 스트림은 앞으로 "알맞은 단계"에 줄 추가.
 
