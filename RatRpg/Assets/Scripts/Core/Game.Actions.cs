@@ -144,6 +144,9 @@ namespace RatRpg.Core
             if (!CanPrestige()) return false;
             double gain = PendingAcorns();
             int prevMax = S.MaxStage;
+            double gainMult = AcornDamageMult(S.Acorns + gain) / AcornDamageMult(S.Acorns);
+            if (gainMult > S.BestMigrationGain) S.BestMigrationGain = gainMult;
+            if (S.FastestMigration <= 0 || S.RunTime < S.FastestMigration) S.FastestMigration = S.RunTime;
             S.Acorns += gain;
             S.TotalAcornsEarned += gain;
             S.Prestiges++;

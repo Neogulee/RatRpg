@@ -65,6 +65,10 @@ namespace RatRpg.Core
         public bool EndingReached;
         public bool WorldEndReached;
         public double EndingPlayTime;
+        // personal records (survive migrations; reset only with the save)
+        public double FastestMigration;    // shortest run (seconds) that ended in a migration, 0 = none yet
+        public double BestMigrationGain;   // largest single-migration damage multiplier gain (after/before), 0 = none yet
+        public int BestLap { get { return BiomeDef.Lap((BestStageEver - 1) / Balance.StagesPerZone + 1); } }
 
         // settings
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
@@ -87,7 +91,7 @@ namespace RatRpg.Core
             Gold = Num(Gold); Ore = Num(Ore); Acorns = Num(Acorns); Relics = Math.Min(Num(Relics), 100000); TotalAcornsEarned = Num(TotalAcornsEarned);
             RunGoldEarned = Num(RunGoldEarned); LifetimeGold = Num(LifetimeGold);
             TotalKills = Num(TotalKills); BossKills = Num(BossKills); PlayTime = Num(PlayTime); RunTime = Num(RunTime);
-            EndingPlayTime = Num(EndingPlayTime); FarmTimer = Math.Min(Num(FarmTimer), 3600); LastSaveUnix = Num(LastSaveUnix);
+            EndingPlayTime = Num(EndingPlayTime); FastestMigration = Num(FastestMigration); BestMigrationGain = Math.Min(Num(BestMigrationGain), 1e12); FarmTimer = Math.Min(Num(FarmTimer), 3600); LastSaveUnix = Num(LastSaveUnix);
             Stage = Clamp(Stage, 1, MaxStageAllowed);
             MaxStage = Clamp(MaxStage, Stage, MaxStageAllowed);
             BestStageEver = Clamp(BestStageEver, MaxStage, MaxStageAllowed);
