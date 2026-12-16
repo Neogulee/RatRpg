@@ -188,7 +188,7 @@ namespace RatRpg.Core
             }
             var u = new Unit
             {
-                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Trait = def.Trait, LapTrait = BiomeDef.LapTrait(ZoneOf(S.Stage)), Hp = hp, MaxHp = hp, Atk = atk,
+                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Trait = def.Trait, LapTrait = BiomeDef.LapTrait(ZoneOf(S.Stage)), LapEcho = BiomeDef.LapEchoTrait(ZoneOf(S.Stage)), Hp = hp, MaxHp = hp, Atk = atk,
                 Interval = Balance.EnemyAtkInterval * (boss ? 1.1 : Rng.Range(0.9, 1.1)),
                 Cooldown = Balance.EnemyAtkInterval * Rng.Range(0.5, 1.0),
                 SpawnId = ++_spawnCounter,

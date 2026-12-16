@@ -224,5 +224,26 @@ namespace RatRpg.Sim
             for (int i = 0; i < 20 && g.Enemies.Count == 0; i++) g.Tick(0.05);
             A.True(g.Enemies.Count > 0 && g.Enemies.All(e => e.Has(EnemyTrait.Armored)), "ancient foes are armored");
         }
+
+        [Test] public static void FinalLap_EchoesAnEarlierTrick_PerBiome()
+        {
+            int lap4 = Balance.FinalZone * 4 + 1, perBiome = BiomeDef.ZonesPerBiome;
+            A.Eq(EnemyTrait.None, BiomeDef.LapEchoTrait(lap4 - 1));
+            var seen = new System.Collections.Generic.HashSet<EnemyTrait>();
+            for (int b = 0; b < BiomeDef.All.Length; b++)
+            {
+                int z = lap4 + b * perBiome;
+                var echo = BiomeDef.LapEchoTrait(z);
+                A.True(echo != EnemyTrait.None && echo != EnemyTrait.BackRow, "every final-lap biome adds a second trick");
+                A.True(Loc.Get("lap_echo_" + (int)echo) != "lap_echo_" + (int)echo, "echo tip text exists");
+                seen.Add(echo);
+            }
+            A.Eq(3, seen.Count);
+            var g = Game.NewGame(32);
+            g.S.Stage = g.S.MaxStage = g.S.BestStageEver = (lap4 - 1) * Balance.StagesPerZone + 2;
+            g.ResetCombat();
+            for (int i = 0; i < 20 && g.Enemies.Count == 0; i++) g.Tick(0.05);
+            A.True(g.Enemies.Count > 0 && g.Enemies.All(e => e.Has(EnemyTrait.BackRow) && e.Has(BiomeDef.LapEchoTrait(lap4))), "both tricks at once");
+        }
     }
 }

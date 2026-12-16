@@ -115,6 +115,23 @@ namespace RatRpg.Core
             }
         }
 
+        /// <summary>
+        /// The last lap (World's End) also echoes one earlier lap's trick per biome, picked to be one that biome
+        /// doesn't already field, so each stretch of the final lap asks for a different hero.
+        /// </summary>
+        public static EnemyTrait LapEchoTrait(int zone)
+        {
+            if (Lap(zone) < 4) return EnemyTrait.None;
+            switch (ForZone(zone).Key)
+            {
+                case "meadow": return EnemyTrait.Armored;    // embers
+                case "mushroom": return EnemyTrait.Shielder; // focus fire
+                case "sewer": return EnemyTrait.Poison;      // herbs
+                case "catcastle": return EnemyTrait.Shielder;
+                default: return EnemyTrait.Armored;          // owl tower already has venom and wards
+            }
+        }
+
         public static BiomeDef ForZone(int zone)
         {
             int zonesPerBiome = ZonesPerBiome;

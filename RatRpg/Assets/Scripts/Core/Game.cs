@@ -43,7 +43,8 @@ namespace RatRpg.Core
         public double WeakenTimer;   // singed by embers: deals less damage
         public EnemyTrait Trait;
         public EnemyTrait LapTrait;   // extra trick from post-ending laps
-        public bool Has(EnemyTrait t) { return t != EnemyTrait.None && (Trait == t || LapTrait == t); }
+        public EnemyTrait LapEcho;    // the final lap's second trick (see BiomeDef.LapEchoTrait)
+        public bool Has(EnemyTrait t) { return t != EnemyTrait.None && (Trait == t || LapTrait == t || LapEcho == t); }
         public double Shield;        // absorbs damage first
         public double ShieldTimer;
         public bool Enraged;

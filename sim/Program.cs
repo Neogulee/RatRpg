@@ -292,6 +292,35 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "finalstretch":
+                {
+                    // last lap (zones 241..300): casual player, when does each biome of the final lap start, and is the world's end reachable?
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 6;
+                    double hours = args.Length > 2 ? double.Parse(args[2]) : 480;
+                    int[] marks = { 181, 241, 253, 265, 277, 289, 300 };
+                    var at = new double[marks.Length][];
+                    for (int m = 0; m < marks.Length; m++) at[m] = new double[n];
+                    var wipes = new double[n];
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var r = Runner.Run(Persona.Casual(), hours, (ulong)(5 + i * 11), 0.25, 1800);
+                        for (int m = 0; m < marks.Length; m++)
+                        {
+                            var hit = r.Samples.FirstOrDefault(x => Game.ZoneOf(x.BestStage) >= marks[m]);
+                            at[m][i] = hit == null ? double.PositiveInfinity : hit.Time / 86400.0;
+                        }
+                        wipes[i] = r.Wipes;
+                    });
+                    for (int m = 0; m < marks.Length; m++)
+                    {
+                        Array.Sort(at[m]);
+                        Console.WriteLine($"zone {marks[m],3}: day median {Fmt(at[m][n / 2])}  [{string.Join(" ", at[m].Select(Fmt))}]");
+                    }
+                    Array.Sort(wipes);
+                    Console.WriteLine($"wipes median {wipes[n / 2]}");
+                    return 0;
+                    string Fmt(double d) { return double.IsInfinity(d) ? "-" : d.ToString("0.0"); }
+                }
                 case "lapablate":
                 {
                     // does each hero matter after the ending (laps add armor/venom/wards/flanking)? zone at H hours without that hero's levels
