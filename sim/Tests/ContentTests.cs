@@ -280,5 +280,19 @@ namespace RatRpg.Sim
                 }
             }
         }
+
+        [Test] public static void NamedBosses_HaveTheirOwnAttackPose()
+        {
+            foreach (var b in BiomeDef.All)
+            {
+                var boss = PixelArt.Get("enemy_" + b.Boss.SpriteKey + "_atk");
+                // a minion with the same body shape shares the generic pose; the boss must not
+                foreach (var e in b.Enemies.Concat(BiomeDef.All.SelectMany(x => x.Enemies)))
+                {
+                    var m = PixelArt.Get("enemy_" + e.SpriteKey + "_atk");
+                    A.True(string.Join("", boss.Rows) != string.Join("", m.Rows), b.Boss.Key + " shares a pose with " + e.Key);
+                }
+            }
+        }
     }
 }

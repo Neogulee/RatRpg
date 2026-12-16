@@ -339,6 +339,59 @@ SHAPES_ATK = {
   "................"],
 }
 
+# named bosses get their own attack pose (built from the shape's attack frame + a signature move)
+def shifted(rows, dx):
+    w = len(rows[0])
+    out = []
+    for r in rows:
+        r2 = ('.' * dx + r)[:w] if dx >= 0 else (r[-dx:] + '.' * (-dx))
+        out.append(r2)
+    return out
+
+def overlay(rows, pts):
+    g = [list(r) for r in rows]
+    for (x, y, ch) in pts:
+        if 0 <= y < len(g) and 0 <= x < len(g[0]): g[y][x] = ch
+    return [''.join(r) for r in g]
+
+BOSS_ATK = {
+ # Toad Chief: tongue lash out of the open mouth
+ 'toad_chief': overlay(SHAPES_ATK['blob'], [(x, 9, 'r') for x in range(0, 4)] + [(x, 10, 'r') for x in range(0, 5)]
+                      + [(0, 8, 'r'), (1, 8, 'r'), (0, 11, 'r'), (1, 11, 'r'), (4, 9, 'k'), (5, 10, 'k')]),
+ # Spider Queen: spits venom drops ahead of her mandibles
+ 'spider_queen': overlay(SHAPES_ATK['bug'], [(0, 4, 'l'), (1, 5, 'L'), (2, 3, 'l'), (0, 10, 'l'), (1, 11, 'L'), (2, 4, 'L'), (1, 3, 'l'), (0, 14, 'L'), (1, 14, 'l'), (2, 14, 'l'), (0, 13, 'l')]),
+ # Sewer Eel (faces right): chomps with a splash of sewer water
+ 'sewer_croc': overlay(SHAPES_ATK['snake'], [(15, 4, 'u'), (14, 3, 'u'), (12, 2, 'u'), (15, 11, 'u'), (14, 12, 'u'), (13, 13, 'u'),
+                                             (1, 13, 'u'), (0, 12, 'u')]),
+ # Cat Captain: steps in and swings a sword (tail tucked away)
+ 'cat_captain': overlay(shifted(SHAPES['beast'], 2), [
+                        (1, 1, 'w'), (1, 2, 'm'), (1, 3, 'm'), (1, 4, 'm'), (1, 5, 'm'), (1, 6, 'm'), (1, 7, 'm'),  # raised blade
+                        (0, 2, 'k'), (0, 3, 'k'), (0, 4, 'k'), (0, 5, 'k'), (0, 6, 'k'), (0, 7, 'k'),
+                        (2, 2, 'k'), (2, 3, 'k'), (2, 4, 'k'), (2, 5, 'k'), (2, 6, 'k'), (2, 7, 'k'),
+                        (0, 8, 'y'), (1, 8, 'y'), (2, 8, 'y'), (1, 9, 'G'), (0, 9, 'k'), (2, 9, 'a'), (3, 9, 'a'),  # guard, grip, paw
+                        (2, 10, 'k'), (3, 10, 'k'),
+                        (5, 4, 'k'), (6, 4, 'k'), (11, 4, 'k'), (12, 4, 'k'),                    # angry brows
+                        (8, 7, 'k'), (9, 7, 'w'), (10, 7, 'k')]),                                  # bared fang
+ # Great Owl: both wings thrown up overhead for a gust
+ 'great_owl': [
+  "k..............k",
+  "Ak.k........k.kA",
+  "AAkkk......kkkAA",
+  "AAAkakkkkkkakAAA",
+  ".AAkaaaaaaaakAA.",
+  "..kabwwaawwbak..",
+  "..kabbbaabbbak..",
+  "..kaaaayyaaaak..",
+  ".kAaaaarraaaaAk.",
+  ".kAAzazazazaAAk.",
+  ".kAAazazazaaAAk.",
+  "..kAAzazazaAAk..",
+  "...kAAAAAAAAk...",
+  "....kkyykyyk....",
+  "......y...y.....",
+  "................"],
+}
+
 ENEMIES = {
  # key: (shape, main, dark, detail)
  'beetle':      ('bug',   '4f7a3a', '2e4a22', '9fd06a'),
@@ -760,11 +813,12 @@ for k in HEROES: sprites.append(('hero_'+k+'_atk', hero_grid_atk(k), hero_pal(k)
 for k in HEROES:
     for face in FACES: sprites.append(('hero_'+k+'_'+face, hero_grid_face(k, face), hero_pal(k)))
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k, SHAPES[v[0]], enemy_pal(k)))
-for k, v in ENEMIES.items(): sprites.append(('enemy_'+k+'_atk', SHAPES_ATK[v[0]], enemy_pal(k)))
+for k, v in ENEMIES.items(): sprites.append(('enemy_'+k+'_atk', BOSS_ATK.get(k, SHAPES_ATK[v[0]]), enemy_pal(k)))
 for k, (rows, extra) in PROPS.items():
     p = dict(PAL_COMMON); p.update(extra); sprites.append(('prop_'+k, rows, p))
 
 # validate
+for k, rows in BOSS_ATK.items(): assert len(rows) == 16 and all(len(r) == 16 for r in rows), k
 for s in SHAPES_ATK: assert len(SHAPES_ATK[s])==len(SHAPES[s]) and len(SHAPES_ATK[s][0])==len(SHAPES[s][0]), s
 for name, rows, pal in sprites:
     w = len(rows[0])
