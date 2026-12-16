@@ -354,6 +354,7 @@ namespace UnityEditor
         public static UnityEngine.FullScreenMode fullScreenMode;
         public static int defaultScreenWidth, defaultScreenHeight;
         public static void SetIcons(UnityEditor.Build.NamedBuildTarget t, UnityEngine.Texture2D[] icons, IconKind kind) { }
+        public static int[] GetIconSizes(UnityEditor.Build.NamedBuildTarget t, IconKind kind) { return new int[0]; }
     }
 }
 namespace UnityEditor
