@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace RatRpg.Core
 {
     /// <summary>Korean / English strings. Use {0}, {1} placeholders.</summary>
-    public static class Loc
+    public static partial class Loc
     {
         public static string Lang = "ko";
         public static readonly string[] Languages = { "ko", "en" };
@@ -357,6 +357,28 @@ namespace RatRpg.Core
             ["tip_prestige"] = new[] { "[이주] 탭에서 이주할 수 있어요! 막히면 이주해서 더 강해지세요.", "You can migrate in the Migrate tab! When stuck, migrate to grow stronger." },
             ["tip_village"] = new[] { "광석이 모였어요! [마을] 탭에서 건물을 지어보세요.", "Enough ore! Build something in the Village tab." },
         };
+
+        // Strings added after the parallel split live in per-domain files (Loc.Gameplay.cs, Loc.Ui.cs, Loc.Content.cs,
+        // Loc.Platform.cs) so separate work streams never edit the same file. Keys must be unique across all files.
+        static Loc()
+        {
+            AddGameplay();
+            AddUi();
+            AddContent();
+            AddPlatform();
+        }
+
+        static partial void AddGameplay();
+        static partial void AddUi();
+        static partial void AddContent();
+        static partial void AddPlatform();
+
+        /// <summary>Register a string pair from a domain file. Duplicate keys are a bug and throw at startup (caught by tests).</summary>
+        private static void Add(string key, string ko, string en)
+        {
+            if (T.ContainsKey(key)) throw new InvalidOperationException("Loc key defined twice: " + key);
+            T[key] = new[] { ko, en };
+        }
 
         public static string Get(string key)
         {
