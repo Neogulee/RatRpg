@@ -424,4 +424,46 @@ public static partial class PreviewProgram
                 FakeRuntime.Run(0.3f);
             }
     }
+
+    private static void MiniMode()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        FakeRuntime.Click(Loc.Get("mini_fold"));
+        FakeRuntime.Run(0.5f);
+        if (RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("fold button did not fold the panel");
+        if (FakeRuntime.All<RatRpg.Unity.PanelView>().Any(p => p.gameObject.activeInHierarchy)) throw new Exception("panel still visible in mini mode");
+        // the fighters stand in the middle of the wider field
+        float w = ((RectTransform)battle.transform).rect.width;
+        if (Math.Abs(battle.SceneOffset - (w - RatRpg.Unity.BattleView.DesignWidth) / 2) > 0.5f) throw new Exception("scene not centred in mini mode: offset " + battle.SceneOffset + " width " + w);
+        ExpectText(NumberFormat.Short(g.S.Gold).Substring(0, 2), "gold on the rail");
+        ExpectText(Loc.Get("mini_expand"), "expand button");
+        Shot("00a_mini");
+        Screen.width = 1000; Screen.height = 280;
+        FakeRuntime.Run(0.3f);
+        Shot("00b_mini_compact");
+        Screen.width = 1600; Screen.height = 300;
+        FakeRuntime.Run(0.3f);
+        // a rail tab opens the panel right on that tab
+        FakeRuntime.Click(Loc.Get("tab_village"));
+        FakeRuntime.Run(0.3f);
+        var panel = FakeRuntime.All<RatRpg.Unity.PanelView>().First();
+        if (!RatRpg.Unity.UiRoot.PanelOpen || panel.CurrentTab != 2) throw new Exception("rail tab did not open the village tab (open " + RatRpg.Unity.UiRoot.PanelOpen + ", tab " + panel.CurrentTab + ")");
+        float wOpen = ((RectTransform)battle.transform).rect.width; // beside the open panel (wider than 742 only in windows over 1280)
+        if (Math.Abs(battle.SceneOffset - Math.Max(0, (wOpen - RatRpg.Unity.BattleView.DesignWidth) / 2)) > 0.5f) throw new Exception("scene offset wrong with the panel open: " + battle.SceneOffset);
+        // English rail, then back to the open party tab for the rest of the tour
+        FakeRuntime.Click(Loc.Get("mini_fold"));
+        Runner.SetLanguage("en");
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("mini_expand"), "expand button (en)");
+        Shot("00c_mini_en");
+        Runner.SetLanguage("ko");
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.Click(Loc.Get("mini_expand"));
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.All<RatRpg.Unity.PanelView>().First().Select(0);
+        FakeRuntime.Run(0.3f);
+        if (!RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("expand button did not open the panel");
+    }
 }

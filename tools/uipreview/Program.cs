@@ -32,7 +32,10 @@ public static partial class PreviewProgram
         // what Unity does at startup
         typeof(Bootstrap).GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
         FakeRuntime.Run(3);
-        Shot("01_first_seconds");
+        Shot("01_first_seconds"); // mini mode: what a new player sees first
+        if (RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("the panel should start folded (mini mode)");
+        FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, 0); // the rest of the tour works in the open panel
+        FakeRuntime.Run(0.3f);
 
         // self-test of the blocked-button checker: cover a tab button and expect a report
         var tab = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Tab2");
@@ -60,6 +63,8 @@ public static partial class PreviewProgram
         for (int p = 0; p < portraits.Count; p++) for (int k = 0; k <= p * 2 + 1; k++) portraits[p].onClick.Invoke();
         FakeRuntime.Run(2);
         Shot("02_party_after_25min");
+        // mini mode: fold the panel, the battle strip takes the width, the rail opens tabs
+        MiniMode();
         // hover help on the party buttons: next level, the distance to the awakening, what "max" buys
         PartyTooltips();
         // the Rally skill unlocks at zone 5: click it like a player would

@@ -128,7 +128,7 @@ namespace RatRpg.Unity
             {
                 EnemyView ev;
                 if (_bubbleTimer <= 0 || !_enemies.TryGetValue(_bubbleEnemy, out ev) || ev.Dying > 0) { HideBubble(); return; }
-                float x = ev.X, maxX = _rt.rect.width - half;
+                float x = ev.X + SceneOffset, maxX = _rt.rect.width - half;
                 if (maxX > half) x = Mathf.Min(x, maxX);
                 _bubble.anchoredPosition = new Vector2(Mathf.Max(half, x), ev.Root.anchoredPosition.y + 16 * BossScale + 24);
                 return;
@@ -136,7 +136,7 @@ namespace RatRpg.Unity
             if (_bubbleTimer <= 0 || _bubbleHero < 0 || !G.Heroes[_bubbleHero].Alive) { HideBubble(); return; }
             var hv = _heroes[_bubbleHero];
             var p = hv.Root.anchoredPosition;
-            _bubble.anchoredPosition = new Vector2(Mathf.Max(half, p.x), GroundY + 94);
+            _bubble.anchoredPosition = new Vector2(Mathf.Max(half, p.x + SceneOffset), GroundY + 94);
         }
 
         private void HideBubble()

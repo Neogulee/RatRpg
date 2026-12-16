@@ -42,6 +42,8 @@ namespace RatRpg.Core
             Add("offline_newzones", "새 지역 +{0}", "New zones +{0}");
             Add("offline_migrated", "이주 {0}번 (x{1} 강해짐, 도토리 +{2}) → 지금 지역 {3}", "Migrated {0}x (x{1} stronger, +{2} acorns), now zone {3}");
             Add("offline_relics", "유물 조각 +{0}", "Relic shards +{0}");
+            Add("mini_expand", "◀ 펼치기", "◀ Open");
+            Add("mini_fold", "▶", "▶");
             Add("set_version", "버전 {0}", "Version {0}");
             Add("cur_gold", "골드", "gold");
             Add("tip_eta", "(지금 수입으로 약 {0})", "(~{0} at current income)");
