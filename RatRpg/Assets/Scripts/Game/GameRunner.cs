@@ -67,7 +67,7 @@ namespace RatRpg.Unity
             _ui.Init(this);
 
             if (!fresh) ApplyOfflineProgress();
-            Music.PlayBiome(BiomeDef.ForZone(Game.S.Zone).Key);
+            Music.PlayBiome(BiomeDef.ForZone(Game.S.Zone).Key, BiomeDef.Lap(Game.S.Zone));
             StartCoroutine(ApplyWindow());
         }
 

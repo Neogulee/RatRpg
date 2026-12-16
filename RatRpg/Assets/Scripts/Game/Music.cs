@@ -36,15 +36,17 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Switch to the biome's loop (generated on first use).</summary>
-        public static void PlayBiome(string biome)
+        /// <param name="lap">after the ending, each lap plays the biome's tune in a new key and a little faster</param>
+        public static void PlayBiome(string biome, int lap = 0)
         {
-            if (_src == null || biome == _current) return;
-            _current = biome;
+            string key = lap > 0 ? biome + "@" + System.Math.Min(lap, 4) : biome;
+            if (_src == null || key == _current) return;
+            _current = key;
             AudioClip clip;
-            if (!Clips.TryGetValue(biome, out clip))
+            if (!Clips.TryGetValue(key, out clip))
             {
-                clip = Generate(biome);
-                Clips[biome] = clip;
+                clip = Generate(key);
+                Clips[key] = clip;
             }
             _src.clip = clip;
             _src.volume = Volume * 0.5f;
@@ -54,7 +56,7 @@ namespace RatRpg.Unity
         public static void OnGameEvent(GameEvent e, Game g)
         {
             if (e.Type == GameEventType.NewZone || e.Type == GameEventType.Prestige || e.Type == GameEventType.BiomeEntered)
-                PlayBiome(BiomeDef.ForZone(g.S.Zone).Key);
+                PlayBiome(BiomeDef.ForZone(g.S.Zone).Key, BiomeDef.Lap(g.S.Zone));
         }
 
         // ------------------------------------------------------------ composition
@@ -82,9 +84,17 @@ namespace RatRpg.Unity
 
         private static float Hz(float midi) { return 440f * (float)Math.Pow(2, (midi - 69) / 12.0); }
 
-        private static AudioClip Generate(string biome)
+        private static readonly int[] LapShift = { 0, -2, 3, -3, -5 }; // semitones per lap: same tune, different colour
+
+        private static AudioClip Generate(string key)
         {
+            string biome = key;
+            int lap = 0;
+            int at = key.IndexOf('@');
+            if (at > 0) { biome = key.Substring(0, at); int.TryParse(key.Substring(at + 1), out lap); }
             var st = StyleFor(biome);
+            st.Root += LapShift[System.Math.Max(0, System.Math.Min(lap, LapShift.Length - 1))];
+            st.Bpm *= 1f + 0.06f * lap;
             float beat = 60f / st.Bpm;
             int beatsPerChord = 8, chords = st.Chords.Length;
             float seconds = beat * beatsPerChord * chords;

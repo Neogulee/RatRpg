@@ -96,7 +96,13 @@ namespace RatRpg.Unity
                 case GameEventType.SkillUsed: Quip(e.A == 0 ? "rally" : "sniff", -1, true); break;
                 case GameEventType.HeroHired: if (e.V >= 1) Quip("hired", e.A, true); break;
                 case GameEventType.NewZone:
-                    if (e.V >= 1 && BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0) Quip("new_lap", -1, true);
+                    if (e.V >= 1 && BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0)
+                    {
+                        // the hero whose job the new enemy trick calls for speaks up
+                        int lap = System.Math.Min(4, BiomeDef.Lap(e.A));
+                        var who = lap == 1 ? HeroClass.EmberMage : lap == 2 ? HeroClass.Herbalist : lap == 3 ? HeroClass.Slinger : HeroClass.Digger;
+                        Quip("lap_" + lap, (int)who, true);
+                    }
                     else if (e.V >= 1 && _quipRng.Next(3) == 0) Quip("new_zone");
                     break;
                 case GameEventType.Ending: Quip("ending", -1, true); break;
