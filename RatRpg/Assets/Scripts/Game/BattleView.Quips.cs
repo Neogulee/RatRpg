@@ -18,10 +18,12 @@ namespace RatRpg.Unity
         private Image _bubbleBg, _nubA, _nubB;
         private static readonly Color RatBubble = new Color(1f, 0.98f, 0.92f, 0.95f);
         private static readonly Color BossBubble = new Color(0.93f, 0.86f, 0.98f, 0.95f);
-        private readonly System.Random _quipRng = new System.Random();
+        private System.Random _quipRng = new System.Random(1);
 
         private void InitQuips()
         {
+            // seeded from the save's RNG: varied between players, but a preview run replays exactly (PREVIEW_SEED)
+            _quipRng = new System.Random((int)(G.S.RngState ^ (G.S.RngState >> 32)));
             var bg = UiKit.Image("Bubble", _rt, RatBubble);
             _bubbleBg = bg;
             _bubble = bg.rectTransform;

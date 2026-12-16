@@ -13,7 +13,7 @@
 4. ~~장비 탭: 선택한 장비와 현재 착용 장비 비교~~ → 완료 (B#4)
 5. ~~마우스 올리면 설명(툴팁) — 재능·건물·전통 버튼~~ → 완료 (B#5)
 6. ~~툴팁 넓히기~~ → 완료 (B#15): 원정대 탭 레벨업·고용 버튼(다음 각성까지 남은 레벨·비용, 각성 효과), 장비 칸(착용 장비 설명). `Tips`에 추가, `UiKit.Tooltip` 재사용.
-7. 미리보기 정리: `tools/uipreview/Program.cs`가 700줄을 넘음 → 시나리오별 파일(Toasts/Records/Gear/Tooltips/Battle)로 나누고 공용 도우미(HandleEvent 호출, 러너 정지/복원, 상태 임시 변경·복원)를 한 곳에. 결정성 확인(`PREVIEW_SEED` 같은 값 → 같은 JSON)으로 회귀 없음 확인.
+7. ~~미리보기 정리~~ → 완료 (B#16): `tools/uipreview/Program.cs`가 700줄을 넘음 → 시나리오별 파일(Toasts/Records/Gear/Tooltips/Battle)로 나누고 공용 도우미(HandleEvent 호출, 러너 정지/복원, 상태 임시 변경·복원)를 한 곳에. 결정성 확인(`PREVIEW_SEED` 같은 값 → 같은 JSON)으로 회귀 없음 확인.
 8. 실제 Unity에서 마우스 오버 확인(사용자 실행 때): `InputSystemUIInputModule`이 `IPointerEnterHandler`를 부르는지, 툴팁 상자가 팝업·토스트와 겹치지 않는지. 문제 있으면 마우스 근처 배치 검토.
 
 ## 요청 (다른 스트림 → B)
@@ -121,4 +121,9 @@
 - 고용: 영웅 설명 + 비용·부족분·걸리는 시간.
 - 장비 칸(착용 중): 장비 설명 전체.
 - 미리보기 `02e_tooltip_levelup`, `02f_tooltip_hire`(고용 가능한 영웅이 있을 때), `08d_tooltip_slot` + 검증(머리줄, 최대 레벨 목표, 비용 줄, 설명 첫 줄 `  (지역 ` — "지역 "만으론 화면 머리줄에도 있어 약함).
+
+### B#16 미리보기 시나리오 파일 분리 + 결정성 복구 (2026-12-16)
+- `tools/uipreview/Program.cs`(784줄) → `Program.cs`(진행 순서·공용 도우미, 약 420줄) + `Scenarios.Ui.cs`(화면 검사 14개 메서드) + `Scenarios.Audio.cs`(오디오 검사 3개). `PreviewProgram`은 partial, 공용 `G`/`Runner` 필드, `Fire(GameEvent)`(HandleEvent 리플렉션 13곳 대체). 실행 순서는 그대로 — 다른 스트림은 자기 시나리오를 해당 파일에 메서드로 붙이고 Main에 호출 한 줄.
+- 발견: 같은 `PREVIEW_SEED`인데 JSON이 32개 달랐음 → 대사 RNG가 시드 없는 `System.Random()`(B 소유) → 세이브 RNG 상태로 시드(게임에선 플레이어마다 다르고 미리보기에선 고정). 남은 차이는 음악 WAV뿐(`Music.cs`가 `string.GetHashCode()`로 시드 — .NET에선 실행마다 바뀜) → D 요청 칸.
+- 검증: 분리 전·후 `PREVIEW_SEED=77` 결과에서 JSON·PNG 차이 0개(WAV 제외), 효과음 재생 횟수 동일.
 
