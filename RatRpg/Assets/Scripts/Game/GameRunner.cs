@@ -51,6 +51,22 @@ namespace RatRpg.Unity
         private bool _windowPlaced; // false while a resize/move is in flight, so we never remember a half-applied rect
         private UiRoot _ui;
 
+        // startup cost log: one "[startup]" line per launch (procedural sprites/sounds/music are built at runtime)
+        private readonly System.Diagnostics.Stopwatch _boot = System.Diagnostics.Stopwatch.StartNew();
+        private readonly System.Text.StringBuilder _bootLog = new System.Text.StringBuilder();
+        private long _bootMark;
+        private float _perfTimer;
+        private const float PerfLogEvery = 600f; // "[perf]" memory line every 10 min: spots leaks in long idle sessions
+
+        private void Mark(string phase)
+        {
+            long now = _boot.ElapsedMilliseconds;
+            _bootLog.Append(phase).Append(' ').Append(now - _bootMark).Append("ms, ");
+            _bootMark = now;
+        }
+
+        private static string ManagedMb() { return (GC.GetTotalMemory(false) / (1024.0 * 1024.0)).ToString("0.0") + "MB"; }
+
         private void Awake()
         {
             Application.runInBackground = true;
@@ -67,16 +83,34 @@ namespace RatRpg.Unity
             }
             Loc.Lang = state.Language;
             Game = new Game(state);
+            Mark("load");
 
             Sfx.Init(gameObject);
+            Mark("sfx");
             Music.Init(gameObject);
             _ui = gameObject.AddComponent<UiRoot>();
             _ui.Init(this);
+            Mark("ui");
 
             if (!fresh) ApplyOfflineProgress();
             if (!fresh) ShowSaveRecovered(); // after the offline popup, so it is on top
-            Music.PlayBiome(BiomeDef.ForZone(Game.S.Zone).Key, BiomeDef.Lap(Game.S.Zone));
+            Mark("offline");
             StartCoroutine(ApplyWindow());
+            StartCoroutine(StartMusicAfterFirstFrame());
+        }
+
+        /// <summary>
+        /// The first biome loop takes the longest to build of anything at startup (~0.1 s), so draw the first frame
+        /// before it: the window shows up sooner and the music fades in a moment later.
+        /// </summary>
+        private IEnumerator StartMusicAfterFirstFrame()
+        {
+            yield return null;
+            Mark("first-frame");
+            Music.PlayBiome(BiomeDef.ForZone(Game.S.Zone).Key, BiomeDef.Lap(Game.S.Zone));
+            Mark("music");
+            Debug.Log("[startup] " + _bootLog + "total " + _boot.ElapsedMilliseconds + "ms, managed heap " + ManagedMb());
+            _boot.Stop();
         }
 
         private IEnumerator ApplyWindow()
@@ -159,6 +193,12 @@ namespace RatRpg.Unity
 
             _saveTimer += dt;
             if (_saveTimer >= AutosaveEvery) { _saveTimer = 0; SaveAll(); }
+            _perfTimer += dt;
+            if (_perfTimer >= PerfLogEvery)
+            {
+                _perfTimer = 0;
+                Debug.Log("[perf] managed heap " + ManagedMb() + ", zone " + Game.S.Zone);
+            }
         }
 
         private void FlushEvents()
