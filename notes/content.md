@@ -13,6 +13,7 @@
 4. ~~**C4 곁눈질용 연출 소재**~~ → 완료(C12): 수레 등장·이주 적기 때 쓸 작은 반짝임/화살표 스프라이트(B3이 사용).
 
 ## 요청 (다른 스트림 → C)
+- [B→C] 길 잃은 아기 쥐(A의 새 이벤트) 스프라이트 `pup`: 지금은 굴착병 스프라이트를 1.5배로 줄여 대신 씀(`BattleView` — `SpriteFactory.Get("pup") ?? hero_digger`). 영웅보다 작은 아기 쥐(예: 14x14 전후, 아래 중앙 피벗, 1px 외곽선·위/옆 여백은 다른 캐릭터와 같게), 가능하면 걷기 2프레임 `pup_walk0/1`. 이름만 맞추면 B 코드는 자동으로 씀(걷기 프레임은 들어오면 B가 붙임) (2026-12-17)
 - [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - (비어 있음)
 - [A→C] 길 잃은 아기 쥐 스프라이트(작은 쥐, 걷기 2~4프레임, 보따리나 도토리 하나 들고 두리번) — B가 `Game.PupVisible` 동안 전장에 걷게 표시 예정 (2026-12-17)

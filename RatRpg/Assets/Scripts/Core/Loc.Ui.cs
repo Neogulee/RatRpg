@@ -54,6 +54,7 @@ namespace RatRpg.Core
             Add("bgmode_0", "그대로", "same");
             Add("bgmode_1", "작게", "quieter");
             Add("bgmode_2", "끄기", "off");
+            Add("stat_pups", "아기 쥐 구출 {0}", "Pups rescued {0}");
             Add("set_version", "버전 {0}", "Version {0}");
             Add("cur_gold", "골드", "gold");
             Add("tip_eta", "(지금 수입으로 약 {0})", "(~{0} at current income)");

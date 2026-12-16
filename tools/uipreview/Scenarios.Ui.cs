@@ -565,4 +565,39 @@ public static partial class PreviewProgram
         ui.SetPanelOpen(true, 0);
         FakeRuntime.Run(0.3f);
     }
+
+    private static void LostPup()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        var heard = new System.Collections.Generic.List<string>();
+        Action<string> listen = w => heard.Add(w);
+        RatRpg.Unity.UiRoot.AttentionWanted += listen;
+        Runner.enabled = false;
+        FakeRuntime.Run(4f); // let older toasts fade
+        g.PupVisibleTimer = Balance.PupVisibleTime;
+        Fire(new GameEvent { Type = GameEventType.PupAppeared });
+        FakeRuntime.Run(1.0f);
+        var pup = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Pup");
+        if (!pup.gameObject.activeInHierarchy) throw new Exception("pup not shown while visible");
+        ExpectText(Loc.Get("pup_appeared").Substring(0, 10), "pup toast");
+        if (ui.GlowReason != RatRpg.Unity.EdgeGlow.Reason.Pup) throw new Exception("no pink pulse for the pup: " + ui.GlowReason);
+        if (!heard.Contains("pup")) throw new Exception("pup did not raise AttentionWanted");
+        if (!ui.IsInteractiveAt(ScreenCenter((RectTransform)pup.transform))) throw new Exception("the pup should take clicks (click-through)");
+        Shot("32a_lost_pup");
+        int before = g.S.PupsRescued;
+        Runner.enabled = true; // the click's events reach the UI through the runner
+        pup.onClick.Invoke();
+        FakeRuntime.Run(1.0f);
+        if (g.S.PupsRescued != before + 1) throw new Exception("clicking the pup did not rescue it");
+        ExpectText(Prefix("pup_rescued"), "pup rescued toast");
+        if (pup.gameObject.activeInHierarchy) throw new Exception("pup still shown after the rescue");
+        Shot("32b_pup_rescued");
+        FakeRuntime.Click(Loc.Get("tab_records"));
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("stat_pups", g.S.PupsRescued), "pups rescued on the Records tab");
+        FakeRuntime.Click(Loc.Get("tab_party"));
+        FakeRuntime.Run(0.3f);
+        RatRpg.Unity.UiRoot.AttentionWanted -= listen;
+    }
 }

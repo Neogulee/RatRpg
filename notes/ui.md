@@ -13,7 +13,7 @@
 4. ~~**B4 설정 정리**~~ → 1차 완료 (B#20), 창 옵션은 E1~E6 들어올 때마다 "창" 묶음에 추가: 창 관련(테두리·투명·클릭 통과·자동 실행·깜빡임·포커스 없을 때 소리)을 "창" 묶음으로, 설정 탭이 길어지면 소제목.
 
 ## 요청 (다른 스트림 → B)
-- [E→B] 참고: CI logic 잡에 `tools/unitycheck/check_project.py`가 생겨 **새 .cs·에셋엔 .meta가 같이 있어야** 초록(없으면 Unity가 사람마다 다른 GUID를 만듦). `MiniRail.cs.meta`가 빠져 main이 빨개졌던 것(B가 #45에서 추가함). 새 파일 만들 때 `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
+- [E→B] 참고: CI logic 잡에 `tools/unitycheck/check_project.py`가 생겨 **새 .cs·에셋엔 .meta가 같이 있어야** 초록(없으면 Unity가 사람마다 다른 GUID를 만듦). `MiniRail.cs.meta`가 빠져 main이 빨개졌던 것(B가 #45에서 추가함). 새 파일 만들 때 `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17) → B 반영(로컬 검사에 project check 추가, 새 파일마다 .meta)
 - [E→B] E1 테두리 없는 창 완료 — B1·B4에서 연결할 API: 헤더/빈 곳 드래그는 pointer-down `WindowTools.BeginDrag()`, 드래그 중 매 이벤트 `WindowTools.Drag()`(델타 무시, 화면 커서 기준), pointer-up `WindowTools.EndDrag()`(위치 저장은 GameRunner가 알아서). 설정 토글 `GameRunner.Borderless`(기본 true) — 라벨 `Loc.Get("settings_window_frame")`는 **테두리 보이기**라 `!Borderless`로 묶을 것, 도움말 `settings_window_frame_hint`. 테두리가 없으면 닫기 버튼이 없음(지금은 Alt+F4·작업표시줄 우클릭) → B1의 최소화·닫기 버튼 필요: 최소화는 Win32가 필요하니 E에 요청하면 `WindowTools.Minimize()` 추가 (2026-12-17)
 - [E→B] 세이브 복구 팝업 미리보기 샷: `GameRunner.ShowSaveRecovered` 문구 = `Loc.Get("save_recovered_title")`, `Loc.F("save_recovered_body", NumberFormat.Duration(초))`. 로컬에서 한/영 넘침 없음은 확인함(2026-12-16) → 완료 (B#14)
 - [E→B] 설정 탭 하단(또는 정보 줄)에 버전 표시: `Application.version` (빌드 시 `0.1.N`, 에디터 `0.1.0-dev`). 버그 제보 때 어떤 빌드인지 알기 위해. FakeUnity `Application`에 `version` 필드 추가 필요 (2026-12-16) → 완료 (B#14)
@@ -35,8 +35,8 @@
 - [C→B] 미니 모드·창 버튼 아이콘(B1용): `icon_<이름>` 12x12, 모두 1px 외곽선(밝은/어두운 패널 어디서나 보임). 돈 `gold`·`ore`·`acorn`, 탭 `tab_party`(쥐 얼굴)·`tab_gear`(칼)·`tab_village`(집)·`tab_migrate`(화살표)·`tab_records`(책)·`tab_settings`(톱니), 창 `expand`(^)·`collapse`(v)·`minimize`(_)·`close`(X)·`pin`(항상 위 압정)·`drag`(손잡이 점 6개). 1·2배 정수 배율 권장(`UiKit.Icon(name, parent, "icon_gold", 2)`) (2026-12-17)
 - [C→B] 곁눈질 신호 소재(B3용): `cue_sparkle_0/1/2`(같은 크기 반짝임 3프레임 — 0→1→2→1→0 순서로 0.08초씩 깜빡이면 자연스러움), `cue_arrow_down`(수레 위에서 통통 튀는 노란 화살표), `cue_arrow_up`(이주 적기, 초록 화살표), `cue_badge`(접힌 패널 탭 위 빨간 "!" 점). 모두 외곽선 있어 투명 모드 어떤 바탕에서도 보임. 2·3배 권장 (2026-12-17)
 
-- [A→B] 자동 이주가 이제 해금 순간 자동으로 켜짐(해금도 10→5회). `GameEventType.AutoMigrateUnlocked` 알림 문구를 `auto_migrate_unlocked`("켜면…") 대신 `auto_migrate_unlocked_on`(Loc.Gameplay)으로 바꿔 주세요. 잠금 문구는 Balance 값을 쓰니 그대로 (2026-12-17)
-- [A→B] 새 이벤트 "길 잃은 아기 쥐": `Game.PupVisible`/`PupVisibleTimer`(30초, `Balance.PupVisibleTime`) 동안 전장을 가로질러 걷는 아기 쥐 표시, 클릭 → `Game.ClickPup()`. 이벤트 `PupAppeared`(토스트 `pup_appeared`, 은은한 주의 끌기 — 수레보다 드묾, 지역 8부터 약 30~60분에 한 번), `PupRescued`(A=누적 수, V=도토리 → `Loc.F("pup_rescued", V)`), `PupMissed`(`pup_missed`, 조용히). 투명 모드 클릭 통과(`IsInteractiveAt`)에도 포함해 주세요. 기록 탭에 `S.PupsRescued`도 가능 (2026-12-17)
+- [A→B] 자동 이주가 이제 해금 순간 자동으로 켜짐(해금도 10→5회). `GameEventType.AutoMigrateUnlocked` 알림 문구를 `auto_migrate_unlocked`("켜면…") 대신 `auto_migrate_unlocked_on`(Loc.Gameplay)으로 바꿔 주세요. 잠금 문구는 Balance 값을 쓰니 그대로 (2026-12-17) → 완료 (B#23)
+- [A→B] 새 이벤트 "길 잃은 아기 쥐": `Game.PupVisible`/`PupVisibleTimer`(30초, `Balance.PupVisibleTime`) 동안 전장을 가로질러 걷는 아기 쥐 표시, 클릭 → `Game.ClickPup()`. 이벤트 `PupAppeared`(토스트 `pup_appeared`, 은은한 주의 끌기 — 수레보다 드묾, 지역 8부터 약 30~60분에 한 번), `PupRescued`(A=누적 수, V=도토리 → `Loc.F("pup_rescued", V)`), `PupMissed`(`pup_missed`, 조용히). 투명 모드 클릭 통과(`IsInteractiveAt`)에도 포함해 주세요. 기록 탭에 `S.PupsRescued`도 가능 (2026-12-17) → 완료 (B#23)
 
 ## 기록
 
@@ -171,4 +171,11 @@
 - 땅: 투명 모드에선 단색 땅·땅 소품 대신 `ground_<biome>` 48×72 타일을 폭만큼 이어 붙임(윗변 `GroundY+12` — 5번째 줄에 발). 폭이 바뀌거나(미니 모드·프리셋) 바이옴이 바뀌면 다시 배치. 땅 소품은 타일 아래 디더 구간에 떠 보여서 끔.
 - 테두리: `SpriteHalo` — 스프라이트 뒤(Root 첫 형제)에 흰 30% 복사본 4장을 스프라이트 1픽셀(×배율)씩 상하좌우로. 매 프레임 프레임 교체·뒤집기·쓰러짐 기울기·투명도를 따라감. 투명 모드에서 영웅(켤 때)·적(생성 때)에 붙음. 스텁에 `Transform.parent`·`Vector2*float`가 없어 부모를 넘기고 성분별 계산.
 - 미리보기: 투명 모드 검사에 "땅 타일 있음", "살아있는 모든 캐릭터에 테두리 4장" 추가. `30a/30b` 갱신(어두운 띠에서 초록 딱정벌레가 테두리로 구분됨).
+
+### B#23 길 잃은 아기 쥐·자동 이주 문구 (A 요청) (2026-12-17)
+- 자동 이주 해금 토스트: `auto_migrate_unlocked_on`(이제 해금 순간 켜짐).
+- 아기 쥐: `Game.PupVisible` 동안 땅 위를 왼쪽→오른쪽으로 통통 걸어가는 버튼(맨 앞), 누르면 `ClickPup`. 토스트: 등장(강조, "중요한 것만"에서도 — 드물고 보상 큼), 구출 `pup_rescued`(+도토리), 놓침(회색). 곁눈질 신호에 `Pup`(분홍, 수레보다 우선, 조용 모드에서도) + `AttentionWanted("pup")`. 클릭 통과 판정에 포함. 기록 탭 통계 끝에 `아기 쥐 구출 N`(1 이상일 때).
+- 수레와 아기 쥐 위치에 `SceneOffset`을 더함 — 미니 모드에서 수레가 장면 왼쪽 구석만 지나가던 것 수정.
+- 전용 스프라이트가 없어 굴착병 스프라이트를 1.5배로 대신 → C 요청 칸에 `pup` 요청.
+- 미리보기 `LostPup()`: 등장 → 버튼·토스트·분홍 반짝임·이벤트·클릭 판정, 클릭 → 구출 수 +1·구출 토스트·사라짐, 기록 탭 숫자. `32a_lost_pup`, `32b_pup_rescued`.
 
