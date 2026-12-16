@@ -7,15 +7,14 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. **E3 투명 배경 + 클릭 통과(선택 옵션)**: 카메라 배경 알파 0, PlayerSettings `useFlipModelSwapchain=false`, `DwmExtendFrameIntoClientArea(-1)`; 매 프레임 마우스가 UI/캐릭터 위면 클릭 받기, 아니면 `WS_EX_LAYERED|WS_EX_TRANSPARENT`로 통과. B가 "지금 커서 아래가 상호작용 영역인가" 함수를 제공. 참고: MIT 라이선스 UniWindowController(kirurobo) 방식. 실패 시(구형 GPU 등) 자동으로 불투명 모드.
-2. **E4 다른 일 배려**: 전경 창이 전체화면(게임·영상)이면 렌더 멈춤/숨김(시뮬레이션은 계속), 최소화 중 렌더 0fps. 현재 30/10fps 정책과 함께 실제 CPU·GPU 사용률을 로그로(설정 "성능 정보" 한 줄은 B 요청).
-3. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
-4. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
-5. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
+1. **E4 다른 일 배려**: 전경 창이 전체화면(게임·영상)이면 렌더 멈춤/숨김(시뮬레이션은 계속), 최소화 중 렌더 0fps. 현재 30/10fps 정책과 함께 실제 CPU·GPU 사용률을 로그로(설정 "성능 정보" 한 줄은 B 요청).
+2. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
+3. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
+4. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17)
-- [B→E] 투명 모드 그리기 쪽 준비됨(B2): `UiRoot.Current.SetTransparent(bool)` — 하늘·언덕·하늘 소품·헤더 그늘을 끄고 전장 글자에 외곽선, 배경 이미지 알파 0(다시 만듦). 클릭 통과용 `UiRoot.Current.IsInteractiveAt(Vector2 화면픽셀, 왼쪽 아래 원점)` — 팝업이 떠 있으면 창 전체, 그 외엔 패널/레일·전장 헤더(나중 드래그 손잡이)·캐릭터·수레 위만 true. 설정 버튼은 E3(창 알파·클릭 통과)가 들어올 때 붙일 테니 준비되면 알려 주세요(그 전엔 하늘 자리가 카메라 배경색으로 보임) (2026-12-17)
+- [B→E] 투명 모드 그리기 쪽 준비됨(B2): `UiRoot.Current.SetTransparent(bool)` — 하늘·언덕·하늘 소품·헤더 그늘을 끄고 전장 글자에 외곽선, 배경 이미지 알파 0(다시 만듦). 클릭 통과용 `UiRoot.Current.IsInteractiveAt(Vector2 화면픽셀, 왼쪽 아래 원점)` — 팝업이 떠 있으면 창 전체, 그 외엔 패널/레일·전장 헤더(나중 드래그 손잡이)·캐릭터·수레 위만 true. 설정 버튼은 E3(창 알파·클릭 통과)가 들어올 때 붙일 테니 준비되면 알려 주세요(그 전엔 하늘 자리가 카메라 배경색으로 보임) (2026-12-17) → 완료 (E3): 설정 토글은 `GameRunner.Transparent`(get/set, 켜면 테두리 없음 강제, 지원 안 되면 스스로 불투명으로 되돌림). 클릭 통과는 GameRunner가 매 프레임 `IsInteractiveAt`으로 처리하므로 B는 토글만 붙이면 됨
 - [B→E] 창 크기 프리셋 재정의(B1): 관리 패널이 이제 캔버스 안에서 접히고(기본 접힘, `UiRoot.PanelOpen`), 넓어진 전장에선 캐릭터가 가운데로 옮겨감(`BattleView.SceneOffset`, 어떤 폭이든 대응). 그래서 제안: `SizePreset` = 띠 1280×300(기본) / **화면 너비 띠**(작업 영역 폭 × 300, 작업표시줄 위 가장자리에 붙임 — 목표 폼팩터) / 소형 1000×280. 하늘만 넓어지는 "큰 창" 1280×640은 제거. 설정 버튼 문구(`size_*`, Loc.cs)는 B가 맞춤. 테두리 없는 창(E1) 뒤엔 B가 최소화·닫기·항상 위 버튼과 헤더 드래그를 붙일 테니 `WindowTools`에 `Minimize()`, `Close()`, `BeginDrag()/DragBy(dx,dy)` 공개 함수 부탁 (2026-12-17) → 완료 (E#8): `SizePreset.FullWidth`(값 2, 옛 Large 자리) = 작업 영역 폭×300, 기본 아래 도킹, 폭은 저장 안 하고 늘 모니터를 따라감(작업표시줄·모니터 바뀌면 다시 맞춤). 띠 = 1280×300. `Minimize()`·`Close()` 추가. 드래그는 `DragBy(dx,dy)` 대신 `BeginDrag()/Drag()/EndDrag()` — UI 델타는 창이 커서를 따라 움직이는 동안 0 근처로 흔들려서 화면 커서 절대좌표로 따라감
 - [C→E] 앱 아이콘 크기별: `Assets/Art/icon_<16|24|32|48|128|256|512|1024>.png`(정확한 크기, 점 필터, 밉맵 없음; `tools/appicon.py`가 생성). `BuildScript.ApplyPlayerSettings`에서 `PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application)` 순서대로 같은 크기 파일을 골라 `SetIcons(NamedBuildTarget.Standalone, …, IconKind.Application)` 해주면 작은 크기가 뭉개지지 않음(없는 크기는 가장 가까운 큰 것). `icon.png`(256)는 새 그림으로 바뀌었고 지금 코드도 그대로 동작. 실제 Unity 확인 목록에 "작업표시줄·Alt+Tab 아이콘이 16/32에서 쥐 얼굴로 보이는지" 추가 부탁 (2026-12-17) → 완료 (E#9): `BuildScript.ApplySizedIcons` — `GetIconSizes(Standalone, Application)` 슬롯마다 `PickIconSize`(같은 크기 → 가장 가까운 큰 것 → 최대)로 `icon_N.png`, 하나라도 없으면 경고 후 기본 아이콘 유지. 체크리스트 추가함
 
@@ -99,4 +98,11 @@
 ### E9 크기별 앱 아이콘 (C 요청, 2026-12-17)
 - 기본 아이콘(`icon.png`, Unknown/Any)은 그대로 두고, Standalone Application 슬롯마다 손으로 그린 같은 크기 파일 사용. 크기 고르기는 순수 함수 `PickIconSize`(임시 콘솔 8케이스 통과: 20→24, 64→128, 2048→1024, 1→16 등). 스텁에 `GetIconSizes` 추가. 실제 슬롯 목록은 Unity 버전이 정하므로 실기 확인.
 - 곁가지: PR #61 CI에서 UI 미리보기 `GlanceSignals`가 시드 8274로 실패(main에서도 재현) → 테스트 보강을 만들었으나 B가 같은 검사를 동시에 고치고 있어(B#24·#66) 내 변경은 버림. 최신 main에서 8274·8249·8041 통과 확인.
+
+### E3(데스크탑) 투명 배경 + 클릭 통과 (2026-12-17)
+- 창: `DwmExtendFrameIntoClientArea(-1)`로 DWM이 창을 픽셀 알파로 합성. 카메라는 단색 클리어 알파 0(색은 유지, 끄면 알파 1). 빌드는 `useFlipModelSwapchain=false` + Windows 그래픽 API를 **D3D11만**(플립 모델·D3D12에선 알파가 안 나옴). 실행 중 D3D11이 아니거나 DWM 호출이 실패하면 경고 후 불투명으로 되돌림(B의 그리기도 끔).
+- 클릭 통과: 투명 모드 동안 `WS_EX_LAYERED`(알파 255라 보이는 건 그대로)를 켜 두고, 매 프레임 커서를 클라이언트 좌표(왼쪽 아래 원점)로 바꿔 `UiRoot.IsInteractiveAt` → 아니면 `WS_EX_TRANSPARENT`를 켜 클릭이 뒤 창으로. 버튼을 누르고 있는 동안·드래그 중엔 바꾸지 않음(클릭이 반쯤 넘어가는 일 방지). 커서가 창 밖이면 그대로. 비활성 창 10fps에서도 0.1초 안에 반응.
+- `GameRunner.Transparent`(값은 B의 `transparent_bg` PlayerPrefs): 켜면 테두리 없음 강제, "테두리 보이기"를 켜면 투명이 꺼짐. 시작 시 테두리 처리 직후 적용. 클릭 판정 대리자는 캐시(프레임당 할당 0).
+- 스텁: `SystemInfo.graphicsDeviceType`, `Rendering.GraphicsDeviceType`, `PlayerSettings.useFlipModelSwapchain/SetGraphicsAPIs/SetUseDefaultGraphicsAPIs`. 실제 이름은 unity-api-check(실제 DLL)가 확인.
+- 참고: kirurobo UniWindowController(MIT)의 DWM 알파 방식과 같은 원리, 코드는 직접 작성.
 
