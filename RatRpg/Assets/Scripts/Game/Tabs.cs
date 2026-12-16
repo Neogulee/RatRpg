@@ -268,8 +268,10 @@ namespace RatRpg.Unity
     {
         private UiRoot _ui;
         private Text _stats;
+        private Text _recTitle, _recLeft, _recRight;
         private RectTransform _list;
         private int _achCount = -1;
+        private const int FixedRows = 2; // stats + personal records survive the list rebuild
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -280,6 +282,20 @@ namespace RatRpg.Unity
             var top = UiKit.Row("Stats", _list, 84, UiKit.PanelLight);
             _stats = UiKit.Text("T", top, "", 11, TextAnchor.UpperLeft);
             UiKit.Place(_stats.rectTransform, 0, 0, 1, 1, 8, 4, 8, 4);
+            // personal records: something to beat after a restart. Two columns so it fits the compact window too
+            var rec = UiKit.Row("Records", _list, 46, UiKit.Panel);
+            _recTitle = UiKit.Text("Title", rec, "", 11, TextAnchor.UpperLeft, UiKit.Accent);
+            UiKit.Place(_recTitle.rectTransform, 0, 1, 1, 1, 8, -17, 8, 3);
+            _recLeft = UiKit.Text("L", rec, "", 11, TextAnchor.UpperLeft);
+            UiKit.Place(_recLeft.rectTransform, 0, 0, 0.5f, 1, 8, 2, 4, 17);
+            _recRight = UiKit.Text("R", rec, "", 11, TextAnchor.UpperLeft);
+            UiKit.Place(_recRight.rectTransform, 0.5f, 0, 1, 1, 4, 2, 8, 17);
+        }
+
+        /// <summary>"—" until there is something to show, so an empty record reads as a goal, not a zero.</summary>
+        private static string RecordLine(string key, bool has, string value)
+        {
+            return Loc.Get(key) + ": " + (has ? value : UiKit.Rich(Loc.Get("rec_none"), UiKit.TextDim));
         }
 
         public void Refresh()
@@ -296,10 +312,17 @@ namespace RatRpg.Unity
               .Append(Loc.F("stat_legcodex", s.LegendaryCodexCount(), HeroDef.Count * GameState.LegendaryPowerKinds)).Append(")\n");
             sb.Append(Loc.F("stat_achievements", s.Achievements.Count, AchievementDef.All.Length, Math.Round(Balance.AchievementGoldBonus * 100 * s.Achievements.Count)));
             UiKit.SetText(_stats, sb.ToString());
+            UiKit.SetText(_recTitle, Loc.Get("rec_title"));
+            UiKit.SetText(_recLeft,
+                RecordLine("rec_ending", s.EndingReached, NumberFormat.Duration(s.EndingPlayTime)) + "\n" +
+                RecordLine("rec_fastest", s.FastestMigration > 0, NumberFormat.Duration(s.FastestMigration)));
+            UiKit.SetText(_recRight,
+                RecordLine("rec_gain", s.BestMigrationGain > 0, "x" + NumberFormat.Short(s.BestMigrationGain)) + "\n" +
+                Loc.Get("rec_lap") + ": " + Loc.Get("rec_lap_" + Math.Max(0, Math.Min(4, s.BestLap))));
 
             if (_achCount == s.Achievements.Count + s.Bestiary.Count * 1000) return;
             _achCount = s.Achievements.Count + s.Bestiary.Count * 1000;
-            for (int i = _list.childCount - 1; i >= 1; i--) UnityEngine.Object.Destroy(_list.GetChild(i).gameObject);
+            for (int i = _list.childCount - 1; i >= FixedRows; i--) UnityEngine.Object.Destroy(_list.GetChild(i).gameObject);
 
             // bestiary: a row of portraits, unknown ones as silhouettes
             var head = UiKit.Row("BestiaryHead", _list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));

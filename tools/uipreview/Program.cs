@@ -72,6 +72,44 @@ public static class PreviewProgram
             Shot("0" + (3 + i) + "_" + tabs[i]);
         }
 
+        // personal records: empty ones read "—", filled ones in both languages (English is the longer line)
+        {
+            FakeRuntime.Click(Loc.Get("tab_records"));
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.Get("rec_title"), "personal records title");
+            ExpectText(Loc.Get("rec_fastest") + ": ", "fastest migration line");
+            var s0 = g.S;
+            runner.enabled = false; // fake records must not reach the simulation (achievements, laps)
+            bool endingWas = s0.EndingReached; double endT = s0.EndingPlayTime, fast = s0.FastestMigration, gain = s0.BestMigrationGain; int best = s0.BestStageEver;
+            s0.EndingReached = true; s0.EndingPlayTime = 8 * 3600 + 12 * 60; s0.FastestMigration = 21 * 60 + 3; s0.BestMigrationGain = 3.2;
+            s0.BestStageEver = (4 * Balance.FinalZone + 5) * Balance.StagesPerZone; // deep into the last lap: the longest lap name
+            FakeRuntime.Click(Loc.Get("tab_records"));
+            FakeRuntime.Run(0.5f);
+            ExpectText(Loc.Get("rec_ending") + ": " + NumberFormat.Duration(s0.EndingPlayTime), "time to ending");
+            ExpectText("x" + NumberFormat.Short(3.2), "best migration gain");
+            ExpectText(Loc.Get("rec_lap") + ": " + Loc.Get("rec_lap_4"), "best lap name");
+            Shot("06b_records_personal");
+            FakeRuntime.Click(Loc.Get("tab_settings"));
+            FakeRuntime.Run(0.3f);
+            FakeRuntime.Click(Loc.Get("set_language"));
+            FakeRuntime.Run(0.3f);
+            FakeRuntime.Click(Loc.Get("tab_records"));
+            FakeRuntime.Run(0.5f);
+            ExpectText(Loc.Get("rec_lap") + ": " + Loc.Get("rec_lap_4"), "best lap name (en)");
+            Shot("06c_records_personal_en");
+            Screen.width = 1000; Screen.height = 280; // the compact window: two columns must still fit
+            FakeRuntime.Run(0.5f);
+            Shot("06d_records_personal_compact_en");
+            Screen.width = 1600; Screen.height = 300;
+            FakeRuntime.Click(Loc.Get("tab_settings"));
+            FakeRuntime.Run(0.3f);
+            FakeRuntime.Click(Loc.Get("set_language"));
+            FakeRuntime.Run(0.3f);
+            if (Loc.Lang != "ko") throw new Exception("language toggle did not return to Korean (records)");
+            s0.EndingReached = endingWas; s0.EndingPlayTime = endT; s0.FastestMigration = fast; s0.BestMigrationGain = gain; s0.BestStageEver = best;
+            runner.enabled = true;
+        }
+
         // gear tab with the longest possible item description selected (legendary charm)
         var legend = ItemGen.Generate(g.Rng, g.S.NextItemId++, 12, 0, false, Rarity.Legendary);
         legend.Slot = ItemSlot.Charm;
