@@ -240,12 +240,17 @@ public static class PreviewProgram
 
         // [audio] boss music layer: fades in on a boss stage, out again after
         {
-            int z = g.S.Stage / Balance.StagesPerZone;
-            g.S.Stage = (z + 1) * Balance.StagesPerZone;
-            g.ResetCombat();
-            FakeRuntime.Run(3f);
-            float inBoss = Music.BossLayerLevel;
-            g.S.Stage = (z + 1) * Balance.StagesPerZone + 1;
+            int bossStage = (g.S.Stage / Balance.StagesPerZone + 1) * Balance.StagesPerZone;
+            float inBoss = 0f;
+            for (int k = 0; k < 40; k++)   // hold the party on a boss stage
+            {
+                if (g.S.Stage != bossStage) { g.S.Stage = bossStage; g.ResetCombat(); }
+                foreach (var h in g.Heroes) h.Hp = h.MaxHp;   // a wiped party would retreat at once
+                foreach (var u in g.Enemies) if (u.IsBoss) { u.Hp = u.MaxHp = 1e300; u.Atk = 0; }   // an endless, harmless boss: the check is about music, not the fight
+                FakeRuntime.Run(0.1f);
+                inBoss = Math.Max(inBoss, Music.BossLayerLevel);
+            }
+            g.S.Stage = bossStage + 1;
             g.ResetCombat();
             FakeRuntime.Run(4f);
             Console.WriteLine($"[audio] boss layer level: in boss {inBoss:0.00}, after {Music.BossLayerLevel:0.00}");
