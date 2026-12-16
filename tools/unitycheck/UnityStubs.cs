@@ -132,6 +132,7 @@ namespace UnityEngine
         public static bool runInBackground; public static int targetFrameRate;
         public static SystemLanguage systemLanguage { get { return SystemLanguage.English; } }
         public static string persistentDataPath { get { return ""; } }
+        public static string version { get { return ""; } }
         public static bool isBatchMode { get { return false; } }
     }
     public static class QualitySettings { public static int vSyncCount; }

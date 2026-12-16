@@ -392,6 +392,34 @@ public static class PreviewProgram
             Shot("20b_wall_hint");
             g.S.FailStreak = streak;
         }
+        // version line at the bottom of Settings (E): scroll there and read it
+        {
+            FakeRuntime.Click(Loc.Get("tab_settings"));
+            FakeRuntime.Run(0.3f);
+            var sr = FakeRuntime.All<UnityEngine.UI.ScrollRect>().First();
+            var c0 = sr.content.anchoredPosition;
+            float over = sr.content.WorldRect.height - sr.viewport.WorldRect.height; // scroll to the bottom
+            sr.content.anchoredPosition = new Vector2(c0.x, c0.y + Math.Max(0, over));
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.F("set_version", Application.version), "version line");
+            Shot("07d_settings_version");
+            sr.content.anchoredPosition = c0;
+            FakeRuntime.Click(Loc.Get("tab_party"));
+            FakeRuntime.Run(0.3f);
+        }
+        // save recovered from a backup (E): popup text in both languages
+        foreach (var lang in new[] { "ko", "en" })
+        {
+            Loc.Lang = lang;
+            var ui0 = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            ui0.ShowPopup(Loc.Get("save_recovered_title"), Loc.F("save_recovered_body", NumberFormat.Duration(26 * 3600 + 15 * 60)), Loc.Get("ok"), null, null, null);
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.Get("save_recovered_title"), "save recovered popup (" + lang + ")");
+            Shot("21d_save_recovered_" + lang);
+            FakeRuntime.Click(Loc.Get("ok"));
+            FakeRuntime.Run(0.2f);
+        }
+        Loc.Lang = g.S.Language;
         // "notifications: important only": routine toasts vanish, wall hints and discoveries stay
         {
             FakeRuntime.Click(Loc.Get("tab_settings"));

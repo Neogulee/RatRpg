@@ -330,6 +330,7 @@ namespace UnityEngine
         public static bool runInBackground; public static int targetFrameRate;
         public static SystemLanguage systemLanguage = SystemLanguage.Korean;
         public static string persistentDataPath { get { return FakeRuntime.DataPath; } }
+        public static string version { get { return "0.1.0-preview"; } }
         public static bool isBatchMode { get { return true; } }
     }
 
