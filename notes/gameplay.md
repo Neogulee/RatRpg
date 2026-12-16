@@ -7,10 +7,9 @@
 단위 테스트 + `balance`(23개 게이트) 필수. 수치를 바꿨으면 `endings`, `tradvalue`, `lapablate`, `story` 중 관련 도구로 근거를 남긴다. Core는 UnityEngine 금지·C# 9.
 
 ## 백로그 (위에서부터)
-1. **A1 곁눈질 리듬 지표**: "사람이 반응할 가치가 있는 순간"(수레, 기술 준비, 이주 적기, 전통 선택, 첫 발견) 사이 간격을 시뮬에서 측정해 지표로. 일하면서 켜 둔 사람 기준으로 너무 잦으면(방해) 너무 드물면(잊힘) 조정 — 목표 대역을 FunTargets에.
-2. **A2 손 안 대도 손해 적게**: 미니 모드가 기본이 되면 클릭 빈도가 줄어듦 → 방치/캐주얼 페르소나 기준으로 자동화 해금 시점(자동 기술 이주 6회 등) 재검토, 방치/적극 비율 지표 유지.
-3. **A3 "고개 들 이유" 이벤트**: 수레 외에 드물게 지나가는 보상 이벤트 1종(예: 길 잃은 아기 쥐 — 클릭하면 도토리), 무시해도 손해 작게. 시뮬 지표(클릭 가치)와 함께.
-4. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤).
+1. **A2 손 안 대도 손해 적게**: 미니 모드가 기본이 되면 클릭 빈도가 줄어듦 → 방치/캐주얼 페르소나 기준으로 자동화 해금 시점(자동 기술 이주 6회 등) 재검토, 방치/적극 비율 지표 유지.
+2. **A3 "고개 들 이유" 이벤트**: 수레 외에 드물게 지나가는 보상 이벤트 1종(예: 길 잃은 아기 쥐 — 클릭하면 도토리), 무시해도 손해 작게. 시뮬 지표(클릭 가치)와 함께.
+3. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤).
 
 ## 요청 (다른 스트림 → A)
 - [B→A] 개인 기록이 "데이터 초기화"에서 같이 지워짐: `GameRunner.ResetSave()`가 새 `GameState`를 만들어 `FastestMigration`·`BestMigrationGain`·`EndingPlayTime`·`BestStageEver`(BestLap)가 사라진다. 재시작 후 비교가 목적이면 초기화 때 넘겨줄 필드를 정해 주세요(예: `GameState.CarryRecordsFrom(old)` + 테스트; GameRunner는 E 소유라 한 줄 호출만). 화면은 B#3에서 이미 표시 중 (2026-12-16) → 완료 (A9)
@@ -104,3 +103,11 @@
 ### 버그: 에디터 "type is not a supported int value" (2026-12-16, 사용자 제보) [cross:E]
 - 원인: `Editor/BuildScript.cs`의 `DisableDynamicBatching()`이 ProjectSettings의 `m_StaticBatching`/`m_DynamicBatching`(Unity 6에선 bool 프로퍼티)를 `SerializedProperty.intValue`로 읽고 써서 예외. 에디터가 설정을 적용할 때마다 콘솔에 오류.
 - 수정: `GetInt/SetInt` 도우미가 `propertyType == Boolean`이면 `boolValue`, 아니면 `intValue`를 씀(`activeInputHandler`도 같은 경로). unitycheck 스텁에 `boolValue`/`propertyType`/`SerializedPropertyType` 추가. E 소유 파일이라 몇 줄만 고침.
+
+### A10 곁눈질 리듬 지표 + 수레 빈도 상한 (2026-12-17, 백로그 A1)
+- "볼 가치 있는 순간" 정의(`Runner.GlanceKind`): 수레 등장, 손으로 쓸 기술 준비(자동 시전 전), 이주 가능(자동 이주 꺼짐), 전통 선택 가능, 첫 발견(새 종·영웅 해금·유물). 창이 켜진 동안만, 60초 안의 순간은 한 번 보면 되니 한 번으로 묶음. 새 도구 `glance <persona> N [h0 h1]`.
+- 측정(시드 8개): 상한 없을 때 적극형 0.5~6h **37.8회/h**, 6~24h 38.7회/h, 간격 83%가 2분 미만. 원인은 "단골 수레" 재능의 빈도 +20%/레벨에 상한이 없어 후반엔 수레가 약 70초마다 옴(수레만 43~48회/h).
+- 변경(Balance): `CartRegularFreqMax = 1.4`(빈도는 2레벨까지만), 상한을 넘는 빈도는 수레 보상(골드·광란 시간)으로 바꿈 → 시간당 수레 산출은 같음(`Game.CartFrequency/CartValueMult`, 테스트). 하드코딩 0.2/0.5도 Balance로(`CartRegularFreqPerLevel`, `CartRegularValuePerLevel`).
+- 결과: 적극형 0.5~6h 25.7회/h(간격 중앙 2.2분), 캐주얼 23.0, 방치 21.1, 적극형 6~24h 23.6회/h. 가장 긴 무소식 4~5분.
+- 보상 전환 없이 상한만 두면 엔딩 +0.8h, 바이옴 벽 3.28 ❌ → 전환 후 엔딩 6.7h, 바이옴 벽 2.46, 수레 가치 18.5%.
+- 새 게이트 2개(FunTargets): `glance_rate_h` 10~30회/h(적극형 0.5~6h; 넘으면 일하는 사람에게 방해), `glance_quiet_min` ≤15분(캐주얼 창 켜둔 동안 최장 무소식; 넘으면 잊힘). 리포트 25/25.

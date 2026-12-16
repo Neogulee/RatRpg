@@ -45,6 +45,7 @@ namespace RatRpg.Sim
         public int BestZone { get { return Game.ZoneOf(BestStage); } }
         public List<Sample> Samples = new List<Sample>();
         public List<double> MeaningfulTimes = new List<double>();   // only while online
+        public List<(double t, string kind)> GlanceTimes = new List<(double, string)>(); // online moments worth looking up for (see GlanceKind)
         public List<(double start, double end)> OnlineWindows = new List<(double, double)>();
         public List<double> PrestigeTimes = new List<double>();
         public List<string> RunLog = new List<string>(); // "time zone gain" per migration (diagnostics)
@@ -67,6 +68,54 @@ namespace RatRpg.Sim
 
     public static class Runner
     {
+        /// <summary>
+        /// "Worth a glance": moments where a person who keeps the window open while working gains by reacting
+        /// (cart to click, skill ready to cast by hand, migration/tradition decision, first sighting). null = not one.
+        /// </summary>
+        public static string GlanceKind(GameEvent e, Game g)
+        {
+            switch (e.Type)
+            {
+                case GameEventType.CartAppeared: return "cart";
+                case GameEventType.SkillReady: return e.V == 0 && !g.AutoSkillsUnlocked ? "skill" : null; // V=1 unlock / V=2 auto-cast notice are not calls to act
+                case GameEventType.PrestigeAvailable: return g.S.AutoMigrate ? null : "migrate";
+                case GameEventType.TraditionAvailable: return "tradition";
+                case GameEventType.NewSpecies:
+                case GameEventType.HeroUnlocked:
+                case GameEventType.RelicFound: return "discovery";
+            }
+            return null;
+        }
+
+        public const double GlanceMergeSeconds = 60; // moments this close are handled in one look
+
+        /// <summary>
+        /// Gaps between glances inside online windows clipped to [h0,h1] hours (a gap never spans offline time).
+        /// Moments within <see cref="GlanceMergeSeconds"/> of the previous one join the same glance.
+        /// </summary>
+        public static (List<double> gaps, double onlineHours, double longest, Dictionary<string, int> kinds) GlanceStats(RunResult r, double h0, double h1)
+        {
+            var gaps = new List<double>(); var kinds = new Dictionary<string, int>();
+            double online = 0, longest = 0;
+            foreach (var w in r.OnlineWindows)
+            {
+                double a = Math.Max(w.start, h0 * 3600), b = Math.Min(w.end, h1 * 3600);
+                if (b <= a) continue;
+                online += b - a;
+                double prev = a;
+                foreach (var x in r.GlanceTimes)
+                {
+                    if (x.t < a || x.t > b) continue;
+                    kinds.TryGetValue(x.kind, out var c); kinds[x.kind] = c + 1;
+                    if (prev > a && x.t - prev < GlanceMergeSeconds) continue; // same glance
+                    gaps.Add(x.t - prev); longest = Math.Max(longest, x.t - prev);
+                    prev = x.t;
+                }
+                longest = Math.Max(longest, b - prev);
+            }
+            return (gaps, online / 3600, longest, kinds);
+        }
+
         public static bool IsMeaningful(GameEvent e)
         {
             switch (e.Type)
@@ -183,6 +232,7 @@ namespace RatRpg.Sim
             foreach (var e in g.Events)
             {
                 if (online && IsMeaningful(e)) res.MeaningfulTimes.Add(e.Time);
+                if (online) { var gk = GlanceKind(e, g); if (gk != null) res.GlanceTimes.Add((e.Time, gk)); }
                 switch (e.Type)
                 {
                     case GameEventType.Prestige:
