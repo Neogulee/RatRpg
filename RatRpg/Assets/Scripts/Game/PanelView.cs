@@ -148,6 +148,9 @@ namespace RatRpg.Unity
             public Image Portrait;
             public Image Hat;
             public int HatShown = -2;
+            public Sprite Face, Happy, Hurt;   // expression portraits
+            public float HappyUntil = -1f;
+            public int Mood;                   // 0 normal, 1 happy, 2 hurt
         }
 
         private UiRoot _ui;
@@ -164,6 +167,9 @@ namespace RatRpg.Unity
                 var r = new Row { H = h };
                 var row = UiKit.Row("Hero", list, 54, UiKit.PanelLight);
                 r.Portrait = UiKit.Icon("Portrait", row, "hero_" + HeroDef.Get(h).Key, 2);
+                r.Face = r.Portrait.sprite;
+                r.Happy = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_happy") ?? r.Face;
+                r.Hurt = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_hurt") ?? r.Face;
                 UiKit.PlaceAt(r.Portrait.rectTransform, 0, 0.5f, 26, -22, 40, 44, 0.5f, 0);
                 r.Portrait.raycastTarget = true;
                 var hh0 = h;
@@ -258,6 +264,10 @@ namespace RatRpg.Unity
                 }
                 UiKit.SetText(r.Stats, stats);
                 r.Portrait.color = unlocked ? Color.white : new Color(0.2f, 0.2f, 0.25f, 1);
+                // a glance at the row says how each hero is doing: hurt below 30% or down, happy after a big moment
+                var unit = g.Heroes[(int)r.H];
+                int mood = L <= 0 || unit == null ? 0 : (!unit.Alive || unit.HpFrac < 0.3) ? 2 : Time.unscaledTime < r.HappyUntil ? 1 : 0;
+                if (mood != r.Mood) { r.Mood = mood; r.Portrait.sprite = mood == 2 ? r.Hurt : mood == 1 ? r.Happy : r.Face; }
                 int hatNow = g.S.HeroHats[(int)r.H];
                 if (hatNow != r.HatShown) { r.HatShown = hatNow; ShowHat(r.Hat, hatNow, 2); }
 
@@ -274,7 +284,20 @@ namespace RatRpg.Unity
             }
         }
 
-        public void OnGameEvent(GameEvent e) { }
+        public void OnGameEvent(GameEvent e)
+        {
+            const float happyFor = 1.5f;
+            switch (e.Type)
+            {
+                case GameEventType.HeroMilestone:
+                case GameEventType.HeroHired:
+                    if (e.A >= 0 && e.A < _rows.Length && _rows[e.A] != null) _rows[e.A].HappyUntil = Time.unscaledTime + happyFor;
+                    break;
+                case GameEventType.BossKilled:
+                    foreach (var r in _rows) if (r != null) r.HappyUntil = Time.unscaledTime + happyFor;
+                    break;
+            }
+        }
     }
 
     // ======================================================================== Village

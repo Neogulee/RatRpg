@@ -304,6 +304,32 @@ public static class PreviewProgram
             runner.enabled = true;
         }
 
+        // hero expression portraits on the party tab: happy after a boss kill, hurt when low (hurt wins)
+        {
+            runner.enabled = false;
+            FakeRuntime.Click(Loc.Get("tab_party"));
+            FakeRuntime.Run(0.3f);
+            var hero0 = g.Heroes[0];
+            double hp = hero0.Hp;
+            hero0.Hp = hero0.MaxHp;
+            var face0 = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "Portrait");
+            var key0 = HeroDef.Get((HeroClass)0).Key;
+            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.BossKilled, A = g.S.Stage, V = 0, S = "beetle" } });
+            FakeRuntime.Run(0.3f);
+            if (face0.sprite != SpriteFactory.Get("hero_" + key0 + "_happy")) throw new Exception("happy portrait not shown after a boss kill");
+            Shot("02c_party_happy");
+            hero0.Hp = hero0.MaxHp * 0.2;
+            FakeRuntime.Run(0.3f);
+            if (face0.sprite != SpriteFactory.Get("hero_" + key0 + "_hurt")) throw new Exception("hurt portrait not shown at 20% hp");
+            Shot("02d_party_hurt");
+            hero0.Hp = hp > 0 ? hp : hero0.MaxHp;
+            FakeRuntime.Run(2f);
+            if (hero0.HpFrac >= 0.3 && face0.sprite != SpriteFactory.Get("hero_" + key0)) throw new Exception("portrait did not return to normal");
+            runner.enabled = true;
+        }
+
         // cheese cart: appears, gets clicked, gives a reward toast
         g.CartTimer = Balance.CartIntervalMax; // keep the natural spawn away, or a new cart can pop up right after the click
         g.CartVisibleTimer = Balance.CartVisibleTime * 0.6;
