@@ -43,6 +43,11 @@ namespace RatRpg.Unity
             Clips["slam"] = Make("slam", 0.35f, t => (Noise(t) * 0.6f + Square(t, 90 - t * 120) * 0.5f) * Env(t, 0.35f) * 0.45f);
             Clips["cart"] = Make("cart", 0.3f, t => Square(t, Arp(t, new[] { 784f, 988f, 1175f }, 0.08f)) * Env(t, 0.3f) * 0.3f);
             Clips["legend"] = Make("legend", 0.8f, t => (Square(t, Arp(t, new[] { 659f, 784f, 988f, 1319f, 1568f }, 0.12f)) * 0.25f + Sine(t, 1319) * 0.1f) * Env(t, 0.8f));
+            // migration: a little "packing up and off we go" motif, rising and hopping
+            Clips["migrate"] = Norm(Make("migrate", 0.9f, t => Jingle(t, new[] { 67f, 72f, 74f, 76f, 79f, 84f }, new[] { 0.1f, 0.1f, 0.1f, 0.1f, 0.12f, 0.38f }, 0.5f)), JinglePeak, JingleRms);
+            // ending: short fanfare, I - IV - V - I with the last chord held
+            Clips["ending"] = Norm(Make("ending", 1.7f, t => Jingle(t, new[] { 72f, 76f, 79f, 77f, 81f, 79f, 83f, 84f }, new[] { 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.72f }, 1f)
+                + Chord(t, 1.0f, new[] { 60f, 64f, 67f, 72f }, 0.7f)), JinglePeak, JingleRms);
         }
 
         private static readonly Dictionary<string, float> LastPlayed = new Dictionary<string, float>();
@@ -68,7 +73,9 @@ namespace RatRpg.Unity
                 case GameEventType.LevelUp: case GameEventType.HeroHired: Play("level", 0.6f); break;
                 case GameEventType.HeroMilestone: case GameEventType.SkillUnlocked: Play("milestone"); break;
                 case GameEventType.NewZone: if (e.V >= 1) Play("milestone"); break;
-                case GameEventType.BossKilled: case GameEventType.Prestige: case GameEventType.Ending: Play("boss"); break;
+                case GameEventType.BossKilled: Play("boss"); break;
+                case GameEventType.Prestige: Play("migrate"); break;
+                case GameEventType.Ending: Play("ending"); break;
                 case GameEventType.BossFailed: case GameEventType.PartyWiped: Play("fail", 0.7f); break;
                 case GameEventType.BossSlam: Play("slam", 0.8f); break;
                 case GameEventType.SkillUsed: Play("milestone", 0.8f); break;
@@ -81,6 +88,36 @@ namespace RatRpg.Unity
         }
 
         private const float HitPeak = 0.35f, HitRms = 0.085f;
+        private const float JinglePeak = 0.35f, JingleRms = 0.12f;
+
+        private static float Midi(float m) { return 440f * (float)Math.Pow(2, (m - 69f) / 12.0); }
+
+        /// <summary>Lead line: notes (midi) with lengths in seconds; square lead + an octave-down triangle, plucked envelope each note.</summary>
+        private static float Jingle(float t, float[] notes, float[] lens, float bassAmt)
+        {
+            float start = 0f;
+            for (int k = 0; k < notes.Length; k++)
+            {
+                if (t < start + lens[k] || k == notes.Length - 1)
+                {
+                    float u = t - start, len = lens[k];
+                    float hz = Midi(notes[k]);
+                    float env = Math.Min(1f, u * 400f) * Env(u, len * 1.05f);
+                    return (Square(t, hz) * 0.22f + Tri(t, hz / 2) * 0.3f * bassAmt) * env;
+                }
+                start += lens[k];
+            }
+            return 0f;
+        }
+
+        /// <summary>Soft sustained chord entering at <paramref name="at"/> seconds and fading over <paramref name="len"/>.</summary>
+        private static float Chord(float t, float at, float[] notes, float len)
+        {
+            if (t < at) return 0f;
+            float u = t - at, v = 0f;
+            foreach (var n in notes) v += Tri(t, Midi(n));
+            return v / notes.Length * 0.35f * Math.Min(1f, u * 200f) * Env(u, len);
+        }
 
         /// <summary>The hit sound for the biome whose music is playing (meadow's for unknown biomes).</summary>
         public static string HitKey()
