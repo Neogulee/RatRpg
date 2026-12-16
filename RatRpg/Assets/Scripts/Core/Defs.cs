@@ -215,7 +215,7 @@ namespace RatRpg.Core
         // >= 0: that many achievements; -1: the ending; -2: World's End lap reached; -3: legendary codex complete; -10-n: lap n reached
         public static readonly int[] RequiredAchievements = { 3, 6, 10, 14, 18, 22, 26, -1, -2, -3, -11, -12, -13 };
         public const int SpriteHeadRow = 6; // hero sprite row (from the top) where a hat's bottom row sits
-        public const int SpriteHeadCol = 9;
+        public const int SpriteHeadCol = 10; // counted from the hero sprite's left edge, which includes tools/art.py's 1px outline margin
 
         public static bool IsUnlocked(GameState s, int hat)
         {

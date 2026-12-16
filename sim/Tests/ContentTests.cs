@@ -332,5 +332,53 @@ namespace RatRpg.Sim
             Loc.Lang = "ko";
             A.Eq("첫 발걸음 · 지역 2 도달", Loc.AchievementFull("zone_2"));
         }
+
+        static double Lum(string hex)
+        {
+            int v = Convert.ToInt32(hex, 16);
+            return (0.2126 * ((v >> 16) & 255) + 0.7152 * ((v >> 8) & 255) + 0.0722 * (v & 255)) / 255.0;
+        }
+
+        [Test] public static void Silhouettes_HaveDarkEdges_ForAnyWallpaper()
+        {
+            // transparent window: a light pixel touching the outside would vanish on a white desktop
+            foreach (var ps in PixelArt.All.Values.ToList())
+            {
+                bool hat = ps.Name.StartsWith("prop_hat_");
+                if (!(hat || ps.Name.StartsWith("hero_") || ps.Name.StartsWith("enemy_")) || ps.Name.Contains("@")) continue;
+                for (int y = 0; y < ps.Height; y++)
+                    for (int x = 0; x < ps.Width; x++)
+                    {
+                        var c = ps.Palette[ps.Rows[y][x]];
+                        if (c == null || Lum(c) <= 0.45) continue;
+                        if (hat && y == ps.Height - 1) continue; // rests on the hero's head
+                        bool outside = false;
+                        foreach (var d in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                        {
+                            int nx = x + d.Item1, ny = y + d.Item2;
+                            if (nx < 0 || ny < 0 || nx >= ps.Width || ny >= ps.Height) { if (ny < ps.Height) outside = true; continue; } // bottom edge = ground
+                            if (ps.Palette[ps.Rows[ny][nx]] == null) outside = true;
+                        }
+                        A.True(!outside, ps.Name + " light edge at " + x + "," + y);
+                    }
+            }
+        }
+
+        [Test] public static void GroundStrips_TileAndFade()
+        {
+            foreach (var b in BiomeDef.All)
+            {
+                var g = PixelArt.Get("ground_" + b.Key);
+                A.True(g != null, "ground " + b.Key);
+                A.Eq(16, g.Width);
+                for (int x = 0; x < g.Width; x++)
+                {
+                    A.True(g.Palette[g.Rows[4][x]] != null, b.Key + " surface row is solid");
+                    A.True(g.Palette[g.Rows[10][x]] != null, b.Key + " soil is solid");
+                }
+                int lastRowSolid = g.Rows[g.Height - 1].Count(ch => g.Palette[ch] != null);
+                A.True(lastRowSolid <= 4, b.Key + " fades out at the bottom");
+            }
+        }
     }
 }
