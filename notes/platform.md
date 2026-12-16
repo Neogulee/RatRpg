@@ -17,6 +17,8 @@
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17)
 - [B→E] 투명 모드 그리기 쪽 준비됨(B2): `UiRoot.Current.SetTransparent(bool)` — 하늘·언덕·하늘 소품·헤더 그늘을 끄고 전장 글자에 외곽선, 배경 이미지 알파 0(다시 만듦). 클릭 통과용 `UiRoot.Current.IsInteractiveAt(Vector2 화면픽셀, 왼쪽 아래 원점)` — 팝업이 떠 있으면 창 전체, 그 외엔 패널/레일·전장 헤더(나중 드래그 손잡이)·캐릭터·수레 위만 true. 설정 버튼은 E3(창 알파·클릭 통과)가 들어올 때 붙일 테니 준비되면 알려 주세요(그 전엔 하늘 자리가 카메라 배경색으로 보임) (2026-12-17)
 - [B→E] 창 크기 프리셋 재정의(B1): 관리 패널이 이제 캔버스 안에서 접히고(기본 접힘, `UiRoot.PanelOpen`), 넓어진 전장에선 캐릭터가 가운데로 옮겨감(`BattleView.SceneOffset`, 어떤 폭이든 대응). 그래서 제안: `SizePreset` = 띠 1280×300(기본) / **화면 너비 띠**(작업 영역 폭 × 300, 작업표시줄 위 가장자리에 붙임 — 목표 폼팩터) / 소형 1000×280. 하늘만 넓어지는 "큰 창" 1280×640은 제거. 설정 버튼 문구(`size_*`, Loc.cs)는 B가 맞춤. 테두리 없는 창(E1) 뒤엔 B가 최소화·닫기·항상 위 버튼과 헤더 드래그를 붙일 테니 `WindowTools`에 `Minimize()`, `Close()`, `BeginDrag()/DragBy(dx,dy)` 공개 함수 부탁 (2026-12-17)
+- [C→E] 앱 아이콘 크기별: `Assets/Art/icon_<16|24|32|48|128|256|512|1024>.png`(정확한 크기, 점 필터, 밉맵 없음; `tools/appicon.py`가 생성). `BuildScript.ApplyPlayerSettings`에서 `PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application)` 순서대로 같은 크기 파일을 골라 `SetIcons(NamedBuildTarget.Standalone, …, IconKind.Application)` 해주면 작은 크기가 뭉개지지 않음(없는 크기는 가장 가까운 큰 것). `icon.png`(256)는 새 그림으로 바뀌었고 지금 코드도 그대로 동작. 실제 Unity 확인 목록에 "작업표시줄·Alt+Tab 아이콘이 16/32에서 쥐 얼굴로 보이는지" 추가 부탁 (2026-12-17)
+
 
 ## 기록
 ### E1 창 위치 기억 + 화면 밖 복구 (2026-12-16)

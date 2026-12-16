@@ -850,6 +850,36 @@ for name, rows, pal in sprites:
         for ch in r:
             assert ch in pal, (name, ch)
 
+# ---- 12x12 UI icons for the collapsed (mini) panel and borderless-window buttons
+ICONS = {
+ 'gold': ['............', '....kkkk....', '..kkyyyykk..', '.kyywwyyyok.', '.kywyyyyyok.', 'kyyyyyyyyyok', 'kyyyyyyyyyok', 'kyyyyyyyyook', '.kyyyyyyyok.', '.kooyyyyook.', '..kkooookk..', '....kkkk....'],
+ 'ore': ['............', '.....kk.....', '....kuuk....', '...kuwuuk...', '..kuwuuuuk..', '..kuuuuuMk..', '.kmuuuuMMMk.', '.kmmuuMMMMk.', 'kmmmmMMMMMMk', 'kMMMMMMMMMMk', '.kkkkkkkkkk.', '............'],
+ 'acorn': ['.....kk.....', '....kGk.....', '..kkGGGkk...', '.kGgGgGgGk..', '.kGGGGGGGk..', '..kgggggk...', '..kgyggggk..', '..kgyggggk..', '...kgggk....', '....kgk.....', '.....k......', '............'],
+ 'tab_party': ['.kkk....kkk.', 'keeek..keeek', 'keppekkeppek', '.kepffffpek.', '..kffffffk..', '.kfbffffbfk.', 'kkffffffffkk', '.kfffppfffk.', 'kkfffkkfffkk', '..kffffffk..', '...kkkkkk...', '............'],
+ 'tab_gear': ['..........kk', '.........kwk', '........kwmk', '.......kwmk.', '......kwmk..', '..k..kwmk...', '..kkkwmk....', '...kymk.....', '..kykkk.....', '.kGk..kk....', 'kGk.........', 'kk..........'],
+ 'tab_village': ['.....kk.....', '....krrk....', '...krrrrk...', '..krrrrrrk..', '.krrrrrrrrk.', 'kkkkkkkkkkkk', '.kggggggggk.', '.kguukgGGgk.', '.kguukgGGgk.', '.kggggggGGk.', '.kkkkkkkkkk.', '............'],
+ 'tab_migrate': ['............', '......kk....', '......klk...', '......kllk..', 'kkkkkkklllk.', 'kllllllllllk', 'kLLLLLLLLLLk', 'kkkkkkkLLLk.', '......kLLk..', '......kLk...', '......kk....', '............'],
+ 'tab_records': ['............', '.kkkkkkkkkk.', '.kuuuuuuukwk', '.kuyyyyyukwk', '.kuuuuuuukwk', '.kuyyyyuukwk', '.kuuuuuuukwk', '.kuuuuuuukwk', '.kkkkkkkkkwk', '..kwwwwwwwwk', '..kkkkkkkkkk', '............'],
+ 'tab_settings': ['....kkkk....', '..k.kmmk.k..', '.kmkkmmkkmk.', '..kmmmmmmk..', 'kkkmmkkmmkkk', 'kmmmk..kmmmk', 'kmmmk..kmmmk', 'kkkmmkkmmkkk', '..kmmmmmmk..', '.kmkkmmkkmk.', '..k.kmmk.k..', '....kkkk....'],
+ 'expand': ['............', '............', '............', '.....kk.....', '....kwwk....', '...kwwwwk...', '..kwwkkwwk..', '.kwwk..kwwk.', '.kkk....kkk.', '............', '............', '............'],
+ 'collapse': ['............', '............', '............', '.kkk....kkk.', '.kwwk..kwwk.', '..kwwkkwwk..', '...kwwwwk...', '....kwwk....', '.....kk.....', '............', '............', '............'],
+ 'minimize': ['............', '............', '............', '............', '............', '............', '............', '............', '.kkkkkkkkkk.', '.kwwwwwwwwk.', '.kkkkkkkkkk.', '............'],
+ 'close': ['.kk......kk.', 'kwwk....kwwk', 'kwwwk..kwwwk', '.kwwwkkwwwk.', '..kwwwwwwk..', '...kwwwwk...', '...kwwwwk...', '..kwwwwwwk..', '.kwwwkkwwwk.', 'kwwwk..kwwwk', 'kwwk....kwwk', '.kk......kk.'],
+ 'pin': ['....kkkk....', '...krrrrk...', '...krwrrk...', '...krrrrk...', '..kkrrrrkk..', '.krrrrrrrrk.', '.kkkkkkkkkk.', '.....kmk....', '.....kmk....', '.....kmk....', '.....kkk....', '............'],
+ 'drag': ['............', '...kk..kk...', '..kwwkkwwk..', '...kk..kk...', '............', '...kk..kk...', '..kwwkkwwk..', '...kk..kk...', '............', '...kk..kk...', '..kwwkkwwk..', '...kk..kk...'],
+}
+for k, rows in ICONS.items(): assert len(rows) == 12 and all(len(r) == 12 for r in rows), k
+
+# ---- glance cues (B3): tiny attention-getters for the strip edge / cart / collapsed panel. Outlined like characters.
+CUES = {
+ 'sparkle_0': [".......", ".......", "...w...", "..wyw..", "...w...", ".......", "......."],
+ 'sparkle_1': ["...w...", "...w...", "..wyw..", "wwyyyww", "..wyw..", "...w...", "...w..."],
+ 'sparkle_2': ["...w...", "..wyw..", ".wyyyw.", "wyyyyyw", ".wyyyw.", "..wyw..", "...w..."],
+ 'arrow_down': ["..kkk..", "..kyk..", "..kyk..", "kkkykkk", "kyyyyyk", ".kyyyk.", "..kyk..", "...k..."],
+ 'arrow_up': ["...k...", "..klk..", ".klllk.", "klllllk", "kkklkkk", "..klk..", "..klk..", "..kkk.."],
+ 'badge': [".kkkkk.", "krrwrrk", "krrwrrk", "krrwrrk", "krrrrrk", "krrwrrk", ".kkkkk."],
+}
+
 # ---- ground strip tiles (transparent window): 16 wide, tile horizontally. Rows 0-5 surface (outline on top),
 # 6-17 soil, 18-23 dither fade to nothing. The surface line the characters stand on is row 4 (GROUND_TOP_ROW).
 GROUND_TOP_ROW = 4
@@ -918,7 +948,9 @@ def outline_light(rows, pal):
                     g[y][x] = 'k'
                     break
     return [''.join(r) for r in g]
-def needs_outline(name): return name.startswith('hero_') or name.startswith('enemy_') or name.startswith('prop_hat_')
+def needs_outline(name): return name.startswith('hero_') or name.startswith('enemy_') or name.startswith('prop_hat_') or name.startswith('cue_')
+for k, rows in CUES.items(): sprites.append(('cue_' + k, rows, PAL_COMMON))
+for k, rows in ICONS.items(): sprites.append(('icon_' + k, rows, PAL_COMMON))
 for b in GROUNDS: sprites.append(('ground_' + b, ground_tile(b), dict(PAL_COMMON, **GROUNDS[b][2])))
 
 # one clear pixel of margin (left, right, top) so edge pixels can be outlined too. Sprites are drawn with a
