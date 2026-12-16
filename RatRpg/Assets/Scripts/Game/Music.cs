@@ -22,6 +22,21 @@ namespace RatRpg.Unity
         private static float _switchMix = 1f;      // 0..1: dips to 0 while one biome's loop hands over to the next
         private static AudioClip _nextClip, _nextLayer;
         private const float SwitchOut = 0.7f, SwitchIn = 1.0f;
+        private static float _focusMix = 1f;       // 1 focused, toward the background factor when the window loses focus
+        private const float FocusFade = 0.6f;
+
+        /// <summary>While the window is not focused: 0 = same, 1 = quieter (default), 2 = off. Separate from sound effects.</summary>
+        public static int BackgroundMode
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt("music_bg", 1), 0, 2); }
+            set { PlayerPrefs.SetInt("music_bg", ((value % 3) + 3) % 3); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Report window focus (Unity's OnApplicationFocus reaches <see cref="MusicDriver"/>; the preview calls this directly).</summary>
+        public static void SetFocused(bool focused) { Sfx.Focused = focused; }
+
+        /// <summary>Current music level from the focus policy (1 = focused). For checks.</summary>
+        public static float FocusLevel { get { return _focusMix; } }
 
         public static float Volume
         {
@@ -36,8 +51,9 @@ namespace RatRpg.Unity
 
         private static void ApplyVolume()
         {
-            if (_src != null) _src.volume = Volume * 0.5f * _switchMix;
-            if (_boss != null) _boss.volume = Volume * 0.5f * _bossMix * _switchMix;
+            float v = Volume * 0.5f * _switchMix * _focusMix;
+            if (_src != null) _src.volume = v;
+            if (_boss != null) _boss.volume = v * _bossMix;
         }
 
         /// <summary>Biome of the loop that is playing ("meadow" before any). Sound effects follow it.</summary>
@@ -73,6 +89,14 @@ namespace RatRpg.Unity
         internal static void Tick(float dt)
         {
             if (_boss == null) return;
+            // window focus: glide toward the background level (or back to full)
+            float focusTarget = Sfx.Focused ? 1f : Sfx.BackgroundFactor(BackgroundMode);
+            if (_focusMix != focusTarget)
+            {
+                float fs = dt / FocusFade;
+                _focusMix = _focusMix < focusTarget ? Math.Min(focusTarget, _focusMix + fs) : Math.Max(focusTarget, _focusMix - fs);
+                ApplyVolume();
+            }
             // biome change: fade the old loop out, swap, fade the new one in
             if (_nextClip != null)
             {
@@ -286,5 +310,6 @@ namespace RatRpg.Unity
     public sealed class MusicDriver : MonoBehaviour
     {
         private void Update() { Music.Tick(Time.unscaledDeltaTime); }
+        private void OnApplicationFocus(bool focus) { Music.SetFocused(focus); }
     }
 }
