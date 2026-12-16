@@ -90,6 +90,7 @@ namespace RatRpg.Sim
             values["ending_active_h"] = Med(by["active"].Select(EndH));
             values["ending_casual_h"] = Med(by["casual"].Select(EndH));
             values["ending_idle_h"] = Med(by["idle"].Select(EndH));
+            values["ending_idle_vs_active"] = values["ending_idle_h"] / values["ending_active_h"];
             values["deadair_early_min"] = Med(by["active"].Select(r => Runner.LongestDeadAir(r, 0, 3600) / 60));
             {
                 double n = 0, h = 0;
