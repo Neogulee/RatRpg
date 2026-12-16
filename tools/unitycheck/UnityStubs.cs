@@ -129,7 +129,7 @@ namespace UnityEngine
     public enum SystemLanguage { English = 10, Korean = 23, Unknown = 43 }
     public static class Application
     {
-        public static bool runInBackground; public static int targetFrameRate;
+        public static bool runInBackground; public static int targetFrameRate; public static void Quit() { }
         public static SystemLanguage systemLanguage { get { return SystemLanguage.English; } }
         public static string persistentDataPath { get { return ""; } }
         public static string version { get { return ""; } }

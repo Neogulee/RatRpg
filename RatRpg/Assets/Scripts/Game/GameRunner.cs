@@ -141,7 +141,7 @@ namespace RatRpg.Unity
             // after the resize: Unity may rebuild the frame when it changes resolution, so (re)apply the style each time
             WindowTools.SetBorderless(Borderless);
             // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
-            if (!WindowTools.RestorePosition(preset) && preset == WindowTools.SizePreset.Bar)
+            if (!WindowTools.RestorePosition(preset) && preset != WindowTools.SizePreset.Compact)
                 WindowTools.DockBottom(Screen.width, Screen.height);
             if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(true);
             _windowPlaced = true;
@@ -201,7 +201,10 @@ namespace RatRpg.Unity
             if (_dockTimer >= 2f)
             {
                 _dockTimer = 0;
-                if (_windowPlaced && WindowTools.KeepDocked(WindowPreset)) RememberWindow();
+                bool areaChanged = false;
+                if (_windowPlaced && WindowTools.KeepDocked(WindowPreset, out areaChanged)) RememberWindow();
+                // the full-width strip must also take the new width (taskbar moved to a side, other monitor...)
+                if (areaChanged && WindowPreset == WindowTools.SizePreset.FullWidth) StartCoroutine(ApplyWindow());
             }
             float dt = Time.unscaledDeltaTime;
             if (dt > 10f)
