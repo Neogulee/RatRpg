@@ -22,4 +22,6 @@
 - 복구: 시작/프리셋 변경 시 저장된 위치를 `MonitorFromRect(NEAREST)`의 작업 영역 안으로 끌어옴(모니터 분리·해상도/배율 변경 대비). 저장 위치가 없으면 띠 프리셋은 기존처럼 하단 도킹 — 이제 주 모니터가 아니라 **창이 있는 모니터** 기준.
 - 순수 계산은 `Game/WindowPlacement.cs`(UnityEngine 미참조): 클램프·겹침·가장 가까운 영역·하단 도킹. 임시 콘솔로 7케이스 확인(모니터 분리, 걸침, 영역보다 큰 창, 두 번째 모니터 도킹 등).
 - 사용자 확인 필요(실기): 듀얼 모니터에서 오른쪽 모니터에 두고 종료 → 모니터 분리 후 실행 시 주 모니터로 돌아오는지.
+- 진행: PR #3에서 CI 4잡(unity-api-check 포함) 초록 확인 → main이 다른 스트림 머지로 앞서가 rebase(ui.md 요청 칸 충돌만, 양쪽 유지) → 재푸시 후 **GitHub Actions가 결제 문제로 잡을 시작하지 않음**("recent account payments have failed or your spending limit needs to be increased", 모든 스트림 브랜치 동일). CI 초록 전 머지 금지 규칙대로 PR #3은 열어 둠. 결제가 풀리면 PR #3 Re-run → 초록 → 머지.
+- 참고: UI 미리보기 시드 8041에서 수레 클릭 검사가 드물게 실패(main에서도 재현) → notes/ui.md 요청 칸에 [E→B]로 넘김.
 
