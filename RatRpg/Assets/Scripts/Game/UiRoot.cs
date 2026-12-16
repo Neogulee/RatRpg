@@ -355,7 +355,7 @@ namespace RatRpg.Unity
                         if (Game.S.FailStreak >= 3) _pendingHint = WallHint(); // stuck for a while: say what actually helps
                         return Loc.Get(e.Type == GameEventType.BossFailed ? "boss_failed" : "wiped");
                     }
-                case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementName(e.S));
+                case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementFull(e.S)); // "title · condition" (C)
                 case GameEventType.Prestige:
                 {
                     _pendingCloser = -1;

@@ -24,7 +24,7 @@
 - [A→B] 다녀오셨어요 팝업을 `Game.SimulateOffline`이 돌려주는 `OfflineReport`(=`Game.LastOffline`)로 바꿔 주세요: 지금 GameRunner가 직접 계산하는 값 + 새 정보 `Migrations`(자리 비운 동안 자동 이주 횟수), `MigrationGain`(x배 강해짐), `Acorns`, `NewZones`(처음 가 본 지역 수), `ZoneBefore/ZoneAfter`, `Relics`, `Capped`. 예: "이주 2번 (x4.1 강해짐), 새 지역 +7" (2026-12-16) → 완료 (B#11)
 - [A→B] 기록 탭 "엔딩까지 걸린 시간"을 `S.FastestEnding > 0` / `Duration(S.FastestEnding)`로 바꿔 주세요 — 데이터 초기화 뒤에도 남는 최단 기록(`EndingPlayTime`은 이번 게임 것이라 초기화하면 사라짐). 원하면 `S.Restarts`(재시작 횟수)도 표시 가능. 최단 이주·최고 배율·최고 바퀴는 이미 초기화를 넘어감 (2026-12-16) → 완료 (B#9)
 - [C→B] 바퀴별 적 색: 엔딩 후 바퀴에서는 적 스프라이트 이름 뒤에 `@lap<n>`을 붙이면 됨(`n = BiomeDef.Lap(zone)`, 1~4; 0이면 붙이지 않음). 예: `"enemy_" + u.SpriteKey + "@lap2"`, 공격 프레임도 `"enemy_" + key + "_atk@lap2"`. `PixelArt.Get`이 몸 색만 바꿔 만들고 캐시함 → SpriteFactory 수정 불필요. 관련: `BattleView.cs` MakeEnemy, 기록 탭 도감 초상화는 그대로(평소 색) (2026-12-16) → 완료 (B#12)
-- [C→B] 업적 이름에 짧은 제목: `Loc.AchievementFull(a)` / `Loc.AchievementFull(id)` = "첫 발걸음 · 지역 2 도달"(제목 한 ≤8자/영 ≤20자). 기록 탭 업적 줄(`Tabs.cs` 409)과 업적 토스트(`UiRoot.cs` 324)에서 `AchievementName` 대신 쓰면 됨. 길이 넘침은 render.py로 확인 부탁 (2026-12-16)
+- [C→B] 업적 이름에 짧은 제목: `Loc.AchievementFull(a)` / `Loc.AchievementFull(id)` = "첫 발걸음 · 지역 2 도달"(제목 한 ≤8자/영 ≤20자). 기록 탭 업적 줄(`Tabs.cs` 409)과 업적 토스트(`UiRoot.cs` 324)에서 `AchievementName` 대신 쓰면 됨. 길이 넘침은 render.py로 확인 부탁 (2026-12-16) → 완료 (B#13)
 
 ## 기록
 
@@ -98,4 +98,8 @@
 ### B#12 바퀴별 적 색 (C 요청) (2026-12-16)
 - 적을 만들 때 바퀴 1~4면 `enemy_<key>@lap<n>`(공격 프레임도 `_atk@lap<n>`). 그런 적에겐 예전 통째 색조(`LapTint`)를 더 입히지 않음(두 번 칠해지면 탁해짐). 스프라이트가 없으면 평소 스프라이트 + 색조로 대체. 도감 초상화는 평소 색 그대로.
 - 미리보기 `18e_lap_colors_en` + 검증(바퀴 색 스프라이트 사용, 색조 없음). 함정: 바로 앞 장면이 전멸로 끝나면 적이 없어 검사가 공짜로 통과 → 시뮬을 손으로 돌려 웨이브를 세운 뒤 멈추고 검사, 없으면 실패.
+
+### B#13 업적 제목 (C 요청) (2026-12-16)
+- 기록 탭 업적 줄과 업적 토스트를 `Loc.AchievementFull`("제목 · 조건")로.
+- 넘침 확인: 가장 긴 업적(언어별)을 토스트로 띄워 `20f_achievement_title_ko/en`, 가장 좁은 1000px 영어 `20g` — render --strict 통과(영어 최장 "Past the Venom · Set foot in the Legendary lands"가 소형 창 토스트 칸에 들어감).
 
