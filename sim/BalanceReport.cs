@@ -35,6 +35,7 @@ namespace RatRpg.Sim
                 jobs.Add(("active", Persona.Active(), longH, s));
                 jobs.Add(("casual", Persona.Casual(), longH, s));
                 jobs.Add(("idle", Persona.Idle(), longH, s));
+                jobs.Add(("mini", Persona.Mini(), 20, s));
             }
             // skills: small early effect, so many short paired runs (5 seeds gave the sign of the noise)
             for (int i = 0; i < (quick ? 4 : 24); i++)
@@ -99,6 +100,7 @@ namespace RatRpg.Sim
             values["walls_active"] = Med(by["active"].Select(r => (double)Runner.CountWalls(r, 15, 36000)));
             values["strategy_gap"] = Prog("active6") / Prog("random");
             values["idle_vs_active"] = StageAt("idle", 20) / StageAt("active", 20);
+            values["mini_vs_active"] = StageAt("mini", 20) / StageAt("active", 20);
             double baseStage = Prog("active6");
             double minImpact = double.MaxValue;
             var classImpact = new double[HeroDef.Count];

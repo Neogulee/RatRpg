@@ -122,7 +122,7 @@ namespace RatRpg.Core
         public static double RelicMult = 1.2;            // per relic shard (one per new best zone after the ending), damage and gold
 
         // ---------- Automation ----------
-        public static int AutoMigrateUnlockPrestiges = 10;
+        public static int AutoMigrateUnlockPrestiges = 5; // was 10; switched on by default when unlocked (A11: hands-off players, notes/gameplay.md)
 
         // ---------- Burrow traditions (pick one of two per tier) ----------
         public static int[] TraditionUnlockPrestiges = { 2, 5, 9 };

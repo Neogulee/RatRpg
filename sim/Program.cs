@@ -317,6 +317,36 @@ namespace RatRpg.Sim
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
                     return 0;
                 }
+                case "handsoff":
+                {
+                    // how much does not touching the game cost? progress vs active, and when automation unlocks per persona
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 6;
+                    double[] hs = { 2, 4, 6, 10, 20, 40 };
+                    var names = new[] { "active", "casual", "idle", "mini" };
+                    var zone = new double[names.Length, hs.Length];
+                    var unlockSkill = new double[names.Length][]; var unlockMig = new double[names.Length][];
+                    for (int k = 0; k < names.Length; k++)
+                    {
+                        unlockSkill[k] = new double[n]; unlockMig[k] = new double[n];
+                        var z = new double[hs.Length, n]; int kk = k;
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = kk == 0 ? Persona.Active() : kk == 1 ? Persona.Casual() : kk == 2 ? Persona.Idle() : Persona.Mini();
+                            var r = Runner.Run(p, hs[hs.Length - 1], (ulong)(400 + i));
+                            for (int j = 0; j < hs.Length; j++) z[j, i] = r.BestStageAt(hs[j]);
+                            double At(int c) { return r.PrestigeCountTimes.Count >= c ? r.PrestigeCountTimes[c - 1] / 3600 : double.PositiveInfinity; }
+                            unlockSkill[kk][i] = At(Balance.AutoSkillUnlockPrestiges); unlockMig[kk][i] = At(Balance.AutoMigrateUnlockPrestiges);
+                        });
+                        for (int j = 0; j < hs.Length; j++) { var col = new double[n]; for (int i = 0; i < n; i++) col[i] = z[j, i]; Array.Sort(col); zone[k, j] = col[n / 2]; }
+                        Array.Sort(unlockSkill[k]); Array.Sort(unlockMig[k]);
+                    }
+                    Console.WriteLine("best stage / active (median of " + n + " seeds)");
+                    Console.WriteLine("persona  " + string.Join("", hs.Select(h => $"{h + "h",8}")) + "   autoSkill@  autoMig@");
+                    for (int k = 0; k < names.Length; k++)
+                        Console.WriteLine($"{names[k],-8} " + string.Join("", Enumerable.Range(0, hs.Length).Select(j => $"{zone[k, j] / zone[0, j],8:0.00}")) +
+                            $"   {unlockSkill[k][n / 2],8:0.0}h  {unlockMig[k][n / 2],7:0.0}h");
+                    return 0;
+                }
                 case "glance":
                 {
                     // rhythm of "worth a glance" moments while the window is open: rate, gaps, what they are

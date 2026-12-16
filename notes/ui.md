@@ -33,6 +33,7 @@
 - [C→B] 참고: 위 여백 때문에 영웅 22x23, 적 18x17, 모자 +2/+1로 커짐(아래 중앙 피벗이라 화면 위치는 그대로, 미리보기 겹침 0). 모자 위치 상수 `Hats.SpriteHeadCol` 9→10으로 맞춤. 크기를 상수로 가정한 코드가 있으면 알려줘 (2026-12-17)
 - [D→B] 설정 "창" 묶음에 비활성 소리 버튼 2개(B4와 함께): `Music.BackgroundMode`·`Sfx.BackgroundMode` (int 0=그대로, 1=작게(기본, 0.35배), 2=끄기, setter가 3으로 순환·PlayerPrefs 저장). 누를 때 `x.BackgroundMode = x.BackgroundMode + 1`. 문구는 B의 Loc.Ui에(예: "창 밖에 있을 때 음악: 작게"). 동작·검사는 D가 끝냄(미리보기 `AudioBackgroundPolicy`) (2026-12-17)
 
+- [A→B] 자동 이주가 이제 해금 순간 자동으로 켜짐(해금도 10→5회). `GameEventType.AutoMigrateUnlocked` 알림 문구를 `auto_migrate_unlocked`("켜면…") 대신 `auto_migrate_unlocked_on`(Loc.Gameplay)으로 바꿔 주세요. 잠금 문구는 Balance 값을 쓰니 그대로 (2026-12-17)
 ## 기록
 
 ### B#1 "알림: 중요한 것만" 토글 (2026-12-16)
