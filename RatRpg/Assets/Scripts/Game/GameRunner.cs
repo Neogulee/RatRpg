@@ -116,23 +116,12 @@ namespace RatRpg.Unity
         /// <summary>Fast-forward and show a summary.</summary>
         public void RunOffline(double seconds)
         {
-            double gold = Game.S.LifetimeGold, ore = Game.S.Ore, kills = Game.S.TotalKills;
-            int legends = Game.S.LegendariesFound, levels = 0, best = Game.S.BestStageEver;
-            foreach (var l in Game.S.HeroLevels) levels += l;
             Game.Events.Clear();
-            Game.SimulateOffline(seconds);
+            var report = Game.SimulateOffline(seconds);
             // keep only the notable events from the offline period
             var notable = Game.Events.FindAll(e => e.Type == GameEventType.Ending || e.Type == GameEventType.Achievement);
             Game.Events.Clear();
-            double cap = Game.OfflineCapSeconds;
-            string body = Loc.F("offline_body", NumberFormat.Duration(seconds), NumberFormat.Short(Game.S.LifetimeGold - gold),
-                NumberFormat.Short(Math.Max(0, Game.S.Ore - ore)), NumberFormat.Short(Game.S.TotalKills - kills), Game.ZoneOf(Game.S.BestStageEver));
-            int levelsAfter = 0;
-            foreach (var l in Game.S.HeroLevels) levelsAfter += l;
-            if (levelsAfter > levels) body += "\n" + Loc.F("offline_levels", levelsAfter - levels);
-            if (Game.S.BestStageEver > best) body += "\n" + Loc.F("offline_newbest", Game.ZoneOf(Game.S.BestStageEver));
-            if (Game.S.LegendariesFound > legends) body += "\n" + UiKit.Rich(Loc.F("offline_legends", Game.S.LegendariesFound - legends), UiKit.RarityColors[4]);
-            if (seconds > cap) body += "\n" + Loc.F("offline_capped", (cap / 3600).ToString("0"));
+            string body = UiRoot.OfflineSummary(Game, report); // text lives with the UI stream [cross:E]
             if (seconds < 60) { foreach (var e in notable) Dispatch(e); return; } // short hitch: no popup
             _ui.ShowPopup(Loc.Get("offline_title"), body, Loc.Get("ok"), null, null, null);
             foreach (var e in notable) Dispatch(e);

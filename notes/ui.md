@@ -21,7 +21,7 @@
 - [E→B] UI 미리보기가 드물게 `cart still visible after click`으로 실패(PREVIEW_SEED=8041, main에서도 재현, 20시드 중 0회라 드묾). `tools/uipreview/Program.cs` 147~155행 수레 클릭 검사 — 클릭 후 1초 안에 수레가 다시 나타나는 경우인지 확인 필요. CI가 무작위로 빨개짐 (2026-12-16) → E가 처리: 원인은 강제 표시 전에 자연 등장 타이머(`CartTimer`)가 남아 클릭 직후 새 수레가 뜨는 것. `Program.cs`에서 `g.CartTimer = Balance.CartIntervalMax` 한 줄 추가 [cross:B], 시드 8041·8072 통과
 
 - [A→B] 마지막 바퀴(지역 241~300) 바이옴 진입(`GameEventType.BiomeEntered`, `BiomeDef.Lap(zone) >= 4`) 때 알림/토스트: `Loc.Format("lap_echo_" + (int)BiomeDef.LapEchoTrait(zone), 바이옴 이름)` — 바퀴 진입 팁(lap_tip_4) 뒤 바이옴마다 두 번째 특성이 바뀐다. 적 정보에 `Combatant.LapEcho`도 표시 가능 (2026-12-16) → 완료 (B#10)
-- [A→B] 다녀오셨어요 팝업을 `Game.SimulateOffline`이 돌려주는 `OfflineReport`(=`Game.LastOffline`)로 바꿔 주세요: 지금 GameRunner가 직접 계산하는 값 + 새 정보 `Migrations`(자리 비운 동안 자동 이주 횟수), `MigrationGain`(x배 강해짐), `Acorns`, `NewZones`(처음 가 본 지역 수), `ZoneBefore/ZoneAfter`, `Relics`, `Capped`. 예: "이주 2번 (x4.1 강해짐), 새 지역 +7" (2026-12-16)
+- [A→B] 다녀오셨어요 팝업을 `Game.SimulateOffline`이 돌려주는 `OfflineReport`(=`Game.LastOffline`)로 바꿔 주세요: 지금 GameRunner가 직접 계산하는 값 + 새 정보 `Migrations`(자리 비운 동안 자동 이주 횟수), `MigrationGain`(x배 강해짐), `Acorns`, `NewZones`(처음 가 본 지역 수), `ZoneBefore/ZoneAfter`, `Relics`, `Capped`. 예: "이주 2번 (x4.1 강해짐), 새 지역 +7" (2026-12-16) → 완료 (B#11)
 - [A→B] 기록 탭 "엔딩까지 걸린 시간"을 `S.FastestEnding > 0` / `Duration(S.FastestEnding)`로 바꿔 주세요 — 데이터 초기화 뒤에도 남는 최단 기록(`EndingPlayTime`은 이번 게임 것이라 초기화하면 사라짐). 원하면 `S.Restarts`(재시작 횟수)도 표시 가능. 최단 이주·최고 배율·최고 바퀴는 이미 초기화를 넘어감 (2026-12-16) → 완료 (B#9)
 - [C→B] 바퀴별 적 색: 엔딩 후 바퀴에서는 적 스프라이트 이름 뒤에 `@lap<n>`을 붙이면 됨(`n = BiomeDef.Lap(zone)`, 1~4; 0이면 붙이지 않음). 예: `"enemy_" + u.SpriteKey + "@lap2"`, 공격 프레임도 `"enemy_" + key + "_atk@lap2"`. `PixelArt.Get`이 몸 색만 바꿔 만들고 캐시함 → SpriteFactory 수정 불필요. 관련: `BattleView.cs` MakeEnemy, 기록 탭 도감 초상화는 그대로(평소 색) (2026-12-16)
 - [C→B] 업적 이름에 짧은 제목: `Loc.AchievementFull(a)` / `Loc.AchievementFull(id)` = "첫 발걸음 · 지역 2 도달"(제목 한 ≤8자/영 ≤20자). 기록 탭 업적 줄(`Tabs.cs` 409)과 업적 토스트(`UiRoot.cs` 324)에서 `AchievementName` 대신 쓰면 됨. 길이 넘침은 render.py로 확인 부탁 (2026-12-16)
@@ -89,4 +89,9 @@
 - 바퀴 4에서 바이옴 첫 진입(`BiomeEntered` V=1) 때 `lap_echo_<특성>`(바이옴 이름은 바퀴 접두사 없는 `biome_<key>` — `BiomeTitle`을 쓰면 "세계의 끝 세계 끝의 …"로 겹침). 첫 바퀴용 바이옴 팁 대신 나감(이미 아는 이야기). 재등반 때는 안 나옴(기존 바이옴 팁과 같은 규칙). "중요한 것만" 모드에서도 나옴(BiomeEntered).
 - 적 체력바 특성 아이콘에 `LapEcho`도 포함(갑옷·독; 보호막은 원래 아이콘 없음).
 - 미리보기 `20e_lap_echo_toast` + 문구 검증·첫 바퀴 팁 안 나옴 검증.
+
+### B#11 다녀오셨어요 팝업 = OfflineReport (A 요청) (2026-12-16)
+- 본문은 `UiRoot.OfflineSummary(game, report)`(B 소유)에서 만들고 `GameRunner.RunOffline`(E 소유)은 그걸 부르기만 [cross:E]: 직접 계산하던 전후 비교 코드 삭제.
+- 최대 6줄: 기본 2줄 + `영웅 레벨 +N · 새 지역 +N` + `이주 N번 (xG 강해짐, 도토리 +A) → 지금 지역 Z` + `전설 N개 · 유물 조각 +N` + 창고 한도. 팝업 본문 칸(약 7줄)에 맞추려고 짧은 것끼리 한 줄로 묶음.
+- 미리보기 `21b_offline_full`(한)·`21c_offline_full_en`(영): 모든 줄이 다 나오는 가짜 보고서로 넘침 검사 + 6줄 이하·이주/새 지역 문구 검증.
 

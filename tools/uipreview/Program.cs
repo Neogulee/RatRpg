@@ -430,8 +430,31 @@ public static class PreviewProgram
         runner.RunOffline(3 * 3600);
         FakeRuntime.Run(0.5f);
         Shot("21_offline_popup");
-        FakeRuntime.Click(Loc.Get("ok"));
-        FakeRuntime.Run(0.3f);
+        // every optional line at once (migrations, new zones, finds, cap), in both languages: must fit the popup
+        {
+            var rep = new OfflineReport { Requested = 30 * 3600, Seconds = 12 * 3600, CapSeconds = 12 * 3600, Gold = 4.2e12, Ore = 1234, Kills = 98765,
+                Acorns = 340, Relics = 3, Migrations = 2, MigrationGain = 4.1, LevelsGained = 1520, Legendaries = 2, ZoneBefore = 40, ZoneAfter = 12, BestZoneBefore = 41, BestZoneAfter = 48 };
+            string body = RatRpg.Unity.UiRoot.OfflineSummary(g, rep);
+            if (body.Split('\n').Length > 6) throw new Exception("offline summary longer than six lines");
+            ExpectInString(body, Loc.F("offline_newzones", 7), "new zones line");
+            ExpectInString(body, Loc.F("offline_migrated", 2, NumberFormat.Short(4.1), NumberFormat.Short(340), 12), "migration line");
+            FakeRuntime.Click(Loc.Get("ok"));
+            FakeRuntime.Run(0.3f);
+            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            ui.ShowPopup(Loc.Get("offline_title"), body, Loc.Get("ok"), null, null, null);
+            FakeRuntime.Run(0.3f);
+            Shot("21b_offline_full");
+            FakeRuntime.Click(Loc.Get("ok"));
+            runner.SetLanguage("en");
+            FakeRuntime.Run(0.3f);
+            ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            ui.ShowPopup(Loc.Get("offline_title"), RatRpg.Unity.UiRoot.OfflineSummary(g, rep), Loc.Get("ok"), null, null, null);
+            FakeRuntime.Run(0.3f);
+            Shot("21c_offline_full_en");
+            FakeRuntime.Click(Loc.Get("ok"));
+            runner.SetLanguage("ko");
+            FakeRuntime.Run(0.3f);
+        }
 
         // visit every biome (and a named boss) to check decor, trait icons, shields, crowns
         Screen.width = 1600; Screen.height = 300;
@@ -613,6 +636,11 @@ public static class PreviewProgram
 
     /// <summary>A format string's fixed text before its first placeholder ("배우기 (" from "배우기 ({0})").</summary>
     private static string Prefix(string key) { return Loc.F(key, "\u0001", "\u0001", "\u0001").Split('\u0001')[0]; }
+
+    private static void ExpectInString(string hay, string needle, string what)
+    {
+        if (!hay.Contains(needle)) throw new Exception(what + ": expected \"" + needle + "\" in \"" + hay + "\"");
+    }
 
     private static void ExpectText(string text, string what)
     {

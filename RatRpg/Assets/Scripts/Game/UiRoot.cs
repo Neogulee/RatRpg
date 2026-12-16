@@ -280,6 +280,26 @@ namespace RatRpg.Unity
             if (_panel != null) _panel.OnGameEvent(e);
         }
 
+        /// <summary>"Welcome back" text from the offline report: at most six lines so the popup never overflows.</summary>
+        public static string OfflineSummary(Game g, OfflineReport r)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.Append(Loc.F("offline_body", NumberFormat.Duration(r.Requested), NumberFormat.Short(r.Gold), NumberFormat.Short(Math.Max(0, r.Ore)),
+                NumberFormat.Short(r.Kills), RatRpg.Core.Game.ZoneOf(g.S.BestStageEver)));
+            var progress = new List<string>();
+            if (r.LevelsGained > 0) progress.Add(Loc.F("offline_levels", r.LevelsGained));
+            if (r.NewZones > 0) progress.Add(UiKit.Rich(Loc.F("offline_newzones", r.NewZones), UiKit.Good));
+            if (progress.Count > 0) sb.Append('\n').Append(string.Join("  ·  ", progress));
+            if (r.Migrations > 0)
+                sb.Append('\n').Append(UiKit.Rich(Loc.F("offline_migrated", r.Migrations, NumberFormat.Short(r.MigrationGain), NumberFormat.Short(r.Acorns), r.ZoneAfter), UiKit.Accent));
+            var finds = new List<string>();
+            if (r.Legendaries > 0) finds.Add(UiKit.Rich(Loc.F("offline_legends", r.Legendaries), UiKit.RarityColors[4]));
+            if (r.Relics > 0) finds.Add(UiKit.Rich(Loc.F("offline_relics", NumberFormat.Short(r.Relics)), UiKit.RarityColors[4]));
+            if (finds.Count > 0) sb.Append('\n').Append(string.Join("  ·  ", finds));
+            if (r.Capped) sb.Append('\n').Append(UiKit.Rich(Loc.F("offline_capped", (r.CapSeconds / 3600).ToString("0")), UiKit.TextDim));
+            return sb.ToString();
+        }
+
         /// <summary>The most useful thing to do at a wall, in order: migrate, use a skill, buy a talent/building, else just wait.</summary>
         private string WallHint()
         {
