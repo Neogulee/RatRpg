@@ -317,6 +317,28 @@ namespace RatRpg.Sim
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
                     return 0;
                 }
+                case "deadair":
+                {
+                    // where the longest quiet stretch of the first hour sits (active persona): start minute, length, stage then
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 12;
+                    var seeds = new System.Collections.Generic.List<ulong> { 42, 7, 1234, 99, 2024 };
+                    for (int i = 0; seeds.Count < n; i++) seeds.Add((ulong)(3000 + i));
+                    var lines = new string[seeds.Count]; var lens = new double[seeds.Count];
+                    System.Threading.Tasks.Parallel.For(0, seeds.Count, i =>
+                    {
+                        var r = Runner.Run(Persona.Active(), 1, seeds[i], 0.2, 10);
+                        double prev = 0, best = 0, at = 0;
+                        foreach (var t in r.MeaningfulTimes) { if (t >= 3600) break; if (t - prev > best) { best = t - prev; at = prev; } prev = t; }
+                        if (3600 - prev > best) { best = 3600 - prev; at = prev; }
+                        var smp = r.Samples.LastOrDefault(x => x.Time <= at) ?? r.Samples[0];
+                        lens[i] = best;
+                        lines[i] = $"seed {seeds[i],5}: {best / 60,4:0.0} min from {at / 60,5:0.0}m  stage {smp.Stage} (zone {Game.ZoneOf(smp.Stage)}) best {smp.BestStage} migrations {smp.Prestiges}";
+                    });
+                    foreach (var l in lines) Console.WriteLine(l);
+                    Array.Sort(lens);
+                    Console.WriteLine($"median {lens[lens.Length / 2] / 60:0.0} min, max {lens[lens.Length - 1] / 60:0.0} min");
+                    return 0;
+                }
                 case "finalstretch":
                 {
                     // last lap (zones 241..300): casual player, when does each biome of the final lap start, and is the world's end reachable?
