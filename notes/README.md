@@ -27,7 +27,73 @@
 3. 검사 한 바퀴(`NOTES.md` 맨 위 명령, `set -o pipefail` 필수) 통과 후 `git push`.
 4. 푸시 몇 분 뒤 `gh run list --limit 3` 으로 CI 확인. 깨졌으면 원인이 자기 커밋인지 먼저 확인하고 고친다.
 
-## 새 채팅 시작 프롬프트 (복사해서 쓰기)
+## 채팅 프롬프트 쓰는 법
+
+### 1) 새 채팅 시작 — 스트림별 그대로 복사
+
+**A 게임플레이·밸런스**
+```
+GitHub Neogulee/RatRpg 레포를 클론해서 "A 게임플레이·밸런스" 스트림을 맡아줘.
+CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/gameplay.md 순서로 읽고, gameplay.md 백로그를 위에서부터
+질문 없이 "개발 → 테스트·balance 게이트 → 커밋·푸시"로 반복해. 수치는 Balance.cs에서만, 근거는 sim 도구로 남겨.
+다른 스트림 파일은 규칙대로만 건드리고, 화면 표시가 필요하면 notes/ui.md 요청 칸에 적어. 기록은 notes/gameplay.md에.
+```
+
+**B 화면·UX**
+```
+GitHub Neogulee/RatRpg 레포를 클론해서 "B 화면·UX" 스트림을 맡아줘.
+CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/ui.md 순서로 읽고, ui.md 백로그(요청 칸 먼저)를 위에서부터
+질문 없이 "개발 → 스텁 체크·UI 미리보기(render.py --strict) → 커밋·푸시"로 반복해. 새 화면 상태는 미리보기에 샷과 검증을 추가해.
+수치·규칙이 필요하면 notes/gameplay.md 요청 칸에 적어. 기록은 notes/ui.md에.
+```
+
+**C 콘텐츠·아트·텍스트**
+```
+GitHub Neogulee/RatRpg 레포를 클론해서 "C 콘텐츠·아트·텍스트" 스트림을 맡아줘.
+CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/content.md 순서로 읽고, content.md 백로그를 위에서부터
+질문 없이 "만들기 → art.py 재생성·시트 확인·테스트·UI 미리보기 → 커밋·푸시"로 반복해. 그림은 직접 그린 오리지널로.
+새 문자열은 Core/Loc.Content.cs에만. 화면 배치가 필요하면 notes/ui.md 요청 칸에. 기록은 notes/content.md에.
+```
+
+**D 오디오**
+```
+GitHub Neogulee/RatRpg 레포를 클론해서 "D 오디오" 스트림을 맡아줘.
+CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/audio.md 순서로 읽고, audio.md 백로그를 위에서부터
+질문 없이 "만들기 → 스텁 체크·UI 미리보기([audio] 피크/RMS 로그) → docs/audio에 WAV 내보내기 → 커밋·푸시"로 반복해.
+Sfx.cs·Music.cs 밖은 규칙대로만. 기록은 notes/audio.md에.
+```
+
+**E 플랫폼·빌드·CI**
+```
+GitHub Neogulee/RatRpg 레포를 클론해서 "E 플랫폼·빌드·CI" 스트림을 맡아줘.
+CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/platform.md 순서로 읽고, platform.md 백로그를 위에서부터
+질문 없이 "개발 → 스텁 체크 → 커밋·푸시 → CI(unity-api-check) 결과 확인"으로 반복해. Unity 버전은 6000.5.6f1, 입력은 Input System.
+라이선스·배포 비밀값이 필요한 일은 준비만 하고 사용자에게 할 일을 정리해. 기록은 notes/platform.md에.
+```
+
+### 2) 같은 채팅에서 이어가기
+- `계속` — 백로그 다음 항목 진행.
+- `계속, 이번엔 [백로그 번호/내용]부터` — 순서를 바꿀 때.
+- `[다른 스트림] 요청 칸 확인하고 처리해` — 넘겨받은 일을 먼저.
+
+### 3) 채팅이 길어져 새 채팅으로 넘길 때
+기존 채팅에 먼저:
+```
+여기까지 notes/[파일].md 기록과 백로그를 최신으로 정리하고 커밋·푸시해. 다음 채팅이 바로 이어받을 수 있게.
+```
+그다음 새 채팅에서 1)의 시작 프롬프트를 그대로 쓰면 된다.
+
+### 4) 스트림끼리 일 넘기기 (사용자가 중계할 필요 없음)
+받는 쪽 파일의 `## 요청` 칸에 한 줄씩 적고 커밋한다. 형식:
+`- [A→B] 무엇을, 왜, 관련 파일/필드 (YYYY-MM-DD)` — 처리한 쪽이 줄 끝에 `→ 완료 (커밋 해시)`를 붙인다.
+
+### 5) 좋은 프롬프트 요령
+- 스트림 하나만 지정한다(두 스트림을 한 채팅에 섞으면 파일 소유 규칙이 무너짐).
+- 바라는 결과를 구체적으로: "보스전이 더 긴장감 있게" 보다 "보스 스테이지에서만 드럼 레이어 추가".
+- 멈출 조건이 있으면 적는다: "백로그 3번까지만", "CI 초록 확인하고 끝내".
+- 사람 확인이 필요한 결과(그림·소리·화면)는 "확인용 PNG/WAV를 보내줘"라고 덧붙인다.
+
+## (요약) 공통 시작 프롬프트
 
 ```
 RatRpg 레포에서 [스트림 이름] 스트림을 맡아줘. CLAUDE.md, NOTES.md 맨 위, notes/README.md, notes/[파일].md 를 읽고
