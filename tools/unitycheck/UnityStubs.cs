@@ -313,7 +313,7 @@ namespace UnityEditor
 {
     [AttributeUsage(AttributeTargets.Class)] public sealed class InitializeOnLoadAttribute : Attribute { }
     [AttributeUsage(AttributeTargets.Method)] public sealed class MenuItem : Attribute { public MenuItem(string p) { } }
-    public static class EditorApplication { public static Action delayCall; public static void Exit(int code) { } }
+    public static class EditorApplication { public static Action delayCall; public static bool isPlayingOrWillChangePlaymode; public static void Exit(int code) { } }
     public static class AssetDatabase
     {
         public static void Refresh() { }
@@ -373,11 +373,13 @@ namespace UnityEditor.SceneManagement
 {
     public enum NewSceneSetup { EmptyScene, DefaultGameObjects }
     public enum NewSceneMode { Single, Additive }
+    public enum OpenSceneMode { Single, Additive, AdditiveWithoutLoading }
     public static class EditorSceneManager
     {
         public static UnityEngine.SceneManagement.Scene NewScene(NewSceneSetup s, NewSceneMode m) { return new UnityEngine.SceneManagement.Scene(); }
         public static bool SaveScene(UnityEngine.SceneManagement.Scene s, string path) { return true; }
         public static bool CloseScene(UnityEngine.SceneManagement.Scene s, bool removeScene) { return true; }
+        public static UnityEngine.SceneManagement.Scene OpenScene(string path, OpenSceneMode mode) { return new UnityEngine.SceneManagement.Scene(); }
     }
 }
 

@@ -44,6 +44,7 @@ namespace RatRpg.EditorTools
             {
                 if (Application.isBatchMode) return;
                 EnsureScene();
+                OpenMainSceneIfUntitled();
                 ApplyPlayerSettings();
             };
         }
@@ -82,6 +83,17 @@ namespace RatRpg.EditorTools
                 scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
                 EditorBuildSettings.scenes = scenes.ToArray();
             }
+        }
+
+        /// <summary>
+        /// A fresh clone opens on an empty "Untitled" scene; switch to Main so Play just works.
+        /// Leaves the editor alone if a scene is already open or the Untitled scene has edits.
+        /// </summary>
+        private static void OpenMainSceneIfUntitled()
+        {
+            var active = SceneManager.GetActiveScene();
+            if (!string.IsNullOrEmpty(active.path) || active.isDirty || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (File.Exists(ScenePath)) EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
         }
 
         public static void ApplyPlayerSettings()

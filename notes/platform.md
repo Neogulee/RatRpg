@@ -66,3 +66,10 @@
 - 주의: 한 번 저장되면 프리셋 기본값을 나중에 바꿔도 그 사용자에겐 저장값이 우선. 기본값을 바꿀 땐 키 이름을 바꾸면 초기화됨.
 - 검증: 임시 콘솔 클램프 3케이스 추가(총 10) 통과, 스텁·미리보기 통과. 실기 확인 필요: 창을 끌어 키운 뒤 재시작 → 같은 크기·위치.
 
+### E0 빌드 씬·메타 커밋 + 프로젝트 구조 검사 (2026-12-17)
+- main에 `Assets/Scenes/Main.unity`가 없었음(`Scenes.meta`만, `EditorBuildSettings` 비어 있음) → 새 클론은 빈 Untitled 씬으로 열리고, 배치 빌드는 `EnsureScene`이 매번 새로 만들어 GUID가 흔들림. 카메라만 있는 최소 씬(+meta, GUID 고정)을 커밋하고 빌드 목록 0번에 등록. 게임은 `GameRunner`의 `RuntimeInitializeOnLoadMethod`로 코드 생성이라 씬은 비어 있어도 됨.
+- 에디터 첫 로드 때 씬이 Untitled(경로 없음·수정 없음)면 Main을 자동으로 연다(`OpenMainSceneIfUntitled`) → 클론 후 바로 Play.
+- 빠져 있던 `Core/Loc.{Content,Gameplay,Platform,Ui}.cs.meta` 커밋(없으면 사람마다 다른 GUID가 생김).
+- `tools/unitycheck/check_project.py`(라이선스 불필요)를 CI logic 잡에 추가: 빌드 씬 존재·등록·GUID 일치·0번, 씬 YAML 참조 무결성·MainCamera, 모든 에셋↔meta 짝, GUID 중복. main 상태로 돌리면 6건을 잡는 것 확인.
+- 경위: 이 변경은 2026-12-16 23:01에 이 작업 폴더에 미커밋으로 남아 있던 것(다른 세션 추정)을 main 위로 옮겨 검토·검증 후 이어받음.
+

@@ -21,6 +21,8 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Build simulator (compiles the Unity Core sources)
         run: dotnet build sim -c Release
+      - name: Project structure (build scene, asset/meta pairs)
+        run: python3 tools/unitycheck/check_project.py
       - name: Unity scripts type-check (API stubs, no Unity install)
         run: dotnet build tools/unitycheck -c Release
       - name: Unit tests
