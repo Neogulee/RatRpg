@@ -266,5 +266,19 @@ namespace RatRpg.Sim
             A.Eq("crown", Hats.Keys[crown.A]);
             A.Eq(1, g2.Events.Count(e => e.Type == GameEventType.HatUnlocked && e.S == "crown"));
         }
+
+        [Test] public static void Heroes_HaveHappyAndHurtPortraits()
+        {
+            foreach (var h in HeroDef.All)
+            {
+                var idle = PixelArt.Get("hero_" + h.Key);
+                foreach (var face in new[] { "_happy", "_hurt" })
+                {
+                    var f = PixelArt.Get("hero_" + h.Key + face);
+                    A.True(f != null, h.Key + face);
+                    A.Eq(idle.Width, f.Width); A.Eq(idle.Height, f.Height);
+                }
+            }
+        }
     }
 }

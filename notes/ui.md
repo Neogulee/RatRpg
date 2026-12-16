@@ -17,6 +17,7 @@
 - [A→B] 기록 탭에 개인 기록 표시: 엔딩까지 걸린 시간 `S.EndingPlayTime`(EndingReached일 때), 최단 이주 간격 `S.FastestMigration`(초, 0=아직 없음), 최고 이주 배율 `S.BestMigrationGain`(x배, 0=없음, 이주 알림의 "x3.2 강해짐"과 같은 값), 최고 바퀴 `S.BestLap`(0=첫 바퀴; 1~4 = 고대/전설/신화/세계의 끝). 재시작 후 비교 동기용 (2026-12-16)
 - [C→B] 적 공격 프레임 표시: 스프라이트 `enemy_<SpriteKey>_atk`(20종, 크기·방향은 평소 프레임과 같음 → FacesRight 뒤집기 그대로) 추가함. 일반 공격의 `HeroHurt` 이벤트 `S`에 공격한 적의 `SpawnId`가 들어있으니(보스 강타는 기존대로 BossSlam의 S), 그 적을 영웅처럼 0.15~0.2초 공격 프레임 + 앞으로(왼쪽) 살짝 내밀기로 보여주면 됨. 정예(elite:) 적도 같은 SpriteKey. 관련: `BattleView.cs` MakeEnemy/EnemyView, `BattleView.Events.cs` HeroHurt (2026-12-16)
 - [C→B] 기록 탭 도감에 종마다 한 줄 이야기 표시: `Loc.Get("enemylore_" + def.Key)`(20종, 한 ~36자/영 ~70자). 아는 종만(모르는 종은 숨김). 초상화 클릭/마우스 올림 시 설명 줄 또는 툴팁 등 배치는 B 판단 (2026-12-16)
+- [C→B] 영웅 표정 초상화: `hero_<key>_happy`, `hero_<key>_hurt`(평소 `hero_<key>`와 같은 20x22, 모자 위치 그대로). 제안: 원정대 탭 초상화를 레벨업·각성·보스 처치 때 1~2초 happy, 체력 30% 미만이거나 쓰러졌을 때 hurt. 전장 스프라이트에 쓸지는 B 판단 (2026-12-16)
 
 ## 기록
 

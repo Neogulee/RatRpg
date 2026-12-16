@@ -713,6 +713,27 @@ WEAPONS_ATK = {
  'embermage': line(17, 5, 17, 20, 'G') + [(17,3,'o'),(16,4,'o'),(18,4,'o'),(17,4,'y'),(17,2,'r'),(16,2,'y'),(18,2,'y'),(15,3,'o'),(19,3,'o')],
 }
 
+# portrait expressions: face overlays on the idle sprite (eyes rows 10-11, cheeks row 12, mouth row 13)
+FACES = {
+ # happy: eyes squeezed into ^ ^, open smile, rosy cheeks
+ 'happy': [(5,10,'k'),(6,10,'f'),(4,11,'k'),(6,11,'k'),(5,11,'f'),
+           (12,10,'k'),(11,10,'f'),(11,11,'k'),(13,11,'k'),(12,11,'f'),
+           (4,12,'p'),(13,12,'p'),
+           (8,13,'k'),(9,13,'r'),(10,13,'k'),(9,14,'k')],
+ # hurt: eyes shut tight, wobbly mouth, a sweat drop
+ 'hurt':  [(5,10,'k'),(6,10,'f'),(5,11,'f'),(6,11,'k'),(5,12,'k'),   # >
+           (12,10,'k'),(11,10,'f'),(12,11,'f'),(11,11,'k'),(12,12,'k'), # <
+           (4,12,'f'),(13,12,'f'),
+           (8,13,'k'),(9,13,'f'),(10,13,'k'),(9,12,'k'),
+           (16,8,'u'),(16,9,'u'),(15,9,'u')],
+}
+
+def hero_grid_face(key, face):
+    g = [list(r) for r in hero_grid(key)]
+    for (x, y, ch) in FACES[face]:
+        g[y][x] = ch
+    return [''.join(r) for r in g]
+
 def hero_grid_atk(key):
     g = [list(r) for r in HERO_BASE]
     for (x, y, ch) in WEAPONS_ATK[key]:
@@ -736,6 +757,8 @@ def enemy_pal(key):
 sprites = []
 for k in HEROES: sprites.append(('hero_'+k, hero_grid(k), hero_pal(k)))
 for k in HEROES: sprites.append(('hero_'+k+'_atk', hero_grid_atk(k), hero_pal(k)))
+for k in HEROES:
+    for face in FACES: sprites.append(('hero_'+k+'_'+face, hero_grid_face(k, face), hero_pal(k)))
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k, SHAPES[v[0]], enemy_pal(k)))
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k+'_atk', SHAPES_ATK[v[0]], enemy_pal(k)))
 for k, (rows, extra) in PROPS.items():
