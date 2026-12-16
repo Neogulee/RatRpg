@@ -429,7 +429,7 @@ namespace RatRpg.Unity
     public sealed class SettingsTab : ITab
     {
         private UiRoot _ui;
-        private Button _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx;
+        private Button _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart;
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -441,6 +441,18 @@ namespace RatRpg.Unity
             Section(list, "set_sec_window");
             _size = Option(list, () => _ui.Runner.WindowPreset = (WindowTools.SizePreset)(((int)_ui.Runner.WindowPreset + 1) % 3));
             _top = Option(list, () => _ui.Runner.AlwaysOnTop = !_ui.Runner.AlwaysOnTop);
+            // the platform's window switches (E): frame, see-through, taskbar flash, start with Windows; hints on hover
+            _frame = Option(list, () => { _ui.Runner.Borderless = !_ui.Runner.Borderless; _ui.RefreshWindowChrome(); });
+            UiKit.Tooltip(_frame, () => Loc.Get("settings_window_frame_hint"));
+            _clear = Option(list, () => _ui.Runner.Transparent = !_ui.Runner.Transparent); // rebuilds the UI (this tab too)
+            UiKit.Tooltip(_clear, () => Loc.Get("set_transparent_hint"));
+            _flash = Option(list, () => _ui.Runner.FlashTaskbar = !_ui.Runner.FlashTaskbar);
+            UiKit.Tooltip(_flash, () => Loc.Get("settings_flash_hint"));
+            if (WindowTools.SupportsAutoStart)
+            {
+                _autostart = Option(list, () => WindowTools.AutoStart = !WindowTools.AutoStart);
+                UiKit.Tooltip(_autostart, () => Loc.Get("settings_autostart_hint"));
+            }
             // sound while working in another window (D): same / quieter / off
             _bgMusic = Option(list, () => Music.BackgroundMode = Music.BackgroundMode + 1);
             _bgSfx = Option(list, () => Sfx.BackgroundMode = Sfx.BackgroundMode + 1);
@@ -510,7 +522,12 @@ namespace RatRpg.Unity
         public void Refresh()
         {
             UiKit.SetButton(_lang, Loc.Get("set_language"), true);
-            string size = _ui.Runner.WindowPreset == WindowTools.SizePreset.Bar ? Loc.Get("size_bar") : _ui.Runner.WindowPreset == WindowTools.SizePreset.Compact ? Loc.Get("size_compact") : Loc.Get("size_large");
+            string size = _ui.Runner.WindowPreset == WindowTools.SizePreset.Bar ? Loc.Get("size_bar") : _ui.Runner.WindowPreset == WindowTools.SizePreset.Compact ? Loc.Get("size_compact") : Loc.Get("size_fullwidth");
+            string OnOff(bool v) { return Loc.Get(v ? "on" : "off"); }
+            UiKit.SetButton(_frame, Loc.Get("settings_window_frame") + ": " + OnOff(!_ui.Runner.Borderless), true);
+            UiKit.SetButton(_clear, Loc.F("set_transparent", OnOff(_ui.Runner.Transparent)), true); // reread: falls back to off if unsupported
+            UiKit.SetButton(_flash, Loc.Get("settings_flash") + ": " + OnOff(_ui.Runner.FlashTaskbar), true);
+            if (_autostart != null) UiKit.SetButton(_autostart, Loc.Get("settings_autostart") + ": " + OnOff(WindowTools.AutoStart), true);
             UiKit.SetButton(_size, Loc.F("set_size", size), true);
             UiKit.SetButton(_top, Loc.F("set_ontop", Loc.Get(_ui.Runner.AlwaysOnTop ? "on" : "off")), WindowTools.SupportsAlwaysOnTop);
             UiKit.SetButton(_scale, Loc.F("set_uiscale", Mathf.RoundToInt(UiRoot.UiScales[_ui.UiScaleIndex] * 100)), true);

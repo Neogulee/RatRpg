@@ -71,6 +71,8 @@ public static partial class PreviewProgram
         GlanceSignals();
         // the lost pup (A): wanders across, pink pulse, click → acorns, counted on the Records tab
         LostPup();
+        // frameless window (B1 step 2): corner pin/minimize/close, header drag handle, window switches in Settings
+        WindowChrome();
         // hover help on the party buttons: next level, the distance to the awakening, what "max" buys
         PartyTooltips();
         // the Rally skill unlocks at zone 5: click it like a player would

@@ -622,4 +622,62 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.3f);
         RatRpg.Unity.UiRoot.AttentionWanted -= listen;
     }
+
+    private static void WindowChrome()
+    {
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        if (!Runner.Borderless) throw new Exception("the window should start frameless");
+        var bar = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "WindowButtons");
+        if (!bar.gameObject.activeInHierarchy) throw new Exception("no window buttons on a frameless window");
+        var band = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "HeaderBand");
+        if (!band.raycastTarget || band.gameObject.Components.OfType<RatRpg.Unity.WindowDragHandle>().FirstOrDefault() == null) throw new Exception("header is not a drag handle");
+        if (!ui.IsInteractiveAt(ScreenCenter(bar))) throw new Exception("window buttons should take clicks");
+        // the panel and the rail start below the corner buttons
+        ui.SetPanelOpen(false, -1);
+        FakeRuntime.Run(0.3f);
+        var rail = (RectTransform)FakeRuntime.All<RatRpg.Unity.MiniRail>().First().transform;
+        if (rail.WorldRect.y + rail.WorldRect.height > bar.WorldRect.y + 0.5f) throw new Exception("rail runs under the window buttons");
+        // pin lights up with always-on-top
+        bool top = Runner.AlwaysOnTop;
+        var pin = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Win0");
+        pin.onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        if (Runner.AlwaysOnTop == top) throw new Exception("pin did not toggle always-on-top");
+        if ((pin.GetComponent<UnityEngine.UI.Image>().color.r == RatRpg.Unity.UiKit.Accent.r) != Runner.AlwaysOnTop) throw new Exception("pin colour does not follow always-on-top");
+        Shot("00e_frameless_buttons");
+        pin.onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        // close asks first
+        FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Win2").onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("win_close_title"), "close confirmation");
+        Shot("00f_close_confirm");
+        FakeRuntime.Click(Loc.Get("cancel"));
+        FakeRuntime.Run(0.3f);
+        // Settings, window group: frame on hides the corner buttons; see-through falls back to off here (no DWM)
+        ui.SetPanelOpen(true, 5);
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("settings_window_frame") + ": " + Loc.Get("off"), "frame switch");
+        ExpectText(Loc.Get("settings_flash") + ": ", "taskbar flash switch");
+        Shot("07e_settings_window");
+        FakeRuntime.Click(Loc.Get("settings_window_frame"));
+        FakeRuntime.Run(0.3f);
+        if (Runner.Borderless || bar.gameObject.activeInHierarchy) throw new Exception("showing the frame should hide the corner buttons");
+        FakeRuntime.Click(Loc.Get("settings_window_frame"));
+        FakeRuntime.Run(0.3f);
+        if (!Runner.Borderless || !bar.gameObject.activeInHierarchy) throw new Exception("frameless again should bring the corner buttons back");
+        FakeRuntime.Click(Prefix("set_transparent"));
+        FakeRuntime.Run(0.5f);
+        if (RatRpg.Unity.UiRoot.Transparent) throw new Exception("see-through should fall back to off where the window cannot do it");
+        ExpectText(Loc.F("set_transparent", Loc.Get("off")), "see-through label reread after fallback");
+        var preset = Runner.WindowPreset;
+        Runner.WindowPreset = WindowTools.SizePreset.FullWidth;
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("set_size", Loc.Get("size_fullwidth")), "full-width preset label");
+        Runner.WindowPreset = preset;
+        FakeRuntime.Run(0.3f);
+        ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
+    }
 }

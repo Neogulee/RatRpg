@@ -55,6 +55,15 @@ namespace RatRpg.Core
             Add("bgmode_1", "작게", "quieter");
             Add("bgmode_2", "끄기", "off");
             Add("stat_pups", "아기 쥐 구출 {0}", "Pups rescued {0}");
+            Add("size_fullwidth", "화면 너비 띠", "Full-width strip");
+            Add("set_transparent", "투명 모드 (바탕화면 보임): {0}", "See-through (desktop shows): {0}");
+            Add("set_transparent_hint", "하늘이 사라지고 땅 띠와 캐릭터만 남아요. 빈 곳 클릭은 뒤 창으로 가요", "The sky disappears, leaving the ground strip and the party. Clicks on empty spots go to the window behind");
+            Add("win_pin", "항상 위", "Always on top");
+            Add("win_minimize", "최소화", "Minimize");
+            Add("win_close", "닫기", "Close");
+            Add("win_close_title", "게임을 닫을까요?", "Close the game?");
+            Add("win_close_body", "진행은 저장돼요. 다음에 켜면 그동안의 시간이 오프라인 진행으로 채워져요.", "Progress is saved. Next time, the time away is filled in as offline progress.");
+            Add("win_close_yes", "닫기", "Close");
             Add("set_version", "버전 {0}", "Version {0}");
             Add("cur_gold", "골드", "gold");
             Add("tip_eta", "(지금 수입으로 약 {0})", "(~{0} at current income)");
