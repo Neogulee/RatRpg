@@ -77,6 +77,58 @@ namespace RatRpg.Unity
             return i < 0 ? saved : ClampInto(saved, areas[i]);
         }
 
+        /// <summary>Which work-area edge a window is stuck to (remembered per size preset).</summary>
+        public enum DockEdge { None = 0, Bottom = 1, Top = 2 }
+
+        /// <summary>Pixels from a work-area edge within which a dragged window sticks to it.</summary>
+        public const int SnapDistance = 16;
+
+        /// <summary>Put the window flush against <paramref name="edge"/> of the area, keeping its X (clamped inside).</summary>
+        public static WinRect DockTo(WinRect win, WinRect area, DockEdge edge)
+        {
+            var r = ClampInto(win, area);
+            if (edge == DockEdge.Bottom) r.Y = area.Bottom - r.H;
+            else if (edge == DockEdge.Top) r.Y = area.Y;
+            if (r.Y < area.Y) r.Y = area.Y; // taller than the area: keep the top reachable
+            return r;
+        }
+
+        /// <summary>Edge the window is flush against (±1 px), or None.</summary>
+        public static DockEdge EdgeOf(WinRect win, WinRect area)
+        {
+            if (Math.Abs(win.Bottom - area.Bottom) <= 1) return DockEdge.Bottom;
+            if (Math.Abs(win.Y - area.Y) <= 1) return DockEdge.Top;
+            return DockEdge.None;
+        }
+
+        /// <summary>
+        /// Magnet for a window being dragged: within <paramref name="distance"/> px of the area's bottom/top it sticks to
+        /// that edge, and the same for left/right (no dock state, just tidy). Outside the area it is left alone so the
+        /// window can still be dragged to another monitor.
+        /// </summary>
+        public static WinRect Snap(WinRect win, WinRect area, int distance, out DockEdge edge)
+        {
+            edge = DockEdge.None;
+            var r = win;
+            if (Math.Abs(r.Bottom - area.Bottom) <= distance) { r.Y = area.Bottom - r.H; edge = DockEdge.Bottom; }
+            else if (Math.Abs(r.Y - area.Y) <= distance) { r.Y = area.Y; edge = DockEdge.Top; }
+            if (Math.Abs(r.X - area.X) <= distance) r.X = area.X;
+            else if (Math.Abs(r.Right - area.Right) <= distance) r.X = area.Right - r.W;
+            return r;
+        }
+
+        /// <summary>
+        /// Leave a 2 px strip free on an edge where an auto-hidden taskbar lives, so the mouse can still reveal it
+        /// even when this window sits there (and is always-on-top).
+        /// </summary>
+        public static WinRect ReserveAutoHide(WinRect area, bool bottom, bool top)
+        {
+            const int strip = 2;
+            if (bottom) area.H -= strip;
+            if (top) { area.Y += strip; area.H -= strip; }
+            return area;
+        }
+
         /// <summary>Clamp a window size into [min, max] per axis; max wins if the screen is smaller than min.</summary>
         public static void ClampSize(ref int w, ref int h, int maxW, int maxH, int minW, int minH)
         {
@@ -87,7 +139,7 @@ namespace RatRpg.Unity
         /// <summary>Bottom-centre of a work area (the default spot for the "bar" layout).</summary>
         public static WinRect DockBottom(int w, int h, WinRect area)
         {
-            return ClampInto(new WinRect(area.X + (area.W - w) / 2, area.Bottom - h, w, h), area);
+            return DockTo(new WinRect(area.X + (area.W - w) / 2, area.Bottom - h, w, h), area, DockEdge.Bottom);
         }
     }
 }
