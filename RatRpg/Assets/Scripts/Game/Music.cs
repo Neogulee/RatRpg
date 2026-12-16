@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using RatRpg.Core;
 using UnityEngine;
 
@@ -21,6 +22,14 @@ namespace RatRpg.Unity
         private const float BossFadeIn = 1.2f, BossFadeOut = 2.5f;
         private static float _switchMix = 1f;      // 0..1: dips to 0 while one biome's loop hands over to the next
         private static AudioClip _nextClip, _nextLayer;
+        private static string _playingKey, _nextKey;
+        // loops being computed on a worker thread (samples only; AudioClip.Create must stay on the main thread)
+        private static readonly Dictionary<string, Task<Samples>> Jobs = new Dictionary<string, Task<Samples>>();
+
+        private sealed class Samples
+        {
+            public string Name; public float[] Loop, Layer;
+        }
         private const float SwitchOut = 0.7f, SwitchIn = 1.0f;
         private static float _focusMix = 1f;       // 1 focused, toward the background factor when the window loses focus
         private const float FocusFade = 0.6f;
@@ -89,6 +98,7 @@ namespace RatRpg.Unity
         internal static void Tick(float dt)
         {
             if (_boss == null) return;
+            if (Jobs.Count > 0) Advance();
             // window focus: glide toward the background level (or back to full)
             float focusTarget = Sfx.Focused ? 1f : Sfx.BackgroundFactor(BackgroundMode);
             if (_focusMix != focusTarget)
@@ -101,7 +111,7 @@ namespace RatRpg.Unity
             if (_nextClip != null)
             {
                 _switchMix = Math.Max(0f, _switchMix - dt / SwitchOut);
-                if (_switchMix <= 0f) StartClips(_nextClip, _nextLayer);
+                if (_switchMix <= 0f) StartClips(_nextKey);
                 ApplyVolume();
             }
             else if (_switchMix < 1f)
@@ -117,35 +127,85 @@ namespace RatRpg.Unity
             ApplyVolume();
         }
 
-        /// <summary>Switch to the biome's loop (generated on first use).</summary>
+        /// <summary>Switch to the biome's loop. A loop not heard yet is computed on a worker thread; the old one keeps playing until it is ready.</summary>
         /// <param name="lap">after the ending, each lap plays the biome's tune in a new key and a little faster</param>
         public static void PlayBiome(string biome, int lap = 0)
         {
             string key = lap > 0 ? biome + "@" + System.Math.Min(lap, 4) : biome;
             if (_src == null || key == _current) return;
             _current = key;
-            AudioClip clip, layer;
-            if (!Clips.TryGetValue(key, out clip))
-            {
-                clip = Generate(key, false);
-                Clips[key] = clip;
-                Clips[key + "#boss"] = Generate(key, true);
-            }
-            layer = Clips[key + "#boss"];
-            if (_src.clip == null) { StartClips(clip, layer); return; }   // first tune: no fade
-            _nextClip = clip;
-            _nextLayer = layer;
+            if (!Clips.ContainsKey(key) && !Jobs.ContainsKey(key))
+                Jobs[key] = Task.Run(() => Compute(key));
+            Advance();
         }
 
-        private static void StartClips(AudioClip clip, AudioClip layer)
+        /// <summary>Block until every pending loop is computed and handed over (previews and checks; the game never waits).</summary>
+        public static void FinishPending()
         {
+            foreach (var j in Jobs.Values) j.Wait();
+            Advance();
+        }
+
+        /// <summary>Clips held right now (loop + boss layer per tune). For checks: stays at 2..4.</summary>
+        public static int CachedClipCount { get { return Clips.Count; } }
+
+        /// <summary>Main thread: turn finished jobs into clips, queue the wanted tune, drop tunes nobody needs.</summary>
+        private static void Advance()
+        {
+            if (Jobs.Count > 0)
+            {
+                var done = new List<string>();
+                foreach (var kv in Jobs) if (kv.Value.IsCompleted) done.Add(kv.Key);
+                foreach (var k in done)
+                {
+                    var job = Jobs[k];
+                    Jobs.Remove(k);
+                    if (k != _current) continue;   // superseded while it was being computed
+                    var smp = job.Status == TaskStatus.RanToCompletion ? job.Result : Compute(k);   // a failed worker: do it here
+                    Clips[k] = MakeClip(smp.Name, smp.Loop);
+                    Clips[k + "#boss"] = MakeClip(smp.Name + "_boss", smp.Layer);
+                }
+            }
+            if (_current == _playingKey && _nextKey != null) { _nextKey = null; _nextClip = _nextLayer = null; }   // changed our mind: fade back up
+            if (_current != null && _current != _playingKey && _current != _nextKey && Clips.ContainsKey(_current))
+            {
+                if (_src.clip == null) StartClips(_current);   // first tune: no fade
+                else { _nextKey = _current; _nextClip = Clips[_current]; _nextLayer = Clips[_current + "#boss"]; }
+            }
+            Trim();
+        }
+
+        private static void Trim()
+        {
+            if (Clips.Count <= 4) return;
+            var drop = new List<string>();
+            foreach (var k in Clips.Keys)
+            {
+                string tune = k.EndsWith("#boss", StringComparison.Ordinal) ? k.Substring(0, k.Length - 5) : k;
+                if (tune != _playingKey && tune != _nextKey && tune != _current) drop.Add(k);
+            }
+            foreach (var k in drop) { UnityEngine.Object.Destroy(Clips[k]); Clips.Remove(k); }
+        }
+
+        private static AudioClip MakeClip(string name, float[] data)
+        {
+            var clip = AudioClip.Create(name, data.Length, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private static void StartClips(string key)
+        {
+            _playingKey = key;
+            _nextKey = null;
             _nextClip = _nextLayer = null;
-            _src.clip = clip;
-            _boss.clip = layer;
+            _src.clip = Clips[key];
+            _boss.clip = Clips[key + "#boss"];
             ApplyVolume();
             // started in the same frame from sample 0 and equally long, so the two loops stay locked
             _src.Play();
             _boss.Play();
+            Trim();
         }
 
         public static void OnGameEvent(GameEvent e, Game g)
@@ -182,8 +242,19 @@ namespace RatRpg.Unity
 
         private static readonly int[] LapShift = { 0, -2, 3, -3, -5 }; // semitones per lap: same tune, different colour
 
-        /// <param name="bossLayer">false: the calm loop. true: only the boss overlay (kick, snare, hats, eighth-note bass) for the same tune</param>
-        private static AudioClip Generate(string key, bool bossLayer)
+        /// <summary>Stable seed from a name (string.GetHashCode differs between runs on .NET, so previews would not repeat).</summary>
+        private static int Fnv(string s)
+        {
+            unchecked
+            {
+                uint h = 2166136261;
+                foreach (char c in s) { h ^= c; h *= 16777619; }
+                return (int)h;
+            }
+        }
+
+        /// <summary>Samples of the calm loop and its boss overlay (kick, snare, hats, eighth-note bass). Pure: safe on a worker thread.</summary>
+        private static Samples Compute(string key)
         {
             string biome = key;
             int lap = 0;
@@ -197,13 +268,12 @@ namespace RatRpg.Unity
             float seconds = beat * beatsPerChord * chords;
             int n = (int)(seconds * Rate);
             var data = new float[n];
-            var rnd = new System.Random(biome.GetHashCode());
+            var rnd = new System.Random(Fnv(biome));
             // a simple melody: one note per 2 beats drawn from the current chord, an octave up
             var melody = new int[chords * beatsPerChord / 2];
             for (int i = 0; i < melody.Length; i++) melody[i] = rnd.Next(0, 3);
 
             string clipName = "music_" + biome + (lap > 0 ? "_lap" + lap : "");
-            if (bossLayer) return GenerateBossLayer(clipName, st, beat, beatsPerChord, n, seconds, lap);
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)Rate;
@@ -227,17 +297,15 @@ namespace RatRpg.Unity
                 int mIdx = Math.Min(melody.Length - 1, (int)(b / 2));
                 float leadHz = Hz(st.Root + 12 + chord[melody[mIdx]]);
                 float inTwo = (b / 2) - (float)Math.Floor(b / 2);
-                float lead = Triangle(t * leadHz) * Env(inTwo, 1.6f) * 0.09f * (1 + 0.15f * Mathf.Sin(t * 6f));
+                float lead = Triangle(t * leadHz) * Env(inTwo, 1.6f) * 0.09f * (1 + 0.15f * (float)Math.Sin(t * 6f));
 
                 data[i] = (bass + arp + lead) * FadeLoop(t, seconds);
             }
-            var clip = AudioClip.Create(clipName, n, 1, Rate, false);
-            clip.SetData(data, 0);
-            return clip;
+            return new Samples { Name = clipName, Loop = data, Layer = BossLayer(st, beat, beatsPerChord, n, seconds, lap) };
         }
 
         /// <param name="lap">post-ending laps push harder: 16th-note hats from lap 1, a crash on each chord change from lap 2, ghost kicks from lap 3</param>
-        private static AudioClip GenerateBossLayer(string clipName, Style st, float beat, int beatsPerChord, int n, float seconds, int lap)
+        private static float[] BossLayer(Style st, float beat, int beatsPerChord, int n, float seconds, int lap)
         {
             var data = new float[n];
             var rnd = new System.Random(7);
@@ -294,9 +362,7 @@ namespace RatRpg.Unity
                 float layerGain = 1f / (1f + 0.08f * Math.Min(lap, 4));   // busier, not louder
                 data[i] = (kick + snare + hat + crash + bass) * layerGain * FadeLoop(t, seconds);
             }
-            var clip = AudioClip.Create(clipName + "_boss", n, 1, Rate, false);
-            clip.SetData(data, 0);
-            return clip;
+            return data;
         }
 
         private static float Triangle(float phase) { float p = phase - (float)Math.Floor(phase); return 4 * Math.Abs(p - 0.5f) - 1; }

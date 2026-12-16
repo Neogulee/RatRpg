@@ -39,13 +39,13 @@ public static partial class PreviewProgram
             {
                 var from = Music.CurrentBiome;
                 var to = BiomeDef.All.First(b => b.Key != from).Key;
-                Music.PlayBiome(to);
+                Music.PlayBiome(to); Music.FinishPending();
                 FakeRuntime.Run(0.4f);
                 float mid = Music.SwitchLevel;
                 FakeRuntime.Run(2.5f);
                 Console.WriteLine($"[audio] music switch {from}->{to}: level mid-fade {mid:0.00}, settled {Music.SwitchLevel:0.00}");
                 if (mid > 0.8f || Music.SwitchLevel < 0.99f) throw new Exception("music switch did not fade");
-                Music.PlayBiome(from);
+                Music.PlayBiome(from); Music.FinishPending();
                 FakeRuntime.Run(3f);
             }
     }
@@ -107,5 +107,22 @@ public static partial class PreviewProgram
         FakeRuntime.Run(1.5f);
         Console.WriteLine($"[audio] glance (background, quieter): chime {chimeF:0.000}->{chimeB:0.000}, discover {discF:0.000}->{discB:0.000}, cart {cartB:0.000}, coin {coinB:0.000}; off mode chime played {chimeOff >= 0}");
         if (chimeB != chimeF || discB != discF || chimeF <= 0 || cartB <= 0 || coinB >= cartB || chimeOff >= 0) throw new Exception("glance sounds wrong");
+    }
+
+    // [audio] music cache stays small: after visiting every biome only the playing tune (+ one incoming) is kept
+    private static void AudioCache()
+    {
+        // main-thread cost of switching to a tune not heard yet vs the worker's compute time
+        var back = Music.CurrentBiome;
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Music.PlayBiome("owltower", 3);
+        double callMs = sw.Elapsed.TotalMilliseconds;
+        Music.FinishPending();
+        double totalMs = sw.Elapsed.TotalMilliseconds;
+        Music.PlayBiome(back); Music.FinishPending();
+        Console.WriteLine($"[audio] new tune: PlayBiome {callMs:0.0} ms on the main thread, ready after {totalMs:0} ms on a worker");
+        FakeRuntime.Run(3f);
+        Console.WriteLine($"[audio] music cache: {Music.CachedClipCount} clips held after {AudioClip.Created.Count(c => c.name.StartsWith("music_"))} made");
+        if (Music.CachedClipCount > 4) throw new Exception("music cache keeps old tunes");
     }
 }

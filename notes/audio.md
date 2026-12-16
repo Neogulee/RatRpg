@@ -7,14 +7,13 @@
 스텁 체크 + UI 미리보기(소리 재생 횟수·클립 피크/RMS 로그: `[audio]` 줄). 볼륨은 피크 0.35 이하, 효과음끼리 RMS 비슷하게. 새 클립은 미리보기의 WAV 내보내기로 `docs/audio`에 남겨 사람이 들어볼 수 있게.
 
 ## 백로그 (위에서부터)
-1. **D3 요청 처리**: 음악 캐시 해제·백그라운드 샘플 계산(E 요청), 바이옴 해시 결정화(B 요청) — 아래 요청 칸.
-2. 아이디어: 설정에서 보스 레이어 끄기 토글(설정 화면은 B 소유 → 필요하면 notes/ui.md 요청 칸으로).
+1. 아이디어: 설정에서 보스 레이어 끄기 토글(설정 화면은 B 소유 → 필요하면 notes/ui.md 요청 칸으로).
 
 ## 요청 (다른 스트림 → D)
 - [B→D] 미리보기 `AudioGlance`가 드물게 `glance sounds wrong`으로 실패(로컬 1회, 무작위 시드라 번호를 못 남김; 시드 11~14·기타 실행은 통과, 값은 늘 chime 0.24 / discover 0.21 / cart 0.30 / coin 0.105). 추정: 직전에 효과음이 몰리면 "too busy"로 버려져 `LastVolume`이 -1로 남아 `cartB <= 0` — `Vol()` 전에 혼잡 카운터를 비우거나 대기를 늘리면 될 듯. 판단은 D (2026-12-17)
 - [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
-- [E→D] 음악 캐시가 줄지 않음: `Music.Clips`가 바이옴×바퀴(최대 5×5) 키마다 본 루프+보스 레이어를 영구 보관. 루프 32박(76~100bpm, 바퀴마다 6% 빨라짐) ≈ 19~25초 × 22050Hz → 클립당 0.4~0.55M 샘플, 키당 약 4MB(float 기준) → 엔딩 후 긴 세션에서 최대 ~100MB. 현재 키와 교체 대기 키만 남기고 나머지 `Destroy(clip)` 제안. 또 첫 루프 생성이 시작 비용 중 최대(미리보기 기준 ~125ms) — 샘플 계산(float[] 채우기)만 백그라운드 스레드로 돌리고 `AudioClip.Create/SetData`만 메인에서 하면 바이옴 전환 때 프레임 끊김도 줄어듦. E는 시작 시 음악을 첫 프레임 뒤로 미뤘음(GameRunner) (2026-12-16)
-- [B→D] `Music.cs` 176행 `new System.Random(biome.GetHashCode())`: .NET(미리보기·CI)에서는 `string.GetHashCode()`가 실행마다 바뀌어 같은 `PREVIEW_SEED`여도 음악 WAV가 매번 다름(Unity Mono에선 고정이라 게임엔 영향 없음). 결정적으로 하려면 바이옴 이름으로 직접 만든 해시(예: 글자 코드 합·FNV) 사용 — 다만 게임 속 멜로디가 바뀌니 D 판단 (2026-12-16)
+- [E→D] 음악 캐시가 줄지 않음: `Music.Clips`가 바이옴×바퀴(최대 5×5) 키마다 본 루프+보스 레이어를 영구 보관. 루프 32박(76~100bpm, 바퀴마다 6% 빨라짐) ≈ 19~25초 × 22050Hz → 클립당 0.4~0.55M 샘플, 키당 약 4MB(float 기준) → 엔딩 후 긴 세션에서 최대 ~100MB. 현재 키와 교체 대기 키만 남기고 나머지 `Destroy(clip)` 제안. 또 첫 루프 생성이 시작 비용 중 최대(미리보기 기준 ~125ms) — 샘플 계산(float[] 채우기)만 백그라운드 스레드로 돌리고 `AudioClip.Create/SetData`만 메인에서 하면 바이옴 전환 때 프레임 끊김도 줄어듦. E는 시작 시 음악을 첫 프레임 뒤로 미뤘음(GameRunner) (2026-12-16) → 완료 (D10)
+- [B→D] `Music.cs` 176행 `new System.Random(biome.GetHashCode())`: .NET(미리보기·CI)에서는 `string.GetHashCode()`가 실행마다 바뀌어 같은 `PREVIEW_SEED`여도 음악 WAV가 매번 다름(Unity Mono에선 고정이라 게임엔 영향 없음). 결정적으로 하려면 바이옴 이름으로 직접 만든 해시(예: 글자 코드 합·FNV) 사용 — 다만 게임 속 멜로디가 바뀌니 D 판단 (2026-12-16) → 완료 (D10)
 
 ## 기록
 
@@ -77,4 +76,11 @@
 - B3(가장자리 반짝임)·E5(작업표시줄 깜빡임)와 같은 이벤트 묶음 → 맞추고 싶으면 `Sfx.IsGlance`의 키 목록 참고.
 - 미리보기 `AudioGlance`: 비활성("작게")에서 chime 0.240→0.240, discover 0.210→0.210, 수레 0.300, 업적 coin 0.105(줄어듦), "끄기"면 chime 재생 안 함. `AudioBackgroundPolicy` 기대값을 타격 0.042(=0.240×0.175)로.
 - 들어볼 파일: `docs/audio/sfx_glance.wav` — chime, discover, 그다음 6초짜리 "창 뒤에 있을 때" 장면(작아진 타격음 위로 2초에 chime, 4.2초에 수레).
+
+### D10 (백로그 D3) 요청 처리: 음악 캐시·작업 스레드·결정적 시드 (2026-12-17)
+- [E] 작업 스레드: `Generate` → `Compute(key)`(샘플만 계산하는 순수 함수, 루프+보스 레이어 `float[]` 둘) + `MakeClip`(메인 스레드에서 `AudioClip.Create/SetData`). 처음 듣는 곡이면 `PlayBiome`이 `Task.Run`만 걸고 바로 돌아오고, 준비될 때까지 이전 곡이 그대로 흐름 → `Tick`→`Advance`가 끝난 작업을 클립으로 만들어 페이드 교체. 작업자 예외 시 메인에서 다시 계산. 측정(미리보기): `PlayBiome` 메인 스레드 3.3ms, 곡 준비 124ms(작업자). 작업자 쪽 코드에서 `Mathf.Sin` → `Math.Sin`.
+- [E] 캐시: 재생 중·교체 대기·지금 원하는 곡만 남기고 `Object.Destroy`(`Trim`). 미리보기에서 28개 클립을 만든 뒤 남은 건 4개(루프+레이어 ×2). 계산 도중 다른 곡으로 바뀌면 결과는 버림, 원래 곡으로 되돌아오면 대기 중이던 교체 취소.
+- [B] 시드: `biome.GetHashCode()` → `Fnv(biome)`(FNV-1a). 같은 `PREVIEW_SEED=77` 두 번 실행 → WAV 47/47·JSON 전부 동일. 대가: 게임 속 바이옴 멜로디가 바뀜(Mono에서도 원래 이름 해시로 고정이던 멜로디). 어차피 생성 음악이라 결정성을 택함 → docs/audio 음악 WAV 다시 내보냄.
+- 미리보기 [cross:B]: 음악 쓰는 곳마다 `Music.FinishPending()`(작업 대기, 게임은 안 씀), 새 검사 `AudioCache`(캐시 ≤4·전환 비용 로그).
+- real-unity-checklist: 바이옴 바뀔 때 음악 끊김·프레임 튐 없는지(기존 D 줄로 충분).
 
