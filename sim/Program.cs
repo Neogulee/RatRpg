@@ -292,6 +292,82 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "skillvalue":
+                {
+                    // progress gain from active skills (3~6h average best stage, like the report's skill_value) for how they are cast
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 10;
+                    double h0 = args.Length > 2 ? double.Parse(args[2]) : 3, h1 = args.Length > 3 ? double.Parse(args[3]) : 6;
+                    var modes = new[] { "none", "dumb", "smart" };
+                    var prog = new double[modes.Length][];
+                    for (int m = 0; m < modes.Length; m++)
+                    {
+                        prog[m] = new double[n];
+                        int mm = m;
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = Persona.Active();
+                            p.UsesSkills = mm > 0; p.SmartSkills = mm == 2;
+                            var r = Runner.Run(p, h1, (ulong)(1000 + i));
+                            double sum = 0; int k = 0;
+                            for (int q = 0; q <= 3; q++) { sum += r.BestStageAt(h0 + (h1 - h0) * q / 3); k++; }
+                            prog[mm][i] = sum / k;
+                        });
+                    }
+                    for (int m = 1; m < modes.Length; m++)
+                        Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
+                    return 0;
+                }
+                case "deadair":
+                {
+                    // where the longest quiet stretch of the first hour sits (active persona): start minute, length, stage then
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 12;
+                    var seeds = new System.Collections.Generic.List<ulong> { 42, 7, 1234, 99, 2024 };
+                    for (int i = 0; seeds.Count < n; i++) seeds.Add((ulong)(3000 + i));
+                    var lines = new string[seeds.Count]; var lens = new double[seeds.Count];
+                    System.Threading.Tasks.Parallel.For(0, seeds.Count, i =>
+                    {
+                        var r = Runner.Run(Persona.Active(), 1, seeds[i], 0.2, 10);
+                        double prev = 0, best = 0, at = 0;
+                        foreach (var t in r.MeaningfulTimes) { if (t >= 3600) break; if (t - prev > best) { best = t - prev; at = prev; } prev = t; }
+                        if (3600 - prev > best) { best = 3600 - prev; at = prev; }
+                        var smp = r.Samples.LastOrDefault(x => x.Time <= at) ?? r.Samples[0];
+                        lens[i] = best;
+                        lines[i] = $"seed {seeds[i],5}: {best / 60,4:0.0} min from {at / 60,5:0.0}m  stage {smp.Stage} (zone {Game.ZoneOf(smp.Stage)}) best {smp.BestStage} migrations {smp.Prestiges}";
+                    });
+                    foreach (var l in lines) Console.WriteLine(l);
+                    Array.Sort(lens);
+                    Console.WriteLine($"median {lens[lens.Length / 2] / 60:0.0} min, max {lens[lens.Length - 1] / 60:0.0} min");
+                    return 0;
+                }
+                case "finalstretch":
+                {
+                    // last lap (zones 241..300): casual player, when does each biome of the final lap start, and is the world's end reachable?
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 6;
+                    double hours = args.Length > 2 ? double.Parse(args[2]) : 480;
+                    int[] marks = args.Length > 3 ? Array.ConvertAll(args[3].Split(','), int.Parse) : new[] { 181, 241, 253, 265, 277, 289, 300 };
+                    var at = new double[marks.Length][];
+                    for (int m = 0; m < marks.Length; m++) at[m] = new double[n];
+                    var wipes = new double[n];
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var r = Runner.Run(Persona.Casual(), hours, (ulong)(5 + i * 11), 0.25, 1800);
+                        for (int m = 0; m < marks.Length; m++)
+                        {
+                            var hit = r.Samples.FirstOrDefault(x => Game.ZoneOf(x.BestStage) >= marks[m]);
+                            at[m][i] = hit == null ? double.PositiveInfinity : hit.Time / 86400.0;
+                        }
+                        wipes[i] = r.Wipes;
+                    });
+                    for (int m = 0; m < marks.Length; m++)
+                    {
+                        Array.Sort(at[m]);
+                        Console.WriteLine($"zone {marks[m],3}: day median {Fmt(at[m][n / 2])}  [{string.Join(" ", at[m].Select(Fmt))}]");
+                    }
+                    Array.Sort(wipes);
+                    Console.WriteLine($"wipes median {wipes[n / 2]}");
+                    return 0;
+                    string Fmt(double d) { return double.IsInfinity(d) ? "-" : d.ToString("0.0"); }
+                }
                 case "lapablate":
                 {
                     // does each hero matter after the ending (laps add armor/venom/wards/flanking)? zone at H hours without that hero's levels

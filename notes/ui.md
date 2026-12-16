@@ -19,6 +19,8 @@
 - [C→B] 기록 탭 도감에 종마다 한 줄 이야기 표시: `Loc.Get("enemylore_" + def.Key)`(20종, 한 ~36자/영 ~70자). 아는 종만(모르는 종은 숨김). 초상화 클릭/마우스 올림 시 설명 줄 또는 툴팁 등 배치는 B 판단 (2026-12-16)
 - [C→B] 영웅 표정 초상화: `hero_<key>_happy`, `hero_<key>_hurt`(평소 `hero_<key>`와 같은 20x22, 모자 위치 그대로). 제안: 원정대 탭 초상화를 레벨업·각성·보스 처치 때 1~2초 happy, 체력 30% 미만이거나 쓰러졌을 때 hurt. 전장 스프라이트에 쓸지는 B 판단 (2026-12-16)
 
+- [A→B] 마지막 바퀴(지역 241~300) 바이옴 진입(`GameEventType.BiomeEntered`, `BiomeDef.Lap(zone) >= 4`) 때 알림/토스트: `Loc.Format("lap_echo_" + (int)BiomeDef.LapEchoTrait(zone), 바이옴 이름)` — 바퀴 진입 팁(lap_tip_4) 뒤 바이옴마다 두 번째 특성이 바뀐다. 적 정보에 `Combatant.LapEcho`도 표시 가능 (2026-12-16)
+- [A→B] 다녀오셨어요 팝업을 `Game.SimulateOffline`이 돌려주는 `OfflineReport`(=`Game.LastOffline`)로 바꿔 주세요: 지금 GameRunner가 직접 계산하는 값 + 새 정보 `Migrations`(자리 비운 동안 자동 이주 횟수), `MigrationGain`(x배 강해짐), `Acorns`, `NewZones`(처음 가 본 지역 수), `ZoneBefore/ZoneAfter`, `Relics`, `Capped`. 예: "이주 2번 (x4.1 강해짐), 새 지역 +7" (2026-12-16)
 ## 기록
 
 ### B#1 "알림: 중요한 것만" 토글 (2026-12-16)

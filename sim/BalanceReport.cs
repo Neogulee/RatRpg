@@ -36,6 +36,12 @@ namespace RatRpg.Sim
                 jobs.Add(("casual", Persona.Casual(), longH, s));
                 jobs.Add(("idle", Persona.Idle(), longH, s));
             }
+            // skills: small early effect, so many short paired runs (5 seeds gave the sign of the noise)
+            for (int i = 0; i < (quick ? 4 : 24); i++)
+            {
+                jobs.Add(("skillOn", Persona.Active(), 2, (ulong)(1000 + i)));
+                jobs.Add(("skillOff", new Persona { Name = "skillOff", CheckInterval = 60, CartClickProb = 0.8, UsesSkills = false }, 2, (ulong)(1000 + i)));
+            }
             foreach (var s in ablationSeeds)
             {
                 jobs.Add(("active6", Persona.Active(), 6, s));
@@ -44,7 +50,6 @@ namespace RatRpg.Sim
                 jobs.Add(("tradB", new Persona { Name = "tradB", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = 1 }, 12, s));
                 jobs.Add(("tradNone", new Persona { Name = "tradNone", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = -2 }, 12, s));
                 jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, CartClickProb = 0 }, 6, s));
-                jobs.Add(("noskill", new Persona { Name = "noskill", CheckInterval = 60, CartClickProb = 0.8, UsesSkills = false }, 6, s));
                 jobs.Add(("nogear", new Persona { Name = "nogear", CheckInterval = 60, CartClickProb = 0.8, NoGear = true }, 6, s));
                 for (int h = 0; h < HeroDef.Count; h++)
                 {
@@ -99,7 +104,9 @@ namespace RatRpg.Sim
             values["class_min_impact"] = minImpact;
             values["gear_impact"] = (1 - Prog("nogear") / baseStage) * 100;
             values["cart_value"] = (Prog("active6") / Prog("nocart") - 1) * 100;
-            values["skill_value"] = (Prog("active6") / Prog("noskill") - 1) * 100;
+            // skills are cast by hand only until auto-cast unlocks (6th migration, ~3h): after that "noskill" casts too, so measure the hand-cast window
+            double ProgEarly(string k) { return by[k].Average(r => (r.BestStageAt(0.5) + r.BestStageAt(1) + r.BestStageAt(1.5) + r.BestStageAt(2)) / 4.0); }
+            values["skill_value"] = (ProgEarly("skillOn") / ProgEarly("skillOff") - 1) * 100;
             values["run_length_min"] = Med(by["active"].SelectMany(r =>
             {
                 var ts = new List<double> { 0 };

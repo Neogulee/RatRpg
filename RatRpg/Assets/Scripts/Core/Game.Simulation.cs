@@ -21,23 +21,52 @@ namespace RatRpg.Core
             for (int i = 0; i < HeroDef.Count; i++) { Heroes[i].SecondWindUsed = false; Heroes[i].Cooldown = 0.3 + 0.1 * i; }
         }
 
-        /// <summary>Advance offline time using the real simulation at a coarse step.</summary>
-        public void SimulateOffline(double seconds, double dt = 0.25)
+        /// <summary>Advance offline time using the real simulation at a coarse step. Returns what happened (also kept in <see cref="LastOffline"/>).</summary>
+        public OfflineReport SimulateOffline(double seconds, double dt = 0.25)
         {
-            double cap = (Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * S.Buildings[(int)BuildingType.Granary]) * 3600;
-            seconds = Math.Min(seconds, cap);
+            double cap = OfflineCapSeconds;
+            var r = new OfflineReport
+            {
+                Requested = seconds, Seconds = Math.Min(seconds, cap), CapSeconds = cap,
+                GoldBefore = S.LifetimeGold, OreBefore = S.Ore, KillsBefore = S.TotalKills, AcornsBefore = S.Acorns, RelicsBefore = S.Relics,
+                BestZoneBefore = ZoneOf(S.BestStageEver), ZoneBefore = S.Zone, LegendsBefore = S.LegendariesFound,
+                LevelsBefore = SumLevels(),
+            };
+            seconds = r.Seconds;
             bool prevOffline = Offline, prevRec = RecordCombatEvents;
             Offline = true; RecordCombatEvents = false;
             CartVisibleTimer = 0;
+            int firstEvent = Events.Count, prevLevels = r.LevelsBefore;
             double t = 0;
             while (t < seconds)
             {
                 double step = Math.Min(dt, seconds - t);
                 Tick(step);
                 t += step;
+                bool migrated = false;
+                for (; firstEvent < Events.Count; firstEvent++) if (Events[firstEvent].Type == GameEventType.Prestige) { r.Migrations++; r.Acorns += Events[firstEvent].V; migrated = true; }
+                if (firstEvent > Events.Count) firstEvent = Events.Count;
+                int lv = SumLevels();
+                if (!migrated) r.LevelsGained += Math.Max(0, lv - prevLevels); // a migration resets levels: not a loss to report
+                prevLevels = lv;
             }
             Offline = prevOffline; RecordCombatEvents = prevRec;
+            r.Gold = Math.Max(0, S.LifetimeGold - r.GoldBefore);
+            r.Ore = Math.Max(0, S.Ore - r.OreBefore);
+            r.Kills = Math.Max(0, S.TotalKills - r.KillsBefore);
+            r.Relics = Math.Max(0, S.Relics - r.RelicsBefore);
+            r.BestZoneAfter = ZoneOf(S.BestStageEver);
+            r.ZoneAfter = S.Zone;
+            r.Legendaries = S.LegendariesFound - r.LegendsBefore;
+            r.MigrationGain = r.Migrations > 0 ? AcornDamageMult(S.Acorns) / AcornDamageMult(r.AcornsBefore) : 1;
+            LastOffline = r;
+            return r;
         }
+
+        private int SumLevels() { int n = 0; foreach (var l in S.HeroLevels) n += l; return n; }
+
+        /// <summary>The most recent offline fast-forward, for the welcome-back summary.</summary>
+        public OfflineReport LastOffline;
 
         public double OfflineCapSeconds
         {
@@ -188,7 +217,7 @@ namespace RatRpg.Core
             }
             var u = new Unit
             {
-                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Trait = def.Trait, LapTrait = BiomeDef.LapTrait(ZoneOf(S.Stage)), Hp = hp, MaxHp = hp, Atk = atk,
+                IsHero = false, Key = boss && !named ? "elite:" + def.Key : def.Key, SpriteKey = def.SpriteKey, IsBoss = boss, Trait = def.Trait, LapTrait = BiomeDef.LapTrait(ZoneOf(S.Stage)), LapEcho = BiomeDef.LapEchoTrait(ZoneOf(S.Stage)), Hp = hp, MaxHp = hp, Atk = atk,
                 Interval = Balance.EnemyAtkInterval * (boss ? 1.1 : Rng.Range(0.9, 1.1)),
                 Cooldown = Balance.EnemyAtkInterval * Rng.Range(0.5, 1.0),
                 SpawnId = ++_spawnCounter,
@@ -677,5 +706,23 @@ namespace RatRpg.Core
             GoToStage(back);
             TransitionTimer = 0;
         }
+    }
+
+    /// <summary>What an offline fast-forward did, so the welcome-back popup can tell it as a story.</summary>
+    public sealed class OfflineReport
+    {
+        public double Requested, Seconds, CapSeconds;           // time away, time simulated, granary cap
+        public bool Capped { get { return Requested > CapSeconds; } }
+        public double Gold, Ore, Kills, Acorns, Relics;          // gained while away (acorns: from migrations)
+        public int Migrations;                                   // auto-migrations while away
+        public double MigrationGain = 1;                         // damage multiplier after / before (1 = no migration)
+        public int LevelsGained;                                 // hero levels bought, summed over every run while away
+        public int Legendaries;
+        public int ZoneBefore, ZoneAfter;                        // current zone (drops after a migration)
+        public int BestZoneBefore, BestZoneAfter;
+        public int NewZones { get { return Math.Max(0, BestZoneAfter - BestZoneBefore); } } // never-seen zones reached
+        // bookkeeping
+        internal double GoldBefore, OreBefore, KillsBefore, AcornsBefore, RelicsBefore;
+        internal int LegendsBefore, LevelsBefore;
     }
 }
