@@ -7,7 +7,13 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-(비어 있음 — 새 일은 요청 칸이나 NOTES.md 다음 후보에서)
+1. **E1 테두리 없는 창**: 시작 시 Win32 `SetWindowLong(GWL_STYLE)`로 제목 표시줄·테두리 제거(WS_POPUP), 작업표시줄 버튼은 유지. 게임 화면 빈 곳(헤더) 드래그로 이동(B가 드래그 이벤트 제공 → `WindowTools.BeginDrag/DragBy`), 크기 조절은 프리셋으로만. 설정에 "창 테두리 보이기" 탈출구(PlayerPrefs). Windows 외 플랫폼·에디터에서는 아무것도 안 함.
+2. **E2 작업표시줄 위 도킹 다듬기**: 작업 영역(이미 `MONITORINFO.rcWork` 사용) 기준 아래/위 가장자리에 정확히 붙이기, 가장자리 근처 드래그 시 달라붙기(스냅), 작업표시줄 위치(아래/위/옆)·자동 숨김 대응, 모니터 이동 시 재도킹.
+3. **E3 투명 배경 + 클릭 통과(선택 옵션)**: 카메라 배경 알파 0, PlayerSettings `useFlipModelSwapchain=false`, `DwmExtendFrameIntoClientArea(-1)`; 매 프레임 마우스가 UI/캐릭터 위면 클릭 받기, 아니면 `WS_EX_LAYERED|WS_EX_TRANSPARENT`로 통과. B가 "지금 커서 아래가 상호작용 영역인가" 함수를 제공. 참고: MIT 라이선스 UniWindowController(kirurobo) 방식. 실패 시(구형 GPU 등) 자동으로 불투명 모드.
+4. **E4 다른 일 배려**: 전경 창이 전체화면(게임·영상)이면 렌더 멈춤/숨김(시뮬레이션은 계속), 최소화 중 렌더 0fps. 현재 30/10fps 정책과 함께 실제 CPU·GPU 사용률을 로그로(설정 "성능 정보" 한 줄은 B 요청).
+5. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
+6. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
+7. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
 
 ## 요청 (다른 스트림 → E)
 - (비어 있음)
