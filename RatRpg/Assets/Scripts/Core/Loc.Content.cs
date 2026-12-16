@@ -38,6 +38,28 @@ namespace RatRpg.Core
             Add("quip_boss_meet_spider_queen", "거미줄은 질색이야|끈적끈적해…", "I hate webs|Sticky…");
             Add("quip_boss_meet_sewer_croc", "미끄덩한 녀석이다|물에 빠지지 마!", "A slippery one!|Don't fall in!");
             Add("quip_boss_meet_cat_captain", "기사단장이다!|쥐의 용기를 보여줘!", "The captain!|Show 'em mouse courage!");
+            // ---- bestiary: one line of story per species ("enemylore_<key>")
+            Add("enemylore_beetle", "등껍질에 햇살을 모아 두는 들판의 문지기. 사실 겁이 많다.", "Meadow gatekeeper that stores sunlight in its shell. Secretly timid.");
+            Add("enemylore_slug", "지나간 자리마다 반짝이는 길이 남는다. 따라가고 싶진 않다.", "Leaves a shiny trail wherever it goes. Nobody wants to follow it.");
+            Add("enemylore_sparrow", "쥐의 빵부스러기를 노리는 날쌘 도둑. 셋만 모여도 시끄럽다.", "Quick thief of rat crumbs. Three of them make a racket.");
+            Add("enemylore_toad_chief", "들판 연못의 주인. 울음 한 번에 개구리 마흔 마리가 모인다.", "Lord of the meadow pond. One croak summons forty frogs.");
+            Add("enemylore_shroomling", "만지면 독, 밟으면 더 독. 약초사 모모의 오랜 골칫거리.", "Poison to touch, worse to step on. Momo's oldest nuisance.");
+            Add("enemylore_spider", "버섯 갓 사이에 줄을 치고 이슬을 모은다. 이빨에 독이 있다.", "Strings webs between caps to catch dew. Venomous fangs.");
+            Add("enemylore_mole_bandit", "굴 파는 솜씨는 도토 못지않다. 훔친 반지를 굴 벽에 걸어둔다.", "Digs as well as Doto. Hangs stolen rings on its burrow walls.");
+            Add("enemylore_spider_queen", "숲의 모든 거미줄은 그녀에게 이어진다. 손님을 좋아한다—저녁으로.", "Every web in the grove leads to her. She loves guests—for dinner.");
+            Add("enemylore_roach", "하수도에서 가장 오래 살아남은 종족. 불씨만은 무서워한다.", "The sewer's great survivor. Afraid of embers and nothing else.");
+            Add("enemylore_sludge", "오래된 기름과 잃어버린 양말이 뭉쳐 생겼다. 질겨서 잘 안 베인다.", "Old grease and lost socks rolled together. Too tough to cut.");
+            Add("enemylore_trap_golem", "누군가 낡은 쥐덫을 모아 만든 경비병. 철컥 소리가 나면 피해라.", "A guard built from old mousetraps. Duck when it clicks.");
+            Add("enemylore_sewer_croc", "하수도 물길을 다스리는 뱀장어. 단단한 비늘 아래 차가운 눈.", "Eel ruler of the sewer channels. Cold eyes under hard scales.");
+            Add("enemylore_cat_soldier", "성문을 지키는 고양이 병사. 낮잠 시간엔 경계가 느슨하다.", "Guards the castle gate. Rather less alert around nap time.");
+            Add("enemylore_cat_archer", "높은 창틀에 앉아 다친 쥐부터 노린다. 화살 끝에 깃털 장식.", "Perches on high sills and aims for the wounded. Feathered arrows.");
+            Add("enemylore_furball", "털뭉치가 어느 날 스스로 굴러다니기 시작했다. 이유는 모른다.", "Hairballs that one day started rolling on their own. No one knows why.");
+            Add("enemylore_cat_captain", "고양이 기사단을 이끄는 흰 기사. 쥐에게 진 적이 없다—아직은.", "White knight of the cat order. Never lost to a mouse—yet.");
+            Add("enemylore_bat", "탑 그늘에 거꾸로 매달린 정찰병. 약한 자를 먼저 문다.", "Tower scout that hangs upside down. Bites the weakest first.");
+            Add("enemylore_snake", "탑 계단 틈에 숨어 산다. 독니에 물리면 오래 욱신거린다.", "Hides in cracks of the tower stairs. Its bite aches for a long time.");
+            Add("enemylore_owl_sage", "깃털 보호막으로 동료를 감싼다. 밤마다 별을 센다.", "Wraps its allies in feather shields. Counts the stars every night.");
+            Add("enemylore_great_owl", "부엉이 탑 꼭대기의 주인. 오래전부터 굴을 내려다보고 있었다.", "Master of the Owl Tower's peak. It has watched the burrow for ages.");
+
             // ---- hats for reaching each lap after the ending
             Add("hat_laurel", "고대의 월계관", "Ancient Laurel");
             Add("hat_horns", "전설의 뿔투구", "Legend's Horned Helm");

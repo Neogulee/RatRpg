@@ -227,6 +227,7 @@ namespace RatRpg.Sim
             {
                 foreach (var h in HeroDef.All) A.True(Loc.Has("quip_idle_" + b.Key + "_" + h.Key), b.Key + "/" + h.Key);
                 A.True(Loc.Has("bossline_" + b.Boss.SpriteKey), "boss line " + b.Boss.Key);
+                foreach (var e in b.Enemies.Concat(new[] { b.Boss })) A.True(Loc.Has("enemylore_" + e.Key), "lore " + e.Key);
             }
         }
 
@@ -235,6 +236,7 @@ namespace RatRpg.Sim
             // the bubble is at most 220px: ~16 Korean or ~30 Latin characters per line
             foreach (var kv in Loc.Entries)
             {
+                if (kv.Key.StartsWith("enemylore_")) { A.True(kv.Value[0].Length <= 40 && kv.Value[1].Length <= 72, kv.Key + " lore too long"); continue; }
                 if (!kv.Key.StartsWith("quip_") && !kv.Key.StartsWith("bossline_")) continue;
                 foreach (var line in kv.Value[0].Split('|')) A.True(line.Length <= 16, kv.Key + " ko too long: " + line);
                 foreach (var line in kv.Value[1].Split('|')) A.True(line.Length <= 30, kv.Key + " en too long: " + line);
