@@ -292,6 +292,31 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "skillvalue":
+                {
+                    // progress gain from active skills (3~6h average best stage, like the report's skill_value) for how they are cast
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 10;
+                    double h0 = args.Length > 2 ? double.Parse(args[2]) : 3, h1 = args.Length > 3 ? double.Parse(args[3]) : 6;
+                    var modes = new[] { "none", "dumb", "smart" };
+                    var prog = new double[modes.Length][];
+                    for (int m = 0; m < modes.Length; m++)
+                    {
+                        prog[m] = new double[n];
+                        int mm = m;
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = Persona.Active();
+                            p.UsesSkills = mm > 0; p.SmartSkills = mm == 2;
+                            var r = Runner.Run(p, h1, (ulong)(1000 + i));
+                            double sum = 0; int k = 0;
+                            for (int q = 0; q <= 3; q++) { sum += r.BestStageAt(h0 + (h1 - h0) * q / 3); k++; }
+                            prog[mm][i] = sum / k;
+                        });
+                    }
+                    for (int m = 1; m < modes.Length; m++)
+                        Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
+                    return 0;
+                }
                 case "finalstretch":
                 {
                     // last lap (zones 241..300): casual player, when does each biome of the final lap start, and is the world's end reachable?
