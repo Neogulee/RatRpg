@@ -3,6 +3,26 @@ namespace RatRpg.Core
     // Strings owned by the content, art & text stream (quips, achievements, hats, enemies). Add new keys here only: Add("key", "한국어", "English");
     public static partial class Loc
     {
+        /// <summary>Short flavour title of an achievement ("첫 발걸음"), or null if it has none.</summary>
+        public static string AchievementTitle(AchievementDef a)
+        {
+            string k = "achtitle_" + a.Id;
+            return Has(k) ? Get(k) : null;
+        }
+
+        /// <summary>Title and condition together: "첫 발걸음 · 지역 2 도달" (just the condition if there is no title).</summary>
+        public static string AchievementFull(AchievementDef a)
+        {
+            string t = AchievementTitle(a);
+            return t == null ? AchievementName(a) : t + " · " + AchievementName(a);
+        }
+
+        public static string AchievementFull(string id)
+        {
+            foreach (var a in AchievementDef.All) if (a.Id == id) return AchievementFull(a);
+            return id;
+        }
+
         static partial void AddContent()
         {
             // ---- idle mutterings: biome x hero (BattleView.Quips picks "quip_idle_<biome>_<hero>" half the time, else "quip_idle_<biome>")
@@ -59,6 +79,54 @@ namespace RatRpg.Core
             Add("enemylore_snake", "탑 계단 틈에 숨어 산다. 독니에 물리면 오래 욱신거린다.", "Hides in cracks of the tower stairs. Its bite aches for a long time.");
             Add("enemylore_owl_sage", "깃털 보호막으로 동료를 감싼다. 밤마다 별을 센다.", "Wraps its allies in feather shields. Counts the stars every night.");
             Add("enemylore_great_owl", "부엉이 탑 꼭대기의 주인. 오래전부터 굴을 내려다보고 있었다.", "Master of the Owl Tower's peak. It has watched the burrow for ages.");
+
+            // ---- achievement titles (flavour; the condition text stays in Loc.AchievementName)
+            Add("achtitle_zone_2", "첫 발걸음", "First Steps");
+            Add("achtitle_zone_5", "들판 산책", "Meadow Stroll");
+            Add("achtitle_zone_10", "들판 끝자락", "Meadow's Edge");
+            Add("achtitle_zone_15", "포자 냄새", "Smell of Spores");
+            Add("achtitle_zone_20", "숲 깊숙이", "Deep in the Grove");
+            Add("achtitle_zone_25", "지하로", "Going Under");
+            Add("achtitle_zone_30", "하수도 탐험가", "Sewer Explorer");
+            Add("achtitle_zone_40", "고양이 발자국", "Paw Prints");
+            Add("achtitle_zone_50", "탑 아래에서", "Foot of the Tower");
+            Add("achtitle_zone_60", "꼭대기", "The Summit");
+            Add("achtitle_zone_75", "오래된 길 위에", "On Ancient Roads");
+            Add("achtitle_zone_100", "백 번째 굴", "Hundredth Burrow");
+            Add("achtitle_zone_150", "머나먼 길", "The Long Road");
+            Add("achtitle_zone_200", "전설 너머", "Beyond Legend");
+            Add("achtitle_zone_300", "가장 깊은 굴", "The Deepest Burrow");
+            Add("achtitle_kills_100", "첫 사냥", "First Hunt");
+            Add("achtitle_kills_1000", "노련한 앞니", "Seasoned Incisors");
+            Add("achtitle_kills_10000", "꼬리 휘날리며", "Tail in the Wind");
+            Add("achtitle_kills_100000", "굴의 수호자", "Burrow Warden");
+            Add("achtitle_kills_1000000", "백만 대군", "A Million Foes");
+            Add("achtitle_prestige_1", "첫 이사", "First Move");
+            Add("achtitle_prestige_3", "짐 싸기 달인", "Packing Pro");
+            Add("achtitle_prestige_5", "철새 쥐", "Migratory Mice");
+            Add("achtitle_prestige_10", "굴 부동산", "Burrow Realtor");
+            Add("achtitle_prestige_25", "영원한 유목민", "Eternal Nomads");
+            Add("achtitle_legend_1", "번쩍!", "Shiny!");
+            Add("achtitle_legend_5", "보물 수집가", "Treasure Hoarder");
+            Add("achtitle_legend_20", "전설의 창고", "Legendary Larder");
+            Add("achtitle_boss_10", "보스 사냥꾼", "Boss Hunter");
+            Add("achtitle_boss_50", "왕관 수집", "Crown Collector");
+            Add("achtitle_boss_200", "우두머리 조심", "Bosses Beware");
+            Add("achtitle_boss_1000", "천 개의 왕관", "A Thousand Crowns");
+            Add("achtitle_herolv_25", "첫 각성", "First Awakening");
+            Add("achtitle_herolv_50", "단련", "Well Trained");
+            Add("achtitle_herolv_100", "백전노장", "Veteran");
+            Add("achtitle_herolv_200", "쥐 영웅", "Rodent Hero");
+            Add("achtitle_herolv_400", "전설의 쥐", "Legendary Rat");
+            Add("achtitle_lap_1", "오래된 길", "Old Roads");
+            Add("achtitle_lap_2", "독을 넘어", "Past the Venom");
+            Add("achtitle_lap_3", "별빛 아래", "Under Starlight");
+            Add("achtitle_lap_4", "노을의 끝", "Sunset's End");
+            Add("achtitle_codex_6", "숨은 힘", "Hidden Power");
+            Add("achtitle_codex_12", "절반의 전설", "Half a Legend");
+            Add("achtitle_codex_24", "완전한 도감", "Complete Codex");
+            Add("achtitle_bestiary_10", "관찰 일지", "Field Notes");
+            Add("achtitle_bestiary_20", "동물 박사", "Naturalist");
 
             // ---- hats for reaching each lap after the ending
             Add("hat_laurel", "고대의 월계관", "Ancient Laurel");

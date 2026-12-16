@@ -316,5 +316,21 @@ namespace RatRpg.Sim
             var bodies = Enumerable.Range(1, 4).Select(l => PixelArt.Get("enemy_slug@lap" + l).Palette['a']).Distinct().Count();
             A.Eq(4, bodies);
         }
+
+        [Test] public static void Achievements_HaveFlavourTitles()
+        {
+            foreach (var lang in Loc.Languages)
+            {
+                Loc.Lang = lang;
+                foreach (var a in AchievementDef.All)
+                {
+                    var t = Loc.AchievementTitle(a);
+                    A.True(t != null && t.Length <= (lang == "ko" ? 8 : 20), a.Id + " title " + t);
+                    A.True(Loc.AchievementFull(a).StartsWith(t) && Loc.AchievementFull(a).EndsWith(Loc.AchievementName(a)), a.Id);
+                }
+            }
+            Loc.Lang = "ko";
+            A.Eq("첫 발걸음 · 지역 2 도달", Loc.AchievementFull("zone_2"));
+        }
     }
 }
