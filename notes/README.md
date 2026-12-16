@@ -33,7 +33,7 @@
 
 **A 게임플레이·밸런스**
 ```
-GitHub Neogulee/RatRpg 레포를 클론해서 "A 게임플레이·밸런스" 스트림을 맡아줘.
+GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "A 게임플레이·밸런스" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/gameplay.md 순서로 읽고, gameplay.md 백로그를 위에서부터
 질문 없이 "개발 → 테스트·balance 게이트 → 커밋·푸시"로 반복해. 수치는 Balance.cs에서만, 근거는 sim 도구로 남겨.
 다른 스트림 파일은 규칙대로만 건드리고, 화면 표시가 필요하면 notes/ui.md 요청 칸에 적어. 기록은 notes/gameplay.md에.
@@ -41,7 +41,7 @@ CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/gameplay.md 순서�
 
 **B 화면·UX**
 ```
-GitHub Neogulee/RatRpg 레포를 클론해서 "B 화면·UX" 스트림을 맡아줘.
+GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "B 화면·UX" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/ui.md 순서로 읽고, ui.md 백로그(요청 칸 먼저)를 위에서부터
 질문 없이 "개발 → 스텁 체크·UI 미리보기(render.py --strict) → 커밋·푸시"로 반복해. 새 화면 상태는 미리보기에 샷과 검증을 추가해.
 수치·규칙이 필요하면 notes/gameplay.md 요청 칸에 적어. 기록은 notes/ui.md에.
@@ -49,7 +49,7 @@ CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/ui.md 순서로 읽
 
 **C 콘텐츠·아트·텍스트**
 ```
-GitHub Neogulee/RatRpg 레포를 클론해서 "C 콘텐츠·아트·텍스트" 스트림을 맡아줘.
+GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "C 콘텐츠·아트·텍스트" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/content.md 순서로 읽고, content.md 백로그를 위에서부터
 질문 없이 "만들기 → art.py 재생성·시트 확인·테스트·UI 미리보기 → 커밋·푸시"로 반복해. 그림은 직접 그린 오리지널로.
 새 문자열은 Core/Loc.Content.cs에만. 화면 배치가 필요하면 notes/ui.md 요청 칸에. 기록은 notes/content.md에.
@@ -57,7 +57,7 @@ CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/content.md 순서�
 
 **D 오디오**
 ```
-GitHub Neogulee/RatRpg 레포를 클론해서 "D 오디오" 스트림을 맡아줘.
+GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "D 오디오" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/audio.md 순서로 읽고, audio.md 백로그를 위에서부터
 질문 없이 "만들기 → 스텁 체크·UI 미리보기([audio] 피크/RMS 로그) → docs/audio에 WAV 내보내기 → 커밋·푸시"로 반복해.
 Sfx.cs·Music.cs 밖은 규칙대로만. 기록은 notes/audio.md에.
@@ -65,7 +65,7 @@ Sfx.cs·Music.cs 밖은 규칙대로만. 기록은 notes/audio.md에.
 
 **E 플랫폼·빌드·CI**
 ```
-GitHub Neogulee/RatRpg 레포를 클론해서 "E 플랫폼·빌드·CI" 스트림을 맡아줘.
+GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "E 플랫폼·빌드·CI" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/platform.md 순서로 읽고, platform.md 백로그를 위에서부터
 질문 없이 "개발 → 스텁 체크 → 커밋·푸시 → CI(unity-api-check) 결과 확인"으로 반복해. Unity 버전은 6000.5.6f1, 입력은 Input System.
 라이선스·배포 비밀값이 필요한 일은 준비만 하고 사용자에게 할 일을 정리해. 기록은 notes/platform.md에.
