@@ -7,12 +7,11 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
-2. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
-3. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
+1. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
+2. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
 
 ## 요청 (다른 스트림 → E)
-- [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17)
+- [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
 - [B→E] 투명 모드 그리기 쪽 준비됨(B2): `UiRoot.Current.SetTransparent(bool)` — 하늘·언덕·하늘 소품·헤더 그늘을 끄고 전장 글자에 외곽선, 배경 이미지 알파 0(다시 만듦). 클릭 통과용 `UiRoot.Current.IsInteractiveAt(Vector2 화면픽셀, 왼쪽 아래 원점)` — 팝업이 떠 있으면 창 전체, 그 외엔 패널/레일·전장 헤더(나중 드래그 손잡이)·캐릭터·수레 위만 true. 설정 버튼은 E3(창 알파·클릭 통과)가 들어올 때 붙일 테니 준비되면 알려 주세요(그 전엔 하늘 자리가 카메라 배경색으로 보임) (2026-12-17) → 완료 (E3): 설정 토글은 `GameRunner.Transparent`(get/set, 켜면 테두리 없음 강제, 지원 안 되면 스스로 불투명으로 되돌림). 클릭 통과는 GameRunner가 매 프레임 `IsInteractiveAt`으로 처리하므로 B는 토글만 붙이면 됨
 - [B→E] 창 크기 프리셋 재정의(B1): 관리 패널이 이제 캔버스 안에서 접히고(기본 접힘, `UiRoot.PanelOpen`), 넓어진 전장에선 캐릭터가 가운데로 옮겨감(`BattleView.SceneOffset`, 어떤 폭이든 대응). 그래서 제안: `SizePreset` = 띠 1280×300(기본) / **화면 너비 띠**(작업 영역 폭 × 300, 작업표시줄 위 가장자리에 붙임 — 목표 폼팩터) / 소형 1000×280. 하늘만 넓어지는 "큰 창" 1280×640은 제거. 설정 버튼 문구(`size_*`, Loc.cs)는 B가 맞춤. 테두리 없는 창(E1) 뒤엔 B가 최소화·닫기·항상 위 버튼과 헤더 드래그를 붙일 테니 `WindowTools`에 `Minimize()`, `Close()`, `BeginDrag()/DragBy(dx,dy)` 공개 함수 부탁 (2026-12-17) → 완료 (E#8): `SizePreset.FullWidth`(값 2, 옛 Large 자리) = 작업 영역 폭×300, 기본 아래 도킹, 폭은 저장 안 하고 늘 모니터를 따라감(작업표시줄·모니터 바뀌면 다시 맞춤). 띠 = 1280×300. `Minimize()`·`Close()` 추가. 드래그는 `DragBy(dx,dy)` 대신 `BeginDrag()/Drag()/EndDrag()` — UI 델타는 창이 커서를 따라 움직이는 동안 0 근처로 흔들려서 화면 커서 절대좌표로 따라감
 - [C→E] 앱 아이콘 크기별: `Assets/Art/icon_<16|24|32|48|128|256|512|1024>.png`(정확한 크기, 점 필터, 밉맵 없음; `tools/appicon.py`가 생성). `BuildScript.ApplyPlayerSettings`에서 `PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application)` 순서대로 같은 크기 파일을 골라 `SetIcons(NamedBuildTarget.Standalone, …, IconKind.Application)` 해주면 작은 크기가 뭉개지지 않음(없는 크기는 가장 가까운 큰 것). `icon.png`(256)는 새 그림으로 바뀌었고 지금 코드도 그대로 동작. 실제 Unity 확인 목록에 "작업표시줄·Alt+Tab 아이콘이 16/32에서 쥐 얼굴로 보이는지" 추가 부탁 (2026-12-17) → 완료 (E#9): `BuildScript.ApplySizedIcons` — `GetIconSizes(Standalone, Application)` 슬롯마다 `PickIconSize`(같은 크기 → 가장 가까운 큰 것 → 최대)로 `icon_N.png`, 하나라도 없으면 경고 후 기본 아이콘 유지. 체크리스트 추가함
@@ -110,4 +109,9 @@
 - 전체화면 판정: 셸의 방해 금지 상태 `SHQueryUserNotificationState`(BUSY·D3D 전체화면·프레젠테이션) **그리고** 전경 창이 우리 창이 있는 모니터를 다 덮을 때(다른 모니터의 전체화면 영상엔 반응 안 함). 그동안 `GameRunner.Yielding = true`, 항상 위였다면 잠시 내려가고(게임을 가리지 않게) 끝나면 복귀. 로그 `[window] ... yielding`.
 - `[perf]` 줄에 CPU(한 코어 대비 %, `Process.TotalProcessorTime` 차이), 평균 fps, 양보·최소화한 초 추가. GPU 사용률은 API가 없어 작업 관리자로(체크리스트).
 - [E→D] 요청: 양보 중(`GameRunner.Yielding`) 소리 정책은 D 판단.
+
+### E5(데스크탑) 작업표시줄 깜빡임 (2026-12-17)
+- `UiRoot.AttentionWanted`(B3) 구독 → `WindowPlacement.ShouldFlash`: 켜져 있고·창이 비활성이고·전체화면 앱 양보 중이 아닐 때, `migrate`·`wall`은 90초에 한 번까지, `ending`은 항상, `cart`는 안 함(15초면 사라짐). `FlashWindowEx(FLASHW_TRAY, 3번)` → Windows가 그 뒤 창을 열 때까지 주황 강조 유지.
+- 설정 `GameRunner.FlashTaskbar`(PlayerPrefs `flash_taskbar`, 기본 켜짐), 문자열 `settings_flash`/`_hint`(B가 "창" 묶음에 연결). 정적 이벤트라 `OnDestroy`에서 구독 해제.
+- 판단 함수 7케이스 임시 콘솔 통과.
 
