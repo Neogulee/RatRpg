@@ -4,4 +4,4 @@
 - `RatRpg/Assets/Scripts/Core` 는 UnityEngine 참조 금지, C# 9 문법까지만.
 - 밸런스 수치는 `Core/Balance.cs` 한 곳에서만 수정. 바꾼 뒤 `cd sim && dotnet run -c Release -- balance` 로 지표 확인.
 - sim 프로젝트는 NuGet 패키지 없이 빌드되어야 함.
-- **병렬 개발 중**: 채팅 하나가 스트림 하나(`notes/README.md`의 A~E)를 맡는다. 자기 스트림 소유 파일만 자유롭게 수정, 기록은 `notes/<스트림>.md`에만. 새 문자열은 `Core/Loc.<스트림>.cs`에 `Add(...)`. `Balance.cs`는 게임플레이 스트림만. 푸시 전 `git pull --rebase`.
+- **병렬 개발 중**: 채팅 하나가 스트림 하나(`notes/README.md`의 A~E)를 맡는다. 자기 스트림 소유 파일만 자유롭게 수정, 기록은 `notes/<스트림>.md`에만. 새 문자열은 `Core/Loc.<스트림>.cs`에 `Add(...)`. `Balance.cs`는 게임플레이 스트림만. 자기 브랜치 `stream/<이름>`에서 작업하고 백로그 항목마다 PR(CI 초록) → main 머지. main 직접 푸시 금지(`notes/README.md` 절차).

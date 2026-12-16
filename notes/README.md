@@ -20,12 +20,25 @@
 - **생성물**: `reports/*`는 A만 커밋, `docs/preview/*.png`는 B만 커밋, `docs/audio/*`는 D만 커밋. 다른 스트림은 검사 후 `git checkout reports docs` 로 되돌리고 커밋.
 - **NOTES.md**: 맨 위 "다음 세션 바로 시작"만 공용(드물게 수정). 반복 개선 기록은 각 스트림 파일 `## 기록`에.
 
-## 커밋·푸시 절차 (모든 스트림 공통)
+## 브랜치·머지 절차 (모든 스트림 공통)
 
-1. 작게 커밋(기능 하나).
-2. 푸시 전 `git pull --rebase` → 충돌 나면 자기 쪽 변경을 남의 변경 위에 다시 얹는다(남의 코드를 지우지 말 것).
-3. 검사 한 바퀴(`NOTES.md` 맨 위 명령, `set -o pipefail` 필수) 통과 후 `git push`.
-4. 푸시 몇 분 뒤 `gh run list --limit 3` 으로 CI 확인. 깨졌으면 원인이 자기 커밋인지 먼저 확인하고 고친다.
+스트림마다 자기 브랜치에서 일하고, **백로그 항목 하나가 끝날 때마다** main에 머지한다(마지막에 한꺼번에 머지하지 않는다 — 몇 시간치가 쌓이면 Loc·이벤트 enum·공용 파일에서 충돌이 커지고, 다른 스트림이 필요한 변경을 늦게 받는다).
+
+| 스트림 | 브랜치 |
+|---|---|
+| A | `stream/gameplay` |
+| B | `stream/ui` |
+| C | `stream/content` |
+| D | `stream/audio` |
+| E | `stream/platform` |
+
+1. 시작: `git fetch origin && git checkout -B stream/<이름> origin/stream/<이름> 2>/dev/null || git checkout -b stream/<이름> origin/main` 후 `git rebase origin/main`.
+2. 작게 커밋하며 작업. 브랜치에 푸시하면 CI가 브랜치에서도 돈다(`on: push`).
+3. 항목 하나가 끝나면: `git fetch origin && git rebase origin/main` → 검사 한 바퀴(`NOTES.md` 맨 위 명령, `set -o pipefail`) → `git push --force-with-lease`.
+4. PR 만들고 CI 초록이면 머지: `gh pr create --base main --head stream/<이름> --fill` → `gh pr checks --watch` → `gh pr merge --merge`. (PR이 이미 열려 있으면 푸시만 하면 PR이 갱신된다.)
+5. 머지 뒤 다음 항목은 1번부터(main의 다른 스트림 변경을 받아 시작).
+- 다른 스트림이 머지한 변경이 지금 필요하면 언제든 `git rebase origin/main`.
+- main에 직접 푸시하지 않는다. 충돌 해결 때 남의 코드를 지우지 말고, 내 변경을 그 위에 다시 얹는다.
 
 ## 채팅 프롬프트 쓰는 법
 
@@ -35,7 +48,7 @@
 ```
 GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "A 게임플레이·밸런스" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/gameplay.md 순서로 읽고, gameplay.md 백로그를 위에서부터
-질문 없이 "개발 → 테스트·balance 게이트 → 커밋·푸시"로 반복해. 수치는 Balance.cs에서만, 근거는 sim 도구로 남겨.
+질문 없이 "개발 → 테스트·balance 게이트 → stream/gameplay 브랜치 커밋 → 항목마다 PR·CI 초록 후 main 머지"로 반복해. 수치는 Balance.cs에서만, 근거는 sim 도구로 남겨.
 다른 스트림 파일은 규칙대로만 건드리고, 화면 표시가 필요하면 notes/ui.md 요청 칸에 적어. 기록은 notes/gameplay.md에.
 ```
 
@@ -43,7 +56,7 @@ CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/gameplay.md 순서�
 ```
 GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "B 화면·UX" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/ui.md 순서로 읽고, ui.md 백로그(요청 칸 먼저)를 위에서부터
-질문 없이 "개발 → 스텁 체크·UI 미리보기(render.py --strict) → 커밋·푸시"로 반복해. 새 화면 상태는 미리보기에 샷과 검증을 추가해.
+질문 없이 "개발 → 스텁 체크·UI 미리보기(render.py --strict) → stream/ui 브랜치 커밋 → 항목마다 PR·CI 초록 후 main 머지"로 반복해. 새 화면 상태는 미리보기에 샷과 검증을 추가해.
 수치·규칙이 필요하면 notes/gameplay.md 요청 칸에 적어. 기록은 notes/ui.md에.
 ```
 
@@ -51,7 +64,7 @@ CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/ui.md 순서로 읽
 ```
 GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "C 콘텐츠·아트·텍스트" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/content.md 순서로 읽고, content.md 백로그를 위에서부터
-질문 없이 "만들기 → art.py 재생성·시트 확인·테스트·UI 미리보기 → 커밋·푸시"로 반복해. 그림은 직접 그린 오리지널로.
+질문 없이 "만들기 → art.py 재생성·시트 확인·테스트·UI 미리보기 → stream/content 브랜치 커밋 → 항목마다 PR·CI 초록 후 main 머지"로 반복해. 그림은 직접 그린 오리지널로.
 새 문자열은 Core/Loc.Content.cs에만. 화면 배치가 필요하면 notes/ui.md 요청 칸에. 기록은 notes/content.md에.
 ```
 
@@ -59,7 +72,7 @@ CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/content.md 순서�
 ```
 GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "D 오디오" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/audio.md 순서로 읽고, audio.md 백로그를 위에서부터
-질문 없이 "만들기 → 스텁 체크·UI 미리보기([audio] 피크/RMS 로그) → docs/audio에 WAV 내보내기 → 커밋·푸시"로 반복해.
+질문 없이 "만들기 → 스텁 체크·UI 미리보기([audio] 피크/RMS 로그) → docs/audio에 WAV 내보내기 → stream/audio 브랜치 커밋 → 항목마다 PR·CI 초록 후 main 머지"로 반복해.
 Sfx.cs·Music.cs 밖은 규칙대로만. 기록은 notes/audio.md에.
 ```
 
@@ -67,7 +80,7 @@ Sfx.cs·Music.cs 밖은 규칙대로만. 기록은 notes/audio.md에.
 ```
 GitHub Neogulee/RatRpg 레포에서(작업 폴더에 없으면 클론) "E 플랫폼·빌드·CI" 스트림을 맡아줘.
 CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/platform.md 순서로 읽고, platform.md 백로그를 위에서부터
-질문 없이 "개발 → 스텁 체크 → 커밋·푸시 → CI(unity-api-check) 결과 확인"으로 반복해. Unity 버전은 6000.5.6f1, 입력은 Input System.
+질문 없이 "개발 → 스텁 체크 → stream/platform 브랜치 커밋 → 항목마다 PR·CI(unity-api-check 포함) 초록 후 main 머지"로 반복해. Unity 버전은 6000.5.6f1, 입력은 Input System.
 라이선스·배포 비밀값이 필요한 일은 준비만 하고 사용자에게 할 일을 정리해. 기록은 notes/platform.md에.
 ```
 
@@ -79,7 +92,7 @@ CLAUDE.md → NOTES.md 맨 위 → notes/README.md → notes/platform.md 순서�
 ### 3) 채팅이 길어져 새 채팅으로 넘길 때
 기존 채팅에 먼저:
 ```
-여기까지 notes/[파일].md 기록과 백로그를 최신으로 정리하고 커밋·푸시해. 다음 채팅이 바로 이어받을 수 있게.
+여기까지 notes/[파일].md 기록과 백로그를 최신으로 정리해서 브랜치에 푸시하고, 끝난 항목은 PR로 main에 머지해. 다음 채팅이 바로 이어받을 수 있게.
 ```
 그다음 새 채팅에서 1)의 시작 프롬프트를 그대로 쓰면 된다.
 
