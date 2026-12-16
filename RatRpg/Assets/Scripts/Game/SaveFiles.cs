@@ -1,0 +1,159 @@
+using System;
+using System.IO;
+using System.Text;
+
+namespace RatRpg.Unity
+{
+    /// <summary>
+    /// Save files on disk, without UnityEngine (so it can be tested outside Unity).
+    /// <c>save.json</c> is written atomically (temp file, then swap). Before the swap the previous save is rotated into
+    /// <c>save.bak1.json</c> → <c>bak2</c> → <c>bak3</c>, at most once per <see cref="BackupEvery"/> so the three backups
+    /// span a useful stretch of time instead of the last minute of autosaves. Loading falls back through the backups.
+    /// </summary>
+    public sealed class SaveFiles
+    {
+        public const int BackupCount = 3;
+        public static readonly TimeSpan BackupEvery = TimeSpan.FromMinutes(10);
+
+        public readonly string Dir;
+        public Action<string> Warn = delegate { };
+        /// <summary>Clock for rotation decisions (tests replace it).</summary>
+        public Func<DateTime> UtcNow = () => DateTime.UtcNow;
+
+        public SaveFiles(string dir) { Dir = dir; }
+
+        public string MainPath { get { return Path.Combine(Dir, "save.json"); } }
+        public string TempPath { get { return MainPath + ".tmp"; } }
+        public string BackupPath(int i) { return Path.Combine(Dir, "save.bak" + i + ".json"); }
+        /// <summary>Single backup written by builds before rotation existed; still read as a last resort.</summary>
+        public string LegacyBackupPath { get { return Path.Combine(Dir, "save.bak.json"); } }
+        public string CorruptPath { get { return Path.Combine(Dir, "save.corrupt.json"); } }
+
+        /// <summary>Where a load came from.</summary>
+        public sealed class LoadResult
+        {
+            public string Text;
+            public string Path;
+            /// <summary>True when save.json was missing or unreadable and an older copy was used.</summary>
+            public bool Recovered;
+            /// <summary>save.json existed but could not be parsed (it is kept as save.corrupt.json).</summary>
+            public bool MainWasCorrupt;
+        }
+
+        /// <summary>
+        /// Return the newest save that <paramref name="parse"/> accepts (it returns false or throws for a bad file).
+        /// Null if there is no usable save at all (first launch).
+        /// </summary>
+        public LoadResult Load(Func<string, bool> parse)
+        {
+            bool mainBad = false, anyFile = false;
+            foreach (var p in Candidates())
+            {
+                if (!File.Exists(p)) continue;
+                anyFile = true;
+                string text = null;
+                bool ok = false;
+                try
+                {
+                    text = File.ReadAllText(p, Encoding.UTF8);
+                    ok = !string.IsNullOrWhiteSpace(text) && parse(text);
+                }
+                catch (Exception e) { Warn("save: cannot read " + Path.GetFileName(p) + ": " + e.Message); }
+                if (ok)
+                {
+                    if (mainBad) KeepCorrupt();
+                    // the temp file is the newest save (crash mid-swap), so using it is not a step back in time
+                    bool recovered = p != MainPath && p != TempPath;
+                    return new LoadResult { Text = text, Path = p, Recovered = recovered, MainWasCorrupt = mainBad };
+                }
+                if (p == MainPath) mainBad = true;
+                Warn("save: " + Path.GetFileName(p) + " is not a valid save");
+            }
+            if (anyFile) Warn("save: no readable save file; starting fresh");
+            return null;
+        }
+
+        private string[] Candidates()
+        {
+            // the temp file is only ever complete (it is written fully before the swap), so a crash between deleting
+            // save.json and renaming the temp leaves the newest good save there
+            var list = new string[BackupCount + 3];
+            list[0] = MainPath;
+            list[1] = TempPath;
+            for (int i = 1; i <= BackupCount; i++) list[1 + i] = BackupPath(i);
+            list[BackupCount + 2] = LegacyBackupPath;
+            return list;
+        }
+
+        private void KeepCorrupt()
+        {
+            try { File.Copy(MainPath, CorruptPath, true); }
+            catch (Exception e) { Warn("save: could not keep the corrupt file: " + e.Message); }
+        }
+
+        /// <summary>Write <paramref name="text"/> as the new save. Returns false (and warns) on failure.</summary>
+        public bool Write(string text)
+        {
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                using (var fs = new FileStream(TempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+                {
+                    var bytes = new UTF8Encoding(false).GetBytes(text);
+                    fs.Write(bytes, 0, bytes.Length);
+                    fs.Flush(true); // on disk before the old save goes away
+                }
+                if (File.Exists(MainPath))
+                {
+                    if (RotationDue()) Rotate();
+                    File.Delete(MainPath);
+                }
+                File.Move(TempPath, MainPath);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Warn("save failed: " + e.Message);
+                return false;
+            }
+        }
+
+        /// <summary>True if the newest backup is missing or older than <see cref="BackupEvery"/>.</summary>
+        public bool RotationDue()
+        {
+            string b1 = BackupPath(1);
+            if (!File.Exists(b1)) return true;
+            return UtcNow() - File.GetLastWriteTimeUtc(b1) >= BackupEvery;
+        }
+
+        /// <summary>bak2→bak3, bak1→bak2, save.json→bak1 (copy, so save.json stays until the new one replaces it).</summary>
+        public void Rotate()
+        {
+            if (!File.Exists(MainPath)) return;
+            for (int i = BackupCount - 1; i >= 1; i--)
+            {
+                string from = BackupPath(i), to = BackupPath(i + 1);
+                if (!File.Exists(from)) continue;
+                if (File.Exists(to)) File.Delete(to);
+                File.Move(from, to);
+            }
+            string b1 = BackupPath(1);
+            File.Copy(MainPath, b1, true);
+            File.SetLastWriteTimeUtc(b1, UtcNow());
+            if (File.Exists(LegacyBackupPath)) File.Delete(LegacyBackupPath); // superseded by the rotation
+        }
+
+        /// <summary>Remove every save file (data reset).</summary>
+        public void DeleteAll()
+        {
+            var all = new string[BackupCount + 4];
+            Candidates().CopyTo(all, 0);
+            all[BackupCount + 3] = CorruptPath;
+            foreach (var p in all)
+            {
+                try { if (File.Exists(p)) File.Delete(p); }
+                catch (Exception e) { Warn("save: delete failed for " + Path.GetFileName(p) + ": " + e.Message); }
+            }
+        }
+    }
+}

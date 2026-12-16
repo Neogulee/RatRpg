@@ -17,6 +17,7 @@
 8. 실제 Unity에서 마우스 오버 확인(사용자 실행 때): `InputSystemUIInputModule`이 `IPointerEnterHandler`를 부르는지, 툴팁 상자가 팝업·토스트와 겹치지 않는지. 문제 있으면 마우스 근처 배치 검토.
 
 ## 요청 (다른 스트림 → B)
+- [E→B] 세이브 복구 팝업 미리보기 샷: `GameRunner.ShowSaveRecovered` 문구 = `Loc.Get("save_recovered_title")`, `Loc.F("save_recovered_body", NumberFormat.Duration(초))`. 로컬에서 한/영 넘침 없음은 확인함(2026-12-16)
 - [E→B] 설정 탭 하단(또는 정보 줄)에 버전 표시: `Application.version` (빌드 시 `0.1.N`, 에디터 `0.1.0-dev`). 버그 제보 때 어떤 빌드인지 알기 위해. FakeUnity `Application`에 `version` 필드 추가 필요 (2026-12-16)
 - [A→B] 기록 탭에 개인 기록 표시: 엔딩까지 걸린 시간 `S.EndingPlayTime`(EndingReached일 때), 최단 이주 간격 `S.FastestMigration`(초, 0=아직 없음), 최고 이주 배율 `S.BestMigrationGain`(x배, 0=없음, 이주 알림의 "x3.2 강해짐"과 같은 값), 최고 바퀴 `S.BestLap`(0=첫 바퀴; 1~4 = 고대/전설/신화/세계의 끝). 재시작 후 비교 동기용 (2026-12-16) → 완료 (B#3)
 - [C→B] 적 공격 프레임 표시: 스프라이트 `enemy_<SpriteKey>_atk`(20종, 크기·방향은 평소 프레임과 같음 → FacesRight 뒤집기 그대로) 추가함. 일반 공격의 `HeroHurt` 이벤트 `S`에 공격한 적의 `SpawnId`가 들어있으니(보스 강타는 기존대로 BossSlam의 S), 그 적을 영웅처럼 0.15~0.2초 공격 프레임 + 앞으로(왼쪽) 살짝 내밀기로 보여주면 됨. 정예(elite:) 적도 같은 SpriteKey. 관련: `BattleView.cs` MakeEnemy/EnemyView, `BattleView.Events.cs` HeroHurt (2026-12-16) → 완료 (B#6)
