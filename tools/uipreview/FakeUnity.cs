@@ -328,6 +328,7 @@ namespace UnityEngine
     public static class Application
     {
         public static bool runInBackground; public static int targetFrameRate;
+        public static int QuitCalls; public static void Quit() { QuitCalls++; } // WindowTools.Close (E)
         public static SystemLanguage systemLanguage = SystemLanguage.Korean;
         public static string persistentDataPath { get { return FakeRuntime.DataPath; } }
         public static string version { get { return "0.1.0-preview"; } }

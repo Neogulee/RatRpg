@@ -10,7 +10,11 @@ namespace RatRpg.Unity
     /// </summary>
     public static class WindowTools
     {
-        public enum SizePreset { Bar = 0, Compact = 1, Large = 2 }
+        /// <summary>
+        /// Bar 1280x300 (default) / Compact 1000x280 / FullWidth = the monitor's work-area width x 300, docked on the
+        /// taskbar edge (the target "desktop strip" form factor; replaced the old 1280x640 "Large", same saved value 2).
+        /// </summary>
+        public enum SizePreset { Bar = 0, Compact = 1, FullWidth = 2 }
 
         /// <summary>Smallest window the user may drag it down to; the layout is designed for 1280x300.</summary>
         public const int MinWidth = 640, MinHeight = 200;
@@ -24,13 +28,14 @@ namespace RatRpg.Unity
             switch (preset)
             {
                 case SizePreset.Compact: w = 1000; h = 280; break;
-                case SizePreset.Large: w = 1280; h = 640; break;
-                default: w = Mathf.Min(sw, 1600); h = 300; break;
+                case SizePreset.FullWidth: w = DockAreaWidth(sw); h = 300; break;
+                default: w = 1280; h = 300; break;
             }
             string k = SizeKey(preset);
             if (PlayerPrefs.GetInt(k + "ok", 0) == 1)
             {
-                w = PlayerPrefs.GetInt(k + "w", w);
+                // full width always follows the monitor; only its height is the user's
+                if (preset != SizePreset.FullWidth) w = PlayerPrefs.GetInt(k + "w", w);
                 h = PlayerPrefs.GetInt(k + "h", h);
             }
             // a smaller monitor than last time: shrink to fit (the title bar and taskbar need ~80 px)
@@ -236,6 +241,28 @@ namespace RatRpg.Unity
         /// game does not jump or resize. The taskbar button stays (the window is still a normal top-level window).
         /// WS_SYSMENU|WS_MINIMIZEBOX are kept so clicking the taskbar button still minimizes/restores it.
         /// </summary>
+        /// <summary>Width of the dock area (work area) of the monitor the window is on.</summary>
+        private static int DockAreaWidth(int fallback)
+        {
+            try
+            {
+                WinRect win, area;
+                if (TryGetWindowRect(out win) && TryDockArea(win, out area)) return area.W;
+            }
+            catch (Exception) { }
+            return fallback;
+        }
+
+        private const int SW_MINIMIZE = 6;
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int cmd);
+
+        /// <summary>Minimize to the taskbar (for the frameless window's own button).</summary>
+        public static void Minimize()
+        {
+            try { ShowWindow(Handle, SW_MINIMIZE); }
+            catch (Exception e) { Debug.LogWarning("Minimize failed: " + e.Message); }
+        }
+
         public static void SetBorderless(bool on)
         {
             try
@@ -304,8 +331,9 @@ namespace RatRpg.Unity
         /// auto-hide toggled, resolution or scaling changed, window sent to another monitor with Win+Shift+Arrow),
         /// stick it to the same edge again. Only reacts to area changes, so it never fights the user. True if moved.
         /// </summary>
-        public static bool KeepDocked(SizePreset preset)
+        public static bool KeepDocked(SizePreset preset, out bool areaChanged)
         {
+            areaChanged = false;
             try
             {
                 if (_dragging) return false;
@@ -314,7 +342,8 @@ namespace RatRpg.Unity
                 if (!TryGetWindowRect(out win) || !TryDockArea(win, out area)) return false;
                 bool changed = area.X != _lastDockArea.X || area.Y != _lastDockArea.Y || area.W != _lastDockArea.W || area.H != _lastDockArea.H;
                 _lastDockArea = area;
-                if (!changed || edge == WindowPlacement.DockEdge.None) return false;
+                areaChanged = changed && edge != WindowPlacement.DockEdge.None;
+                if (!areaChanged) return false;
                 var target = WindowPlacement.DockTo(win, area, edge);
                 if (target.X == win.X && target.Y == win.Y) return false;
                 MoveTo(target);
@@ -360,13 +389,25 @@ namespace RatRpg.Unity
         public static bool EndDrag() { return false; }
         public static bool IsDragging { get { return false; } }
         public static bool TickAltDrag() { return false; }
-        public static bool KeepDocked(SizePreset preset) { return false; }
+        public static bool KeepDocked(SizePreset preset, out bool areaChanged) { areaChanged = false; return false; }
+        private static int DockAreaWidth(int fallback) { return fallback; }
+        public static void Minimize() { }
         public static void SetAlwaysOnTop(bool on) { }
         public static void DockBottom(int w, int h) { }
         public static bool TryGetWindowRect(out WinRect rect) { rect = default(WinRect); return false; }
         public static void RememberPosition(SizePreset preset) { }
         public static bool RestorePosition(SizePreset preset) { return false; }
 #endif
+
+        /// <summary>Quit (for the frameless window's own close button); saving happens in GameRunner.OnApplicationQuit.</summary>
+        public static void Close()
+        {
+#if UNITY_EDITOR
+            Debug.Log("WindowTools.Close (ignored in the editor)");
+#else
+            Application.Quit();
+#endif
+        }
 
         private static string PosKey(SizePreset preset) { return "window_pos_" + (int)preset + "_"; }
 

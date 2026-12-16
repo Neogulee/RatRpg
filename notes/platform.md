@@ -16,7 +16,7 @@
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17)
 - [B→E] 투명 모드 그리기 쪽 준비됨(B2): `UiRoot.Current.SetTransparent(bool)` — 하늘·언덕·하늘 소품·헤더 그늘을 끄고 전장 글자에 외곽선, 배경 이미지 알파 0(다시 만듦). 클릭 통과용 `UiRoot.Current.IsInteractiveAt(Vector2 화면픽셀, 왼쪽 아래 원점)` — 팝업이 떠 있으면 창 전체, 그 외엔 패널/레일·전장 헤더(나중 드래그 손잡이)·캐릭터·수레 위만 true. 설정 버튼은 E3(창 알파·클릭 통과)가 들어올 때 붙일 테니 준비되면 알려 주세요(그 전엔 하늘 자리가 카메라 배경색으로 보임) (2026-12-17)
-- [B→E] 창 크기 프리셋 재정의(B1): 관리 패널이 이제 캔버스 안에서 접히고(기본 접힘, `UiRoot.PanelOpen`), 넓어진 전장에선 캐릭터가 가운데로 옮겨감(`BattleView.SceneOffset`, 어떤 폭이든 대응). 그래서 제안: `SizePreset` = 띠 1280×300(기본) / **화면 너비 띠**(작업 영역 폭 × 300, 작업표시줄 위 가장자리에 붙임 — 목표 폼팩터) / 소형 1000×280. 하늘만 넓어지는 "큰 창" 1280×640은 제거. 설정 버튼 문구(`size_*`, Loc.cs)는 B가 맞춤. 테두리 없는 창(E1) 뒤엔 B가 최소화·닫기·항상 위 버튼과 헤더 드래그를 붙일 테니 `WindowTools`에 `Minimize()`, `Close()`, `BeginDrag()/DragBy(dx,dy)` 공개 함수 부탁 (2026-12-17)
+- [B→E] 창 크기 프리셋 재정의(B1): 관리 패널이 이제 캔버스 안에서 접히고(기본 접힘, `UiRoot.PanelOpen`), 넓어진 전장에선 캐릭터가 가운데로 옮겨감(`BattleView.SceneOffset`, 어떤 폭이든 대응). 그래서 제안: `SizePreset` = 띠 1280×300(기본) / **화면 너비 띠**(작업 영역 폭 × 300, 작업표시줄 위 가장자리에 붙임 — 목표 폼팩터) / 소형 1000×280. 하늘만 넓어지는 "큰 창" 1280×640은 제거. 설정 버튼 문구(`size_*`, Loc.cs)는 B가 맞춤. 테두리 없는 창(E1) 뒤엔 B가 최소화·닫기·항상 위 버튼과 헤더 드래그를 붙일 테니 `WindowTools`에 `Minimize()`, `Close()`, `BeginDrag()/DragBy(dx,dy)` 공개 함수 부탁 (2026-12-17) → 완료 (E#8): `SizePreset.FullWidth`(값 2, 옛 Large 자리) = 작업 영역 폭×300, 기본 아래 도킹, 폭은 저장 안 하고 늘 모니터를 따라감(작업표시줄·모니터 바뀌면 다시 맞춤). 띠 = 1280×300. `Minimize()`·`Close()` 추가. 드래그는 `DragBy(dx,dy)` 대신 `BeginDrag()/Drag()/EndDrag()` — UI 델타는 창이 커서를 따라 움직이는 동안 0 근처로 흔들려서 화면 커서 절대좌표로 따라감
 - [C→E] 앱 아이콘 크기별: `Assets/Art/icon_<16|24|32|48|128|256|512|1024>.png`(정확한 크기, 점 필터, 밉맵 없음; `tools/appicon.py`가 생성). `BuildScript.ApplyPlayerSettings`에서 `PlayerSettings.GetIconSizes(NamedBuildTarget.Standalone, IconKind.Application)` 순서대로 같은 크기 파일을 골라 `SetIcons(NamedBuildTarget.Standalone, …, IconKind.Application)` 해주면 작은 크기가 뭉개지지 않음(없는 크기는 가장 가까운 큰 것). `icon.png`(256)는 새 그림으로 바뀌었고 지금 코드도 그대로 동작. 실제 Unity 확인 목록에 "작업표시줄·Alt+Tab 아이콘이 16/32에서 쥐 얼굴로 보이는지" 추가 부탁 (2026-12-17)
 
 
@@ -89,4 +89,10 @@
 - 붙은 가장자리(`DockEdge` 없음/아래/위)를 프리셋별 `window_pos_<p>_edge`에 저장 → 다음 실행엔 그 날의 작업 영역 같은 가장자리에 붙임(작업표시줄을 옮겼거나 해상도가 바뀌어도).
 - 2초마다 `KeepDocked`: 붙어 있는 창이고 **도킹 영역이 바뀌었을 때만**(작업표시줄 이동·자동 숨김 전환·해상도/배율·Win+Shift+화살표로 다른 모니터) 다시 붙임 → 사용자가 떼어 놓은 창과 싸우지 않음.
 - 순수 계산 `WindowPlacement.DockTo/EdgeOf/Snap/ReserveAutoHide`, 임시 콘솔 8케이스 추가(총 18) 통과: 10px 위 → 아래 붙음, 가운데 안 붙음, 모서리, 다른 모니터 X 유지, 왼쪽 작업표시줄, 자동 숨김 2px, 영역보다 큰 창.
+
+### E8 창 크기 프리셋 재정의 + 최소화·닫기 (B 요청, 2026-12-17)
+- `SizePreset { Bar=0 1280×300, Compact=1 1000×280, FullWidth=2 작업영역폭×300 }`. 저장값 2(옛 Large 1280×640)는 자연스럽게 FullWidth로 바뀜. FullWidth·Bar는 저장 위치가 없으면 아래 도킹, FullWidth는 크기 기억에서 높이만 사용.
+- `KeepDocked`가 도킹 영역 변화를 알려주면 FullWidth는 `ApplyWindow`를 다시 돌려 폭까지 맞춤.
+- `WindowTools.Minimize()`(ShowWindow SW_MINIMIZE), `WindowTools.Close()`(Application.Quit → 기존 OnApplicationQuit 저장). 스텁·가짜 런타임에 `Application.Quit` 한 줄씩([cross:B], 가짜는 호출 횟수 기록).
+- 설정 문구(`size_large` → 화면 너비 띠)는 B가 맞추기로 함.
 
