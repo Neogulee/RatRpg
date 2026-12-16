@@ -401,6 +401,19 @@ namespace UnityEngine
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
     public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } }
     public enum CameraClearFlags { Skybox, SolidColor }
+    public static class RectTransformUtility
+    {
+        /// <summary>Screen pixels (bottom-left origin) against the rect as laid out on the scaled canvas; inactive = miss.</summary>
+        public static bool RectangleContainsScreenPoint(RectTransform rect, Vector2 screenPoint, Camera cam)
+        {
+            if (rect == null || !rect.gameObject.activeInHierarchy) return false;
+            float k = FakeRuntime.CanvasScale;
+            var r = rect.WorldRect;
+            float x = screenPoint.x / k, y = screenPoint.y / k;
+            return x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
+        }
+    }
+
     public sealed class Camera : Behaviour
     {
         public static Camera main { get { return null; } }

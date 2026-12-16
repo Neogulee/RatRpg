@@ -466,4 +466,51 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.3f);
         if (!RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("expand button did not open the panel");
     }
+
+    private static Vector2 ScreenCenter(RectTransform rt)
+    {
+        var r = rt.WorldRect;
+        float k = FakeRuntime.CanvasScale;
+        return new Vector2((r.x + r.width / 2) * k, (r.y + r.height / 2) * k);
+    }
+
+    private static void TransparentMode()
+    {
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1);
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Runner.enabled = false; // a still scene: the hit test must not race the fighters
+        FakeRuntime.Run(0.5f);
+        ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First(); // rebuilt
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Sky" && im.gameObject.activeInHierarchy)) throw new Exception("sky still drawn in transparent mode");
+        var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        var heroes = (System.Collections.IList)typeof(RatRpg.Unity.BattleView).GetField("_heroes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(battle);
+        var hv = heroes.Cast<object>().First(h => h != null && ((RectTransform)h.GetType().GetField("Root").GetValue(h)).gameObject.activeInHierarchy);
+        var heroRoot = (RectTransform)hv.GetType().GetField("Root").GetValue(hv);
+        var rail = FakeRuntime.All<RatRpg.Unity.MiniRail>().First();
+        var band = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "HeaderBand");
+        var brt = (RectTransform)battle.transform;
+        float k = FakeRuntime.CanvasScale;
+        var emptySky = new Vector2((brt.WorldRect.x + 30) * k, (brt.WorldRect.y + brt.WorldRect.height * 0.62f) * k);  // left edge, under the header
+        var emptyGround = new Vector2((brt.WorldRect.x + 12) * k, (brt.WorldRect.y + 8) * k);
+        if (!ui.IsInteractiveAt(ScreenCenter(heroRoot))) throw new Exception("a fighter should take clicks");
+        if (!ui.IsInteractiveAt(ScreenCenter((RectTransform)rail.transform))) throw new Exception("the rail should take clicks");
+        if (!ui.IsInteractiveAt(ScreenCenter(band.rectTransform))) throw new Exception("the header should take clicks");
+        if (ui.IsInteractiveAt(emptySky)) throw new Exception("empty sky should let clicks through");
+        if (ui.IsInteractiveAt(emptyGround)) throw new Exception("empty ground should let clicks through");
+        Shot("30a_transparent_mini");
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
+        if (!ui.IsInteractiveAt(ScreenCenter((RectTransform)FakeRuntime.All<RatRpg.Unity.PanelView>().First().transform))) throw new Exception("the open panel should take clicks");
+        Shot("30b_transparent_open");
+        ui.SetTransparent(false);
+        FakeRuntime.ClearBackground = false;
+        Runner.enabled = true;
+        FakeRuntime.Run(0.3f);
+        ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
+        if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Sky" && im.gameObject.activeInHierarchy)) throw new Exception("sky did not come back after transparent mode");
+    }
 }

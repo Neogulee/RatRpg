@@ -108,6 +108,9 @@ public static class FakeRuntime
     // ------------------------------------------------------------ layout
 
     private static float _scale = 1;
+    internal static float CanvasScale { get { return _scale; } }
+    /// <summary>Set by the preview while the game draws in transparent mode.</summary>
+    public static bool ClearBackground;
     private static Canvas _canvas;
 
     private static void Layout()
@@ -314,7 +317,9 @@ public static class FakeRuntime
     {
         var sb = new StringBuilder();
         var sprites = new Dictionary<string, Sprite>();
-        sb.Append("{\"w\":").Append(Screen.width).Append(",\"h\":").Append(Screen.height).Append(",\"ops\":[");
+        sb.Append("{\"w\":").Append(Screen.width).Append(",\"h\":").Append(Screen.height);
+        if (ClearBackground) sb.Append(",\"bg\":\"clear\""); // transparent mode: render.py composites over several desktops
+        sb.Append(",\"ops\":[");
         bool first = true;
         if (_canvas != null) Walk((RectTransform)_canvas.transform, 1f, ((RectTransform)_canvas.transform).WorldRect, sb, ref first, sprites);
         sb.Append("],\"sprites\":{");
