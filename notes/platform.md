@@ -6,10 +6,13 @@
 ## 검사
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
-## 백로그 (위에서부터)
-1. **E8 낮은 띠 프리셋 + 위로 펼치기**(재검토 2, B5와 짝): 크기 프리셋 "낮은 띠"(약 1280×150, 작업표시줄 위 도킹). 패널을 펼치면 **아래 가장자리는 고정한 채 창을 위로** 키우고(작업 영역 위로 넘치지 않게), 접으면 원래 높이로. 위 가장자리에 붙어 있을 땐 아래로 펼침. `WindowPlacement`에 순수 함수로 넣고 테스트.
-2. 실기 결과가 오면 `real-unity-checklist.md` 실패 줄부터. 체크리스트에 B5/E8 항목 추가(펼치기 시 창 위치, 투명 모드에서 위로 펼친 패널 클릭).
-3. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인(사용자 할 일 목록은 README에 이미 있음).
+## 백로그 (위에서부터) — 재설계 3 (근거: notes/benchmark.md)
+옛 E8(창을 위로 키우기)은 **취소**: 큰 투명 창 + 클릭 통과가 더 단순하고 깜빡임 없음.
+1. **R1 기본 창 = 화면 너비 × ~320 투명 띠**: 첫 실행 기본을 FullWidth + Transparent + Borderless로. 투명 미지원 감지 시 폴백(높이를 땅 높이로 줄인 불투명 띠). 높이는 B의 줌에 따라(논리 높이 × 줌). 기존 세이브는 한 번만 새 기본으로 옮김(설정 버전 필드).
+2. **R2 클릭 판정 정밀화**: `IsInteractiveAt`이 사각형 대신 B가 넘기는 실루엣(땅 윗선 높이 배열 + 스프라이트 사각형)으로. 허공·산 실루엣은 통과.
+3. **R3 곁에 있기 설정**(Rusty 기준): 항상 위 토글, 모니터 바꾸기, 띠 길이(좌우 여백, Tiny Pasture처럼 양끝 드래그) + 위치, **화면 공유 숨김**(`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, Win10 2004+; 미지원이면 숨김). 문자열 `Loc.Platform.cs`, 토글 자리는 B 카드.
+4. **R4 실기 체크리스트 재작성**: 새 화면 기준(투명 띠·독·카드·줌·Protect·모니터)으로 `real-unity-checklist.md` 갱신. 사용자 1회 실행이 여전히 최대 병목.
+5. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
