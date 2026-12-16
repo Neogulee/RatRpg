@@ -870,6 +870,28 @@ ICONS = {
 }
 for k, rows in ICONS.items(): assert len(rows) == 12 and all(len(r) == 12 for r in rows), k
 
+# ---- the lost pup (A's event): a baby rat hugging an acorn, facing right. Outlined + padded like the heroes.
+PUP_TOP = [
+ "......kk.kk...",
+ ".....keekeek..",
+ ".....kepkepk..",
+ "....kfffffffk.",
+ "....kffffbwfk.",
+ "....kfpffffpk.",
+ ".....kfffffkk.",
+ "...kkfffffkGGk",
+ "kk.kffffffkook",
+ ".kkfffffffkok.",
+ "...kfffffk.k..",
+]
+PUP = {
+ 'pup':       PUP_TOP + ["...kfkfk......", "...kk.kk......"],
+ 'pup_walk0': PUP_TOP + ["..kfk..kfk....", "..kk....kk...."],
+ 'pup_walk1': PUP_TOP + ["....kfkfk.....", "....kkkkk....."],
+ # glancing back the way it came, worried: eyes turned to the back of the head, a tear
+ 'pup_look':  PUP_TOP[:4] + ["....kwbffffk..", "...ukfpffffpk.", ".....kfffffkk."] + PUP_TOP[7:] + ["...kfkfk......", "...kk.kk......"],
+}
+
 # ---- glance cues (B3): tiny attention-getters for the strip edge / cart / collapsed panel. Outlined like characters.
 CUES = {
  'sparkle_0': [".......", ".......", "...w...", "..wyw..", "...w...", ".......", "......."],
@@ -948,7 +970,8 @@ def outline_light(rows, pal):
                     g[y][x] = 'k'
                     break
     return [''.join(r) for r in g]
-def needs_outline(name): return name.startswith('hero_') or name.startswith('enemy_') or name.startswith('prop_hat_') or name.startswith('cue_')
+def needs_outline(name): return name.startswith('hero_') or name.startswith('enemy_') or name.startswith('prop_hat_') or name.startswith('cue_') or name.startswith('pup')
+for k, rows in PUP.items(): sprites.append((k, rows, PAL_COMMON))
 for k, rows in CUES.items(): sprites.append(('cue_' + k, rows, PAL_COMMON))
 for k, rows in ICONS.items(): sprites.append(('icon_' + k, rows, PAL_COMMON))
 for b in GROUNDS: sprites.append(('ground_' + b, ground_tile(b), dict(PAL_COMMON, **GROUNDS[b][2])))

@@ -1631,6 +1631,74 @@ namespace RatRpg.Core
                 "..kkkk..",
                 "........",
             });
+            Add("pup", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'b', "1a1220"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'p', "f2a0b0"}, {'w', "ffffff"} }, new[]
+            {
+                "................",
+                ".......kk.kk....",
+                "......keekeek...",
+                "......kepkepk...",
+                ".....kfffffffk..",
+                ".....kffffbwfk..",
+                ".....kfpffffpk..",
+                "......kfffffkk..",
+                "....kkfffffkGGk.",
+                ".kk.kffffffkook.",
+                "..kkfffffffkok..",
+                "....kfffffk.k...",
+                "....kfkfkk......",
+                "....kk.kk.......",
+            });
+            Add("pup_walk0", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'b', "1a1220"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'p', "f2a0b0"}, {'w', "ffffff"} }, new[]
+            {
+                "................",
+                ".......kk.kk....",
+                "......keekeek...",
+                "......kepkepk...",
+                ".....kfffffffk..",
+                ".....kffffbwfk..",
+                ".....kfpffffpk..",
+                "......kfffffkk..",
+                "....kkfffffkGGk.",
+                ".kk.kffffffkook.",
+                "..kkfffffffkok..",
+                "....kfffffk.k...",
+                "...kfkkkkfk.....",
+                "...kk....kk.....",
+            });
+            Add("pup_walk1", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'b', "1a1220"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'p', "f2a0b0"}, {'w', "ffffff"} }, new[]
+            {
+                "................",
+                ".......kk.kk....",
+                "......keekeek...",
+                "......kepkepk...",
+                ".....kfffffffk..",
+                ".....kffffbwfk..",
+                ".....kfpffffpk..",
+                "......kfffffkk..",
+                "....kkfffffkGGk.",
+                ".kk.kffffffkook.",
+                "..kkfffffffkok..",
+                "....kfffffk.k...",
+                ".....kfkfk......",
+                ".....kkkkk......",
+            });
+            Add("pup_look", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'b', "1a1220"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'p', "f2a0b0"}, {'u', "6fb6ff"}, {'w', "ffffff"} }, new[]
+            {
+                "................",
+                ".......kk.kk....",
+                "......keekeek...",
+                "......kepkepk...",
+                ".....kfffffffk..",
+                "....kkwbffffk...",
+                "...kukfpffffpk..",
+                "....k.kfffffkk..",
+                "....kkfffffkGGk.",
+                ".kk.kffffffkook.",
+                "..kkfffffffkok..",
+                "....kfffffk.k...",
+                "....kfkfkk......",
+                "....kk.kk.......",
+            });
             Add("cue_sparkle_0", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'w', "ffffff"}, {'y', "ffd75e"} }, new[]
             {
                 ".........",
