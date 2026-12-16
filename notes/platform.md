@@ -7,8 +7,7 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. 시작 시간·메모리 점검: 절차 생성(스프라이트·소리·음악) 비용을 로그로 측정, 필요하면 지연 생성.
-2. 창 크기도 기억: 빌드는 `resizableWindow = true`(BuildScript)라 사용자가 끌어서 바꾼 크기가 재시작 시 프리셋 크기로 돌아감. 프리셋별 W/H 저장 → 복구(작업 영역보다 크면 줄이기).
+1. 창 크기도 기억: 빌드는 `resizableWindow = true`(BuildScript)라 사용자가 끌어서 바꾼 크기가 재시작 시 프리셋 크기로 돌아감. 프리셋별 W/H 저장 → 복구(작업 영역보다 크면 줄이기).
 
 ## 요청 (다른 스트림 → E)
 - (비어 있음)
@@ -47,4 +46,11 @@
 - 백업에서 불러오면 시작 시 "세이브 복구" 팝업(오프라인 팝업 위): 몇 전 백업인지 + 그 사이는 오프라인 진행으로 채움. 문자열은 `Loc.Platform.cs`.
 - 검증: 임시 콘솔 15케이스(첫 실행, 회전 간격, 3개 유지, 손상·빈 파일·깨진 bak1, 교체 중 꺼짐, 옛 백업, 전부 손상, 초기화) 통과. 미리보기에 임시 샷을 넣어 팝업 한/영 둘 다 넘침 없음 확인 후 되돌림. 미리보기 실행에서 `save.bak1.json` 생성 확인.
 - [E→B] 요청: 복구 팝업 미리보기 샷.
+
+### E5 시작 시간·메모리 점검 (2026-12-16)
+- `GameRunner`가 시작 단계별 시간을 `[startup]` 한 줄로 로그: 미리보기(.NET, 첫 실행 JIT 포함) 기준 `load 26ms, sfx 57ms, ui 36ms, offline 0ms, first-frame 2ms, music 124ms, total ~245ms`. 스프라이트는 이미 키별 캐시+지연 생성(SpriteFactory)이라 ui 단계에 포함.
+- 가장 큰 비용인 첫 음악 루프 생성(2클립)을 **첫 프레임 뒤**로 미룸(`StartMusicAfterFirstFrame`) → 창이 ~0.12초 먼저 그려지고 음악은 바로 뒤 시작. 첫 프레임 중 바이옴 이벤트가 먼저 오면 PlayBiome의 같은 키 무시로 중복 없음.
+- `[perf]` 10분마다 관리 힙 + 지역 로그(긴 방치 세션 누수 확인용). 미리보기 수치(~130MB)는 가짜 런타임이 소리·텍스처를 관리 배열로 들고 있어 실제와 다름 → 실제 값은 Unity Player.log에서 확인.
+- 음악 캐시 무한 증가(키당 ~4MB, 최대 ~100MB)와 샘플 계산 스레드화는 D 소유(`Music.cs`) → `notes/audio.md` 요청 칸에 수치와 함께 넘김.
+- **사용자 확인(실기)**: 빌드 실행 후 `%USERPROFILE%\AppData\LocalLow\Neogulee\Burrow Brigade\Player.log`에서 `[startup]`·`[perf]` 줄 확인 → 숫자를 알려주면 다음 조치 판단.
 
