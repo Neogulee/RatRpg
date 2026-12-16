@@ -317,6 +317,24 @@ namespace RatRpg.Sim
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
                     return 0;
                 }
+                case "pupvalue":
+                {
+                    // lost pup: progress gain from rescuing (paired seeds), pups per online hour, acorns per rescue
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 12;
+                    double h0 = args.Length > 2 ? double.Parse(args[2]) : 3, h1 = args.Length > 3 ? double.Parse(args[3]) : 6;
+                    var on = new double[n]; var off = new double[n]; int seen = 0, saved = 0; double onlineH = 0;
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var a = Runner.Run(Persona.Active(), h1, (ulong)(900 + i));
+                        var pb = Persona.Active(); pb.PupClickProb = 0;
+                        var b = Runner.Run(pb, h1, (ulong)(900 + i));
+                        double P(RunResult r) { double s2 = 0; for (int q = 0; q <= 3; q++) s2 += r.BestStageAt(h0 + (h1 - h0) * q / 3); return s2 / 4; }
+                        on[i] = P(a); off[i] = P(b);
+                        lock (on) { seen += a.PupsSeen; saved += a.PupsRescued; onlineH += a.OnlineWindows.Sum(w => Math.Min(w.end, h1 * 3600) - w.start) / 3600; }
+                    });
+                    Console.WriteLine($"rescue vs ignore {h0}~{h1}h: {(on.Average() / off.Average() - 1) * 100:+0.0;-0.0}%  (paired better {Enumerable.Range(0, n).Count(i => on[i] > off[i])}/{n}), pups seen {seen / onlineH:0.0}/h, rescued {saved}");
+                    return 0;
+                }
                 case "handsoff":
                 {
                     // how much does not touching the game cost? progress vs active, and when automation unlocks per persona

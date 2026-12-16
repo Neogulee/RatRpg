@@ -138,6 +138,13 @@ namespace RatRpg.Core
         public static double CartIntervalMin = 120;
         public static double CartIntervalMax = 300;
         public static double CartVisibleTime = 15;
+        // lost pup: rare "look up" moment (A12). Separate dice from the fight.
+        public static int PupFirstZone = 8;              // after the first walls: acorns already mean something
+        public static double PupIntervalMin = 1800;      // online seconds between pups
+        public static double PupIntervalMax = 3600;
+        public static double PupVisibleTime = 30;        // twice the cart: someone at work needs time to notice
+        public static double PupAcornShare = 0.05;       // of max(held acorns, acorns a migration now would give)
+        public static double PupMinAcorns = 1;
         public static double CartRegularFreqPerLevel = 0.2;  // "regular cart" talent: cart frequency +20% per level...
         public static double CartRegularFreqMax = 1.4;       // ...up to this (glance rhythm: an uncapped cart nagged every ~70s late game);
                                                              // frequency past the cap turns into a richer cart (gold, frenzy length), same output per hour

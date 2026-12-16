@@ -81,6 +81,7 @@ namespace RatRpg.Core
             TickSkills(dt);
 
             TickCart(dt);
+            TickPup(dt);
             TickBookkeeping(dt);
 
             // party wiped -> wait
@@ -127,6 +128,25 @@ namespace RatRpg.Core
         public double CartFrequency { get { return Math.Min(Balance.CartRegularFreqMax, CartFrequencyRaw); } }
         /// <summary>Cart reward multiplier: the talent's value bonus, plus any frequency lost to the cap.</summary>
         public double CartValueMult { get { return (1 + Balance.CartRegularValuePerLevel * S.Talents[(int)TalentType.CartRegular]) * (CartFrequencyRaw / CartFrequency); } }
+
+        /// <summary>A lost pup crosses the strip now and then: a reason to look up, small loss if you don't.</summary>
+        private void TickPup(double dt)
+        {
+            if (Offline || S.MaxZone < Balance.PupFirstZone) return;
+            if (PupVisibleTimer > 0)
+            {
+                PupVisibleTimer -= dt;
+                if (PupVisibleTimer <= 0) Emit(GameEventType.PupMissed);
+                return;
+            }
+            PupTimer -= dt;
+            if (PupTimer <= 0)
+            {
+                PupTimer = _pupRng.Range(Balance.PupIntervalMin, Balance.PupIntervalMax);
+                PupVisibleTimer = Balance.PupVisibleTime;
+                Emit(GameEventType.PupAppeared);
+            }
+        }
 
         private void TickCart(double dt)
         {

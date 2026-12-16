@@ -10,6 +10,8 @@ namespace RatRpg.Sim
         public string Name;
         public double CheckInterval;        // seconds between player check-ins while the game runs
         public double CartClickProb;        // chance the player notices and clicks a cart
+        public double PupClickProb = -1;    // chance they walk a lost pup home (-1 = same as the cart)
+        public double PupProb { get { return PupClickProb >= 0 ? PupClickProb : CartClickProb; } }
         public double OnlineHoursPerDay = 14; // desktop app open (game simulating live)
         public bool RandomPlayer;           // buys random things, prestiges at random-ish times
         public bool UsesSkills = true;      // clicks ready active skills on each check
@@ -46,6 +48,7 @@ namespace RatRpg.Sim
         public int BestZone { get { return Game.ZoneOf(BestStage); } }
         public List<Sample> Samples = new List<Sample>();
         public List<double> MeaningfulTimes = new List<double>();   // only while online
+        public int PupsSeen, PupsRescued;
         public List<double> PrestigeCountTimes = new List<double>(); // time of the n-th migration (index n-1)
         public List<(double t, string kind)> GlanceTimes = new List<(double, string)>(); // online moments worth looking up for (see GlanceKind)
         public List<(double start, double end)> OnlineWindows = new List<(double, double)>();
@@ -79,6 +82,7 @@ namespace RatRpg.Sim
             switch (e.Type)
             {
                 case GameEventType.CartAppeared: return "cart";
+                case GameEventType.PupAppeared: return "pup";
                 case GameEventType.SkillReady: return e.V == 0 && !g.AutoSkillsUnlocked ? "skill" : null; // V=1 unlock / V=2 auto-cast notice are not calls to act
                 case GameEventType.PrestigeAvailable: return g.S.AutoMigrate ? null : "migrate";
                 case GameEventType.TraditionAvailable: return "tradition";
@@ -159,6 +163,7 @@ namespace RatRpg.Sim
             double windowStart = 0;
             bool cartHandled = false;
             bool cartWillClick = false;
+            bool pupHandled = false, pupWillClick = false;
 
             while (g.S.PlayTime < end)
             {
@@ -195,6 +200,12 @@ namespace RatRpg.Sim
                     if (cartWillClick && g.CartVisibleTimer < Balance.CartVisibleTime - 3) { g.ClickCart(); res.CartsClicked++; }
                 }
                 else cartHandled = false;
+                if (g.PupVisible)
+                {
+                    if (!pupHandled) { pupHandled = true; res.PupsSeen++; pupWillClick = rng.Chance(p.PupProb); }
+                    if (pupWillClick && g.PupVisibleTimer < Balance.PupVisibleTime - 5) { g.ClickPup(); res.PupsRescued++; }
+                }
+                else pupHandled = false;
 
                 if (p.UsesSkills && p.SmartSkills) AutoPlayer.UseSkillsSmart(g);
                 Drain(g, res, true, ref lastMax, ref lastProgressTime);
