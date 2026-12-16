@@ -46,6 +46,23 @@ namespace RatRpg.Unity
             set { PlayerPrefs.SetInt("always_on_top", value ? 1 : 0); PlayerPrefs.Save(); WindowTools.SetAlwaysOnTop(value); }
         }
 
+        /// <summary>
+        /// No title bar or frame (default): the game is a strip on the desktop. Move it by dragging an empty part of the
+        /// game (UI calls WindowTools.BeginDrag/Drag/EndDrag) or Alt+drag anywhere. Off = normal window ("show frame").
+        /// </summary>
+        public bool Borderless
+        {
+            get { return PlayerPrefs.GetInt("window_borderless", 1) == 1; }
+            set
+            {
+                PlayerPrefs.SetInt("window_borderless", value ? 1 : 0);
+                PlayerPrefs.Save();
+                WindowTools.SetBorderless(value);
+                RememberWindow();
+            }
+        }
+
+        private bool _wasDragging;
         private float _acc;
         private float _saveTimer;
         private bool _windowPlaced; // false while a resize/move is in flight, so we never remember a half-applied rect
@@ -120,6 +137,8 @@ namespace RatRpg.Unity
             WindowTools.ApplySize(preset);
             yield return null;
             yield return null;
+            // after the resize: Unity may rebuild the frame when it changes resolution, so (re)apply the style each time
+            WindowTools.SetBorderless(Borderless);
             // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
             if (!WindowTools.RestorePosition(preset) && preset == WindowTools.SizePreset.Bar)
                 WindowTools.DockBottom(Screen.width, Screen.height);
@@ -174,6 +193,9 @@ namespace RatRpg.Unity
 
         private void Update()
         {
+            // window moves: Alt+drag fallback here, UI-forwarded drags end in WindowTools; remember where it landed
+            if (WindowTools.TickAltDrag() || (_wasDragging && !WindowTools.IsDragging)) RememberWindow();
+            _wasDragging = WindowTools.IsDragging;
             float dt = Time.unscaledDeltaTime;
             if (dt > 10f)
             {
