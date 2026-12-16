@@ -7,8 +7,7 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
-2. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
+1. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
@@ -114,4 +113,9 @@
 - `UiRoot.AttentionWanted`(B3) 구독 → `WindowPlacement.ShouldFlash`: 켜져 있고·창이 비활성이고·전체화면 앱 양보 중이 아닐 때, `migrate`·`wall`은 90초에 한 번까지, `ending`은 항상, `cart`는 안 함(15초면 사라짐). `FlashWindowEx(FLASHW_TRAY, 3번)` → Windows가 그 뒤 창을 열 때까지 주황 강조 유지.
 - 설정 `GameRunner.FlashTaskbar`(PlayerPrefs `flash_taskbar`, 기본 켜짐), 문자열 `settings_flash`/`_hint`(B가 "창" 묶음에 연결). 정적 이벤트라 `OnDestroy`에서 구독 해제.
 - 판단 함수 7케이스 임시 콘솔 통과.
+
+### E6(데스크탑) Windows 시작 시 자동 실행 (2026-12-17)
+- `WindowTools.AutoStart`(get/set, 기본 꺼짐): `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`의 값 `Burrow Brigade` = 따옴표 친 exe 경로(`GetModuleFileNameW`). 관리자 권한 불필요. Unity의 .NET Standard 2.1엔 `Microsoft.Win32.Registry`가 없어 advapi32 `RegSetKeyValueW/RegDeleteKeyValueW/RegGetValueW` 직접 호출.
+- 시작할 때 `RepairAutoStart`: 켜져 있는데 경로가 다르면(새 빌드를 다른 폴더에 풀었을 때) 지금 exe로 고침.
+- `SupportsAutoStart`(Windows 빌드만 true) — B는 이게 true일 때만 토글 표시. 문자열 `settings_autostart`/`_hint`.
 

@@ -84,6 +84,10 @@ namespace RatRpg.Unity
         [DllImport("user32.dll")] private static extern bool ScreenToClient(IntPtr hWnd, ref POINT p);
         [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
         [DllImport("user32.dll")] private static extern bool FlashWindowEx(ref FLASHWINFO info);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegSetKeyValueW(IntPtr hKey, string subKey, string valueName, uint type, string data, uint bytes);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegDeleteKeyValueW(IntPtr hKey, string subKey, string valueName);
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegGetValueW(IntPtr hKey, string subKey, string valueName, uint flags, IntPtr type, System.Text.StringBuilder data, ref uint bytes);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern uint GetModuleFileNameW(IntPtr module, System.Text.StringBuilder name, uint size);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct FLASHWINFO { public uint cbSize; public IntPtr hwnd; public uint dwFlags; public uint uCount; public uint dwTimeout; }
@@ -500,7 +504,65 @@ namespace RatRpg.Unity
             }
             catch (Exception e) { Debug.LogWarning("Flash failed: " + e.Message); }
         }
+        // ---- start with Windows (E6): HKCU\...\Run, per user, no admin rights -----------------------------------------
+        private static readonly IntPtr HKEY_CURRENT_USER = new IntPtr(unchecked((int)0x80000001));
+        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string RunValue = "Burrow Brigade";
+        private const uint REG_SZ = 1, RRF_RT_REG_SZ = 0x2;
+
+        public static bool SupportsAutoStart { get { return true; } }
+
+        /// <summary>Command line Windows runs at sign-in: this exe, quoted.</summary>
+        private static string AutoStartCommand()
+        {
+            var sb = new System.Text.StringBuilder(1024);
+            uint n = GetModuleFileNameW(IntPtr.Zero, sb, (uint)sb.Capacity);
+            return n == 0 ? null : "\"" + sb.ToString() + "\"";
+        }
+
+        private static string ReadRunValue()
+        {
+            uint bytes = 2048;
+            var sb = new System.Text.StringBuilder((int)bytes / 2);
+            return RegGetValueW(HKEY_CURRENT_USER, RunKey, RunValue, RRF_RT_REG_SZ, IntPtr.Zero, sb, ref bytes) == 0 ? sb.ToString() : null;
+        }
+
+        /// <summary>On = start this game when the user signs in to Windows (default off).</summary>
+        public static bool AutoStart
+        {
+            get { try { return ReadRunValue() != null; } catch (Exception) { return false; } }
+            set
+            {
+                try
+                {
+                    int rc;
+                    if (value)
+                    {
+                        string cmd = AutoStartCommand();
+                        if (cmd == null) return;
+                        rc = RegSetKeyValueW(HKEY_CURRENT_USER, RunKey, RunValue, REG_SZ, cmd, (uint)((cmd.Length + 1) * 2));
+                    }
+                    else rc = RegDeleteKeyValueW(HKEY_CURRENT_USER, RunKey, RunValue);
+                    if (rc != 0 && !(rc == 2 && !value)) Debug.LogWarning("AutoStart registry write failed: " + rc); // 2 = already absent
+                }
+                catch (Exception e) { Debug.LogWarning("AutoStart failed: " + e.Message); }
+            }
+        }
+
+        /// <summary>The game folder moved (unzipped a newer build elsewhere): point the Run entry at this exe.</summary>
+        public static void RepairAutoStart()
+        {
+            try
+            {
+                string have = ReadRunValue(), want = AutoStartCommand();
+                if (have != null && want != null && !string.Equals(have, want, StringComparison.OrdinalIgnoreCase)) AutoStart = true;
+            }
+            catch (Exception) { }
+        }
 #else
+        public static bool SupportsAutoStart { get { return false; } }
+        public static bool AutoStart { get { return false; } set { } }
+        public static void RepairAutoStart() { }
         public static void FlashTaskbar() { }
         public static bool OtherAppFullscreen() { return false; }
         public static bool IsMinimized() { return false; }
