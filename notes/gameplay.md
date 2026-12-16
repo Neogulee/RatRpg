@@ -97,3 +97,7 @@
 - `GameState.CarryRecordsFrom(old)`: 최단 이주·최고 이주 배율·최단 엔딩 시간·초기화 전 최고 스테이지·재시작 횟수를 새 게임으로 넘김. 게임 진행(BestStageEver, 머리말 출발 등)은 그대로 처음부터.
 - 새 필드 `FastestEnding`(엔딩 때 PlayTime 최솟값, 옛 세이브는 EndingPlayTime으로 채움), `RecordStage`, `Restarts`. `BestLap`은 max(BestStageEver, RecordStage)로 계산 → 화면 코드 변경 없이 초기화 뒤에도 유지. 세이브 키 `fastEnd`/`recStage`/`restarts`.
 - `GameRunner.ResetSave()`에 한 줄 호출 추가 [cross:E]. 테스트 `PersonalRecords_SurviveDataReset`(65개). 로직 무변경(리포트 생성 시각 외 동일).
+
+### 버그: 에디터 "type is not a supported int value" (2026-12-16, 사용자 제보) [cross:E]
+- 원인: `Editor/BuildScript.cs`의 `DisableDynamicBatching()`이 ProjectSettings의 `m_StaticBatching`/`m_DynamicBatching`(Unity 6에선 bool 프로퍼티)를 `SerializedProperty.intValue`로 읽고 써서 예외. 에디터가 설정을 적용할 때마다 콘솔에 오류.
+- 수정: `GetInt/SetInt` 도우미가 `propertyType == Boolean`이면 `boolValue`, 아니면 `intValue`를 씀(`activeInputHandler`도 같은 경로). unitycheck 스텁에 `boolValue`/`propertyType`/`SerializedPropertyType` 추가. E 소유 파일이라 몇 줄만 고침.

@@ -320,9 +320,12 @@ namespace UnityEditor
         public static UnityEngine.Object[] LoadAllAssetsAtPath(string path) { return null; }
         public static T LoadAssetAtPath<T>(string path) where T : UnityEngine.Object { return null; }
     }
+    public enum SerializedPropertyType { Generic = -1, Integer = 0, Boolean = 1, Float = 2, String = 3, Enum = 7 }
     public class SerializedProperty
     {
         public int intValue { get; set; }
+        public bool boolValue { get; set; }
+        public SerializedPropertyType propertyType { get { return SerializedPropertyType.Integer; } }
         public string stringValue { get; set; }
         public bool isArray { get { return false; } }
         public int arraySize { get { return 0; } set { } }
