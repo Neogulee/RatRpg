@@ -265,6 +265,33 @@ namespace RatRpg.Sim
                     Console.WriteLine($"failures/h before ending {pre / preH:0.0}, after {post / Math.Max(1, postH):0.0} (wall-clock incl. offline)");
                     return 0;
                 }
+                case "lapablate":
+                {
+                    // does each hero matter after the ending (laps add armor/venom/wards/flanking)? zone at H hours without that hero's levels
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 6;
+                    double hours = args.Length > 2 ? double.Parse(args[2]) : 30;
+                    for (int h = -1; h < HeroDef.Count; h++)
+                    {
+                        var zs = new System.Collections.Generic.List<double>();
+                        int hh = h;
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = Persona.Active();
+                            if (hh >= 0)
+                            {
+                                p.HeroWeights = (double[])AutoPlayer.HeroWeights.Clone();
+                                // only stop investing after the ending: before that, the game is the same for everyone
+                                p.HeroWeightsAfterEnding = p.HeroWeights; p.HeroWeights = null;
+                                p.HeroWeightsAfterEnding[hh] = 0;
+                            }
+                            var r = Runner.Run(p, hours, (ulong)(900 + i));
+                            lock (zs) zs.Add(r.BestStageAt(hours) / (double)Balance.StagesPerZone);
+                        });
+                        zs.Sort();
+                        Console.WriteLine($"{(h < 0 ? "all heroes" : "no " + HeroDef.All[h].Key + " after ending"),-28} zone@{hours}h median {zs[n / 2]:0}");
+                    }
+                    return 0;
+                }
                 case "endings":
                 {
                     // ending time per seed for a persona: tells real shifts from seed chaos

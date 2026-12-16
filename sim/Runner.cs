@@ -15,6 +15,7 @@ namespace RatRpg.Sim
         public bool UsesSkills = true;      // clicks ready active skills on each check
         public bool SmartSkills;            // watching the fight: saves Rally for boss attempts
         public double[] HeroWeights;        // null = default. 0 weight = never level that hero (ablation)
+        public double[] HeroWeightsAfterEnding; // switch to these once the ending is reached (post-ending ablation)
         public bool NoGear;                 // ablation: never equip items
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
 
@@ -207,6 +208,13 @@ namespace RatRpg.Sim
             if (any) { g.S.Inventory.Clear(); g.RefreshHeroStats(false); }
         }
 
+        private static double[] Weights(Game g, Persona p)
+        {
+            if (p.HeroWeightsAfterEnding == null || !g.S.EndingReached) return p.HeroWeights;
+            g.S.HeroAutoWeights = (double[])p.HeroWeightsAfterEnding.Clone(); // the game's own auto-level follows too
+            return p.HeroWeightsAfterEnding;
+        }
+
         private static void PlayerTurn(Game g, Persona p, Rng rng, double sinceProgress)
         {
             if (p.UsesSkills && !p.SmartSkills) for (int i = 0; i < GameState.SkillCount; i++) g.UseSkill(i);
@@ -225,7 +233,7 @@ namespace RatRpg.Sim
                 return;
             }
             if (g.AutoMigrateUnlocked && !p.RandomPlayer) g.S.AutoMigrate = true;
-            AutoPlayer.SpendGold(g, p.HeroWeights);
+            AutoPlayer.SpendGold(g, Weights(g, p));
             AutoPlayer.SpendOre(g);
             AutoPlayer.TidyInventory(g);
             AutoPlayer.ChooseTraditions(g, p.TraditionPolicy);
@@ -234,7 +242,7 @@ namespace RatRpg.Sim
                 g.Prestige();
                 AutoPlayer.SpendAcorns(g);
                 AutoPlayer.SpendOre(g);
-                AutoPlayer.SpendGold(g, p.HeroWeights);
+                AutoPlayer.SpendGold(g, Weights(g, p));
             }
             else AutoPlayer.SpendAcorns(g, 0.1);
         }
