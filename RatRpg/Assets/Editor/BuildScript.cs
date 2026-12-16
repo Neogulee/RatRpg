@@ -112,11 +112,16 @@ namespace RatRpg.EditorTools
             if (assets == null || assets.Length == 0) return;
             var so = new SerializedObject(assets[0]);
             var prop = so.FindProperty("activeInputHandler");
-            if (prop == null || prop.intValue == 1) return;
-            prop.intValue = 1;
+            if (prop == null || GetInt(prop) == 1) return;
+            SetInt(prop, 1);
             so.ApplyModifiedProperties();
             Debug.LogWarning("RatRpg: Active Input Handling set to Input System. Restart the editor to apply.");
         }
+
+        // Project settings flags are bools in some Unity versions and ints in others; intValue throws
+        // "type is not a supported int value" on a bool, so read/write through the property's real type.
+        private static int GetInt(SerializedProperty p) { return p.propertyType == SerializedPropertyType.Boolean ? (p.boolValue ? 1 : 0) : p.intValue; }
+        private static void SetInt(SerializedProperty p, int v) { if (p.propertyType == SerializedPropertyType.Boolean) p.boolValue = v != 0; else p.intValue = v; }
 
         /// <summary>
         /// Dynamic batching is deprecated in Unity 6 (the editor warns about it). The game draws a few dozen
@@ -136,7 +141,7 @@ namespace RatRpg.EditorTools
                 var target = e.FindPropertyRelative("m_BuildTarget");
                 var dyn = e.FindPropertyRelative("m_DynamicBatching");
                 if (target != null && target.stringValue == "Standalone") hasStandalone = true;
-                if (dyn != null && dyn.intValue != 0) { dyn.intValue = 0; changed = true; }
+                if (dyn != null && GetInt(dyn) != 0) { SetInt(dyn, 0); changed = true; }
             }
             if (!hasStandalone)
             {
@@ -146,8 +151,8 @@ namespace RatRpg.EditorTools
                 var stat = e.FindPropertyRelative("m_StaticBatching");
                 var dyn = e.FindPropertyRelative("m_DynamicBatching");
                 if (target != null) target.stringValue = "Standalone";
-                if (stat != null) stat.intValue = 1;
-                if (dyn != null) dyn.intValue = 0;
+                if (stat != null) SetInt(stat, 1);
+                if (dyn != null) SetInt(dyn, 0);
                 changed = true;
             }
             if (changed) so.ApplyModifiedProperties();
