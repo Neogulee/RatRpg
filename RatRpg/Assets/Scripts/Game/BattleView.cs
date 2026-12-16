@@ -46,6 +46,7 @@ namespace RatRpg.Unity
             public Sprite Idle, Attack;   // attack frame flashes when this enemy lands a hit
             public float Lunge;
             public bool ShowingAttack;
+            public bool Recolored;        // lap-colored sprite (C): no extra whole-sprite tint
         }
 
         private sealed class Projectile
@@ -185,6 +186,12 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Enemies of later laps look older and meaner.</summary>
+        private static Image ReplaceIcon(Image old, RectTransform parent, string key, float scale)
+        {
+            Destroy(old.gameObject);
+            return UiKit.Icon("Sprite", parent, key, scale);
+        }
+
         private static Color LapTint(int lap)
         {
             switch (lap)
@@ -246,9 +253,14 @@ namespace RatRpg.Unity
             v.Root = UiKit.Rect("Enemy", _actors);
             float scale = u.IsBoss ? BossScale : u.IsMinion ? EnemyScale * 0.8f : EnemyScale;
             UiKit.PlaceAt(v.Root, 0, 0, v.X, GroundY + 36, 16 * scale, 16 * scale + 20, 0.5f, 0);
-            v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey, scale);
+            // post-ending laps: body recolored per lap by PixelArt ("@lap<n>"); falls back to the plain sprite + tint
+            int lap = BiomeDef.Lap(G.S.Zone);
+            string suffix = lap > 0 ? "@lap" + lap : "";
+            v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey + suffix, scale);
+            v.Recolored = lap > 0 && v.Sprite.sprite != null;
+            if (v.Sprite.sprite == null) v.Sprite = ReplaceIcon(v.Sprite, v.Root, "enemy_" + u.SpriteKey, scale);
             v.Idle = v.Sprite.sprite;
-            v.Attack = SpriteFactory.Get("enemy_" + u.SpriteKey + "_atk") ?? v.Idle;
+            v.Attack = SpriteFactory.Get("enemy_" + u.SpriteKey + "_atk" + (v.Recolored ? suffix : "")) ?? v.Idle;
             var srt = v.Sprite.rectTransform;
             srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
             srt.pivot = new Vector2(0.5f, 0);
@@ -378,7 +390,7 @@ namespace RatRpg.Unity
                 p.x = ev.X - (eatk ? (ev.Boss ? 12f : 8f) : 0f); // lean toward the party
                 p.y = Mathf.MoveTowards(p.y, GroundY - 4, 220 * dt); // hop down into place (never crosses a neighbour)
                 ev.Root.anchoredPosition = p;
-                Color tint = LapTint(BiomeDef.Lap(G.S.Zone));
+                Color tint = ev.Recolored ? Color.white : LapTint(BiomeDef.Lap(G.S.Zone));
                 if (u.Enraged) tint = Color.Lerp(Color.white, new Color(1f, 0.35f, 0.35f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f));
                 float wind = (float)u.SlamWindupFrac;
                 if (wind > 0) tint = Color.Lerp(tint, new Color(1f, 0.85f, 0.3f), 0.3f + 0.5f * wind); // charging up
