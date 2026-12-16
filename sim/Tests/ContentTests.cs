@@ -190,5 +190,30 @@ namespace RatRpg.Sim
             foreach (var id in new[] { "lap_4", "codex_24" }) A.True(g.S.Achievements.Contains(id), "achievement " + id);
             foreach (var a in AchievementDef.All) { Loc.Lang = "ko"; A.True(Loc.AchievementName(a).Length > 0); }
         }
+
+        [Test] public static void Enemies_HaveIdleAndAttackFrames_SameSize()
+        {
+            foreach (var e in BiomeDef.AllEnemies())
+            {
+                var idle = PixelArt.Get("enemy_" + e.SpriteKey);
+                var atk = PixelArt.Get("enemy_" + e.SpriteKey + "_atk");
+                A.True(idle != null && atk != null, "frames for " + e.SpriteKey);
+                A.Eq(idle.Width, atk.Width, e.SpriteKey);
+                A.Eq(idle.Height, atk.Height, e.SpriteKey);
+            }
+        }
+
+        [Test] public static void HeroHurt_NamesTheAttacker()
+        {
+            var g = Game.NewGame(9);
+            g.ResetCombat();
+            for (int i = 0; i < 10 && g.Enemies.Count == 0; i++) g.Tick(0.05);
+            foreach (var en in g.Enemies) en.Cooldown = 0;
+            g.Events.Clear();
+            g.Tick(0.05);
+            var hits = g.Events.Where(x => x.Type == GameEventType.HeroHurt).ToList();
+            A.True(hits.Count > 0, "someone attacked");
+            foreach (var h in hits) A.True(g.Enemies.Any(en => en.SpawnId.ToString() == h.S), "attacker id " + h.S);
+        }
     }
 }
