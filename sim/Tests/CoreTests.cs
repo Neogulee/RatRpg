@@ -258,6 +258,33 @@ namespace RatRpg.Sim
             A.True(g.S.BossKills == bossKills);
         }
 
+        [Test] public static void PersonalRecords_TrackMigrations_AndSurviveSave()
+        {
+            var g = Play(4, 3600 * 1.5);
+            A.Eq(0.0, g.S.FastestMigration);
+            A.Eq(0.0, g.S.BestMigrationGain);
+            double run = g.S.RunTime;
+            double expectGain = Game.AcornDamageMult(g.PendingAcorns()) / Game.AcornDamageMult(0);
+            A.True(g.Prestige());
+            A.Near(run, g.S.FastestMigration, 1e-6);
+            A.Near(expectGain, g.S.BestMigrationGain, 1e-9);
+            A.True(g.S.BestMigrationGain > 1, "first migration makes the party stronger");
+            // a slower migration with a smaller gain must not overwrite either record
+            g.S.RunTime = run * 2; g.S.RunGoldEarned = 0; g.S.MaxStage = Balance.PrestigeMinZone * Balance.StagesPerZone;
+            g.S.RunGoldEarned = Balance.AcornGoldDivisor * 2;
+            if (g.CanPrestige()) A.True(g.Prestige());
+            A.Near(run, g.S.FastestMigration, 1e-6);
+            A.Near(expectGain, g.S.BestMigrationGain, 1e-9);
+            var back = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Near(g.S.FastestMigration, back.FastestMigration, 1e-9);
+            A.Near(g.S.BestMigrationGain, back.BestMigrationGain, 1e-9);
+            // lap is derived from the best stage ever: zone 61 starts lap 1
+            back.BestStageEver = Balance.FinalZone * Balance.StagesPerZone + 1;
+            A.Eq(1, back.BestLap);
+            back.BestStageEver = 1;
+            A.Eq(0, back.BestLap);
+        }
+
         [Test] public static void Offline_RespectsCap()
         {
             var g = Play(5, 600);
