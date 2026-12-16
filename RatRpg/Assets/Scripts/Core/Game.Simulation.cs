@@ -459,7 +459,7 @@ namespace RatRpg.Core
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
                 if (e.Has(EnemyTrait.BackRow) && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
                 target.Hp -= dmg;
-                EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg);
+                EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg, e.SpawnId.ToString()); // S = attacker (for its attack frame)
                 if (e.Has(EnemyTrait.Poison) && target.Alive && !S.HasTradition(1, 1))
                 {
                     target.PoisonDps = Math.Max(target.PoisonDps, dmg * Balance.PoisonFraction / Balance.PoisonDuration);
