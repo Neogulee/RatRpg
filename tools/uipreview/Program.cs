@@ -331,6 +331,20 @@ public static class PreviewProgram
             runner.enabled = true;
         }
 
+        // final lap: entering a biome names the trick it echoes (shown once, in place of the first-lap biome tip)
+        {
+            int zone = Enumerable.Range(1, 300).First(z => BiomeDef.LapEchoTrait(z) != EnemyTrait.None && Loc.Has("lap_echo_" + (int)BiomeDef.LapEchoTrait(z)));
+            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            FakeRuntime.Run(4f);
+            typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.BiomeEntered, A = zone, V = 1, S = BiomeDef.ForZone(zone).Key } });
+            FakeRuntime.Run(1f);
+            string echo = Loc.F("lap_echo_" + (int)BiomeDef.LapEchoTrait(zone), Loc.Get("biome_" + BiomeDef.ForZone(zone).Key));
+            ExpectText(echo, "final-lap echo toast");
+            if (Loc.Has("biome_tip_" + BiomeDef.ForZone(zone).Key)) ExpectNoText(Loc.Get("biome_tip_" + BiomeDef.ForZone(zone).Key), "first-lap biome tip on the final lap");
+            Shot("20e_lap_echo_toast");
+        }
+
         // cheese cart: appears, gets clicked, gives a reward toast
         g.CartTimer = Balance.CartIntervalMax; // keep the natural spawn away, or a new cart can pop up right after the click
         g.CartVisibleTimer = Balance.CartVisibleTime * 0.6;
