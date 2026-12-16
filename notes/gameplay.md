@@ -7,7 +7,7 @@
 단위 테스트 + `balance`(23개 게이트) 필수. 수치를 바꿨으면 `endings`, `tradvalue`, `lapablate`, `story` 중 관련 도구로 근거를 남긴다. Core는 UnityEngine 금지·C# 9.
 
 ## 백로그 (위에서부터)
-1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤).
+1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤). 리포트 5시드 지표 중 효과가 작은 것은 skill_value처럼 짝 시드를 늘릴지 검토. 약한 곳: biome_wall(A15, 구조적), deadair_early, first_prestige.
 
 ## 요청 (다른 스트림 → A)
 - [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
@@ -63,7 +63,7 @@
   - `first_prestige_min`(39.1분/상한 45분): BossTimeLimit±, FarmRetrySeconds-, HerbHaste+ 에서 48~60분.
   - `class_min_impact`(11.3%/하한 8%): ItemMainPerZonePct-10% → 7.37.
   - `cart_value`(18.1%/상한 30%): 몇몇 노브에서 30~38%.
-- 참고 지표인 액티브 스킬 이득이 -1.4%로 목표 범위(2~25%) 밖 → 백로그 1번으로.
+- 참고 지표인 액티브 스킬 이득이 -1.4%로 목표 범위(2~25%) 밖 → A15에서 조사.
 
 ### A7 액티브 스킬 이득 지표 바로잡기 (2026-12-16)
 - 리포트의 skill_value가 -1.4%. 새 도구 `skillvalue N [h0 h1]`(스킬 안 씀 / 될 때마다 / 보스에만 나팔, 같은 시드 짝 비교):
@@ -146,3 +146,10 @@
 - A6 대비 바뀐 점: **biome_wall이 가장 약함** — EnemyAtkGrowth-10% 3.02, MilestoneHpMult+10% 3.67, BossHpMult-10% 3.22, BossAtkMult-10% 4.11, BossTimeLimit+10% 3.26, TalentDmgPerLevel+10% 3.59, EmberAura+10% 4.41, HerbAura+10% 3.35. 대부분 "더 쉽게" 방향 → 비율 지표의 분모(중앙 바이옴 시간)가 줄어서. 백로그 1번으로.
 - 그대로인 약한 곳: `deadair_early_min`(ItemDropChance-, FarmRetrySeconds-, SlingerMark-, BossTimeLimit+에서 5.0~5.4), `first_prestige_min`(BossTimeLimit±, FarmRetry-, HerbHaste+, MilestoneDmg+에서 45~60).
 - 새 게이트 `ending_idle_vs_active`는 성장률 노브 외엔 안 깨짐. `class_min_impact`는 Slinger+10% 6.02, 성장률 몇 개에서 7 안팎.
+
+### A15 biome_wall 취약성 조사 → 유지 (2026-12-17)
+- 바이옴별 첫 돌파(적극형): 초원 1.50h, 버섯숲 0.75h, 하수도 0.67h, 고양이성 1.00h, **부엉이탑 2.44h**(→ 2.44배).
+- `finalstretch 8 10 <지역들> active`(PR #65: 페르소나 인자 추가, 72h 이하는 시간 단위로 출력): 지역 49 3.9h → 55 4.8h → 58 5.7h → 60 6.4h. 지역당 0.2~0.5h로 **서서히** 느려질 뿐 튀는 지역 없음 = 엔딩 직전 등반 곡선.
+- 부엉이탑 특성 하나씩 끄기(Defs 임시 변경): 보호막(owl_sage) 끔 2.33, 독(snake) 끔 2.44, 뒷줄(bat) 끔 2.23 → 특성이 원인 아님.
+- "한 지역짜리 벽" 지표도 시도(지역 시간 / 주변 6지역 중앙값): 25배가 나왔는데 원인은 첫 이주 전 지역 9~10(0.4h vs 앞 지역 3~6분)과 이주 뒤 재등반 지역(1분 미만) — 이주 구조 때문에 의미 없는 지표라 버림.
+- 결론: biome_wall의 민감도는 구조적(쉬운 쪽 노브는 앞 바이옴을 더 줄여 분모가 작아짐). 수치·지표 변경 없음. 쉬운 쪽으로 크게 바꿀 때는 이 게이트가 먼저 걸린다는 것만 기억.
