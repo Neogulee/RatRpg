@@ -12,10 +12,14 @@ namespace RatRpg.Unity
     {
         public enum SizePreset { Bar = 0, Compact = 1, Large = 2 }
 
+        /// <summary>Smallest window the user may drag it down to; the layout is designed for 1280x300.</summary>
+        public const int MinWidth = 640, MinHeight = 200;
+
+        /// <summary>Apply the preset's size, or the size the user last dragged this preset to (resizable build).</summary>
         public static void ApplySize(SizePreset preset)
         {
 #if !UNITY_EDITOR
-            int sw = Screen.currentResolution.width;
+            int sw = Screen.currentResolution.width, sh = Screen.currentResolution.height;
             int w, h;
             switch (preset)
             {
@@ -23,10 +27,34 @@ namespace RatRpg.Unity
                 case SizePreset.Large: w = 1280; h = 640; break;
                 default: w = Mathf.Min(sw, 1600); h = 300; break;
             }
-            w = Mathf.Min(w, sw);
+            string k = SizeKey(preset);
+            if (PlayerPrefs.GetInt(k + "ok", 0) == 1)
+            {
+                w = PlayerPrefs.GetInt(k + "w", w);
+                h = PlayerPrefs.GetInt(k + "h", h);
+            }
+            // a smaller monitor than last time: shrink to fit (the title bar and taskbar need ~80 px)
+            WindowPlacement.ClampSize(ref w, ref h, sw, sh - 80, MinWidth, MinHeight);
             Screen.SetResolution(w, h, FullScreenMode.Windowed);
 #endif
         }
+
+        /// <summary>Remember the current client size for this preset if the user changed it from the preset default.</summary>
+        public static void RememberSize(SizePreset preset)
+        {
+#if !UNITY_EDITOR
+            int w = Screen.width, h = Screen.height;
+            if (w < MinWidth / 2 || h < MinHeight / 2) return; // minimized or mid-change
+            var res = Screen.currentResolution;
+            if (w >= res.width && h >= res.height) return; // Alt+Enter fullscreen: not a window size
+            string k = SizeKey(preset);
+            PlayerPrefs.SetInt(k + "w", w);
+            PlayerPrefs.SetInt(k + "h", h);
+            PlayerPrefs.SetInt(k + "ok", 1);
+#endif
+        }
+
+        private static string SizeKey(SizePreset preset) { return "window_size_" + (int)preset + "_"; }
 
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
         [DllImport("user32.dll")] private static extern IntPtr GetActiveWindow();
