@@ -42,6 +42,20 @@ public static class FakeRuntime
         return false;
     }
 
+    /// <summary>Move the pointer onto the n-th active object with this name that has hover help.</summary>
+    public static bool HoverNamed(string goName, int n = 0)
+    {
+        foreach (var go in UnityEngine.Object.AllObjects.ToList())
+        {
+            if (go._destroyed || !go.activeInHierarchy || go.name != goName) continue;
+            var h = go.Components.OfType<UnityEngine.EventSystems.IPointerEnterHandler>().FirstOrDefault();
+            if (h == null || n-- > 0) continue;
+            try { h.OnPointerEnter(new UnityEngine.EventSystems.PointerEventData(null)); } catch (Exception e) { Record("hover " + goName, e); }
+            return true;
+        }
+        return false;
+    }
+
     /// <summary>Move the pointer off every hovered element (fires IPointerExitHandler).</summary>
     public static void Unhover()
     {

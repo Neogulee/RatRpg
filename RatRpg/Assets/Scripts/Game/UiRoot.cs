@@ -164,6 +164,20 @@ namespace RatRpg.Unity
         private float _tipRefresh;
         public const float TipWidth = 360f;
 
+        /// <summary>Rendered line count: explicit breaks plus wrapping (wide glyphs ~11px, narrow ~6px at size 11).</summary>
+        public static int TipLines(string text)
+        {
+            float inner = TipWidth - 16;
+            int lines = 0;
+            foreach (var raw in System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "").Split('\n'))
+            {
+                float w = 0;
+                foreach (char ch in raw) w += ch >= 0x1100 ? 11f : 6f;
+                lines += Math.Max(1, (int)Math.Ceiling(w / inner));
+            }
+            return lines;
+        }
+
         public void ShowTip(TooltipSource src) { _tipSource = src; _tipRefresh = 0; UpdateTip(); }
         public void HideTip(TooltipSource src) { if (_tipSource != src) return; _tipSource = null; if (_tipBox != null) _tipBox.gameObject.SetActive(false); }
 
@@ -173,7 +187,7 @@ namespace RatRpg.Unity
             string text = _tipSource != null && _tipSource.Text != null ? _tipSource.Text() : null;
             if (string.IsNullOrEmpty(text)) { _tipBox.gameObject.SetActive(false); return; }
             UiKit.SetText(_tipText, text);
-            int lines = text.Split('\n').Length;
+            int lines = TipLines(text);
             _tipBox.rectTransform.sizeDelta = new Vector2(TipWidth, lines * 15 + 9);
             _tipBox.rectTransform.anchoredPosition = new Vector2(-8, -62);
             _tipBox.transform.SetAsLastSibling();

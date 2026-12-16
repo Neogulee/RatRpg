@@ -398,6 +398,13 @@ namespace RatRpg.Unity
                 var ic = UiKit.Icon("E", strip, "enemy_" + def.SpriteKey, 2);
                 UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, 24 + (n % 10) * 46, -16, 32, 32, 0.5f, 0);
                 ic.color = known ? Color.white : new Color(0, 0, 0, 0.55f);
+                if (known)
+                {
+                    // hover a known species: its name, kills and a line of lore (unknown ones keep their mystery)
+                    ic.raycastTarget = true;
+                    var d = def;
+                    UiKit.Tooltip(ic, () => Tips.Species(_ui.Game, d));
+                }
                 var lbl = UiKit.Text("N", strip, known ? NumberFormat.Short(kills) : Loc.Get("bestiary_unknown"), 9, TextAnchor.LowerCenter, UiKit.TextDim);
                 UiKit.PlaceAt(lbl.rectTransform, 0, 0, 24 + (n % 10) * 46, 0, 46, 12, 0.5f, 0);
                 n++;
@@ -553,6 +560,14 @@ namespace RatRpg.Unity
             sb.Append(now).Append("  →  ").Append(UiKit.Rich(next, UiKit.Good)).Append('\n');
             sb.Append(Missing(g.S.Ore, Game.BuildingCost(lv), "cur_ore"));
             return sb.ToString();
+        }
+
+        public static string Species(Game g, EnemyDef def)
+        {
+            double kills;
+            g.S.Bestiary.TryGetValue(def.Key, out kills);
+            string head = UiKit.Rich(Loc.EnemyName(def.Key), UiKit.Accent) + "  " + UiKit.Rich(Loc.F("tip_kills", NumberFormat.Short(kills)), UiKit.TextDim);
+            return Loc.Has("enemylore_" + def.Key) ? head + "\n" + Loc.Get("enemylore_" + def.Key) : head;
         }
 
         public static string Tradition(Game g, int tier, int choice)
