@@ -68,7 +68,22 @@ namespace RatRpg.Core
         // personal records (survive migrations; reset only with the save)
         public double FastestMigration;    // shortest run (seconds) that ended in a migration, 0 = none yet
         public double BestMigrationGain;   // largest single-migration damage multiplier gain (after/before), 0 = none yet
-        public int BestLap { get { return BiomeDef.Lap((BestStageEver - 1) / Balance.StagesPerZone + 1); } }
+        public double FastestEnding;       // shortest PlayTime to the ending over every save (kept through a data reset)
+        public int RecordStage;            // best stage reached before the last data reset (0 = never reset)
+        public int Restarts;               // data resets so far
+        public int BestLap { get { return BiomeDef.Lap((Math.Max(BestStageEver, RecordStage) - 1) / Balance.StagesPerZone + 1); } }
+
+        /// <summary>A data reset starts a new game but keeps the personal records, so a second run has something to beat.</summary>
+        public void CarryRecordsFrom(GameState old)
+        {
+            if (old == null) return;
+            FastestMigration = old.FastestMigration;
+            BestMigrationGain = old.BestMigrationGain;
+            FastestEnding = old.FastestEnding;
+            if (old.EndingReached && old.EndingPlayTime > 0 && (FastestEnding <= 0 || old.EndingPlayTime < FastestEnding)) FastestEnding = old.EndingPlayTime;
+            RecordStage = Math.Max(old.RecordStage, old.BestStageEver);
+            Restarts = old.Restarts + 1;
+        }
 
         // settings
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
@@ -91,7 +106,9 @@ namespace RatRpg.Core
             Gold = Num(Gold); Ore = Num(Ore); Acorns = Num(Acorns); Relics = Math.Min(Num(Relics), 100000); TotalAcornsEarned = Num(TotalAcornsEarned);
             RunGoldEarned = Num(RunGoldEarned); LifetimeGold = Num(LifetimeGold);
             TotalKills = Num(TotalKills); BossKills = Num(BossKills); PlayTime = Num(PlayTime); RunTime = Num(RunTime);
-            EndingPlayTime = Num(EndingPlayTime); FastestMigration = Num(FastestMigration); BestMigrationGain = Math.Min(Num(BestMigrationGain), 1e12); FarmTimer = Math.Min(Num(FarmTimer), 3600); LastSaveUnix = Num(LastSaveUnix);
+            EndingPlayTime = Num(EndingPlayTime); FastestMigration = Num(FastestMigration); FastestEnding = Num(FastestEnding);
+            if (EndingReached && FastestEnding <= 0) FastestEnding = EndingPlayTime; // saves from before the record existed
+            RecordStage = Clamp(RecordStage, 0, MaxStageAllowed); Restarts = Math.Max(0, Restarts); BestMigrationGain = Math.Min(Num(BestMigrationGain), 1e12); FarmTimer = Math.Min(Num(FarmTimer), 3600); LastSaveUnix = Num(LastSaveUnix);
             Stage = Clamp(Stage, 1, MaxStageAllowed);
             MaxStage = Clamp(MaxStage, Stage, MaxStageAllowed);
             BestStageEver = Clamp(BestStageEver, MaxStage, MaxStageAllowed);

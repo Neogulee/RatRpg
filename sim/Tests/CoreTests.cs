@@ -285,6 +285,36 @@ namespace RatRpg.Sim
             A.Eq(0, back.BestLap);
         }
 
+        [Test] public static void PersonalRecords_SurviveDataReset()
+        {
+            var old = new GameState { FastestMigration = 600, BestMigrationGain = 3.5, EndingReached = true, EndingPlayTime = 7 * 3600,
+                BestStageEver = (Balance.FinalZone * 2 + 1) * Balance.StagesPerZone, MaxStage = 50, Stage = 50 };
+            var fresh = new GameState();
+            fresh.CarryRecordsFrom(old);
+            A.Eq(600.0, fresh.FastestMigration);
+            A.Eq(3.5, fresh.BestMigrationGain);
+            A.Eq(7.0 * 3600, fresh.FastestEnding);
+            A.Eq(2, fresh.BestLap);
+            A.Eq(1, fresh.Restarts);
+            A.True(!fresh.EndingReached && fresh.BestStageEver == 1, "the game itself starts over");
+            // a slower second ending keeps the faster record, a faster one replaces it
+            fresh.PlayTime = 9 * 3600; fresh.EndingReached = true; fresh.EndingPlayTime = fresh.PlayTime;
+            var third = new GameState(); third.CarryRecordsFrom(fresh);
+            A.Eq(7.0 * 3600, third.FastestEnding);
+            A.Eq(2, third.Restarts);
+            fresh.EndingPlayTime = 5 * 3600;
+            third = new GameState(); third.CarryRecordsFrom(fresh);
+            A.Eq(5.0 * 3600, third.FastestEnding);
+            var back = SaveCodec.Deserialize(SaveCodec.Serialize(third));
+            A.Eq(third.FastestEnding, back.FastestEnding);
+            A.Eq(third.RecordStage, back.RecordStage);
+            A.Eq(2, back.Restarts);
+            A.Eq(2, back.BestLap);
+            // an old save that reached the ending gets its record filled in
+            var legacy = SaveCodec.Deserialize(SaveCodec.Serialize(old));
+            A.Eq(7.0 * 3600, legacy.FastestEnding);
+        }
+
         [Test] public static void OfflineReport_TellsWhatHappened()
         {
             var g = Play(6, 300);
