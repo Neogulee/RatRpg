@@ -37,6 +37,17 @@ namespace RatRpg.Unity
             if (_boss != null) _boss.volume = Volume * 0.5f * _bossMix;
         }
 
+        /// <summary>Biome of the loop that is playing ("meadow" before any). Sound effects follow it.</summary>
+        public static string CurrentBiome
+        {
+            get
+            {
+                if (string.IsNullOrEmpty(_current)) return "meadow";
+                int at = _current.IndexOf('@');
+                return at > 0 ? _current.Substring(0, at) : _current;
+            }
+        }
+
         /// <summary>True while the boss layer is (at least partly) audible. For checks.</summary>
         public static float BossLayerLevel { get { return _bossMix; } }
 
@@ -141,7 +152,8 @@ namespace RatRpg.Unity
             var melody = new int[chords * beatsPerChord / 2];
             for (int i = 0; i < melody.Length; i++) melody[i] = rnd.Next(0, 3);
 
-            if (bossLayer) return GenerateBossLayer(biome, st, beat, beatsPerChord, n, seconds);
+            string clipName = "music_" + biome + (lap > 0 ? "_lap" + lap : "");
+            if (bossLayer) return GenerateBossLayer(clipName, st, beat, beatsPerChord, n, seconds);
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)Rate;
@@ -169,12 +181,12 @@ namespace RatRpg.Unity
 
                 data[i] = (bass + arp + lead) * FadeLoop(t, seconds);
             }
-            var clip = AudioClip.Create("music_" + biome, n, 1, Rate, false);
+            var clip = AudioClip.Create(clipName, n, 1, Rate, false);
             clip.SetData(data, 0);
             return clip;
         }
 
-        private static AudioClip GenerateBossLayer(string biome, Style st, float beat, int beatsPerChord, int n, float seconds)
+        private static AudioClip GenerateBossLayer(string clipName, Style st, float beat, int beatsPerChord, int n, float seconds)
         {
             var data = new float[n];
             var rnd = new System.Random(7);
@@ -209,7 +221,7 @@ namespace RatRpg.Unity
 
                 data[i] = (kick + snare + hat + bass) * FadeLoop(t, seconds);
             }
-            var clip = AudioClip.Create("music_" + biome + "_boss", n, 1, Rate, false);
+            var clip = AudioClip.Create(clipName + "_boss", n, 1, Rate, false);
             clip.SetData(data, 0);
             return clip;
         }

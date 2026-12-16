@@ -312,8 +312,23 @@ public static class PreviewProgram
             if (inBoss < 0.9f || Music.BossLayerLevel > 0.01f) throw new Exception("boss music layer did not fade in/out");
         }
 
+        // [audio] burst: six different sounds in one frame -> only a few get through
+        {
+            FakeRuntime.Run(1f);
+            int before = Sfx.Dropped, plays = AudioSource.Plays;
+            foreach (var k in new[] { "coin", "level", "milestone", "cart", "fail", "legend" }) Sfx.Play(k);
+            Sfx.Play(Sfx.HitKey());
+            Console.WriteLine($"[audio] burst of 7: played {AudioSource.Plays - plays}, dropped {Sfx.Dropped - before}");
+            if (AudioSource.Plays - plays > 4) throw new Exception("too many sounds at once");
+        }
+
         // render every music loop and sound effect to WAV; check levels
-        foreach (var b in BiomeDef.All) Music.PlayBiome(b.Key);
+        foreach (var b in BiomeDef.All)
+        {
+            Music.PlayBiome(b.Key);
+            string hk = Sfx.HitKey();   // [audio] each biome has its own hit sound
+            if (hk != "hit:" + b.Key && !(b.Key == "meadow" && hk == "hit")) throw new Exception("biome " + b.Key + " plays hit sound " + hk);
+        }
         foreach (var clip in AudioClip.Created)
         {
             if (clip.Data == null) continue;
@@ -321,7 +336,12 @@ public static class PreviewProgram
             double rms = Math.Sqrt(clip.Data.Average(v => (double)v * v));
             Console.WriteLine($"[audio] {clip.name,-18} {clip.Data.Length / (double)clip.Frequency,5:0.0}s peak {peak:0.00} rms {rms:0.000}");
             if (peak > 1.0f) throw new Exception("clipping in " + clip.name);
-            if (clip.name.StartsWith("music_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
+            // [audio] level rules: every clip at most 0.35 peak (this is a quiet desktop game), none silent or broken
+            if (clip.Data.Any(v => float.IsNaN(v) || float.IsInfinity(v))) throw new Exception("NaN/inf samples in " + clip.name);
+            if (peak > 0.355f) throw new Exception($"{clip.name} too loud: peak {peak:0.00} > 0.35");
+            if (rms < 0.01) throw new Exception($"{clip.name} is (nearly) silent: rms {rms:0.0000}");
+            if (clip.Data.Count(v => Math.Abs(v) >= peak * 0.999f) > clip.Data.Length / 50) throw new Exception(clip.name + " is flat-topped (hard clipped) for more than 2% of samples");
+            if (clip.name.StartsWith("music_") || clip.name.StartsWith("sfx_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
         }
         // boss mixes (loop + boss layer, as heard in game) so the overlay can be judged in context
         foreach (var layer in AudioClip.Created.Where(c => c.Data != null && c.name.EndsWith("_boss")))
@@ -335,7 +355,7 @@ public static class PreviewProgram
             WriteWav(Path.Combine(_out, main.name + "_bossmix.wav"), mix, main.Frequency);
         }
 
-        Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors, sfx plays {AudioSource.Plays}");
+        Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors, sfx plays {AudioSource.Plays}, dropped as too busy {Sfx.Dropped}");
         return FakeRuntime.Exceptions.Count + Debug.Errors.Count == 0 ? 0 : 1;
     }
 
@@ -343,7 +363,7 @@ public static class PreviewProgram
     {
         using (var bw = new BinaryWriter(File.Create(path)))
         {
-            int bytes = data.Length * 2;
+            int bytes = data.Length * 2 * 2;   // two loops, 16-bit
             bw.Write(System.Text.Encoding.ASCII.GetBytes("RIFF")); bw.Write(36 + bytes); bw.Write(System.Text.Encoding.ASCII.GetBytes("WAVEfmt "));
             bw.Write(16); bw.Write((short)1); bw.Write((short)1); bw.Write(rate); bw.Write(rate * 2); bw.Write((short)2); bw.Write((short)16);
             bw.Write(System.Text.Encoding.ASCII.GetBytes("data")); bw.Write(bytes);

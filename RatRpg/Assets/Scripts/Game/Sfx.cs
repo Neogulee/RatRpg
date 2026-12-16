@@ -22,18 +22,41 @@ namespace RatRpg.Unity
         {
             _src = host.AddComponent<AudioSource>();
             _src.playOnAwake = false;
-            Clips["hit"] = Make(0.05f, t => Noise(t) * Env(t, 0.05f) * 0.5f + Square(t, 180 - t * 1500) * Env(t, 0.05f) * 0.3f);
-            Clips["coin"] = Make(0.12f, t => Square(t, t < 0.05f ? 988 : 1319) * Env(t, 0.12f) * 0.35f);
-            Clips["level"] = Make(0.18f, t => Square(t, 523 + 600 * t / 0.18f) * Env(t, 0.18f) * 0.3f);
-            Clips["milestone"] = Make(0.45f, t => Square(t, Arp(t, new[] { 523f, 659f, 784f, 1047f }, 0.09f)) * Env(t, 0.45f) * 0.3f);
-            Clips["boss"] = Make(0.6f, t => Square(t, Arp(t, new[] { 392f, 523f, 659f, 784f, 1047f }, 0.1f)) * Env(t, 0.6f) * 0.35f);
-            Clips["fail"] = Make(0.4f, t => Square(t, 300 - 400 * t) * Env(t, 0.4f) * 0.3f);
-            Clips["slam"] = Make(0.35f, t => (Noise(t) * 0.6f + Square(t, 90 - t * 120) * 0.5f) * Env(t, 0.35f) * 0.45f);
-            Clips["cart"] = Make(0.3f, t => Square(t, Arp(t, new[] { 784f, 988f, 1175f }, 0.08f)) * Env(t, 0.3f) * 0.3f);
-            Clips["legend"] = Make(0.8f, t => (Square(t, Arp(t, new[] { 659f, 784f, 988f, 1319f, 1568f }, 0.12f)) * 0.25f + Sine(t, 1319) * 0.1f) * Env(t, 0.8f));
+            // hit: one timbre per biome, all normalised to the same peak so changing biome never changes loudness
+            Clips["hit"] = Norm(Make("hit", 0.05f, t => Noise(t) * Env(t, 0.05f) * 0.5f + Square(t, 180 - t * 1500) * Env(t, 0.05f) * 0.3f), HitPeak, HitRms);
+            var lp = new OnePole();
+            Clips["hit:mushroom"] = Norm(Make("hit_mushroom", 0.07f, t =>   // soft spore puff: low-passed noise + round low thump
+                lp.Run(Noise(t), 0.18f) * Env(t, 0.07f) * 0.9f + Sine(t, 240 - t * 1400) * Env(t, 0.05f) * 0.5f), HitPeak, HitRms);
+            var lp2 = new OnePole();
+            Clips["hit:sewer"] = Norm(Make("hit_sewer", 0.09f, t =>         // wet splat + a tiny drip blip on the tail
+                lp2.Run(Noise(t), 0.3f) * Env(t, 0.05f) * 0.7f + Sine(t, 120 + 40 * Sine(t, 35)) * Env(t, 0.06f) * 0.5f
+                + (t > 0.055f ? Sine(t, 1500 + (t - 0.055f) * 9000) * Env(t - 0.055f, 0.035f) * 0.25f : 0f)), HitPeak, HitRms);
+            Clips["hit:catcastle"] = Norm(Make("hit_catcastle", 0.09f, t => // armoured clang: square + inharmonic ring
+                Noise(t) * Env(t, 0.015f) * 0.5f + (Square(t, 520) * 0.3f + Sine(t, 1387) * 0.45f + Sine(t, 2210) * 0.2f) * Env(t, 0.09f)), HitPeak, HitRms);
+            Clips["hit:owltower"] = Norm(Make("hit_owltower", 0.07f, t =>  // hollow wooden thock: click + falling triangle
+                Noise(t) * Env(t, 0.008f) * 0.3f + Tri(t, 330 - t * 1500) * Env(t, 0.07f) * 0.6f), HitPeak, HitRms);
+            Clips["coin"] = Make("coin", 0.12f, t => Square(t, t < 0.05f ? 988 : 1319) * Env(t, 0.12f) * 0.35f);
+            Clips["level"] = Make("level", 0.18f, t => Square(t, 523 + 600 * t / 0.18f) * Env(t, 0.18f) * 0.3f);
+            Clips["milestone"] = Make("milestone", 0.45f, t => Square(t, Arp(t, new[] { 523f, 659f, 784f, 1047f }, 0.09f)) * Env(t, 0.45f) * 0.3f);
+            Clips["boss"] = Make("boss", 0.6f, t => Square(t, Arp(t, new[] { 392f, 523f, 659f, 784f, 1047f }, 0.1f)) * Env(t, 0.6f) * 0.35f);
+            Clips["fail"] = Make("fail", 0.4f, t => Square(t, 300 - 400 * t) * Env(t, 0.4f) * 0.3f);
+            Clips["slam"] = Norm(Make("slam", 0.35f, t => (Noise(t) * 0.6f + Square(t, 90 - t * 120) * 0.5f) * Env(t, 0.35f) * 0.45f), 0.35f, 1f);   // peak 0.47 -> 0.35
+            Clips["cart"] = Make("cart", 0.3f, t => Square(t, Arp(t, new[] { 784f, 988f, 1175f }, 0.08f)) * Env(t, 0.3f) * 0.3f);
+            Clips["legend"] = Make("legend", 0.8f, t => (Square(t, Arp(t, new[] { 659f, 784f, 988f, 1319f, 1568f }, 0.12f)) * 0.25f + Sine(t, 1319) * 0.1f) * Env(t, 0.8f));
+            // migration: a little "packing up and off we go" motif, rising and hopping
+            Clips["migrate"] = Norm(Make("migrate", 0.9f, t => Jingle(t, new[] { 67f, 72f, 74f, 76f, 79f, 84f }, new[] { 0.1f, 0.1f, 0.1f, 0.1f, 0.12f, 0.38f }, 0.5f)), JinglePeak, JingleRms);
+            // ending: short fanfare, I - IV - V - I with the last chord held
+            Clips["ending"] = Norm(Make("ending", 1.7f, t => Jingle(t, new[] { 72f, 76f, 79f, 77f, 81f, 79f, 83f, 84f }, new[] { 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.72f }, 1f)
+                + Chord(t, 1.0f, new[] { 60f, 64f, 67f, 72f }, 0.7f)), JinglePeak, JingleRms);
         }
 
         private static readonly Dictionary<string, float> LastPlayed = new Dictionary<string, float>();
+        private const float BusyWindow = 0.12f;
+        private const int MaxBusyForHits = 2, MaxBusy = 4;
+        private static readonly float[] Recent = { -9f, -9f, -9f, -9f, -9f, -9f };
+        private static int _recentIdx;
+        /// <summary>Sounds skipped because too many were already playing (for checks).</summary>
+        public static int Dropped;
 
         public static void Play(string key, float vol = 1f)
         {
@@ -42,7 +65,15 @@ namespace RatRpg.Unity
             // never stack the same sound: auto-training can buy dozens of levels per second
             float last;
             if (LastPlayed.TryGetValue(key, out last) && Time.unscaledTime - last < 0.25f) return;
-            LastPlayed[key] = Time.unscaledTime;
+            // and never more than a few sounds at once: a busy moment drops hits first, events still come through
+            float now = Time.unscaledTime;
+            int recent = 0;
+            for (int i = 0; i < Recent.Length; i++) if (now - Recent[i] < BusyWindow) recent++;
+            bool isHit = key.StartsWith("hit", StringComparison.Ordinal);
+            if (recent >= (isHit ? MaxBusyForHits : MaxBusy)) { Dropped++; return; }
+            Recent[_recentIdx] = now;
+            _recentIdx = (_recentIdx + 1) % Recent.Length;
+            LastPlayed[key] = now;
             _src.PlayOneShot(c, vol * Volume);
         }
 
@@ -51,14 +82,16 @@ namespace RatRpg.Unity
             switch (e.Type)
             {
                 case GameEventType.HeroAttack:
-                    Play("hit", 0.4f);
+                    Play(HitKey(), 0.8f);
                     break;
                 case GameEventType.LevelUp: case GameEventType.HeroHired: Play("level", 0.6f); break;
                 case GameEventType.HeroMilestone: case GameEventType.SkillUnlocked: Play("milestone"); break;
                 case GameEventType.NewZone: if (e.V >= 1) Play("milestone"); break;
-                case GameEventType.BossKilled: case GameEventType.Prestige: case GameEventType.Ending: Play("boss"); break;
+                case GameEventType.BossKilled: Play("boss"); break;
+                case GameEventType.Prestige: Play("migrate"); break;
+                case GameEventType.Ending: Play("ending"); break;
                 case GameEventType.BossFailed: case GameEventType.PartyWiped: Play("fail", 0.7f); break;
-                case GameEventType.BossSlam: Play("slam", 0.8f); break;
+                case GameEventType.BossSlam: Play("slam", 1f); break;
                 case GameEventType.SkillUsed: Play("milestone", 0.8f); break;
                 case GameEventType.CartAppeared: case GameEventType.CartClicked: Play("cart"); break;
                 case GameEventType.ItemDropped:
@@ -68,20 +101,86 @@ namespace RatRpg.Unity
             }
         }
 
+        private const float HitPeak = 0.35f, HitRms = 0.085f;
+        private const float JinglePeak = 0.35f, JingleRms = 0.12f;
+
+        private static float Midi(float m) { return 440f * (float)Math.Pow(2, (m - 69f) / 12.0); }
+
+        /// <summary>Lead line: notes (midi) with lengths in seconds; square lead + an octave-down triangle, plucked envelope each note.</summary>
+        private static float Jingle(float t, float[] notes, float[] lens, float bassAmt)
+        {
+            float start = 0f;
+            for (int k = 0; k < notes.Length; k++)
+            {
+                if (t < start + lens[k] || k == notes.Length - 1)
+                {
+                    float u = t - start, len = lens[k];
+                    float hz = Midi(notes[k]);
+                    float env = Math.Min(1f, u * 400f) * Env(u, len * 1.05f);
+                    return (Square(t, hz) * 0.22f + Tri(t, hz / 2) * 0.3f * bassAmt) * env;
+                }
+                start += lens[k];
+            }
+            return 0f;
+        }
+
+        /// <summary>Soft sustained chord entering at <paramref name="at"/> seconds and fading over <paramref name="len"/>.</summary>
+        private static float Chord(float t, float at, float[] notes, float len)
+        {
+            if (t < at) return 0f;
+            float u = t - at, v = 0f;
+            foreach (var n in notes) v += Tri(t, Midi(n));
+            return v / notes.Length * 0.35f * Math.Min(1f, u * 200f) * Env(u, len);
+        }
+
+        /// <summary>The hit sound for the biome whose music is playing (meadow's for unknown biomes).</summary>
+        public static string HitKey()
+        {
+            string k = "hit:" + Music.CurrentBiome;
+            return Clips.ContainsKey(k) ? k : "hit";
+        }
+
         // ------------------------------------------------------------ synth helpers
-        private static AudioClip Make(float seconds, Func<float, float> f)
+        private static AudioClip Make(string name, float seconds, Func<float, float> f)
         {
             int n = (int)(seconds * Rate);
             var data = new float[n];
             for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(f(i / (float)Rate), -1f, 1f);
-            var clip = AudioClip.Create("sfx", n, 1, Rate, false);
+            var clip = AudioClip.Create("sfx_" + name, n, 1, Rate, false);
             clip.SetData(data, 0);
+            Raw[clip] = data;
             return clip;
         }
 
+        // samples kept so a clip can be rescaled after synthesis (AudioClip.GetData is not needed)
+        private static readonly Dictionary<AudioClip, float[]> Raw = new Dictionary<AudioClip, float[]>();
+
+        /// <summary>Scale a clip to the target loudness (rms), never letting its loudest sample pass <paramref name="peak"/>.</summary>
+        private static AudioClip Norm(AudioClip clip, float peak, float rms)
+        {
+            float[] d = Raw[clip];
+            float m = 0f;
+            double sq = 0;
+            for (int i = 0; i < d.Length; i++) { m = Math.Max(m, Math.Abs(d[i])); sq += d[i] * d[i]; }
+            if (m <= 0f) return clip;
+            float r = (float)Math.Sqrt(sq / d.Length);
+            float k = Math.Min(rms / r, peak / m);
+            for (int i = 0; i < d.Length; i++) d[i] *= k;
+            clip.SetData(d, 0);
+            return clip;
+        }
+
+        /// <summary>One-pole low-pass, stateful: feed samples in order.</summary>
+        private sealed class OnePole
+        {
+            private float _y;
+            public float Run(float x, float a) { _y += a * (x - _y); return _y; }
+        }
+
         private static float Square(float t, float hz) { return Mathf.Sin(2 * Mathf.PI * hz * t) >= 0 ? 1f : -1f; }
+        private static float Tri(float t, float hz) { float p = hz * t; p -= (float)Math.Floor(p); return 4 * Math.Abs(p - 0.5f) - 1; }
         private static float Sine(float t, float hz) { return Mathf.Sin(2 * Mathf.PI * hz * t); }
-        private static float Env(float t, float len) { float x = 1 - t / len; return x * x; }
+        private static float Env(float t, float len) { float x = Math.Max(0f, 1 - t / len); return x * x; }
         private static float Arp(float t, float[] notes, float step) { int i = Mathf.Min(notes.Length - 1, (int)(t / step)); return notes[i]; }
         private static readonly System.Random Rnd = new System.Random(1);
         private static float Noise(float t) { return (float)(Rnd.NextDouble() * 2 - 1); }
