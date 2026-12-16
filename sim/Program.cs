@@ -421,18 +421,19 @@ namespace RatRpg.Sim
                     var wipes = new double[n];
                     System.Threading.Tasks.Parallel.For(0, n, i =>
                     {
-                        var r = Runner.Run(Persona.Casual(), hours, (ulong)(5 + i * 11), 0.25, 1800);
+                        var who = args.Length > 4 ? args[4] : "casual";
+                        var r = Runner.Run(who == "active" ? Persona.Active() : who == "idle" ? Persona.Idle() : Persona.Casual(), hours, (ulong)(5 + i * 11), 0.25, who == "active" ? 120 : 1800);
                         for (int m = 0; m < marks.Length; m++)
                         {
                             var hit = r.Samples.FirstOrDefault(x => Game.ZoneOf(x.BestStage) >= marks[m]);
-                            at[m][i] = hit == null ? double.PositiveInfinity : hit.Time / 86400.0;
+                            at[m][i] = hit == null ? double.PositiveInfinity : hit.Time / (hours <= 72 ? 3600.0 : 86400.0);
                         }
                         wipes[i] = r.Wipes;
                     });
                     for (int m = 0; m < marks.Length; m++)
                     {
                         Array.Sort(at[m]);
-                        Console.WriteLine($"zone {marks[m],3}: day median {Fmt(at[m][n / 2])}  [{string.Join(" ", at[m].Select(Fmt))}]");
+                        Console.WriteLine($"zone {marks[m],3}: {(hours <= 72 ? "hour" : "day")} median {Fmt(at[m][n / 2])}  [{string.Join(" ", at[m].Select(Fmt))}]");
                     }
                     Array.Sort(wipes);
                     Console.WriteLine($"wipes median {wipes[n / 2]}");
