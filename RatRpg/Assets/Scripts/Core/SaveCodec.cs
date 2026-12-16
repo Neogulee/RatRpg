@@ -32,7 +32,7 @@ namespace RatRpg.Core
                 ["kills"] = s.TotalKills, ["bossKills"] = s.BossKills, ["prestiges"] = s.Prestiges,
                 ["legends"] = s.LegendariesFound, ["carts"] = s.CartsSeen, ["everHired"] = s.HeroesEverHired, ["playTime"] = s.PlayTime, ["runTime"] = s.RunTime,
                 ["ending"] = s.EndingReached, ["worldEnd"] = s.WorldEndReached, ["endingTime"] = s.EndingPlayTime,
-                ["fastMig"] = s.FastestMigration, ["bestMigGain"] = s.BestMigrationGain,
+                ["fastMig"] = s.FastestMigration, ["bestMigGain"] = s.BestMigrationGain, ["fastEnd"] = s.FastestEnding, ["recStage"] = s.RecordStage, ["restarts"] = s.Restarts,
                 ["autoWeights"] = new List<object>(Array.ConvertAll(s.HeroAutoWeights, x => (object)x)),
                 ["skillCd"] = new List<object>(Array.ConvertAll(s.SkillCooldown, x => (object)x)),
                 ["skillOn"] = new List<object>(Array.ConvertAll(s.SkillActive, x => (object)x)),
@@ -74,6 +74,7 @@ namespace RatRpg.Core
             s.LegendariesFound = I(o, "legends", 0); s.CartsSeen = I(o, "carts", 0); s.HeroesEverHired = I(o, "everHired", s.Prestiges > 0 ? 0xF : 0); s.PlayTime = D(o, "playTime"); s.RunTime = D(o, "runTime");
             s.EndingReached = B(o, "ending"); s.WorldEndReached = B(o, "worldEnd"); s.EndingPlayTime = D(o, "endingTime");
             s.FastestMigration = D(o, "fastMig"); s.BestMigrationGain = D(o, "bestMigGain");
+            s.FastestEnding = D(o, "fastEnd"); s.RecordStage = I(o, "recStage", 0); s.Restarts = I(o, "restarts", 0);
             if (o.TryGetValue("autoWeights", out var aw) && aw is List<object> awl)
                 for (int i = 0; i < awl.Count && i < s.HeroAutoWeights.Length; i++) s.HeroAutoWeights[i] = (double)awl[i];
             if (o.TryGetValue("skillCd", out var scd) && scd is List<object> scl)

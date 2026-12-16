@@ -10,7 +10,7 @@
 1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤). 리포트 5시드 지표 중 효과가 작은 것은 skill_value처럼 짝 시드를 늘릴지 검토.
 
 ## 요청 (다른 스트림 → A)
-- [B→A] 개인 기록이 "데이터 초기화"에서 같이 지워짐: `GameRunner.ResetSave()`가 새 `GameState`를 만들어 `FastestMigration`·`BestMigrationGain`·`EndingPlayTime`·`BestStageEver`(BestLap)가 사라진다. 재시작 후 비교가 목적이면 초기화 때 넘겨줄 필드를 정해 주세요(예: `GameState.CarryRecordsFrom(old)` + 테스트; GameRunner는 E 소유라 한 줄 호출만). 화면은 B#3에서 이미 표시 중 (2026-12-16)
+- [B→A] 개인 기록이 "데이터 초기화"에서 같이 지워짐: `GameRunner.ResetSave()`가 새 `GameState`를 만들어 `FastestMigration`·`BestMigrationGain`·`EndingPlayTime`·`BestStageEver`(BestLap)가 사라진다. 재시작 후 비교가 목적이면 초기화 때 넘겨줄 필드를 정해 주세요(예: `GameState.CarryRecordsFrom(old)` + 테스트; GameRunner는 E 소유라 한 줄 호출만). 화면은 B#3에서 이미 표시 중 (2026-12-16) → 완료 (A9)
 
 ## 기록
 - (병렬 분할 이전 기록은 NOTES.md #1~#37)
@@ -92,3 +92,8 @@
 | BossTimeLimit 30→27 | 3.0 / 5.8 | — | |
 
 - 결론: 정체를 줄이면 첫 이주·바이옴 벽이 상한 쪽으로 밀려 다른 여유를 잃음(지표끼리 맞물림). 수치 변경 없음, 감시만.
+
+### A9 개인 기록이 데이터 초기화를 넘어가게 (B 요청, 2026-12-16)
+- `GameState.CarryRecordsFrom(old)`: 최단 이주·최고 이주 배율·최단 엔딩 시간·초기화 전 최고 스테이지·재시작 횟수를 새 게임으로 넘김. 게임 진행(BestStageEver, 머리말 출발 등)은 그대로 처음부터.
+- 새 필드 `FastestEnding`(엔딩 때 PlayTime 최솟값, 옛 세이브는 EndingPlayTime으로 채움), `RecordStage`, `Restarts`. `BestLap`은 max(BestStageEver, RecordStage)로 계산 → 화면 코드 변경 없이 초기화 뒤에도 유지. 세이브 키 `fastEnd`/`recStage`/`restarts`.
+- `GameRunner.ResetSave()`에 한 줄 호출 추가 [cross:E]. 테스트 `PersonalRecords_SurviveDataReset`(65개). 로직 무변경(리포트 생성 시각 외 동일).

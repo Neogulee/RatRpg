@@ -432,6 +432,7 @@ namespace RatRpg.Core
                 {
                     S.EndingReached = true;
                     S.EndingPlayTime = S.PlayTime;
+                    if (S.FastestEnding <= 0 || S.PlayTime < S.FastestEnding) S.FastestEnding = S.PlayTime;
                     Emit(GameEventType.Ending);
                     int crown = System.Array.IndexOf(Hats.Keys, "crown");
                     Emit(GameEventType.HatUnlocked, crown, 0, "crown");

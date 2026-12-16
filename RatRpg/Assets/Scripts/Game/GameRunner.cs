@@ -182,6 +182,7 @@ namespace RatRpg.Unity
         {
             SaveSystem.Delete();
             var state = new GameState { RngState = (ulong)DateTime.UtcNow.Ticks, Language = Game.S.Language };
+            state.CarryRecordsFrom(Game.S); // personal records survive a restart
             Game = new Game(state);
             var r = OnReset;
             if (r != null) r();
