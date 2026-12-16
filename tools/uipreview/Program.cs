@@ -199,6 +199,31 @@ public static class PreviewProgram
             FakeRuntime.Run(4f);
         }
 
+        // "so close!" bundling: three better tries in a row show one toast now and only the best one after the window
+        {
+            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            var handle = typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            runner.enabled = false; // freeze the fight: a real new best or a cleared wall would change the outcome
+            FakeRuntime.Run(RatRpg.Unity.UiRoot.CloserWindow + 1); // clear any earlier window
+            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.WallCloser, V = 0.42 } });
+            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.WallCloser, V = 0.31 } });
+            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.WallCloser, V = 0.17 } });
+            FakeRuntime.Run(1.5f);
+            ExpectText(CloserTail(0.42), "first so-close toast");
+            ExpectNoText(CloserTail(0.31), "held so-close (31%)");
+            ExpectNoText(CloserTail(0.17), "held so-close (17%) before the window ends");
+            FakeRuntime.Run(RatRpg.Unity.UiRoot.CloserWindow - 1);
+            ExpectText(CloserTail(0.17), "best so-close after the window");
+            ExpectNoText(CloserTail(0.31), "worse so-close never shown");
+            Shot("20d_wall_closer_bundled");
+            // a wall that falls drops the held toast
+            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.WallCloser, V = 0.09 } });
+            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.NewMaxStage } });
+            FakeRuntime.Run(RatRpg.Unity.UiRoot.CloserWindow + 1);
+            ExpectNoText(CloserTail(0.09), "stale so-close after the wall fell");
+            runner.enabled = true;
+        }
+
         // coming back after 3 hours away
         runner.RunOffline(3 * 3600);
         FakeRuntime.Run(0.5f);
@@ -331,6 +356,23 @@ public static class PreviewProgram
     {
         string probe = text.Length > 10 ? text.Substring(0, 10) : text;
         if (!FakeRuntime.DrawList().Contains(probe)) throw new Exception(what + ": expected to see \"" + probe + "\"");
+    }
+
+    /// <summary>The part of the "so close" line from the number on: unique per value (the start is the same for all).</summary>
+    private static string CloserTail(double v)
+    {
+        string full = Loc.F("wall_closer", NumberFormat.Pct(v));
+        return full.Substring(full.IndexOf(NumberFormat.Pct(v), StringComparison.Ordinal));
+    }
+
+    private static void ExpectText(string text, string what)
+    {
+        if (!FakeRuntime.DrawList().Contains(text)) throw new Exception(what + ": expected to see \"" + text + "\"");
+    }
+
+    private static void ExpectNoText(string text, string what)
+    {
+        if (FakeRuntime.DrawList().Contains(text)) throw new Exception(what + ": did not expect \"" + text + "\"");
     }
 
     private static void ExpectNotOnScreen(string text, string what)
