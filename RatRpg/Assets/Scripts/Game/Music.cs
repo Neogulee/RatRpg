@@ -41,6 +41,16 @@ namespace RatRpg.Unity
             set { PlayerPrefs.SetInt("music_bg", ((value % 3) + 3) % 3); PlayerPrefs.Save(); }
         }
 
+        /// <summary>Checks only: force "another app is fullscreen" on/off (null = ask GameRunner).</summary>
+        public static bool? YieldOverride;
+
+        private static bool ReadYielding()
+        {
+            if (YieldOverride.HasValue) return YieldOverride.Value;
+            var ui = UiRoot.Current;
+            return ui != null && ui.Runner != null && ui.Runner.Yielding;
+        }
+
         /// <summary>Report window focus (Unity's OnApplicationFocus reaches <see cref="MusicDriver"/>; the preview calls this directly).</summary>
         public static void SetFocused(bool focused) { Sfx.Focused = focused; }
 
@@ -99,8 +109,10 @@ namespace RatRpg.Unity
         {
             if (_boss == null) return;
             if (Jobs.Count > 0) Advance();
+            // another app fullscreen on our monitor (game, video, slides): stay out of its way entirely
+            Sfx.Yielding = ReadYielding();
             // window focus: glide toward the background level (or back to full)
-            float focusTarget = Sfx.Focused ? 1f : Sfx.BackgroundFactor(BackgroundMode);
+            float focusTarget = Sfx.Yielding ? 0f : Sfx.Focused ? 1f : Sfx.BackgroundFactor(BackgroundMode);
             if (_focusMix != focusTarget)
             {
                 float fs = dt / FocusFade;

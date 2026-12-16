@@ -96,7 +96,9 @@ public static partial class PreviewProgram
     {
         int sm = Sfx.BackgroundMode;
         Sfx.BackgroundMode = 1;
-        float Vol(GameEventType t) { FakeRuntime.Run(0.5f); Sfx.LastVolume = -1f; Sfx.OnGameEvent(new GameEvent { Type = t, S = "x" }); return Sfx.LastVolume; }
+        bool wasRunning = Runner.enabled;
+        Runner.enabled = false;   // no game sounds in between: each Vol() measures exactly one sound
+        float Vol(GameEventType t) { FakeRuntime.Run(0.5f); Sfx.ResetBusy(); Sfx.LastVolume = -1f; Sfx.OnGameEvent(new GameEvent { Type = t, S = "x" }); return Sfx.LastVolume; }
         float chimeF = Vol(GameEventType.PrestigeAvailable), discF = Vol(GameEventType.NewSpecies);
         Music.SetFocused(false);
         float chimeB = Vol(GameEventType.PrestigeAvailable), discB = Vol(GameEventType.NewSpecies), cartB = Vol(GameEventType.CartAppeared), pupB = Vol(GameEventType.PupAppeared), coinB = Vol(GameEventType.Achievement);
@@ -105,6 +107,7 @@ public static partial class PreviewProgram
         Music.SetFocused(true);
         Sfx.BackgroundMode = sm;
         FakeRuntime.Run(1.5f);
+        Runner.enabled = wasRunning;
         Console.WriteLine($"[audio] glance (background, quieter): chime {chimeF:0.000}->{chimeB:0.000}, discover {discF:0.000}->{discB:0.000}, cart {cartB:0.000}, pup {pupB:0.000}, coin {coinB:0.000}; off mode chime played {chimeOff >= 0}");
         if (chimeB != chimeF || discB != discF || chimeF <= 0 || cartB <= 0 || Math.Abs(pupB - 0.8f * Sfx.Volume) > 0.001f || coinB >= cartB || chimeOff >= 0) throw new Exception("glance sounds wrong");
     }
@@ -124,5 +127,31 @@ public static partial class PreviewProgram
         FakeRuntime.Run(3f);
         Console.WriteLine($"[audio] music cache: {Music.CachedClipCount} clips held after {AudioClip.Created.Count(c => c.name.StartsWith("music_"))} made");
         if (Music.CachedClipCount > 4) throw new Exception("music cache keeps old tunes");
+    }
+
+    // [audio] another app fullscreen (E's GameRunner.Yielding): music fades out, every sound skipped, all back afterwards
+    private static void AudioYield()
+    {
+        bool wasRunning = Runner.enabled;
+        Runner.enabled = false;
+        Music.YieldOverride = true;
+        FakeRuntime.Run(1.5f);
+        float mYield = Music.FocusLevel;
+        Sfx.ResetBusy();
+        int before = AudioSource.Plays;
+        Sfx.OnGameEvent(new GameEvent { Type = GameEventType.CartAppeared });
+        Sfx.OnGameEvent(new GameEvent { Type = GameEventType.PrestigeAvailable });
+        bool silent = AudioSource.Plays == before;
+        Music.YieldOverride = false;
+        FakeRuntime.Run(1.5f);
+        float mBack = Music.FocusLevel;
+        Sfx.ResetBusy();
+        before = AudioSource.Plays;
+        Sfx.OnGameEvent(new GameEvent { Type = GameEventType.CartAppeared });
+        bool back = AudioSource.Plays == before + 1;
+        Music.YieldOverride = null;
+        Runner.enabled = wasRunning;
+        Console.WriteLine($"[audio] yield to fullscreen: music {mYield:0.00}, cart/chime silent {silent}; after: music {mBack:0.00}, cart plays {back}");
+        if (mYield > 0.001f || !silent || mBack < 0.999f || !back) throw new Exception("yield sound policy wrong");
     }
 }

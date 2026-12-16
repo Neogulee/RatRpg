@@ -31,6 +31,16 @@ namespace RatRpg.Unity
         /// <summary>Window focus as last reported by Unity (see MusicDriver). Starts focused.</summary>
         public static bool Focused { get; internal set; } = true;
 
+        /// <summary>Another app is fullscreen on our monitor (set each frame by Music): every sound is skipped, glance sounds too.</summary>
+        public static bool Yielding { get; internal set; }
+
+        /// <summary>Checks only: forget recent plays so the next sound is not dropped as "too busy" or throttled.</summary>
+        public static void ResetBusy()
+        {
+            for (int i = 0; i < Recent.Length; i++) Recent[i] = -9f;
+            LastPlayed.Clear();
+        }
+
         /// <summary>Effective volume of the last sound started (for checks).</summary>
         public static float LastVolume;
 
@@ -96,6 +106,7 @@ namespace RatRpg.Unity
             if (recent >= (isHit ? MaxBusyForHits : MaxBusy)) { Dropped++; return; }
             Recent[_recentIdx] = now;
             _recentIdx = (_recentIdx + 1) % Recent.Length;
+            if (Yielding) return;
             float bg = 1f;
             if (!Focused)
             {
