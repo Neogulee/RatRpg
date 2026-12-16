@@ -13,8 +13,12 @@ namespace RatRpg.Unity
     {
         private const int Rate = 22050;
         private static AudioSource _src;
+        private static AudioSource _boss;   // drums + driving bass, same length as the loop, faded in on boss stages
         private static readonly Dictionary<string, AudioClip> Clips = new Dictionary<string, AudioClip>();
         private static string _current;
+        private static Game _game;
+        private static float _bossMix;      // 0..1 current boss layer level
+        private const float BossFadeIn = 1.2f, BossFadeOut = 2.5f;
 
         public static float Volume
         {
@@ -23,16 +27,41 @@ namespace RatRpg.Unity
             {
                 PlayerPrefs.SetInt("music_volume", Mathf.Clamp((int)Math.Round(value * 10), 0, 10));
                 PlayerPrefs.Save();
-                if (_src != null) _src.volume = Volume * 0.5f;
+                ApplyVolume();
             }
         }
+
+        private static void ApplyVolume()
+        {
+            if (_src != null) _src.volume = Volume * 0.5f;
+            if (_boss != null) _boss.volume = Volume * 0.5f * _bossMix;
+        }
+
+        /// <summary>True while the boss layer is (at least partly) audible. For checks.</summary>
+        public static float BossLayerLevel { get { return _bossMix; } }
 
         public static void Init(GameObject host)
         {
             _src = host.AddComponent<AudioSource>();
             _src.playOnAwake = false;
             _src.loop = true;
-            _src.volume = Volume * 0.5f;
+            _boss = host.AddComponent<AudioSource>();
+            _boss.playOnAwake = false;
+            _boss.loop = true;
+            host.AddComponent<MusicDriver>();
+            ApplyVolume();
+        }
+
+        /// <summary>Per-frame: fade the boss layer toward "is a boss on the field".</summary>
+        internal static void Tick(float dt)
+        {
+            if (_boss == null) return;
+            bool want = _game != null && Game.IsBossStage(_game.S.Stage) && _game.Enemies.Exists(u => u.IsBoss);
+            float target = want ? 1f : 0f;
+            if (_bossMix == target) return;
+            float step = dt / (want ? BossFadeIn : BossFadeOut);
+            _bossMix = want ? Math.Min(1f, _bossMix + step) : Math.Max(0f, _bossMix - step);
+            ApplyVolume();
         }
 
         /// <summary>Switch to the biome's loop (generated on first use).</summary>
@@ -42,19 +71,25 @@ namespace RatRpg.Unity
             string key = lap > 0 ? biome + "@" + System.Math.Min(lap, 4) : biome;
             if (_src == null || key == _current) return;
             _current = key;
-            AudioClip clip;
+            AudioClip clip, layer;
             if (!Clips.TryGetValue(key, out clip))
             {
-                clip = Generate(key);
+                clip = Generate(key, false);
                 Clips[key] = clip;
+                Clips[key + "#boss"] = Generate(key, true);
             }
+            layer = Clips[key + "#boss"];
             _src.clip = clip;
-            _src.volume = Volume * 0.5f;
+            _boss.clip = layer;
+            ApplyVolume();
+            // started in the same frame from sample 0 and equally long, so the two loops stay locked
             _src.Play();
+            _boss.Play();
         }
 
         public static void OnGameEvent(GameEvent e, Game g)
         {
+            _game = g;
             if (e.Type == GameEventType.NewZone || e.Type == GameEventType.Prestige || e.Type == GameEventType.BiomeEntered)
                 PlayBiome(BiomeDef.ForZone(g.S.Zone).Key, BiomeDef.Lap(g.S.Zone));
         }
@@ -86,7 +121,8 @@ namespace RatRpg.Unity
 
         private static readonly int[] LapShift = { 0, -2, 3, -3, -5 }; // semitones per lap: same tune, different colour
 
-        private static AudioClip Generate(string key)
+        /// <param name="bossLayer">false: the calm loop. true: only the boss overlay (kick, snare, hats, eighth-note bass) for the same tune</param>
+        private static AudioClip Generate(string key, bool bossLayer)
         {
             string biome = key;
             int lap = 0;
@@ -105,6 +141,7 @@ namespace RatRpg.Unity
             var melody = new int[chords * beatsPerChord / 2];
             for (int i = 0; i < melody.Length; i++) melody[i] = rnd.Next(0, 3);
 
+            if (bossLayer) return GenerateBossLayer(biome, st, beat, beatsPerChord, n, seconds);
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)Rate;
@@ -137,10 +174,56 @@ namespace RatRpg.Unity
             return clip;
         }
 
+        private static AudioClip GenerateBossLayer(string biome, Style st, float beat, int beatsPerChord, int n, float seconds)
+        {
+            var data = new float[n];
+            var rnd = new System.Random(7);
+            int chords = st.Chords.Length;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)Rate;
+                float b = t / beat;
+                int beatIdx = (int)b;
+                float inBeat = b - beatIdx;
+                float tb = inBeat * beat;                       // seconds since this beat
+                var chord = st.Chords[Math.Min(chords - 1, (int)(b / beatsPerChord))];
+
+                // kick on every beat: fast pitch drop 140 -> 45 Hz
+                float kHz = 45f + 95f * (float)Math.Exp(-tb * 30);
+                float kick = (float)Math.Sin(2 * Math.PI * kHz * tb) * (float)Math.Exp(-tb * 12) * 0.20f;
+
+                // snare on beats 2 and 4: noise burst + a little body
+                float snare = 0f;
+                if (beatIdx % 2 == 1)
+                    snare = ((float)(rnd.NextDouble() * 2 - 1) * 0.7f + (float)Math.Sin(2 * Math.PI * 190 * tb) * 0.3f) * (float)Math.Exp(-tb * 22) * 0.11f;
+
+                // closed hats on eighths, very soft
+                float eighth = b * 2;
+                float te = (eighth - (float)Math.Floor(eighth)) * beat / 2;
+                float hat = (float)(rnd.NextDouble() * 2 - 1) * (float)Math.Exp(-te * 90) * 0.035f;
+
+                // driving bass: root in eighths, octave jump on the off-beat, pulse wave
+                int step = (int)eighth;
+                float bassHz = Hz(st.Root - 24 + chord[0] + (step % 2 == 1 ? 12 : 0));
+                float bass = Pulse(t * bassHz, 0.5f) * Env(eighth - step, 0.8f) * 0.07f;
+
+                data[i] = (kick + snare + hat + bass) * FadeLoop(t, seconds);
+            }
+            var clip = AudioClip.Create("music_" + biome + "_boss", n, 1, Rate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
         private static float Triangle(float phase) { float p = phase - (float)Math.Floor(phase); return 4 * Math.Abs(p - 0.5f) - 1; }
         private static float Pulse(float phase, float duty) { float p = phase - (float)Math.Floor(phase); return p < duty ? 1 : -1; }
         private static float Env(float x, float decay) { return (float)Math.Exp(-x * 4 / decay) * Math.Min(1, x * 60); }
         // tiny fades at the loop seam to avoid clicks
         private static float FadeLoop(float t, float len) { return Math.Min(1, Math.Min(t, len - t) * 50); }
+    }
+
+    /// <summary>Drives the music's per-frame fades (added by <see cref="Music.Init"/>).</summary>
+    public sealed class MusicDriver : MonoBehaviour
+    {
+        private void Update() { Music.Tick(Time.unscaledDeltaTime); }
     }
 }

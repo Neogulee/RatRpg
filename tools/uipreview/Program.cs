@@ -268,6 +268,25 @@ public static class PreviewProgram
         int early = counts.Take(5).Max(), late = counts.Skip(15).Max();
         if (late > early * 1.3 + 50) throw new Exception($"UI object leak: {early} -> {late}");
 
+        // [audio] boss music layer: fades in on a boss stage, out again after
+        {
+            int bossStage = (g.S.Stage / Balance.StagesPerZone + 1) * Balance.StagesPerZone;
+            float inBoss = 0f;
+            for (int k = 0; k < 40; k++)   // hold the party on a boss stage
+            {
+                if (g.S.Stage != bossStage) { g.S.Stage = bossStage; g.ResetCombat(); }
+                foreach (var h in g.Heroes) h.Hp = h.MaxHp;   // a wiped party would retreat at once
+                foreach (var u in g.Enemies) if (u.IsBoss) { u.Hp = u.MaxHp = 1e300; u.Atk = 0; }   // an endless, harmless boss: the check is about music, not the fight
+                FakeRuntime.Run(0.1f);
+                inBoss = Math.Max(inBoss, Music.BossLayerLevel);
+            }
+            g.S.Stage = bossStage + 1;
+            g.ResetCombat();
+            FakeRuntime.Run(4f);
+            Console.WriteLine($"[audio] boss layer level: in boss {inBoss:0.00}, after {Music.BossLayerLevel:0.00}");
+            if (inBoss < 0.9f || Music.BossLayerLevel > 0.01f) throw new Exception("boss music layer did not fade in/out");
+        }
+
         // render every music loop and sound effect to WAV; check levels
         foreach (var b in BiomeDef.All) Music.PlayBiome(b.Key);
         foreach (var clip in AudioClip.Created)
@@ -278,6 +297,17 @@ public static class PreviewProgram
             Console.WriteLine($"[audio] {clip.name,-18} {clip.Data.Length / (double)clip.Frequency,5:0.0}s peak {peak:0.00} rms {rms:0.000}");
             if (peak > 1.0f) throw new Exception("clipping in " + clip.name);
             if (clip.name.StartsWith("music_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
+        }
+        // boss mixes (loop + boss layer, as heard in game) so the overlay can be judged in context
+        foreach (var layer in AudioClip.Created.Where(c => c.Data != null && c.name.EndsWith("_boss")))
+        {
+            var main = AudioClip.Created.LastOrDefault(c => c.Data != null && c.name == layer.name.Substring(0, layer.name.Length - 5) && c.Data.Length == layer.Data.Length);
+            if (main == null) continue;
+            var mix = main.Data.Zip(layer.Data, (a, b) => a + b).ToArray();
+            float mpeak = mix.Max(v => Math.Abs(v));
+            Console.WriteLine($"[audio] {main.name + "+boss",-18} {mix.Length / (double)main.Frequency,5:0.0}s peak {mpeak:0.00} rms {Math.Sqrt(mix.Average(v => (double)v * v)):0.000}");
+            if (mpeak > 1.0f) throw new Exception("clipping in boss mix " + main.name);
+            WriteWav(Path.Combine(_out, main.name + "_bossmix.wav"), mix, main.Frequency);
         }
 
         Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors, sfx plays {AudioSource.Plays}");
