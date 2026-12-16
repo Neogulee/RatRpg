@@ -27,7 +27,8 @@ namespace RatRpg.Sim
             new Target("first_prestige_min",  "첫 이주까지 (적극형)",                    12, 45, "min"),
             new Target("ending_active_h",     "엔딩 도달 (적극형)",                      5, 16, "h"),
             new Target("ending_casual_h",     "엔딩 도달 (캐주얼)",                      8, 26, "h"),
-            new Target("ending_idle_h",       "엔딩 도달 (방치형)",                      12, 48, "h"),
+            new Target("ending_idle_h",       "엔딩 도달 (방치형)",                      10, 48, "h"), // was 12: A11 made hands-off play cost less on purpose; the relative guard below keeps attention worth something
+            new Target("ending_idle_vs_active", "엔딩 도달 방치형/적극형 배수",            1.5, 4, "x"),
             new Target("deadair_early_min",   "최장 정체, 첫 1시간 (적극형)",             0, 5, "min"),
             new Target("deadair_mid_min",     "최장 정체, 1~10시간 (적극형)",             0, 8, "min"),
             new Target("glance_rate_h",       "곁눈질 리듬: 볼 가치 있는 순간/시간 (적극형 0.5~6h, 1분 내 묶음)", 10, 30, "count"), // more = nagging a person at work, fewer = forgotten
