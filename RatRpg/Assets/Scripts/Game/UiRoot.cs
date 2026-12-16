@@ -127,14 +127,22 @@ namespace RatRpg.Unity
             UiKit.Place((RectTransform)_root.GetChild(0), 0, 0, 1, 1);
 
             var battleRt = UiKit.Rect("Battle", _root);
-            UiKit.Place(battleRt, 0, 0, 0.58f, 1);
+            _battleRt = battleRt;
             _battle = battleRt.gameObject.AddComponent<BattleView>();
             _battle.Init(this);
 
             var panelRt = UiKit.Rect("Panel", _root);
-            UiKit.Place(panelRt, 0.58f, 0, 1, 1, 4, 4, 4, 4);
+            UiKit.Place(panelRt, PanelSplit, 0, 1, 1, 4, 4, 4, 4);
             _panel = panelRt.gameObject.AddComponent<PanelView>();
             _panel.Init(this);
+            // fold the panel away again (mini mode)
+            var fold = UiKit.Button("Fold", panelRt, Loc.Get("mini_fold"), () => SetPanelOpen(false, -1), 11);
+            UiKit.PlaceAt(fold.GetComponent<RectTransform>(), 1, 1, -4, -4, 26, 22, 1, 1);
+
+            var railRt = UiKit.Rect("MiniRail", _root);
+            UiKit.Place(railRt, 1, 0, 1, 1, -MiniRail.Width, 0, 0, 0);
+            _rail = railRt.gameObject.AddComponent<MiniRail>();
+            _rail.Init(this);
 
             _toastArea = UiKit.Rect("Toasts", battleRt);
             // toasts live in the empty sky under the header, away from the fighters
@@ -145,9 +153,9 @@ namespace RatRpg.Unity
             vl.childForceExpandHeight = false; vl.childForceExpandWidth = false;
             vl.spacing = 2;
 
-            // hover help: one box in the battlefield's upper-right sky, right next to the panel's buttons
-            _tipBox = UiKit.Image("Tooltip", _root, UiKit.WithAlpha(UiKit.Panel, 0.96f));
-            _tipBox.rectTransform.anchorMin = _tipBox.rectTransform.anchorMax = new Vector2(0.58f, 1);
+            // hover help: one box in the battlefield's upper-right sky, right next to the panel's (or rail's) buttons
+            _tipBox = UiKit.Image("Tooltip", battleRt, UiKit.WithAlpha(UiKit.Panel, 0.96f));
+            _tipBox.rectTransform.anchorMin = _tipBox.rectTransform.anchorMax = new Vector2(1, 1);
             _tipBox.rectTransform.pivot = new Vector2(1, 1);
             _tipText = UiKit.Text("T", _tipBox.transform, "", 11, TextAnchor.UpperLeft);
             UiKit.Place(_tipText.rectTransform, 0, 0, 1, 1, 7, 4, 7, 4);
@@ -156,6 +164,35 @@ namespace RatRpg.Unity
 
             _popupLayer = UiKit.Rect("Popups", _root);
             UiKit.Place(_popupLayer, 0, 0, 1, 1);
+            ApplyPanelLayout();
+        }
+
+        // ---- mini mode: the panel is folded by default, the battle strip takes the width
+        public const float PanelSplit = 0.58f;
+        private RectTransform _battleRt;
+        private MiniRail _rail;
+
+        public static bool PanelOpen
+        {
+            get { return PlayerPrefs.GetInt("panel_open", 0) == 1; }
+            private set { PlayerPrefs.SetInt("panel_open", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Open or fold the management panel; <paramref name="tab"/> &gt;= 0 also switches to that tab.</summary>
+        public void SetPanelOpen(bool open, int tab)
+        {
+            PanelOpen = open;
+            ApplyPanelLayout();
+            if (open && tab >= 0) _panel.Select(tab);
+        }
+
+        private void ApplyPanelLayout()
+        {
+            bool open = PanelOpen;
+            if (open) UiKit.Place(_battleRt, 0, 0, PanelSplit, 1);
+            else UiKit.Place(_battleRt, 0, 0, 1, 1, 0, 0, MiniRail.Width, 0);
+            _panel.gameObject.SetActive(open);
+            _rail.gameObject.SetActive(!open);
         }
 
         private Image _tipBox;

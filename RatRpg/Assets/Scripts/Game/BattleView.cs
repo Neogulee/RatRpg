@@ -290,9 +290,21 @@ namespace RatRpg.Unity
             return v;
         }
 
+        /// <summary>Width the fighters' slots were laid out for (the battle area beside an open panel at 1280).</summary>
+        public const float DesignWidth = 742f;
+        /// <summary>How far the fighters are moved right so they stand in the middle of a wider field (mini mode).</summary>
+        public float SceneOffset { get; private set; }
+
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            float off = Mathf.Max(0f, (_rt.rect.width - DesignWidth) / 2f);
+            if (off != SceneOffset)
+            {
+                SceneOffset = off;
+                _actors.anchoredPosition = new Vector2(off, 0);
+                _fx.anchoredPosition = new Vector2(off, 0);
+            }
             UpdateQuips(dt);
             // keyboard shortcuts for the skills
             var kb = Keyboard.current; // null when no keyboard is attached

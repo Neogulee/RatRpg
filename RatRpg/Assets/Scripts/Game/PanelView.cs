@@ -117,6 +117,21 @@ namespace RatRpg.Unity
         /// <summary>A small dot on a tab means there is something worth doing there.</summary>
         private void UpdateBadges(Game g)
         {
+            var on = BadgeStates(g);
+            for (int i = 0; i < _badges.Length; i++)
+            {
+                bool show = on[i] && i != _tabIndex;
+                if (_badges[i].enabled != show) _badges[i].enabled = show;
+            }
+        }
+
+        public static int TabCount { get { return TabKeys.Length; } }
+        public static string TabKey(int i) { return TabKeys[i]; }
+        public int CurrentTab { get { return _tabIndex; } }
+
+        /// <summary>Which tabs have something worth doing (shared with the mini rail while the panel is folded).</summary>
+        public static bool[] BadgeStates(Game g)
+        {
             bool party = false;
             for (int i = 0; i < HeroDef.Count; i++)
             {
@@ -127,12 +142,7 @@ namespace RatRpg.Unity
             for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= Game.BuildingCost(g.S.Buildings[b])) village = true;
             bool migrate = g.PendingAcorns() >= g.S.Acorns + 1 || g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2);
             for (int t = 0; t < Enums.TalentCount && !migrate; t++) if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) migrate = true;
-            bool[] on = { party, false, village, migrate, false, false };
-            for (int i = 0; i < _badges.Length; i++)
-            {
-                bool show = on[i] && i != _tabIndex;
-                if (_badges[i].enabled != show) _badges[i].enabled = show;
-            }
+            return new[] { party, false, village, migrate, false, false };
         }
     }
 
