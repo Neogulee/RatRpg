@@ -4,6 +4,11 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish_itch:
+        description: "Upload the Windows build to itch.io (needs BUTLER_API_KEY secret + ITCH_GAME variable)"
+        type: boolean
+        default: false
 
 jobs:
   logic:
@@ -52,7 +57,7 @@ jobs:
             PREVIEW_SEED=$((seed * 7919 + GITHUB_RUN_NUMBER)) dotnet run --project tools/uipreview -c Release --no-build -- preview_out/seed$seed
           done
       - name: Render screenshots (fails on overflowing text / overlaps)
-        run: for d in preview_out/seed*; do python3 tools/uipreview/render.py $d --strict || exit 1; done
+        run: for d in preview_out/seed*; do python3 tools/uipreview/render.py "$d" --strict || exit 1; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -149,3 +154,31 @@ jobs:
           name: BurrowBrigade-Windows-${{ steps.meta.outputs.version }}
           path: build/StandaloneWindows64
           if-no-files-found: error
+
+  itch:
+    name: itch.io upload (butler)
+    needs: unity
+    runs-on: ubuntu-latest
+    # releases only: a v* tag, or a manual run with "publish_itch" ticked
+    if: needs.unity.outputs.built == 'true' && (startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_itch))
+    env:
+      HAS_BUTLER: ${{ secrets.BUTLER_API_KEY != '' && vars.ITCH_GAME != '' }}
+    steps:
+      - name: Skip notice
+        if: env.HAS_BUTLER != 'true'
+        run: echo "itch.io upload skipped - set the BUTLER_API_KEY secret and the ITCH_GAME variable (README 'itch.io 배포')." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v4
+        if: env.HAS_BUTLER == 'true'
+      - uses: actions/download-artifact@v4
+        if: env.HAS_BUTLER == 'true'
+        with:
+          name: BurrowBrigade-Windows-${{ needs.unity.outputs.version }}
+          path: dist/windows
+      - name: butler push
+        if: env.HAS_BUTLER == 'true'
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_GAME: ${{ vars.ITCH_GAME }}
+        run: |
+          bash .github/scripts/itch_push.sh dist/windows
+          echo "itch.io: pushed ${{ needs.unity.outputs.version }} to ${{ vars.ITCH_GAME }}:windows" >> "$GITHUB_STEP_SUMMARY"

@@ -7,10 +7,9 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. itch.io 배포 스크립트(butler, 시크릿 있을 때만 실행되는 잡).
-2. 세이브 백업 회전(최근 3개) + 손상 시 이전 백업에서 복구 알림.
-3. 시작 시간·메모리 점검: 절차 생성(스프라이트·소리·음악) 비용을 로그로 측정, 필요하면 지연 생성.
-4. 창 크기도 기억: 빌드는 `resizableWindow = true`(BuildScript)라 사용자가 끌어서 바꾼 크기가 재시작 시 프리셋 크기로 돌아감. 프리셋별 W/H 저장 → 복구(작업 영역보다 크면 줄이기).
+1. 세이브 백업 회전(최근 3개) + 손상 시 이전 백업에서 복구 알림.
+2. 시작 시간·메모리 점검: 절차 생성(스프라이트·소리·음악) 비용을 로그로 측정, 필요하면 지연 생성.
+3. 창 크기도 기억: 빌드는 `resizableWindow = true`(BuildScript)라 사용자가 끌어서 바꾼 크기가 재시작 시 프리셋 크기로 돌아감. 프리셋별 W/H 저장 → 복구(작업 영역보다 크면 줄이기).
 
 ## 요청 (다른 스트림 → E)
 - (비어 있음)
@@ -35,4 +34,11 @@
 - actionlint 통과. 실제 빌드는 시크릿이 있어야 확인 가능.
 - **사용자 할 일**: README "Windows 빌드"대로 시크릿 3개 등록 → Actions → CI → Run workflow(main) → 아티팩트 zip 받아 실행 확인.
 - [E→B] 요청: 설정 탭 하단에 `Application.version` 표시(버그 제보용).
+- PR #29 머지. 교훈: rebase 때 notes 충돌을 "양쪽 유지"로 자동 해결하면 B가 정리한 요청 줄이 되살아남 → notes 충돌은 main 쪽을 받고 내 줄만 다시 얹는다(요청 칸 **맨 위**에 넣으면 B의 끝줄 편집과 덜 부딪힘).
+
+### E3 itch.io 배포 (2026-12-16)
+- `.github/scripts/itch_push.sh <빌드폴더> [--dry-run]`: exe·version.txt·`ITCH_GAME`(소문자 user/game)·키 검사, `*_DoNotShip` 제거, version.txt를 BOM·개행 없는 한 줄로 정리, butler 없으면 broth에서 받기(`BUTLER_VERSION`으로 고정 가능), `push <dir> <game>:windows --userversion-file`.
+- CI `itch` 잡: `unity` 잡 출력(`built`, `version`)을 받아 같은 이름 아티팩트를 내려받아 업로드. 조건은 `v*` 태그 또는 수동 실행 `publish_itch` 체크 + 시크릿 `BUTLER_API_KEY` + 변수 `ITCH_GAME`. 없으면 요약 안내 후 건너뜀.
+- 검증: shellcheck·actionlint 통과(ui-preview 루프 변수 따옴표 경고도 정리). 가짜 butler로 실패 4경로·성공 경로·CRLF 버전 파일 정리 확인. 실제 업로드는 키가 있어야 확인 가능.
+- **사용자 할 일**: README "itch.io 배포" 1~4 (게임 페이지 생성, API 키 → `BUTLER_API_KEY`, 변수 `ITCH_GAME`, 태그 푸시). Windows 빌드 시크릿(E2)이 먼저 있어야 함.
 

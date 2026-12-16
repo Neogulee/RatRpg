@@ -73,3 +73,12 @@ CI의 `unity` 잡은 레포 **Settings → Secrets and variables → Actions →
 - 버전 = `BaseVersion`(지금 `0.1`) + `.` + CI 실행 번호 → `PlayerSettings.bundleVersion`(게임 안 `Application.version`). 로컬 빌드는 `0.1.0-dev`. 큰 변경 때 `BaseVersion`만 올린다.
 - `v0.2.0` 같은 태그를 푸시하면 그 태그가 버전이 된다(`git tag v0.2.0 && git push origin v0.2.0`).
 - 실행 파일 `BurrowBrigade.exe`, 제품명 *Burrow Brigade*, 회사 *Neogulee*, 아이콘 `Assets/Art/icon.png`(256×256).
+
+## itch.io 배포 (butler)
+Windows 빌드가 된 실행에서만, **`v*` 태그 푸시** 또는 **수동 실행에서 `publish_itch` 체크** 때 CI `itch` 잡이 `butler push`로 올린다(main 머지마다 올리지는 않음). 값이 없으면 잡 요약에 안내만 남기고 건너뜀.
+1. itch.io에서 게임 페이지를 만든다(Kind of project: *Downloadable*). 주소가 `https://<user>.itch.io/<game>` 이면 대상은 `<user>/<game>`(소문자).
+2. https://itch.io/user/settings/api-keys 에서 API 키 생성 → 레포 **Secret** `BUTLER_API_KEY`.
+3. 레포 Settings → Secrets and variables → Actions → **Variables** 탭 → `ITCH_GAME` = `<user>/<game>` (예: `neogulee/burrow-brigade`).
+4. 올리기: `git tag v0.1.0 && git push origin v0.1.0` 또는 Actions → CI → Run workflow → `publish_itch` 체크.
+- 채널은 `windows`(itch가 Windows 다운로드로 자동 태그), 표시 버전은 빌드의 `version.txt`. 첫 업로드 뒤 itch 페이지 편집에서 업로드를 "Windows"로 확인하고 페이지를 공개로 바꾸면 끝.
+- 손으로 올릴 때: `BUTLER_API_KEY=... ITCH_GAME=user/game bash .github/scripts/itch_push.sh build/StandaloneWindows64` (`--dry-run`으로 목록만 확인 가능).
