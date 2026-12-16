@@ -204,6 +204,8 @@ namespace RatRpg.Core
             ["migrate_need"] = new[] { "지역 {0} 도달 시 이주 가능", "Reach zone {0} to migrate" },
             ["migrate_btn"] = new[] { "이주하기 (+{0} 도토리)", "Migrate (+{0} acorns)" },
             ["migrate_confirm"] = new[] { "정말 이주할까요? +{0} 도토리", "Really migrate? +{0} acorns" },
+            ["migrate_gain"] = new[] { "피해 x{0} → x{1}  (x{2} 강해짐)", "Damage x{0} → x{1}  (x{2} stronger)" },
+            ["migrated_gain"] = new[] { "(x{0} 강해짐)", "(x{0} stronger)" },
             ["acorn_bonus"] = new[] { "보유 도토리 1개당 피해 +{0}%  (현재 x{1})", "Each held acorn: +{0}% damage (now x{1})" },
             ["migrate_advice_good"] = new[] { "추천: 지금이 이주 적기예요! (이번 굴의 효율이 꺾였어요)", "Tip: now is the time to migrate (this run is slowing down)" },
             ["migrate_advice_ok"] = new[] { "이주하면 강해지지만, 아직 잘 나아가는 중이에요.", "Migrating would help, but you are still moving well." },

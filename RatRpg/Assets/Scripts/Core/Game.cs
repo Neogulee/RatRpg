@@ -108,6 +108,8 @@ namespace RatRpg.Core
             }
         }
         public double AcornRatePeak;
+        /// <summary>The damage multiplier a stash of acorns gives (what the acorn count actually means).</summary>
+        public static double AcornDamageMult(double acorns) { return 1 + Balance.AcornDmgBonus * acorns; }
         private double _lastProgressTime;
         private bool _villageNotified;
         private readonly bool[] _traditionNotified = new bool[3];

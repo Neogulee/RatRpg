@@ -199,7 +199,12 @@ namespace RatRpg.Unity
                     _lastFailToast = Time.unscaledTime;
                     return Loc.Get(e.Type == GameEventType.BossFailed ? "boss_failed" : "wiped");
                 case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementName(e.S));
-                case GameEventType.Prestige: return Loc.F("migrated", NumberFormat.Short(e.V));
+                case GameEventType.Prestige:
+                {
+                    // the acorn count is abstract; say how much stronger the brigade just got
+                    double after = RatRpg.Core.Game.AcornDamageMult(Game.S.Acorns), before = RatRpg.Core.Game.AcornDamageMult(Game.S.Acorns - e.V);
+                    return Loc.F("migrated", NumberFormat.Short(e.V)) + "  " + Loc.F("migrated_gain", NumberFormat.Short(after / before));
+                }
                 case GameEventType.CartAppeared: return e.A <= 3 ? Loc.Get("cart_hint") : null; // teach it, then stop nagging
                 case GameEventType.BiomeEntered:
                     if (e.V < 1) return null; // only the first time: the tip is old news on later runs

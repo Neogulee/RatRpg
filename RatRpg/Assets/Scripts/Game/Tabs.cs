@@ -199,7 +199,10 @@ namespace RatRpg.Unity
         {
             var g = _ui.Game;
             if (!g.CanPrestige()) return;
-            _ui.ShowPopup(Loc.Get("migrate_title"), Loc.F("migrate_confirm", NumberFormat.Short(g.PendingAcorns())) + "\n\n" + Loc.Get("migrate_desc"),
+            double before = Game.AcornDamageMult(g.S.Acorns), after = Game.AcornDamageMult(g.S.Acorns + g.PendingAcorns());
+            _ui.ShowPopup(Loc.Get("migrate_title"), Loc.F("migrate_confirm", NumberFormat.Short(g.PendingAcorns()))
+                + "\n" + UiKit.Rich(Loc.F("migrate_gain", NumberFormat.Short(before), NumberFormat.Short(after), NumberFormat.Short(after / before)), UiKit.Good)
+                + "\n\n" + Loc.Get("migrate_desc"),
                 Loc.Get("ok"), () => g.Prestige(), Loc.Get("cancel"), null);
         }
 
