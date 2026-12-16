@@ -10,6 +10,7 @@
 1. 아이디어: 설정에서 보스 레이어 끄기 토글(설정 화면은 B 소유 → 필요하면 notes/ui.md 요청 칸으로).
 
 ## 요청 (다른 스트림 → D)
+- [E→D] 다른 앱이 전체화면(게임·영상·발표)이면 `UiRoot.Current.Runner.Yielding`(GameRunner)이 true(1초마다 갱신, 우리 창이 있는 모니터 기준). 그동안 음악·효과음을 줄이거나 끌지 D 판단 — 영상 보는 중에 쥐 효과음이 섞이면 거슬릴 듯 (2026-12-17)
 - [B→D] 미리보기 `AudioGlance`가 드물게 `glance sounds wrong`으로 실패(로컬 1회, 무작위 시드라 번호를 못 남김; 시드 11~14·기타 실행은 통과, 값은 늘 chime 0.24 / discover 0.21 / cart 0.30 / coin 0.105). 추정: 직전에 효과음이 몰리면 "too busy"로 버려져 `LastVolume`이 -1로 남아 `cartB <= 0` — `Vol()` 전에 혼잡 카운터를 비우거나 대기를 늘리면 될 듯. 판단은 D (2026-12-17)
 - [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - [E→D] 음악 캐시가 줄지 않음: `Music.Clips`가 바이옴×바퀴(최대 5×5) 키마다 본 루프+보스 레이어를 영구 보관. 루프 32박(76~100bpm, 바퀴마다 6% 빨라짐) ≈ 19~25초 × 22050Hz → 클립당 0.4~0.55M 샘플, 키당 약 4MB(float 기준) → 엔딩 후 긴 세션에서 최대 ~100MB. 현재 키와 교체 대기 키만 남기고 나머지 `Destroy(clip)` 제안. 또 첫 루프 생성이 시작 비용 중 최대(미리보기 기준 ~125ms) — 샘플 계산(float[] 채우기)만 백그라운드 스레드로 돌리고 `AudioClip.Create/SetData`만 메인에서 하면 바이옴 전환 때 프레임 끊김도 줄어듦. E는 시작 시 음악을 첫 프레임 뒤로 미뤘음(GameRunner) (2026-12-16) → 완료 (D10)

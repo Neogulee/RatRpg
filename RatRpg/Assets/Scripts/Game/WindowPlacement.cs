@@ -129,6 +129,17 @@ namespace RatRpg.Unity
             return area;
         }
 
+        /// <summary>
+        /// Frame rate for the window's situation: idle games mostly sit in the background, so render little; the
+        /// simulation runs on a fixed step regardless (GameRunner catches up whatever the frame rate).
+        /// Minimized or under someone's fullscreen game/video → 2 fps, unfocused → 10, focused → 30.
+        /// </summary>
+        public static int FrameRate(bool focused, bool minimized, bool otherFullscreen)
+        {
+            if (minimized || otherFullscreen) return 2;
+            return focused ? 30 : 10;
+        }
+
         /// <summary>Clamp a window size into [min, max] per axis; max wins if the screen is smaller than min.</summary>
         public static void ClampSize(ref int w, ref int h, int maxW, int maxH, int minW, int minH)
         {

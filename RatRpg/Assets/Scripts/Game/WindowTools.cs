@@ -82,6 +82,7 @@ namespace RatRpg.Unity
         [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr hWnd, ref MARGINS margins);
         [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr hWnd, uint colorKey, byte alpha, uint flags);
         [DllImport("user32.dll")] private static extern bool ScreenToClient(IntPtr hWnd, ref POINT p);
+        [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
 
         [StructLayout(LayoutKind.Sequential)]
         private struct MARGINS { public int Left, Right, Top, Bottom; }
@@ -449,7 +450,39 @@ namespace RatRpg.Unity
             }
             catch (Exception e) { Debug.LogWarning("Click-through failed: " + e.Message); _transparent = false; }
         }
+        // ---- stepping aside for other work (E4) ----------------------------------------------------------------------
+        private const int QUNS_BUSY = 2, QUNS_RUNNING_D3D_FULL_SCREEN = 3, QUNS_PRESENTATION_MODE = 4;
+
+        /// <summary>
+        /// Another app is fullscreen (game, video, slideshow) on the monitor this window is on. Uses the shell's own
+        /// "don't disturb" state plus a check that the foreground window really covers our monitor (multi-monitor).
+        /// </summary>
+        public static bool OtherAppFullscreen()
+        {
+            try
+            {
+                int state;
+                if (SHQueryUserNotificationState(out state) != 0) return false;
+                if (state != QUNS_BUSY && state != QUNS_RUNNING_D3D_FULL_SCREEN && state != QUNS_PRESENTATION_MODE) return false;
+                var fg = GetForegroundWindow();
+                if (fg == IntPtr.Zero || fg == Handle) return false;
+                RECT fr;
+                WinRect win, work, full;
+                if (!GetWindowRect(fg, out fr) || !TryGetWindowRect(out win) || !TryMonitor(win, out work, out full)) return state == QUNS_RUNNING_D3D_FULL_SCREEN;
+                var f = ToWin(fr);
+                return f.X <= full.X && f.Y <= full.Y && f.Right >= full.Right && f.Bottom >= full.Bottom;
+            }
+            catch (Exception) { return false; }
+        }
+
+        public static bool IsMinimized()
+        {
+            try { var h = Handle; return h != IntPtr.Zero && IsIconic(h); }
+            catch (Exception) { return false; }
+        }
 #else
+        public static bool OtherAppFullscreen() { return false; }
+        public static bool IsMinimized() { return false; }
         public static bool SetTransparentWindow(bool on) { return !on; }
         public static void TickClickThrough(Func<Vector2, bool> isInteractive) { }
         public static void SetBorderless(bool on) { }
