@@ -39,6 +39,9 @@ namespace RatRpg.Core
             Add("tip_gain_hp", "체력 {0}", "HP {0}");
             Add("tip_trad_permanent", "한 번 고르면 바꿀 수 없어요 (이주해도 유지)", "Permanent once chosen (kept through migrations)");
             Add("tip_trad_chosen", "선택한 전통", "Your tradition");
+            Add("offline_newzones", "새 지역 +{0}", "New zones +{0}");
+            Add("offline_migrated", "이주 {0}번 (x{1} 강해짐, 도토리 +{2}) → 지금 지역 {3}", "Migrated {0}x (x{1} stronger, +{2} acorns), now zone {3}");
+            Add("offline_relics", "유물 조각 +{0}", "Relic shards +{0}");
             Add("tip_kills", "처치 {0}", "{0} defeated");
             Add("tip_trad_other", "다른 쪽을 골랐어요", "You chose the other one");
         }
