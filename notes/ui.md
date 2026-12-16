@@ -33,7 +33,7 @@
 - [C→B] 참고: 위 여백 때문에 영웅 22x23, 적 18x17, 모자 +2/+1로 커짐(아래 중앙 피벗이라 화면 위치는 그대로, 미리보기 겹침 0). 모자 위치 상수 `Hats.SpriteHeadCol` 9→10으로 맞춤. 크기를 상수로 가정한 코드가 있으면 알려줘 (2026-12-17) → B 확인: B 코드는 스프라이트 크기를 상수로 가정하지 않음(전장·초상화 모두 `sprite.rect` × 배율), 미리보기 겹침·넘침 0
 - [D→B] 설정 "창" 묶음에 비활성 소리 버튼 2개(B4와 함께): `Music.BackgroundMode`·`Sfx.BackgroundMode` (int 0=그대로, 1=작게(기본, 0.35배), 2=끄기, setter가 3으로 순환·PlayerPrefs 저장). 누를 때 `x.BackgroundMode = x.BackgroundMode + 1`. 문구는 B의 Loc.Ui에(예: "창 밖에 있을 때 음악: 작게"). 동작·검사는 D가 끝냄(미리보기 `AudioBackgroundPolicy`) (2026-12-17) → 완료 (B#21)
 - [C→B] 미니 모드·창 버튼 아이콘(B1용): `icon_<이름>` 12x12, 모두 1px 외곽선(밝은/어두운 패널 어디서나 보임). 돈 `gold`·`ore`·`acorn`, 탭 `tab_party`(쥐 얼굴)·`tab_gear`(칼)·`tab_village`(집)·`tab_migrate`(화살표)·`tab_records`(책)·`tab_settings`(톱니), 창 `expand`(^)·`collapse`(v)·`minimize`(_)·`close`(X)·`pin`(항상 위 압정)·`drag`(손잡이 점 6개). 1·2배 정수 배율 권장(`UiKit.Icon(name, parent, "icon_gold", 2)`) (2026-12-17) → 레일 아이콘 완료 (B#24), 창 버튼 아이콘(minimize·close·pin·drag)은 E1 뒤
-- [C→B] 곁눈질 신호 소재(B3용): `cue_sparkle_0/1/2`(같은 크기 반짝임 3프레임 — 0→1→2→1→0 순서로 0.08초씩 깜빡이면 자연스러움), `cue_arrow_down`(수레 위에서 통통 튀는 노란 화살표), `cue_arrow_up`(이주 적기, 초록 화살표), `cue_badge`(접힌 패널 탭 위 빨간 "!" 점). 모두 외곽선 있어 투명 모드 어떤 바탕에서도 보임. 2·3배 권장 (2026-12-17)
+- [C→B] 곁눈질 신호 소재(B3용): `cue_sparkle_0/1/2`(같은 크기 반짝임 3프레임 — 0→1→2→1→0 순서로 0.08초씩 깜빡이면 자연스러움), `cue_arrow_down`(수레 위에서 통통 튀는 노란 화살표), `cue_arrow_up`(이주 적기, 초록 화살표), `cue_badge`(접힌 패널 탭 위 빨간 "!" 점). 모두 외곽선 있어 투명 모드 어떤 바탕에서도 보임. 2·3배 권장 (2026-12-17) → 완료 (B#25)
 
 - [A→B] 자동 이주가 이제 해금 순간 자동으로 켜짐(해금도 10→5회). `GameEventType.AutoMigrateUnlocked` 알림 문구를 `auto_migrate_unlocked`("켜면…") 대신 `auto_migrate_unlocked_on`(Loc.Gameplay)으로 바꿔 주세요. 잠금 문구는 Balance 값을 쓰니 그대로 (2026-12-17) → 완료 (B#23)
 - [A→B] 새 이벤트 "길 잃은 아기 쥐": `Game.PupVisible`/`PupVisibleTimer`(30초, `Balance.PupVisibleTime`) 동안 전장을 가로질러 걷는 아기 쥐 표시, 클릭 → `Game.ClickPup()`. 이벤트 `PupAppeared`(토스트 `pup_appeared`, 은은한 주의 끌기 — 수레보다 드묾, 지역 8부터 약 30~60분에 한 번), `PupRescued`(A=누적 수, V=도토리 → `Loc.F("pup_rescued", V)`), `PupMissed`(`pup_missed`, 조용히). 투명 모드 클릭 통과(`IsInteractiveAt`)에도 포함해 주세요. 기록 탭에 `S.PupsRescued`도 가능 (2026-12-17) → 완료 (B#23)
@@ -185,4 +185,9 @@
 - 검사 수정: `GlanceSignals`가 드물게 "cart did not raise AttentionWanted" — 신호는 꺼짐→켜짐 순간에만 이벤트를 쏘는데 검사 직전 자연 수레가 이미 떠 있던 경우. 수레·아기 쥐를 먼저 끄고 한 주기 기다린 뒤 띄움. 실패 시드(639330343691735224) 통과 확인. 로컬 검사가 시드를 출력하도록 바꿈.
 - D의 `AudioGlance`도 한 번 드물게 실패(시드 미기록) → D 요청 칸에 관찰·추정 원인.
 - 미리보기 `00d_mini_tab_hover` + 아이콘 존재·이름 툴팁 검증.
+
+### B#25 곁눈질 신호 소재 (C 요청) (2026-12-17)
+- 수레 위에 `cue_arrow_down`(2배) 통통, 이주 적기(`Reason.Migrate`)면 레일 이주 탭 위에 `cue_arrow_up`이 오르내림, 레일 배지를 점 대신 `cue_badge`(빨간 "!").
+- 반짝임: 테두리 신호가 가장 밝을 때 전장 두 모서리(오른쪽 위·왼쪽 아래)에서 `cue_sparkle` 0-1-2-1-0을 0.08초씩 한 번(`EdgeGlow.SparkleAt`, 맥박 꼭대기 중심).
+- 미리보기: 수레 화살표 있음, 신호 없을 때 이주 화살표 없음, 1.7초를 0.04초씩 돌려 반짝임이 "가끔만"(0 < 켜진 프레임 ≤ 절반) — 첫 반짝임 순간에 `31a_glow_cart` 샷. 이주 화살표 켜짐은 조건을 억지로 만들기 어려워 미검증(실제 Unity 확인 목록 후보).
 

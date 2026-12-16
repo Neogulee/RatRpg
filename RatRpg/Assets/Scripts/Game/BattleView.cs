@@ -78,6 +78,7 @@ namespace RatRpg.Unity
         private Button _push;
         private readonly Button[] _skills = new Button[GameState.SkillCount];
         private Button _cart, _pup;
+        private Image _cartArrow;
         private readonly HeroView[] _heroes = new HeroView[HeroDef.Count];
         private readonly Dictionary<long, EnemyView> _enemies = new Dictionary<long, EnemyView>();
         private readonly List<Floater> _floaters = new List<Floater>();
@@ -185,6 +186,9 @@ namespace RatRpg.Unity
             cartImg.preserveAspect = true;
             UiKit.Label(_cart).text = "";
             UiKit.PlaceAt(_cart.GetComponent<RectTransform>(), 0, 0, 0, GroundY + 70, 60, 42, 0.5f, 0);
+            // a bouncing yellow arrow over the cart (C's cue), so it reads at a glance
+            _cartArrow = UiKit.Icon("CueArrow", _cart.transform, "cue_arrow_down", 2);
+            UiKit.PlaceAt(_cartArrow.rectTransform, 0.5f, 1, 0, 6, 18, 18, 0.5f, 0);
             _cart.gameObject.SetActive(false);
             // the lost pup (A): a small rat that wanders across; click to walk it home
             _pup = UiKit.Button("Pup", _rt, "", () => _ui.Runner.Act(() => G.ClickPup()), 1, Color.white);
@@ -530,6 +534,7 @@ namespace RatRpg.Unity
                 float frac = (float)(G.CartVisibleTimer / Balance.CartVisibleTime);
                 var crt = _cart.GetComponent<RectTransform>();
                 crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(120, 700, frac), GroundY + 60 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
+                _cartArrow.rectTransform.anchoredPosition = new Vector2(0, 6 + Mathf.Abs(Mathf.Sin(Time.time * 5)) * 5);
             }
 
             // lost pup: hops left to right in front of everyone while it is visible

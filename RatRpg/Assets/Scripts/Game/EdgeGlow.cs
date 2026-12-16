@@ -1,3 +1,4 @@
+using System;
 using RatRpg.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -33,6 +34,29 @@ namespace RatRpg.Unity
             UiKit.Place(_edges[1].rectTransform, 0, 0, 1, 0, 0, 0, 0, -Thickness);   // bottom
             UiKit.Place(_edges[2].rectTransform, 0, 0, 0, 1, 0, 0, -Thickness, 0);   // left
             UiKit.Place(_edges[3].rectTransform, 1, 0, 1, 1, -Thickness, 0, 0, 0);   // right
+            // a twinkle in two corners at each pulse's peak (C's 3-frame sparkle, played 0-1-2-1-0)
+            _sparkles = new Image[2];
+            for (int i = 0; i < 2; i++)
+            {
+                _sparkles[i] = UiKit.Icon("Sparkle", rt, "cue_sparkle_0", 3);
+                _sparkles[i].gameObject.SetActive(false);
+            }
+            UiKit.PlaceAt(_sparkles[0].rectTransform, 1, 1, -20, -70, 27, 24);   // upper right, under the header
+            UiKit.PlaceAt(_sparkles[1].rectTransform, 0, 0, 20, 30, 27, 24);     // lower left, on the ground
+            for (int f = 0; f < 3; f++) _sparkleFrames[f] = SpriteFactory.Get("cue_sparkle_" + f);
+        }
+
+        private Image[] _sparkles;
+        private readonly Sprite[] _sparkleFrames = new Sprite[3];
+        private static readonly int[] SparkleOrder = { 0, 1, 2, 1, 0 };
+        private const float SparkleFrame = 0.08f;
+
+        /// <summary>Which sparkle frame shows at this point of the pulse (-1 = none): the 5-frame twinkle is centred on the peak.</summary>
+        private int SparkleAt(float phase, float period)
+        {
+            float t = (phase - 0.5f) * period + SparkleOrder.Length * SparkleFrame / 2f; // seconds since the twinkle began
+            int i = (int)Math.Floor(t / SparkleFrame);
+            return i >= 0 && i < SparkleOrder.Length ? SparkleOrder[i] : -1;
         }
 
         /// <summary>The wall hint went out: pulse for a few seconds.</summary>
@@ -64,6 +88,7 @@ namespace RatRpg.Unity
             if (Current == Reason.None)
             {
                 if (_edges[0].color.a > 0) foreach (var e in _edges) e.color = new Color(0, 0, 0, 0);
+                foreach (var sp in _sparkles) if (sp.gameObject.activeSelf) sp.gameObject.SetActive(false);
                 return;
             }
             // a slow breath, not a blink: 0 → 0.55 → 0 over ~2.4s (cart a little quicker)
@@ -73,6 +98,16 @@ namespace RatRpg.Unity
             Color c = Current == Reason.Pup ? UiKit.Hex("ff9ed2") : Current == Reason.Cart ? UiKit.Hex("ffd34d") : Current == Reason.Wall ? UiKit.Hex("ff9a3c") : UiKit.Hex("7fe07a");
             c.a = a;
             foreach (var e in _edges) e.color = c;
+            int frame = SparkleAt(_phase, period);
+            foreach (var sp in _sparkles)
+            {
+                bool show = frame >= 0 && _sparkleFrames[frame] != null;
+                if (sp.gameObject.activeSelf != show) sp.gameObject.SetActive(show);
+                if (show) sp.sprite = _sparkleFrames[frame];
+            }
         }
+
+        /// <summary>For checks: is a twinkle showing right now?</summary>
+        public bool SparkleShowing { get { return _sparkles != null && _sparkles[0].gameObject.activeSelf; } }
     }
 }
