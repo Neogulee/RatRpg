@@ -503,6 +503,29 @@ public static class PreviewProgram
         g.ResetCombat();
         FakeRuntime.Run(2f);
         Shot("18c_late_lap_en");
+        {
+            // lap-colored enemies (C): the "@lap<n>" sprite, without the old whole-sprite tint on top
+            int lapNow = BiomeDef.Lap(g.S.Zone);
+            var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+            var dict = (System.Collections.IDictionary)typeof(RatRpg.Unity.BattleView).GetField("_enemies", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(battle);
+            if (lapNow < 1) throw new Exception("late-lap scene is not on a post-ending lap");
+            runner.enabled = false;
+            // step the fight by hand until a wave is up (the scene above may have ended in a wipe), then freeze
+            for (int t = 0; t < 2400 && !g.Enemies.Any(u => u.Alive && !u.Enraged); t++) { g.Tick(0.05); g.Events.Clear(); }
+            FakeRuntime.Run(0.5f);
+            var live = g.Enemies.FirstOrDefault(u => u.Alive && dict.Contains(u.SpawnId) && !u.Enraged && u.SlamWindupFrac <= 0);
+            if (live == null) throw new Exception("no enemy on screen for the lap-color check");
+            {
+                var view = dict[live.SpawnId];
+                var img = (UnityEngine.UI.Image)view.GetType().GetField("Sprite").GetValue(view);
+                var want = SpriteFactory.Get("enemy_" + live.SpriteKey + "@lap" + lapNow);
+                var atk = SpriteFactory.Get("enemy_" + live.SpriteKey + "_atk@lap" + lapNow);
+                if (img.sprite != want && img.sprite != atk) throw new Exception("enemy on lap " + lapNow + " is not using its lap-colored sprite");
+                if (img.color.r < 0.99f && img.color.g < 0.99f) throw new Exception("lap-colored enemy is still tinted");
+            }
+            Shot("18e_lap_colors_en");
+            runner.enabled = true;
+        }
         g.S.Language = langBefore; Loc.Lang = langBefore;
         // a named boss introduces itself in its own bubble (content stream) [cross:C]
         g.S.Stage = 2 * zpb * Balance.StagesPerZone;
