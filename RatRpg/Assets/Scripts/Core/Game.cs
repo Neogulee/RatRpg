@@ -110,6 +110,9 @@ namespace RatRpg.Core
         public double AcornRatePeak;
         /// <summary>The damage multiplier a stash of acorns gives (what the acorn count actually means).</summary>
         public static double AcornDamageMult(double acorns) { return 1 + Balance.AcornDmgBonus * acorns; }
+
+        /// <summary>For a bonus of (1 + per * level): how much one more level adds, in % of what you have now.</summary>
+        public static double NextLevelGainPct(double per, int level) { return per / (1 + per * level) * 100; }
         private double _lastProgressTime;
         private bool _villageNotified;
         private readonly bool[] _traditionNotified = new bool[3];

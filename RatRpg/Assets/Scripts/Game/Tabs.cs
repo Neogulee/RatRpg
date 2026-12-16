@@ -250,6 +250,9 @@ namespace RatRpg.Unity
                 string desc = t == TalentType.HeadStart
                     ? Loc.F("talentdesc_4", g.HeadStartStages(lv))
                     : Loc.Get("talentdesc_" + i);
+                if (t == TalentType.SharpTeeth) desc += VillageTab.NextGain(Balance.TalentDmgPerLevel, lv);
+                else if (t == TalentType.GoldenWhiskers) desc += VillageTab.NextGain(Balance.TalentGoldPerLevel, lv);
+                else if (t == TalentType.ThickFur) desc += VillageTab.NextGain(Balance.TalentHpPerLevel, lv);
                 UiKit.SetText(_tText[i], Loc.Get("talent_" + i) + " " + UiKit.Rich(Loc.F("level", lv), UiKit.Accent) + "\n" + UiKit.Rich(desc, UiKit.TextDim));
                 bool maxed = lv >= Enums.TalentMaxLevel[i];
                 UiKit.SetButton(_tBtn[i], maxed ? Loc.Get("talent_max") : Loc.F("talent_buy", NumberFormat.Short(Game.TalentCost(t, lv))), !maxed && g.CanBuyTalent(t));

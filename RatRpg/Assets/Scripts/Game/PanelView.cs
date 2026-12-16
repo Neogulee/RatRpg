@@ -305,6 +305,12 @@ namespace RatRpg.Unity
             }
         }
 
+        /// <summary>"  · next level +12%": what one more level is worth compared to what you already have.</summary>
+        public static string NextGain(double per, int lv)
+        {
+            return "  " + UiKit.Rich(Loc.F("next_gain", Game.NextLevelGainPct(per, lv).ToString(lv < 10 ? "0" : "0.0")), UiKit.Good);
+        }
+
         public void Refresh()
         {
             var g = _ui.Game;
@@ -314,10 +320,10 @@ namespace RatRpg.Unity
                 string desc;
                 switch ((BuildingType)i)
                 {
-                    case BuildingType.Forge: desc = Loc.F("blddesc_0", Math.Round(Balance.ForgePerLevel * lv * 100)); break;
-                    case BuildingType.TrainingHall: desc = Loc.F("blddesc_1", Math.Round(Balance.TrainingPerLevel * lv * 100)); break;
+                    case BuildingType.Forge: desc = Loc.F("blddesc_0", Math.Round(Balance.ForgePerLevel * lv * 100)) + NextGain(Balance.ForgePerLevel, lv); break;
+                    case BuildingType.TrainingHall: desc = Loc.F("blddesc_1", Math.Round(Balance.TrainingPerLevel * lv * 100)) + NextGain(Balance.TrainingPerLevel, lv); break;
                     case BuildingType.Granary: desc = Loc.F("blddesc_2", (g.OfflineCapSeconds / 3600).ToString("0")); break;
-                    default: desc = Loc.F("blddesc_3", Math.Round(Balance.TreasuryPerLevel * lv * 100)); break;
+                    default: desc = Loc.F("blddesc_3", Math.Round(Balance.TreasuryPerLevel * lv * 100)) + NextGain(Balance.TreasuryPerLevel, lv); break;
                 }
                 UiKit.SetText(_texts[i], Loc.Get("bld_" + i) + " " + UiKit.Rich(Loc.F("level", lv), UiKit.Accent) + "\n" + UiKit.Rich(desc, UiKit.TextDim));
                 double cost = Game.BuildingCost(lv);

@@ -204,6 +204,7 @@ namespace RatRpg.Core
             ["migrate_need"] = new[] { "지역 {0} 도달 시 이주 가능", "Reach zone {0} to migrate" },
             ["migrate_btn"] = new[] { "이주하기 (+{0} 도토리)", "Migrate (+{0} acorns)" },
             ["migrate_confirm"] = new[] { "정말 이주할까요? +{0} 도토리", "Really migrate? +{0} acorns" },
+            ["next_gain"] = new[] { "· 다음 레벨 +{0}%", "· next level +{0}%" },
             ["migrate_gain"] = new[] { "피해 x{0} → x{1}  (x{2} 강해짐)", "Damage x{0} → x{1}  (x{2} stronger)" },
             ["migrated_gain"] = new[] { "(x{0} 강해짐)", "(x{0} stronger)" },
             ["acorn_bonus"] = new[] { "보유 도토리 1개당 피해 +{0}%  (현재 x{1})", "Each held acorn: +{0}% damage (now x{1})" },
