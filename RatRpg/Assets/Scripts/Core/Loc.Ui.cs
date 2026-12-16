@@ -38,6 +38,7 @@ namespace RatRpg.Core
             Add("tip_gain_hp", "체력 {0}", "HP {0}");
             Add("tip_trad_permanent", "한 번 고르면 바꿀 수 없어요 (이주해도 유지)", "Permanent once chosen (kept through migrations)");
             Add("tip_trad_chosen", "선택한 전통", "Your tradition");
+            Add("tip_kills", "처치 {0}", "{0} defeated");
             Add("tip_trad_other", "다른 쪽을 골랐어요", "You chose the other one");
         }
     }

@@ -89,6 +89,16 @@ public static class PreviewProgram
             ExpectText("x" + NumberFormat.Short(3.2), "best migration gain");
             ExpectText(Loc.Get("rec_lap") + ": " + Loc.Get("rec_lap_4"), "best lap name");
             Shot("06b_records_personal");
+            // bestiary lore on hover (known species only)
+            {
+                if (!FakeRuntime.HoverNamed("E")) throw new Exception("no known species to hover in the bestiary");
+                FakeRuntime.Run(0.3f);
+                var known = BiomeDef.AllEnemies().First(d => s0.Bestiary.ContainsKey(d.Key));
+                ExpectText(Loc.Get("enemylore_" + known.Key).Substring(0, 12), "bestiary lore tooltip");
+                Shot("06e_bestiary_lore");
+                FakeRuntime.Unhover();
+                FakeRuntime.Run(0.2f);
+            }
             FakeRuntime.Click(Loc.Get("tab_settings"));
             FakeRuntime.Run(0.3f);
             FakeRuntime.Click(Loc.Get("set_language"));
