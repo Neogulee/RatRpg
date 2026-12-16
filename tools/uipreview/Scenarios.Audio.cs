@@ -1,0 +1,66 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using RatRpg.Core;
+using RatRpg.Unity;
+using UnityEngine;
+
+/// <summary>Audio checks (stream D): music layers, crossfades, sound bursts. Called from Main in order.</summary>
+public static partial class PreviewProgram
+{
+    // [audio] boss music layer: fades in on a boss stage, out again after
+    private static void AudioBossLayer()
+    {
+        var g = G; var runner = Runner;
+            {
+                int bossStage = (g.S.Stage / Balance.StagesPerZone + 1) * Balance.StagesPerZone;
+                float inBoss = 0f;
+                for (int k = 0; k < 40; k++)   // hold the party on a boss stage
+                {
+                    if (g.S.Stage != bossStage) { g.S.Stage = bossStage; g.ResetCombat(); }
+                    foreach (var h in g.Heroes) h.Hp = h.MaxHp;   // a wiped party would retreat at once
+                    foreach (var u in g.Enemies) if (u.IsBoss) { u.Hp = u.MaxHp = 1e300; u.Atk = 0; }   // an endless, harmless boss: the check is about music, not the fight
+                    FakeRuntime.Run(0.1f);
+                    inBoss = Math.Max(inBoss, Music.BossLayerLevel);
+                }
+                g.S.Stage = bossStage + 1;
+                g.ResetCombat();
+                FakeRuntime.Run(4f);
+                Console.WriteLine($"[audio] boss layer level: in boss {inBoss:0.00}, after {Music.BossLayerLevel:0.00}");
+                if (inBoss < 0.9f || Music.BossLayerLevel > 0.01f) throw new Exception("boss music layer did not fade in/out");
+            }
+    }
+
+    // [audio] biome change crossfade: old loop dips out, new one comes back up
+    private static void AudioCrossfade()
+    {
+        var g = G; var runner = Runner;
+            {
+                var from = Music.CurrentBiome;
+                var to = BiomeDef.All.First(b => b.Key != from).Key;
+                Music.PlayBiome(to);
+                FakeRuntime.Run(0.4f);
+                float mid = Music.SwitchLevel;
+                FakeRuntime.Run(2.5f);
+                Console.WriteLine($"[audio] music switch {from}->{to}: level mid-fade {mid:0.00}, settled {Music.SwitchLevel:0.00}");
+                if (mid > 0.8f || Music.SwitchLevel < 0.99f) throw new Exception("music switch did not fade");
+                Music.PlayBiome(from);
+                FakeRuntime.Run(3f);
+            }
+    }
+
+    // [audio] burst: six different sounds in one frame -> only a few get through
+    private static void AudioBurst()
+    {
+        var g = G; var runner = Runner;
+            {
+                FakeRuntime.Run(1f);
+                int before = Sfx.Dropped, plays = AudioSource.Plays;
+                foreach (var k in new[] { "coin", "level", "milestone", "cart", "fail", "legend" }) Sfx.Play(k);
+                Sfx.Play(Sfx.HitKey());
+                Console.WriteLine($"[audio] burst of 7: played {AudioSource.Plays - plays}, dropped {Sfx.Dropped - before}");
+                if (AudioSource.Plays - plays > 4) throw new Exception("too many sounds at once");
+            }
+    }
+}

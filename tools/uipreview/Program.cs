@@ -7,9 +7,11 @@ using RatRpg.Unity;
 using UnityEngine;
 
 /// <summary>Scripted UI session: boots the game, plays, clicks through every tab, and saves draw lists.</summary>
-public static class PreviewProgram
+public static partial class PreviewProgram
 {
     private static string _out;
+    private static GameRunner Runner; // shared with the scenario files
+    private static Game G;
     private static int _shots;
 
     public static int Main(string[] args)
@@ -43,6 +45,7 @@ public static class PreviewProgram
 
         var runner = UnityEngine.Object.FindAnyObjectByType<GameRunner>();
         var g = runner.Game;
+        Runner = runner; G = g;
         // play ~25 minutes quickly (the UI keeps running every few seconds of game time)
         for (int minute = 0; minute < 25; minute++)
         {
@@ -58,30 +61,7 @@ public static class PreviewProgram
         FakeRuntime.Run(2);
         Shot("02_party_after_25min");
         // hover help on the party buttons: next level, the distance to the awakening, what "max" buys
-        {
-            var digger = (HeroClass)0;
-            if (!FakeRuntime.Hover(Prefix("levelup"))) throw new Exception("no level-up button to hover");
-            FakeRuntime.Run(0.3f);
-            ExpectText(Loc.HeroName(digger) + "  " + Loc.F("level", g.S.HeroLevels[0]) + " → ", "level-up tooltip header");
-            Shot("02e_tooltip_levelup");
-            FakeRuntime.Unhover();
-            if (RatRpg.Unity.Tips.Affordable(g, digger, 10000) > 1)
-            {
-                if (!FakeRuntime.Hover(Loc.Get("buy_max"))) throw new Exception("no max button to hover");
-                FakeRuntime.Run(0.3f);
-                ExpectText(" → " + Loc.F("level", g.S.HeroLevels[0] + RatRpg.Unity.Tips.Affordable(g, digger, 10000)), "max tooltip target level");
-                FakeRuntime.Unhover();
-            }
-            var unhired = Enumerable.Range(0, HeroDef.Count).Select(i => (HeroClass)i).FirstOrDefault(h => g.S.HeroLevels[(int)h] == 0 && g.IsHeroUnlocked(h));
-            if (g.S.HeroLevels[(int)unhired] == 0 && FakeRuntime.Hover(Prefix("hire")))
-            {
-                FakeRuntime.Run(0.3f);
-                ExpectText(Prefix("tip_cost"), "hire tooltip cost line");
-                Shot("02f_tooltip_hire");
-                FakeRuntime.Unhover();
-            }
-            FakeRuntime.Run(0.3f);
-        }
+        PartyTooltips();
         // the Rally skill unlocks at zone 5: click it like a player would
         if (!g.SkillReady(0)) throw new Exception("Rally should be ready by zone " + g.S.Zone);
         FakeRuntime.Click(Loc.Get("skill_0") + "!");
@@ -98,53 +78,7 @@ public static class PreviewProgram
         }
 
         // personal records: empty ones read "—", filled ones in both languages (English is the longer line)
-        {
-            FakeRuntime.Click(Loc.Get("tab_records"));
-            FakeRuntime.Run(0.3f);
-            ExpectText(Loc.Get("rec_title"), "personal records title");
-            ExpectText(Loc.Get("rec_fastest") + ": ", "fastest migration line");
-            var s0 = g.S;
-            runner.enabled = false; // fake records must not reach the simulation (achievements, laps)
-            bool endingWas = s0.EndingReached; double endT = s0.EndingPlayTime, fast = s0.FastestMigration, gain = s0.BestMigrationGain, fastEnd = s0.FastestEnding; int best = s0.BestStageEver, restarts = s0.Restarts;
-            s0.EndingReached = true; s0.EndingPlayTime = s0.FastestEnding = 8 * 3600 + 12 * 60; s0.Restarts = 2; s0.FastestMigration = 21 * 60 + 3; s0.BestMigrationGain = 3.2;
-            s0.BestStageEver = (4 * Balance.FinalZone + 5) * Balance.StagesPerZone; // deep into the last lap: the longest lap name
-            FakeRuntime.Click(Loc.Get("tab_records"));
-            FakeRuntime.Run(0.5f);
-            ExpectText(Loc.Get("rec_ending") + ": " + NumberFormat.Duration(s0.FastestEnding), "fastest ending");
-            ExpectText(Loc.F("rec_restarts", 2), "restart count");
-            ExpectText("x" + NumberFormat.Short(3.2), "best migration gain");
-            ExpectText(Loc.Get("rec_lap") + ": " + Loc.Get("rec_lap_4"), "best lap name");
-            Shot("06b_records_personal");
-            // bestiary lore on hover (known species only)
-            {
-                if (!FakeRuntime.HoverNamed("E")) throw new Exception("no known species to hover in the bestiary");
-                FakeRuntime.Run(0.3f);
-                var known = BiomeDef.AllEnemies().First(d => s0.Bestiary.ContainsKey(d.Key));
-                ExpectText(Loc.Get("enemylore_" + known.Key).Substring(0, 12), "bestiary lore tooltip");
-                Shot("06e_bestiary_lore");
-                FakeRuntime.Unhover();
-                FakeRuntime.Run(0.2f);
-            }
-            FakeRuntime.Click(Loc.Get("tab_settings"));
-            FakeRuntime.Run(0.3f);
-            FakeRuntime.Click(Loc.Get("set_language"));
-            FakeRuntime.Run(0.3f);
-            FakeRuntime.Click(Loc.Get("tab_records"));
-            FakeRuntime.Run(0.5f);
-            ExpectText(Loc.Get("rec_lap") + ": " + Loc.Get("rec_lap_4"), "best lap name (en)");
-            Shot("06c_records_personal_en");
-            Screen.width = 1000; Screen.height = 280; // the compact window: two columns must still fit
-            FakeRuntime.Run(0.5f);
-            Shot("06d_records_personal_compact_en");
-            Screen.width = 1600; Screen.height = 300;
-            FakeRuntime.Click(Loc.Get("tab_settings"));
-            FakeRuntime.Run(0.3f);
-            FakeRuntime.Click(Loc.Get("set_language"));
-            FakeRuntime.Run(0.3f);
-            if (Loc.Lang != "ko") throw new Exception("language toggle did not return to Korean (records)");
-            s0.EndingReached = endingWas; s0.EndingPlayTime = endT; s0.FastestMigration = fast; s0.BestMigrationGain = gain; s0.BestStageEver = best; s0.FastestEnding = fastEnd; s0.Restarts = restarts;
-            runner.enabled = true;
-        }
+        PersonalRecords();
 
         // gear tab with the longest possible item description selected (legendary charm)
         var legend = ItemGen.Generate(g.Rng, g.S.NextItemId++, 12, 0, false, Rarity.Legendary);
@@ -169,43 +103,7 @@ public static class PreviewProgram
         }
 
         // gear comparison: a stash weapon vs what the best-fit hero wears, stat by stat
-        {
-            var w = ItemGen.Generate(g.Rng, g.S.NextItemId++, 12, 0, false, Rarity.Rare);
-            w.Slot = ItemSlot.Weapon; w.MainPct = 30; w.Legendary = LegendaryEffect.None;
-            w.Affixes.Clear(); w.Affixes.Add(new Affix(AffixType.CritChance, 4)); w.Affixes.Add(new Affix(AffixType.GoldPct, 10));
-            var old = w.Clone(); old.MainPct = 18; old.Affixes.Clear(); old.Affixes.Add(new Affix(AffixType.CritChance, 6));
-            // helper: forge-scaled main folds into damage; crit is not forged
-            var d = GearTab.Stats(w, 2.0); var o = GearTab.Stats(old, 2.0);
-            if (d[(int)AffixType.DmgPct] - o[(int)AffixType.DmgPct] != 24 || d[(int)AffixType.CritChance] - o[(int)AffixType.CritChance] != -2 || d[(int)AffixType.GoldPct] != 20)
-                throw new Exception("GearTab.Stats deltas wrong");
-            runner.enabled = false; // keep auto-equip away from the test items
-            // every hired hero holds the reference weapon, so whoever is "best fit" compares against it
-            var was = new Item[HeroDef.Count];
-            for (int i = 0; i < HeroDef.Count; i++)
-                if (g.S.IsHired((HeroClass)i)) { was[i] = g.S.GetEquipped((HeroClass)i, ItemSlot.Weapon); g.S.SetEquipped((HeroClass)i, ItemSlot.Weapon, old.Clone()); }
-            if (GearTab.BestFor(g, w) < 0) throw new Exception("no hero to compare with");
-            g.S.Inventory.Insert(0, w);
-            FakeRuntime.Click(Loc.Get("tab_party"));
-            FakeRuntime.Run(0.2f);
-            FakeRuntime.Click(Loc.Get("tab_gear"));
-            FakeRuntime.Run(0.3f);
-            FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Item").onClick.Invoke();
-            FakeRuntime.Run(0.3f);
-            string line = GearTab.CompareLine(g, w);
-            if (!line.Contains("▲") || !line.Contains("▼")) throw new Exception("compare line should show both a gain and a loss: " + line);
-            ExpectText(Loc.Get("cmp_stat_3") + " ▼", "crit loss in comparison");
-            ExpectText(Loc.Get("cmp_stat_2") + " ▲", "gold gain in comparison");
-            Shot("08b_gear_compare");
-            Screen.width = 1000; Screen.height = 280;
-            FakeRuntime.Run(0.3f);
-            Shot("08c_gear_compare_compact");
-            Screen.width = 1600; Screen.height = 300;
-            for (int i = 0; i < HeroDef.Count; i++)
-                if (g.S.IsHired((HeroClass)i)) g.S.SetEquipped((HeroClass)i, ItemSlot.Weapon, was[i]);
-            g.S.Inventory.Remove(w);
-            runner.enabled = true;
-            FakeRuntime.Run(0.3f);
-        }
+        GearCompare();
 
         // migrate, then show the confirmation popup
         while (!g.CanPrestige()) { for (int i = 0; i < 1200; i++) g.Tick(0.05); g.Events.Clear(); AutoPlayer.SpendGold(g); if (g.S.PlayTime > 4 * 3600) break; }
@@ -231,48 +129,7 @@ public static class PreviewProgram
         Shot("10_after_migration");
 
         // hover help: talent (net effect after the held-acorn bonus), building (before → after), tradition (permanent)
-        {
-            FakeRuntime.Click(Loc.Get("tab_migrate"));
-            FakeRuntime.Run(0.3f);
-            if (!FakeRuntime.Hover(Prefix("talent_buy"))) throw new Exception("no talent button to hover");
-            FakeRuntime.Run(0.3f);
-            ExpectText(Loc.Get("talent_0") + "  " + Loc.F("level", g.S.Talents[0]) + " → ", "talent tooltip header");
-            string netProbe = Loc.F("tip_talent_net", "\u0001", "\u0002", "").Split('\u0001')[1].Split('\u0002')[0]; // " × acorn bonus "
-            ExpectText(netProbe, "talent net-effect line");
-            Shot("22_tooltip_talent");
-            FakeRuntime.Unhover();
-            FakeRuntime.Run(0.3f);
-            ExpectNoText(netProbe, "talent tooltip after pointer left");
-            ExpectNoText(Loc.Get("talent_0") + "  " + Loc.F("level", g.S.Talents[0]) + " → ", "talent tooltip header after pointer left");
-
-            // tradition tier 0 needs two migrations: pretend, with the fight frozen
-            runner.enabled = false;
-            int prest = g.S.Prestiges;
-            g.S.Prestiges = Math.Max(prest, Balance.TraditionUnlockPrestiges[0]);
-            FakeRuntime.Run(0.3f);
-            if (!FakeRuntime.Hover(Loc.Get("trad_0_0"))) throw new Exception("no tradition button to hover");
-            FakeRuntime.Run(0.3f);
-            ExpectText(Loc.Get("tip_trad_permanent"), "tradition permanence warning");
-            Shot("22b_tooltip_tradition");
-            // switching tabs under the pointer destroys the button: the tip must go with it
-            FakeRuntime.Click(Loc.Get("tab_village"));
-            FakeRuntime.Run(0.3f);
-            ExpectNoText(Loc.Get("tip_trad_permanent"), "tradition tooltip after its tab closed");
-            g.S.Prestiges = prest;
-            runner.enabled = true;
-
-            if (!FakeRuntime.Hover(Prefix("upgrade_cost"))) throw new Exception("no building button to hover");
-            FakeRuntime.Run(0.3f);
-            ExpectText(Loc.Get("bld_0") + "  " + Loc.F("level", g.S.Buildings[0]) + " → ", "building tooltip header");
-            ExpectText("  →  ", "building before/after line");
-            Shot("22c_tooltip_building");
-            Screen.width = 1000; Screen.height = 280;
-            FakeRuntime.Run(0.3f);
-            Shot("22d_tooltip_building_compact");
-            Screen.width = 1600; Screen.height = 300;
-            FakeRuntime.Unhover();
-            FakeRuntime.Run(0.3f);
-        }
+        MigrateTooltips();
 
         // English + large window
         FakeRuntime.Click(Loc.Get("tab_settings"));
@@ -315,94 +172,16 @@ public static class PreviewProgram
         FakeRuntime.Run(0.3f);
 
         // enemy attack frame: a hit on a hero flashes the attacker's _atk sprite and leans it toward the party
-        {
-            runner.enabled = false;
-            var enemy = g.Enemies.FirstOrDefault(u => u.Alive);
-            if (enemy != null)
-            {
-                var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
-                var dict = (System.Collections.IDictionary)typeof(RatRpg.Unity.BattleView).GetField("_enemies", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(battle);
-                var view = dict[enemy.SpawnId];
-                var img = (UnityEngine.UI.Image)view.GetType().GetField("Sprite").GetValue(view);
-                var atk = SpriteFactory.Get("enemy_" + enemy.SpriteKey + "_atk");
-                if (atk == null) throw new Exception("missing attack frame for " + enemy.SpriteKey);
-                float x0 = (float)view.GetType().GetField("X").GetValue(view); // resting x (it may already be mid-attack)
-                var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-                typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance)
-                    .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.HeroHurt, A = 0, V = 1, S = enemy.SpawnId.ToString() } });
-                FakeRuntime.Run(0.07f);
-                if (img.sprite != atk) throw new Exception("enemy did not show its attack frame");
-                float x1 = ((RectTransform)img.rectTransform.parent).anchoredPosition.x;
-                if (!(x1 < x0)) throw new Exception("enemy did not lean toward the party (" + x0 + " -> " + x1 + ")");
-                Shot("18d_enemy_attack_frame");
-                FakeRuntime.Run(0.3f);
-                if (img.sprite == atk) throw new Exception("enemy attack frame did not end");
-                if (((RectTransform)img.rectTransform.parent).anchoredPosition.x != x0) throw new Exception("enemy did not return to its spot");
-            }
-            else Console.WriteLine("[preview] no live enemy for the attack-frame check");
-            runner.enabled = true;
-        }
+        EnemyAttackFrame();
 
         // hero expression portraits on the party tab: happy after a boss kill, hurt when low (hurt wins)
-        {
-            runner.enabled = false;
-            FakeRuntime.Click(Loc.Get("tab_party"));
-            FakeRuntime.Run(0.3f);
-            var hero0 = g.Heroes[0];
-            double hp = hero0.Hp;
-            hero0.Hp = hero0.MaxHp;
-            var face0 = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "Portrait");
-            var key0 = HeroDef.Get((HeroClass)0).Key;
-            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-            typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance)
-                .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.BossKilled, A = g.S.Stage, V = 0, S = "beetle" } });
-            FakeRuntime.Run(0.3f);
-            if (face0.sprite != SpriteFactory.Get("hero_" + key0 + "_happy")) throw new Exception("happy portrait not shown after a boss kill");
-            Shot("02c_party_happy");
-            hero0.Hp = hero0.MaxHp * 0.2;
-            FakeRuntime.Run(0.3f);
-            if (face0.sprite != SpriteFactory.Get("hero_" + key0 + "_hurt")) throw new Exception("hurt portrait not shown at 20% hp");
-            Shot("02d_party_hurt");
-            hero0.Hp = hp > 0 ? hp : hero0.MaxHp;
-            FakeRuntime.Run(2f);
-            if (hero0.HpFrac >= 0.3 && face0.sprite != SpriteFactory.Get("hero_" + key0)) throw new Exception("portrait did not return to normal");
-            runner.enabled = true;
-        }
+        HeroPortraits();
 
         // final lap: entering a biome names the trick it echoes (shown once, in place of the first-lap biome tip)
-        {
-            int zone = Enumerable.Range(1, 300).First(z => BiomeDef.LapEchoTrait(z) != EnemyTrait.None && Loc.Has("lap_echo_" + (int)BiomeDef.LapEchoTrait(z)));
-            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-            FakeRuntime.Run(4f);
-            typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance)
-                .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.BiomeEntered, A = zone, V = 1, S = BiomeDef.ForZone(zone).Key } });
-            FakeRuntime.Run(1f);
-            string echo = Loc.F("lap_echo_" + (int)BiomeDef.LapEchoTrait(zone), Loc.Get("biome_" + BiomeDef.ForZone(zone).Key));
-            ExpectText(echo, "final-lap echo toast");
-            if (Loc.Has("biome_tip_" + BiomeDef.ForZone(zone).Key)) ExpectNoText(Loc.Get("biome_tip_" + BiomeDef.ForZone(zone).Key), "first-lap biome tip on the final lap");
-            Shot("20e_lap_echo_toast");
-        }
+        LapEchoToast();
 
         // achievement toast with a title (C): the longest one must fit the toast strip, in both languages
-        foreach (var lang in new[] { "ko", "en" })
-        {
-            Loc.Lang = lang;
-            var longest = AchievementDef.All.OrderByDescending(a => Loc.AchievementFull(a).Length).First();
-            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-            FakeRuntime.Run(4f);
-            typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance)
-                .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.Achievement, S = longest.Id } });
-            FakeRuntime.Run(1f);
-            ExpectText(Loc.AchievementFull(longest), "achievement toast with title (" + lang + ")");
-            Shot("20f_achievement_title_" + lang);
-            if (lang == "en")
-            {
-                Screen.width = 1000; Screen.height = 280; // narrowest toast strip
-                FakeRuntime.Run(0.3f);
-                Shot("20g_achievement_title_compact_en");
-                Screen.width = 1600; Screen.height = 300;
-            }
-        }
+        AchievementTitles();
         Loc.Lang = g.S.Language;
 
         // cheese cart: appears, gets clicked, gives a reward toast
@@ -417,132 +196,24 @@ public static class PreviewProgram
         if (g.CartVisible) throw new Exception("cart still visible after click");
         Shot("20_cart_clicked");
         // stuck at a wall: the failure toast carries a concrete hint (two lines must fit)
-        {
-            int streak = g.S.FailStreak;
-            FakeRuntime.Run(46f); // past the failure-toast throttle
-            g.S.FailStreak = 5;   // (after running: progress resets the streak)
-            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-            typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
-                .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.BossFailed } });
-            FakeRuntime.Run(1.5f); // toasts come out of a queue one by one
-            ExpectOnScreen(Loc.Get("boss_failed"), "failure toast");
-            ExpectOnScreen(Loc.Get("hint_wait").Substring(0, 3), "wall hint toast");
-            Shot("20b_wall_hint");
-            g.S.FailStreak = streak;
-        }
+        WallHint();
         // version line at the bottom of Settings (E): scroll there and read it
-        {
-            FakeRuntime.Click(Loc.Get("tab_settings"));
-            FakeRuntime.Run(0.3f);
-            var sr = FakeRuntime.All<UnityEngine.UI.ScrollRect>().First();
-            var c0 = sr.content.anchoredPosition;
-            float over = sr.content.WorldRect.height - sr.viewport.WorldRect.height; // scroll to the bottom
-            sr.content.anchoredPosition = new Vector2(c0.x, c0.y + Math.Max(0, over));
-            FakeRuntime.Run(0.3f);
-            ExpectText(Loc.F("set_version", Application.version), "version line");
-            Shot("07d_settings_version");
-            sr.content.anchoredPosition = c0;
-            FakeRuntime.Click(Loc.Get("tab_party"));
-            FakeRuntime.Run(0.3f);
-        }
+        VersionLine();
         // save recovered from a backup (E): popup text in both languages
-        foreach (var lang in new[] { "ko", "en" })
-        {
-            Loc.Lang = lang;
-            var ui0 = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-            ui0.ShowPopup(Loc.Get("save_recovered_title"), Loc.F("save_recovered_body", NumberFormat.Duration(26 * 3600 + 15 * 60)), Loc.Get("ok"), null, null, null);
-            FakeRuntime.Run(0.3f);
-            ExpectText(Loc.Get("save_recovered_title"), "save recovered popup (" + lang + ")");
-            Shot("21d_save_recovered_" + lang);
-            FakeRuntime.Click(Loc.Get("ok"));
-            FakeRuntime.Run(0.2f);
-        }
+        SaveRecovered();
         Loc.Lang = g.S.Language;
         // "notifications: important only": routine toasts vanish, wall hints and discoveries stay
-        {
-            FakeRuntime.Click(Loc.Get("tab_settings"));
-            FakeRuntime.Run(0.3f);
-            FakeRuntime.Click(Loc.Get("set_toasts_all"));
-            FakeRuntime.Run(0.3f);
-            if (!RatRpg.Unity.UiRoot.QuietToasts) throw new Exception("quiet toggle did not switch on");
-            ExpectOnScreen(Loc.Get("set_toasts_quiet"), "quiet toggle label");
-            Shot("13c_settings_quiet_toasts");
-            FakeRuntime.Click(Loc.Get("tab_party"));
-            FakeRuntime.Run(46f); // old toasts fade, failure throttle passes
-            int streak = g.S.FailStreak;
-            g.S.FailStreak = 5;
-            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-            var handle = typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            // one round at a time: only 3 toasts fit, so a 4th would push the evidence out
-            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.BossFailed } });
-            FakeRuntime.Run(1.5f);
-            ExpectOnScreen(Loc.Get("hint_wait").Substring(0, 3), "wall hint in quiet mode");
-            ExpectNotOnScreen(Loc.Get("boss_failed"), "failure toast in quiet mode");
-            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.HeroMilestone, A = 0, V = 50 } });
-            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.NewSpecies, S = "beetle" } });
-            FakeRuntime.Run(1.5f);
-            ExpectOnScreen(Loc.F("new_species", Loc.EnemyName("beetle")), "discovery in quiet mode");
-            ExpectNotOnScreen(Loc.F("milestone", Loc.HeroName((HeroClass)0), 50), "milestone toast in quiet mode");
-            Shot("20c_quiet_toasts");
-            g.S.FailStreak = streak;
-            RatRpg.Unity.UiRoot.QuietToasts = false;
-            FakeRuntime.Run(4f);
-        }
+        QuietToasts();
 
         // "so close!" bundling: three better tries in a row show one toast now and only the best one after the window
-        {
-            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-            var handle = typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            runner.enabled = false; // freeze the fight: a real new best or a cleared wall would change the outcome
-            FakeRuntime.Run(RatRpg.Unity.UiRoot.CloserWindow + 1); // clear any earlier window
-            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.WallCloser, V = 0.42 } });
-            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.WallCloser, V = 0.31 } });
-            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.WallCloser, V = 0.17 } });
-            FakeRuntime.Run(1.5f);
-            ExpectText(CloserTail(0.42), "first so-close toast");
-            ExpectNoText(CloserTail(0.31), "held so-close (31%)");
-            ExpectNoText(CloserTail(0.17), "held so-close (17%) before the window ends");
-            FakeRuntime.Run(RatRpg.Unity.UiRoot.CloserWindow - 1);
-            ExpectText(CloserTail(0.17), "best so-close after the window");
-            ExpectNoText(CloserTail(0.31), "worse so-close never shown");
-            Shot("20d_wall_closer_bundled");
-            // a wall that falls drops the held toast
-            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.WallCloser, V = 0.09 } });
-            handle.Invoke(ui, new object[] { new GameEvent { Type = GameEventType.NewMaxStage } });
-            FakeRuntime.Run(RatRpg.Unity.UiRoot.CloserWindow + 1);
-            ExpectNoText(CloserTail(0.09), "stale so-close after the wall fell");
-            runner.enabled = true;
-        }
+        SoCloseBundling();
 
         // coming back after 3 hours away
         runner.RunOffline(3 * 3600);
         FakeRuntime.Run(0.5f);
         Shot("21_offline_popup");
         // every optional line at once (migrations, new zones, finds, cap), in both languages: must fit the popup
-        {
-            var rep = new OfflineReport { Requested = 30 * 3600, Seconds = 12 * 3600, CapSeconds = 12 * 3600, Gold = 4.2e12, Ore = 1234, Kills = 98765,
-                Acorns = 340, Relics = 3, Migrations = 2, MigrationGain = 4.1, LevelsGained = 1520, Legendaries = 2, ZoneBefore = 40, ZoneAfter = 12, BestZoneBefore = 41, BestZoneAfter = 48 };
-            string body = RatRpg.Unity.UiRoot.OfflineSummary(g, rep);
-            if (body.Split('\n').Length > 6) throw new Exception("offline summary longer than six lines");
-            ExpectInString(body, Loc.F("offline_newzones", 7), "new zones line");
-            ExpectInString(body, Loc.F("offline_migrated", 2, NumberFormat.Short(4.1), NumberFormat.Short(340), 12), "migration line");
-            FakeRuntime.Click(Loc.Get("ok"));
-            FakeRuntime.Run(0.3f);
-            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-            ui.ShowPopup(Loc.Get("offline_title"), body, Loc.Get("ok"), null, null, null);
-            FakeRuntime.Run(0.3f);
-            Shot("21b_offline_full");
-            FakeRuntime.Click(Loc.Get("ok"));
-            runner.SetLanguage("en");
-            FakeRuntime.Run(0.3f);
-            ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
-            ui.ShowPopup(Loc.Get("offline_title"), RatRpg.Unity.UiRoot.OfflineSummary(g, rep), Loc.Get("ok"), null, null, null);
-            FakeRuntime.Run(0.3f);
-            Shot("21c_offline_full_en");
-            FakeRuntime.Click(Loc.Get("ok"));
-            runner.SetLanguage("ko");
-            FakeRuntime.Run(0.3f);
-        }
+        OfflineFull();
 
         // visit every biome (and a named boss) to check decor, trait icons, shields, crowns
         Screen.width = 1600; Screen.height = 300;
@@ -639,47 +310,13 @@ public static class PreviewProgram
         if (late > early * 1.3 + 50) throw new Exception($"UI object leak: {early} -> {late}");
 
         // [audio] boss music layer: fades in on a boss stage, out again after
-        {
-            int bossStage = (g.S.Stage / Balance.StagesPerZone + 1) * Balance.StagesPerZone;
-            float inBoss = 0f;
-            for (int k = 0; k < 40; k++)   // hold the party on a boss stage
-            {
-                if (g.S.Stage != bossStage) { g.S.Stage = bossStage; g.ResetCombat(); }
-                foreach (var h in g.Heroes) h.Hp = h.MaxHp;   // a wiped party would retreat at once
-                foreach (var u in g.Enemies) if (u.IsBoss) { u.Hp = u.MaxHp = 1e300; u.Atk = 0; }   // an endless, harmless boss: the check is about music, not the fight
-                FakeRuntime.Run(0.1f);
-                inBoss = Math.Max(inBoss, Music.BossLayerLevel);
-            }
-            g.S.Stage = bossStage + 1;
-            g.ResetCombat();
-            FakeRuntime.Run(4f);
-            Console.WriteLine($"[audio] boss layer level: in boss {inBoss:0.00}, after {Music.BossLayerLevel:0.00}");
-            if (inBoss < 0.9f || Music.BossLayerLevel > 0.01f) throw new Exception("boss music layer did not fade in/out");
-        }
+        AudioBossLayer();
 
         // [audio] biome change crossfade: old loop dips out, new one comes back up
-        {
-            var from = Music.CurrentBiome;
-            var to = BiomeDef.All.First(b => b.Key != from).Key;
-            Music.PlayBiome(to);
-            FakeRuntime.Run(0.4f);
-            float mid = Music.SwitchLevel;
-            FakeRuntime.Run(2.5f);
-            Console.WriteLine($"[audio] music switch {from}->{to}: level mid-fade {mid:0.00}, settled {Music.SwitchLevel:0.00}");
-            if (mid > 0.8f || Music.SwitchLevel < 0.99f) throw new Exception("music switch did not fade");
-            Music.PlayBiome(from);
-            FakeRuntime.Run(3f);
-        }
+        AudioCrossfade();
 
         // [audio] burst: six different sounds in one frame -> only a few get through
-        {
-            FakeRuntime.Run(1f);
-            int before = Sfx.Dropped, plays = AudioSource.Plays;
-            foreach (var k in new[] { "coin", "level", "milestone", "cart", "fail", "legend" }) Sfx.Play(k);
-            Sfx.Play(Sfx.HitKey());
-            Console.WriteLine($"[audio] burst of 7: played {AudioSource.Plays - plays}, dropped {Sfx.Dropped - before}");
-            if (AudioSource.Plays - plays > 4) throw new Exception("too many sounds at once");
-        }
+        AudioBurst();
 
         // render every music loop and sound effect to WAV; check levels
         for (int lap = 1; lap <= 4; lap++) Music.PlayBiome("catcastle", lap);   // [audio] every post-ending lap's boss layer gets level-checked too
@@ -717,6 +354,13 @@ public static class PreviewProgram
 
         Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors, sfx plays {AudioSource.Plays}, dropped as too busy {Sfx.Dropped}");
         return FakeRuntime.Exceptions.Count + Debug.Errors.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>Deliver a game event to the UI as if the simulation had raised it (toasts, quips, sounds, panels).</summary>
+    private static void Fire(GameEvent e)
+    {
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, new object[] { e });
     }
 
     private static void WriteWav(string path, float[] data, int rate)
