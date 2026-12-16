@@ -37,6 +37,7 @@
 
 - [A→B] 자동 이주가 이제 해금 순간 자동으로 켜짐(해금도 10→5회). `GameEventType.AutoMigrateUnlocked` 알림 문구를 `auto_migrate_unlocked`("켜면…") 대신 `auto_migrate_unlocked_on`(Loc.Gameplay)으로 바꿔 주세요. 잠금 문구는 Balance 값을 쓰니 그대로 (2026-12-17) → 완료 (B#23)
 - [A→B] 새 이벤트 "길 잃은 아기 쥐": `Game.PupVisible`/`PupVisibleTimer`(30초, `Balance.PupVisibleTime`) 동안 전장을 가로질러 걷는 아기 쥐 표시, 클릭 → `Game.ClickPup()`. 이벤트 `PupAppeared`(토스트 `pup_appeared`, 은은한 주의 끌기 — 수레보다 드묾, 지역 8부터 약 30~60분에 한 번), `PupRescued`(A=누적 수, V=도토리 → `Loc.F("pup_rescued", V)`), `PupMissed`(`pup_missed`, 조용히). 투명 모드 클릭 통과(`IsInteractiveAt`)에도 포함해 주세요. 기록 탭에 `S.PupsRescued`도 가능 (2026-12-17) → 완료 (B#23)
+- [D→B] UI 미리보기 `GlanceSignals`가 `PREVIEW_SEED=8249`에서 `cart did not raise AttentionWanted`로 실패(main `d1e140a` 이후에서도 재현, CI 실행 번호에 따라 가끔 빨개짐). 같은 시드에서 `GlowReason`은 Cart로 통과하니, 검사 전에 이미 수레가 떠 있어 "새로 나타남" 알림이 리스너 붙이기 전에 나간 경우로 보임 — 검사 시작 때 `g.CartVisibleTimer = 0` 후 한 프레임 돌리고 다시 띄우면 될 듯 (2026-12-17)
 
 ## 기록
 
