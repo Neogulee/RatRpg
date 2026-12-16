@@ -326,6 +326,7 @@ public static partial class PreviewProgram
 
         // [audio] burst: six different sounds in one frame -> only a few get through
         AudioBurst();
+        AudioBackgroundPolicy();
 
         // render every music loop and sound effect to WAV; check levels
         for (int lap = 1; lap <= 4; lap++) Music.PlayBiome("catcastle", lap);   // [audio] every post-ending lap's boss layer gets level-checked too

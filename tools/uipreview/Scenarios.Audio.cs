@@ -63,4 +63,31 @@ public static partial class PreviewProgram
                 if (AudioSource.Plays - plays > 4) throw new Exception("too many sounds at once");
             }
     }
+
+    // [audio] window not focused: music and sound effects follow their own background modes
+    private static void AudioBackgroundPolicy()
+    {
+        int sm = Sfx.BackgroundMode, mm = Music.BackgroundMode;
+        float Hit() { FakeRuntime.Run(0.5f); Sfx.Play(Sfx.HitKey(), 0.8f); return Sfx.LastVolume; }
+        float focused = Hit();
+        // defaults: both "quieter"
+        Music.SetFocused(false);
+        FakeRuntime.Run(1.5f);
+        float mQuiet = Music.FocusLevel, sQuiet = Hit();
+        // music off, sound effects unchanged
+        Music.BackgroundMode = 2; Sfx.BackgroundMode = 0;
+        FakeRuntime.Run(1.5f);
+        float mOff = Music.FocusLevel, sSame = Hit();
+        int before = AudioSource.Plays;
+        Sfx.BackgroundMode = 2; FakeRuntime.Run(0.5f); Sfx.Play(Sfx.HitKey(), 0.8f);
+        bool sfxSilent = AudioSource.Plays == before;
+        Music.SetFocused(true);
+        FakeRuntime.Run(1.5f);
+        float mBack = Music.FocusLevel;
+        Sfx.BackgroundMode = sm; Music.BackgroundMode = mm;
+        Console.WriteLine($"[audio] background: music quiet {mQuiet:0.00} off {mOff:0.00} refocused {mBack:0.00}; hit vol focused {focused:0.000} quiet {sQuiet:0.000} same {sSame:0.000} off-silent {sfxSilent}");
+        if (Math.Abs(mQuiet - 0.35f) > 0.01f || mOff > 0.001f || mBack < 0.999f || Math.Abs(sQuiet - focused * 0.35f) > 0.001f
+            || Math.Abs(sSame - focused) > 0.001f || !sfxSilent)
+            throw new Exception("background sound policy wrong");
+    }
 }

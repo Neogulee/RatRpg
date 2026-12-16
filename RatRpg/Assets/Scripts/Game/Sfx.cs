@@ -18,6 +18,22 @@ namespace RatRpg.Unity
             set { PlayerPrefs.SetInt("sfx_volume", Mathf.Clamp((int)Math.Round(value * 10), 0, 10)); PlayerPrefs.Save(); }
         }
 
+        /// <summary>While the window is not focused: 0 = same as focused, 1 = quieter (default), 2 = off. Kept per player.</summary>
+        public static int BackgroundMode
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt("sfx_bg", 1), 0, 2); }
+            set { PlayerPrefs.SetInt("sfx_bg", ((value % 3) + 3) % 3); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Volume factor for a background mode (shared with music): same / quieter / off.</summary>
+        public static float BackgroundFactor(int mode) { return mode <= 0 ? 1f : mode == 1 ? 0.35f : 0f; }
+
+        /// <summary>Window focus as last reported by Unity (see MusicDriver). Starts focused.</summary>
+        public static bool Focused { get; internal set; } = true;
+
+        /// <summary>Effective volume of the last sound started (for checks).</summary>
+        public static float LastVolume;
+
         public static void Init(GameObject host)
         {
             _src = host.AddComponent<AudioSource>();
@@ -73,8 +89,11 @@ namespace RatRpg.Unity
             if (recent >= (isHit ? MaxBusyForHits : MaxBusy)) { Dropped++; return; }
             Recent[_recentIdx] = now;
             _recentIdx = (_recentIdx + 1) % Recent.Length;
+            float bg = Focused ? 1f : BackgroundFactor(BackgroundMode);
+            if (bg <= 0f) return;
             LastPlayed[key] = now;
-            _src.PlayOneShot(c, vol * Volume);
+            LastVolume = vol * Volume * bg;
+            _src.PlayOneShot(c, LastVolume);
         }
 
         public static void OnGameEvent(GameEvent e)
