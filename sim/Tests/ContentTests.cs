@@ -106,6 +106,11 @@ namespace RatRpg.Sim
             s.EndingReached = true;
             A.True(Hats.IsUnlocked(s, Array.IndexOf(Hats.Keys, "crown")), "crown after ending");
             foreach (var k in Hats.Keys) { A.True(PixelArt.Get("prop_hat_" + k) != null, k); A.True(Loc.Has("hat_" + k), k); }
+            // lap hats: one per lap after the ending
+            int laurel = Array.IndexOf(Hats.Keys, "laurel"), horns = Array.IndexOf(Hats.Keys, "horns"), tiara = Array.IndexOf(Hats.Keys, "tiara");
+            A.True(!Hats.IsUnlocked(s, laurel));
+            s.BestStageEver = (Balance.FinalZone * 2 + 1) * Balance.StagesPerZone; // lap 2
+            A.True(Hats.IsUnlocked(s, laurel) && Hats.IsUnlocked(s, horns) && !Hats.IsUnlocked(s, tiara), "laps 1-2 only");
             s.HeroHats[2] = 1;
             A.Eq(1, SaveCodec.Deserialize(SaveCodec.Serialize(s)).HeroHats[2]);
         }
@@ -234,6 +239,30 @@ namespace RatRpg.Sim
                 foreach (var line in kv.Value[0].Split('|')) A.True(line.Length <= 16, kv.Key + " ko too long: " + line);
                 foreach (var line in kv.Value[1].Split('|')) A.True(line.Length <= 30, kv.Key + " en too long: " + line);
             }
+        }
+
+        [Test] public static void LapHat_AnnouncedWhenLapReached_CrownEventPointsAtCrown()
+        {
+            var g = Game.NewGame(12);
+            g.CheckAchievements(); // a running game has checked before
+            g.S.BestStageEver = (Balance.FinalZone + 1) * Balance.StagesPerZone; // into lap 1, between checks
+            g.Events.Clear();
+            g.CheckAchievements();
+            A.True(g.Events.Any(e => e.Type == GameEventType.HatUnlocked && e.S == "laurel" && Hats.Keys[e.A] == "laurel"), "laurel announced");
+            g.Events.Clear();
+            g.CheckAchievements();
+            A.True(!g.Events.Any(e => e.Type == GameEventType.HatUnlocked), "announced once");
+            // the ending's crown event must name the crown's own slot
+            var g2 = Game.NewGame(13);
+            g2.S.Stage = g2.S.MaxStage = Balance.FinalZone * Balance.StagesPerZone;
+            for (int i = 0; i < HeroDef.Count; i++) g2.S.HeroLevels[i] = 100000;
+            g2.RefreshHeroStats(true);
+            g2.ResetCombat();
+            for (int i = 0; i < 400 && !g2.S.EndingReached; i++) g2.Tick(0.05);
+            A.True(g2.S.EndingReached, "ending reached");
+            var crown = g2.Events.First(e => e.Type == GameEventType.HatUnlocked && e.S == "crown");
+            A.Eq("crown", Hats.Keys[crown.A]);
+            A.Eq(1, g2.Events.Count(e => e.Type == GameEventType.HatUnlocked && e.S == "crown"));
         }
     }
 }

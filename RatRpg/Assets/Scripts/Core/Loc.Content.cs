@@ -38,6 +38,11 @@ namespace RatRpg.Core
             Add("quip_boss_meet_spider_queen", "거미줄은 질색이야|끈적끈적해…", "I hate webs|Sticky…");
             Add("quip_boss_meet_sewer_croc", "미끄덩한 녀석이다|물에 빠지지 마!", "A slippery one!|Don't fall in!");
             Add("quip_boss_meet_cat_captain", "기사단장이다!|쥐의 용기를 보여줘!", "The captain!|Show 'em mouse courage!");
+            // ---- hats for reaching each lap after the ending
+            Add("hat_laurel", "고대의 월계관", "Ancient Laurel");
+            Add("hat_horns", "전설의 뿔투구", "Legend's Horned Helm");
+            Add("hat_tiara", "신화의 별관", "Mythic Star Tiara");
+
             Add("quip_boss_meet_great_owl", "드디어 꼭대기다!|굴의 평화를 위해!", "The top at last!|For the burrow!");
         }
     }

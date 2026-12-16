@@ -194,16 +194,18 @@ namespace RatRpg.Core
     /// <summary>Purely cosmetic hats, unlocked by achievements (the crown by finishing the game).</summary>
     public static class Hats
     {
-        public static readonly string[] Keys = { "flower", "leaf", "acorn", "beret", "helmet", "wizard", "bow", "crown", "feather", "halo" };
-        // >= 0: that many achievements; -1: the ending; -2: World's End lap reached; -3: legendary codex complete
-        public static readonly int[] RequiredAchievements = { 3, 6, 10, 14, 18, 22, 26, -1, -2, -3 };
+        public static readonly string[] Keys = { "flower", "leaf", "acorn", "beret", "helmet", "wizard", "bow", "crown", "feather", "halo", "laurel", "horns", "tiara" };
+        // >= 0: that many achievements; -1: the ending; -2: World's End lap reached; -3: legendary codex complete; -10-n: lap n reached
+        public static readonly int[] RequiredAchievements = { 3, 6, 10, 14, 18, 22, 26, -1, -2, -3, -11, -12, -13 };
         public const int SpriteHeadRow = 6; // hero sprite row (from the top) where a hat's bottom row sits
         public const int SpriteHeadCol = 9;
 
         public static bool IsUnlocked(GameState s, int hat)
         {
             if (hat < 0 || hat >= Keys.Length) return false;
-            switch (RequiredAchievements[hat])
+            int req = RequiredAchievements[hat];
+            if (req <= -10) return BiomeDef.Lap(Game.ZoneOf(s.BestStageEver)) >= -req - 10;
+            switch (req)
             {
                 case -1: return s.EndingReached;
                 case -2: return BiomeDef.Lap(Game.ZoneOf(s.BestStageEver)) >= 4;

@@ -46,11 +46,11 @@ namespace RatRpg.Unity
             string[] groundDeco, skyDeco;
             switch (b.Key)
             {
-                case "mushroom": sky = "4b3b6b"; ground = "4f6a34"; groundDeco = new[] { "deco_mushroom", "deco_grass", "deco_mushroom" }; skyDeco = new[] { "deco_star" }; break;
-                case "sewer": sky = "2a3436"; ground = "46544a"; groundDeco = new[] { "deco_rock", "deco_pipe" }; skyDeco = new[] { "deco_drip", "deco_pipe" }; break;
-                case "catcastle": sky = "6f5f8f"; ground = "8a7a6a"; groundDeco = new[] { "deco_brick", "deco_rock" }; skyDeco = new[] { "deco_banner", "deco_brick" }; break;
-                case "owltower": sky = "1c2444"; ground = "3a3a58"; groundDeco = new[] { "deco_brick", "deco_rock" }; skyDeco = new[] { "deco_star", "deco_star", "deco_star", "deco_star", "deco_star", "deco_moon" }; break; // one moon
-                default: sky = "8fcff0"; ground = "6aa84f"; groundDeco = new[] { "deco_grass", "deco_flower", "deco_rock" }; skyDeco = new[] { "deco_cloud" }; break;
+                case "mushroom": sky = "4b3b6b"; ground = "4f6a34"; groundDeco = new[] { "deco_mushroom", "deco_grass", "deco_mushroom", "deco_fern" }; skyDeco = new[] { "deco_star", "deco_firefly" }; break;
+                case "sewer": sky = "2a3436"; ground = "46544a"; groundDeco = new[] { "deco_rock", "deco_pipe", "deco_puddle" }; skyDeco = new[] { "deco_drip", "deco_pipe", "deco_grate" }; break;
+                case "catcastle": sky = "6f5f8f"; ground = "8a7a6a"; groundDeco = new[] { "deco_brick", "deco_rock", "deco_yarn" }; skyDeco = new[] { "deco_banner", "deco_brick", "deco_window" }; break;
+                case "owltower": sky = "1c2444"; ground = "3a3a58"; groundDeco = new[] { "deco_brick", "deco_rock", "deco_books" }; skyDeco = new[] { "deco_star", "deco_star", "deco_feather", "deco_star", "deco_star", "deco_moon" }; break; // one moon
+                default: sky = "8fcff0"; ground = "6aa84f"; groundDeco = new[] { "deco_grass", "deco_flower", "deco_rock", "deco_clover" }; skyDeco = new[] { "deco_cloud", "deco_butterfly" }; break;
             }
             Color hill;
             switch (b.Key)

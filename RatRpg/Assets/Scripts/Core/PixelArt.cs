@@ -1233,6 +1233,113 @@ namespace RatRpg.Core
                 ".........",
                 ".........",
             });
+            Add("prop_hat_laurel", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"}, {'l', "7fd06a"}, {'y', "ffd75e"} }, new[]
+            {
+                "L.L...L.L",
+                "lLlL.LlLl",
+                ".lLlLlLl.",
+                "..yyyyy..",
+            });
+            Add("prop_hat_horns", new Dictionary<char, string> { {'.', null}, {'H', "f0e0c0"}, {'M', "7d8a99"}, {'k', "2b1d24"}, {'m', "b8c4d0"}, {'w', "ffffff"} }, new[]
+            {
+                "k.......k",
+                "Hk.....kH",
+                "kHk...kHk",
+                ".kHkkkHk.",
+                ".kmmmmMk.",
+                "kmmwmmmMk",
+                "kMMMMMMMk",
+            });
+            Add("prop_hat_tiara", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'u', "6fb6ff"}, {'w', "ffffff"}, {'y', "ffd75e"} }, new[]
+            {
+                "....y....",
+                "...yyy...",
+                "..yywyy..",
+                "...yyy...",
+                "..y.u.y..",
+                "kyyyyyyyk",
+            });
+            Add("prop_deco_clover", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"}, {'l', "7fd06a"} }, new[]
+            {
+                ".ll.ll.",
+                "lLlllLl",
+                ".llLll.",
+                "..lLl..",
+                "...L...",
+            });
+            Add("prop_deco_butterfly", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'p', "f2a0b0"}, {'t', "e8a8b4"} }, new[]
+            {
+                "pp.pp",
+                "ptktp",
+                ".pkp.",
+                "pp.pp",
+            });
+            Add("prop_deco_fern", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"} }, new[]
+            {
+                "..L.....",
+                ".L.L..L.",
+                "L.L.LL..",
+                "..LLL...",
+                "...L....",
+            });
+            Add("prop_deco_firefly", new Dictionary<char, string> { {'.', null}, {'l', "7fd06a"}, {'y', "ffd75e"} }, new[]
+            {
+                ".l.",
+                "lyl",
+                ".l.",
+            });
+            Add("prop_deco_puddle", new Dictionary<char, string> { {'.', null}, {'u', "5a8a8a"}, {'w', "a8d0d0"} }, new[]
+            {
+                ".uuuuu..",
+                "uwuuuuuu",
+                ".uuuuuu.",
+            });
+            Add("prop_deco_grate", new Dictionary<char, string> { {'M', "7d8a99"}, {'k', "2b1d24"} }, new[]
+            {
+                "kkkkkkk",
+                "kMkMkMk",
+                "kMkMkMk",
+                "kMkMkMk",
+                "kkkkkkk",
+            });
+            Add("prop_deco_yarn", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'r', "d9475a"}, {'t', "e8a8b4"} }, new[]
+            {
+                "..kkk..",
+                ".krrtk.",
+                "krtrrrk",
+                "krrtrrk",
+                ".krrtk.",
+                "..kkkrr",
+            });
+            Add("prop_deco_window", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'u', "6fb6ff"}, {'w', "ffffff"} }, new[]
+            {
+                "..kkk..",
+                ".kuuuk.",
+                "kuuwuuk",
+                "kuukuuk",
+                "kkkkkkk",
+                "kuukuuk",
+                "kuuuuuk",
+                "kkkkkkk",
+            });
+            Add("prop_deco_books", new Dictionary<char, string> { {'.', null}, {'g', "9a6a3c"}, {'k', "2b1d24"}, {'r', "d9475a"}, {'u', "6fb6ff"} }, new[]
+            {
+                "..kkkkk.",
+                "..krrrk.",
+                ".kkkkkkk",
+                ".kuuuuuk",
+                "kkkkkkk.",
+                "kgggggk.",
+                "kkkkkkk.",
+            });
+            Add("prop_deco_feather", new Dictionary<char, string> { {'.', null}, {'e', "b8aeb8"}, {'k', "2b1d24"}, {'w', "ffffff"} }, new[]
+            {
+                "....w",
+                "...we",
+                "..we.",
+                ".we..",
+                "k....",
+            });
             Add("prop_coin", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'y', "ffd75e"} }, new[]
             {
                 "..kkkk..",
