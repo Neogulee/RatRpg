@@ -55,10 +55,48 @@ namespace RatRpg.Unity
             get { return PlayerPrefs.GetInt("window_borderless", 1) == 1; }
             set
             {
+                if (!value && Transparent) Transparent = false; // a framed window cannot be see-through
                 PlayerPrefs.SetInt("window_borderless", value ? 1 : 0);
                 PlayerPrefs.Save();
                 WindowTools.SetBorderless(value);
                 RememberWindow();
+            }
+        }
+
+        /// <summary>
+        /// Transparent window (E3, opt-in): the desktop shows through the sky, and clicks on empty spots go to the window
+        /// behind. Drawing is UiRoot's (B2); this side does the window alpha, camera clear and click-through.
+        /// Implies borderless. Falls back to opaque if the machine cannot do it.
+        /// </summary>
+        public bool Transparent
+        {
+            get { return UiRoot.Transparent; }
+            set
+            {
+                if (value && !Borderless) Borderless = true;
+                if (UiRoot.Current != null) UiRoot.Current.SetTransparent(value);
+                ApplyTransparentWindow(value);
+            }
+        }
+
+        // cached so the per-frame click-through check allocates nothing
+        private static readonly Func<Vector2, bool> HitsGame = p => UiRoot.Current != null && UiRoot.Current.IsInteractiveAt(p);
+
+        private void ApplyTransparentWindow(bool on)
+        {
+            bool ok = WindowTools.SetTransparentWindow(on);
+            if (on && !ok)
+            {
+                Debug.LogWarning("Transparent window not supported here; staying opaque");
+                if (UiRoot.Current != null) UiRoot.Current.SetTransparent(false);
+                on = false;
+            }
+            var cam = Camera.main;
+            if (cam != null)
+            {
+                var c = cam.backgroundColor;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = new Color(c.r, c.g, c.b, on ? 0f : 1f);
             }
         }
 
@@ -139,7 +177,8 @@ namespace RatRpg.Unity
             yield return null;
             yield return null;
             // after the resize: Unity may rebuild the frame when it changes resolution, so (re)apply the style each time
-            WindowTools.SetBorderless(Borderless);
+            WindowTools.SetBorderless(Borderless || Transparent);
+            if (Transparent) ApplyTransparentWindow(true);
             // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
             if (!WindowTools.RestorePosition(preset) && preset != WindowTools.SizePreset.Compact)
                 WindowTools.DockBottom(Screen.width, Screen.height);
@@ -197,6 +236,7 @@ namespace RatRpg.Unity
             // window moves: Alt+drag fallback here, UI-forwarded drags end in WindowTools; remember where it landed
             if (WindowTools.TickAltDrag() || (_wasDragging && !WindowTools.IsDragging)) RememberWindow();
             _wasDragging = WindowTools.IsDragging;
+            if (_windowPlaced) WindowTools.TickClickThrough(HitsGame);
             _dockTimer += Time.unscaledDeltaTime;
             if (_dockTimer >= 2f)
             {

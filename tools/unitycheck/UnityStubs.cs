@@ -182,6 +182,7 @@ namespace UnityEngine
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
     public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } }
     public enum CameraClearFlags { Skybox, SolidColor }
+    public static class SystemInfo { public static UnityEngine.Rendering.GraphicsDeviceType graphicsDeviceType; }
     public static class RectTransformUtility { public static bool RectangleContainsScreenPoint(RectTransform rect, Vector2 screenPoint, Camera cam) { return false; } }
     public sealed class Camera : Behaviour
     {
@@ -350,7 +351,9 @@ namespace UnityEditor
     public static class PlayerSettings
     {
         public static string companyName, productName, bundleVersion;
-        public static bool runInBackground, resizableWindow, visibleInBackground, allowFullscreenSwitch;
+        public static bool runInBackground, resizableWindow, visibleInBackground, allowFullscreenSwitch, useFlipModelSwapchain;
+        public static void SetUseDefaultGraphicsAPIs(BuildTarget t, bool on) { }
+        public static void SetGraphicsAPIs(BuildTarget t, UnityEngine.Rendering.GraphicsDeviceType[] apis) { }
         public static UnityEngine.FullScreenMode fullScreenMode;
         public static int defaultScreenWidth, defaultScreenHeight;
         public static void SetIcons(UnityEditor.Build.NamedBuildTarget t, UnityEngine.Texture2D[] icons, IconKind kind) { }
@@ -404,4 +407,9 @@ namespace UnityEngine.InputSystem
 namespace UnityEngine.InputSystem.UI
 {
     public class InputSystemUIInputModule : UnityEngine.EventSystems.BaseInputModule { }
+}
+
+namespace UnityEngine.Rendering
+{
+    public enum GraphicsDeviceType { Direct3D11 = 2, Null = 4, Direct3D12 = 18, Vulkan = 21 }
 }

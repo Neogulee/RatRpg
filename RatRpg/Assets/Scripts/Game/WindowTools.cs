@@ -79,6 +79,13 @@ namespace RatRpg.Unity
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
 
         [DllImport("shell32.dll")] private static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
+        [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr hWnd, ref MARGINS margins);
+        [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr hWnd, uint colorKey, byte alpha, uint flags);
+        [DllImport("user32.dll")] private static extern bool ScreenToClient(IntPtr hWnd, ref POINT p);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MARGINS { public int Left, Right, Top, Bottom; }
+        private const uint WS_EX_LAYERED = 0x00080000, WS_EX_TRANSPARENT = 0x00000020, LWA_ALPHA = 0x2;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct POINT { public int X, Y; }
@@ -382,7 +389,69 @@ namespace RatRpg.Unity
             catch (Exception e) { Debug.LogWarning("Alt-drag failed: " + e.Message); }
             return false;
         }
+        // ---- transparent window (E3) ------------------------------------------------------------------------------
+        private static bool _transparent, _clickThrough;
+
+        /// <summary>
+        /// Let the desktop show through wherever the game draws alpha 0 (camera clear + B's transparent drawing).
+        /// Needs the D3D11 bit-blt swapchain that BuildScript selects. False if it cannot work here (caller falls back
+        /// to the opaque window).
+        /// </summary>
+        public static bool SetTransparentWindow(bool on)
+        {
+            try
+            {
+                var h = Handle;
+                if (h == IntPtr.Zero) return false;
+                if (on && SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Direct3D11)
+                {
+                    Debug.LogWarning("Transparent window needs Direct3D11, running on " + SystemInfo.graphicsDeviceType);
+                    return false;
+                }
+                var m = on ? new MARGINS { Left = -1, Right = -1, Top = -1, Bottom = -1 } : new MARGINS();
+                int hr = DwmExtendFrameIntoClientArea(h, ref m);
+                if (hr != 0) { Debug.LogWarning("DwmExtendFrameIntoClientArea failed 0x" + hr.ToString("X8")); if (on) return false; }
+                uint ex = (uint)GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
+                // layered stays on for the whole transparent session (alpha 255 = fully visible); only TRANSPARENT toggles
+                uint want = on ? ex | WS_EX_LAYERED : ex & ~(WS_EX_LAYERED | WS_EX_TRANSPARENT);
+                if (want != ex) SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(unchecked((int)want)));
+                if (on) SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA);
+                _transparent = on;
+                _clickThrough = false;
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("Transparent window failed: " + e.Message); return false; }
+        }
+
+        /// <summary>
+        /// Once per frame in transparent mode: mouse over something the game reacts to (asked through
+        /// <paramref name="isInteractive"/>, Unity screen pixels, bottom-left origin) → the window takes the click;
+        /// over empty desktop → clicks go to the window behind. Never flips while a button is held (drags, clicks in flight).
+        /// </summary>
+        public static void TickClickThrough(Func<Vector2, bool> isInteractive)
+        {
+            if (!_transparent) return;
+            try
+            {
+                var h = Handle;
+                if (_dragging || (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) return;
+                POINT p;
+                if (!GetCursorPos(out p) || !ScreenToClient(h, ref p)) return;
+                RECT c;
+                if (!GetClientRect(h, out c)) return;
+                bool inside = p.X >= 0 && p.Y >= 0 && p.X < c.Right && p.Y < c.Bottom;
+                bool through = inside && !isInteractive(new Vector2(p.X, c.Bottom - 1 - p.Y));
+                if (!inside || through == _clickThrough) return;
+                uint ex = (uint)GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
+                ex = through ? ex | WS_EX_TRANSPARENT | WS_EX_LAYERED : ex & ~WS_EX_TRANSPARENT;
+                SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(unchecked((int)ex)));
+                _clickThrough = through;
+            }
+            catch (Exception e) { Debug.LogWarning("Click-through failed: " + e.Message); _transparent = false; }
+        }
 #else
+        public static bool SetTransparentWindow(bool on) { return !on; }
+        public static void TickClickThrough(Func<Vector2, bool> isInteractive) { }
         public static void SetBorderless(bool on) { }
         public static void BeginDrag() { }
         public static void Drag() { }
