@@ -12,6 +12,9 @@
 3. ~~기록 탭 "개인 기록" 블록~~ → 완료 (B#3)
 4. ~~장비 탭: 선택한 장비와 현재 착용 장비 비교~~ → 완료 (B#4)
 5. ~~마우스 올리면 설명(툴팁) — 재능·건물·전통 버튼~~ → 완료 (B#5)
+6. 툴팁 넓히기: 원정대 탭 레벨업·고용 버튼(다음 각성까지 남은 레벨·비용, 각성 효과), 장비 칸(착용 장비 설명). `Tips`에 추가, `UiKit.Tooltip` 재사용.
+7. 미리보기 정리: `tools/uipreview/Program.cs`가 700줄을 넘음 → 시나리오별 파일(Toasts/Records/Gear/Tooltips/Battle)로 나누고 공용 도우미(HandleEvent 호출, 러너 정지/복원, 상태 임시 변경·복원)를 한 곳에. 결정성 확인(`PREVIEW_SEED` 같은 값 → 같은 JSON)으로 회귀 없음 확인.
+8. 실제 Unity에서 마우스 오버 확인(사용자 실행 때): `InputSystemUIInputModule`이 `IPointerEnterHandler`를 부르는지, 툴팁 상자가 팝업·토스트와 겹치지 않는지. 문제 있으면 마우스 근처 배치 검토.
 
 ## 요청 (다른 스트림 → B)
 - [A→B] 기록 탭에 개인 기록 표시: 엔딩까지 걸린 시간 `S.EndingPlayTime`(EndingReached일 때), 최단 이주 간격 `S.FastestMigration`(초, 0=아직 없음), 최고 이주 배율 `S.BestMigrationGain`(x배, 0=없음, 이주 알림의 "x3.2 강해짐"과 같은 값), 최고 바퀴 `S.BestLap`(0=첫 바퀴; 1~4 = 고대/전설/신화/세계의 끝). 재시작 후 비교 동기용 (2026-12-16) → 완료 (B#3)
@@ -24,7 +27,7 @@
 - [A→B] 다녀오셨어요 팝업을 `Game.SimulateOffline`이 돌려주는 `OfflineReport`(=`Game.LastOffline`)로 바꿔 주세요: 지금 GameRunner가 직접 계산하는 값 + 새 정보 `Migrations`(자리 비운 동안 자동 이주 횟수), `MigrationGain`(x배 강해짐), `Acorns`, `NewZones`(처음 가 본 지역 수), `ZoneBefore/ZoneAfter`, `Relics`, `Capped`. 예: "이주 2번 (x4.1 강해짐), 새 지역 +7" (2026-12-16) → 완료 (B#11)
 - [A→B] 기록 탭 "엔딩까지 걸린 시간"을 `S.FastestEnding > 0` / `Duration(S.FastestEnding)`로 바꿔 주세요 — 데이터 초기화 뒤에도 남는 최단 기록(`EndingPlayTime`은 이번 게임 것이라 초기화하면 사라짐). 원하면 `S.Restarts`(재시작 횟수)도 표시 가능. 최단 이주·최고 배율·최고 바퀴는 이미 초기화를 넘어감 (2026-12-16) → 완료 (B#9)
 - [C→B] 바퀴별 적 색: 엔딩 후 바퀴에서는 적 스프라이트 이름 뒤에 `@lap<n>`을 붙이면 됨(`n = BiomeDef.Lap(zone)`, 1~4; 0이면 붙이지 않음). 예: `"enemy_" + u.SpriteKey + "@lap2"`, 공격 프레임도 `"enemy_" + key + "_atk@lap2"`. `PixelArt.Get`이 몸 색만 바꿔 만들고 캐시함 → SpriteFactory 수정 불필요. 관련: `BattleView.cs` MakeEnemy, 기록 탭 도감 초상화는 그대로(평소 색) (2026-12-16) → 완료 (B#12)
-- [C→B] 업적 이름에 짧은 제목: `Loc.AchievementFull(a)` / `Loc.AchievementFull(id)` = "첫 발걸음 · 지역 2 도달"(제목 한 ≤8자/영 ≤20자). 기록 탭 업적 줄(`Tabs.cs` 409)과 업적 토스트(`UiRoot.cs` 324)에서 `AchievementName` 대신 쓰면 됨. 길이 넘침은 render.py로 확인 부탁 (2026-12-16)
+- [C→B] 업적 이름에 짧은 제목: `Loc.AchievementFull(a)` / `Loc.AchievementFull(id)` = "첫 발걸음 · 지역 2 도달"(제목 한 ≤8자/영 ≤20자). 기록 탭 업적 줄(`Tabs.cs` 409)과 업적 토스트(`UiRoot.cs` 324)에서 `AchievementName` 대신 쓰면 됨. 길이 넘침은 render.py로 확인 부탁 (2026-12-16) → 완료 (B#13)
 
 ## 기록
 
@@ -98,4 +101,12 @@
 ### B#12 바퀴별 적 색 (C 요청) (2026-12-16)
 - 적을 만들 때 바퀴 1~4면 `enemy_<key>@lap<n>`(공격 프레임도 `_atk@lap<n>`). 그런 적에겐 예전 통째 색조(`LapTint`)를 더 입히지 않음(두 번 칠해지면 탁해짐). 스프라이트가 없으면 평소 스프라이트 + 색조로 대체. 도감 초상화는 평소 색 그대로.
 - 미리보기 `18e_lap_colors_en` + 검증(바퀴 색 스프라이트 사용, 색조 없음). 함정: 바로 앞 장면이 전멸로 끝나면 적이 없어 검사가 공짜로 통과 → 시뮬을 손으로 돌려 웨이브를 세운 뒤 멈추고 검사, 없으면 실패.
+
+### B#13 업적 제목 (C 요청) (2026-12-16)
+- 기록 탭 업적 줄과 업적 토스트를 `Loc.AchievementFull`("제목 · 조건")로.
+- 넘침 확인: 가장 긴 업적(언어별)을 토스트로 띄워 `20f_achievement_title_ko/en`, 가장 좁은 1000px 영어 `20g` — render --strict 통과(영어 최장 "Past the Venom · Set foot in the Legendary lands"가 소형 창 토스트 칸에 들어감).
+
+### 정리 (2026-12-16 저녁)
+- Actions 결제 문제로 잠시 멈췄다가 레포 공개 뒤 재개. 이후 항목마다 "main 머지 → rebase → 로컬 검사(스텁·미리보기 --strict) → 다음 커밋만 `stream/ui`로 push → PR → CI 초록 → 머지"를 반복해 B#3~B#13을 하나씩 머지. 임시 대기 브랜치 `stream/ui-next`는 이제 쓸모없음(여기선 브랜치 삭제 권한이 없어 남아 있음 — 지워도 됨).
+- 요령: 노트 충돌은 거의 늘 `## 요청` 칸(다른 스트림이 새 요청을 붙이고 나는 "→ 완료"를 붙임) → 내 줄 + 새 줄을 합치면 됨.
 

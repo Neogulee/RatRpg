@@ -345,6 +345,28 @@ public static class PreviewProgram
             Shot("20e_lap_echo_toast");
         }
 
+        // achievement toast with a title (C): the longest one must fit the toast strip, in both languages
+        foreach (var lang in new[] { "ko", "en" })
+        {
+            Loc.Lang = lang;
+            var longest = AchievementDef.All.OrderByDescending(a => Loc.AchievementFull(a).Length).First();
+            var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            FakeRuntime.Run(4f);
+            typeof(RatRpg.Unity.UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance)
+                .Invoke(ui, new object[] { new GameEvent { Type = GameEventType.Achievement, S = longest.Id } });
+            FakeRuntime.Run(1f);
+            ExpectText(Loc.AchievementFull(longest), "achievement toast with title (" + lang + ")");
+            Shot("20f_achievement_title_" + lang);
+            if (lang == "en")
+            {
+                Screen.width = 1000; Screen.height = 280; // narrowest toast strip
+                FakeRuntime.Run(0.3f);
+                Shot("20g_achievement_title_compact_en");
+                Screen.width = 1600; Screen.height = 300;
+            }
+        }
+        Loc.Lang = g.S.Language;
+
         // cheese cart: appears, gets clicked, gives a reward toast
         g.CartTimer = Balance.CartIntervalMax; // keep the natural spawn away, or a new cart can pop up right after the click
         g.CartVisibleTimer = Balance.CartVisibleTime * 0.6;
