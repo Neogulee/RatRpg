@@ -99,14 +99,14 @@ public static partial class PreviewProgram
         float Vol(GameEventType t) { FakeRuntime.Run(0.5f); Sfx.LastVolume = -1f; Sfx.OnGameEvent(new GameEvent { Type = t, S = "x" }); return Sfx.LastVolume; }
         float chimeF = Vol(GameEventType.PrestigeAvailable), discF = Vol(GameEventType.NewSpecies);
         Music.SetFocused(false);
-        float chimeB = Vol(GameEventType.PrestigeAvailable), discB = Vol(GameEventType.NewSpecies), cartB = Vol(GameEventType.CartAppeared), coinB = Vol(GameEventType.Achievement);
+        float chimeB = Vol(GameEventType.PrestigeAvailable), discB = Vol(GameEventType.NewSpecies), cartB = Vol(GameEventType.CartAppeared), pupB = Vol(GameEventType.PupAppeared), coinB = Vol(GameEventType.Achievement);
         Sfx.BackgroundMode = 2;
         float chimeOff = Vol(GameEventType.PrestigeAvailable);
         Music.SetFocused(true);
         Sfx.BackgroundMode = sm;
         FakeRuntime.Run(1.5f);
-        Console.WriteLine($"[audio] glance (background, quieter): chime {chimeF:0.000}->{chimeB:0.000}, discover {discF:0.000}->{discB:0.000}, cart {cartB:0.000}, coin {coinB:0.000}; off mode chime played {chimeOff >= 0}");
-        if (chimeB != chimeF || discB != discF || chimeF <= 0 || cartB <= 0 || coinB >= cartB || chimeOff >= 0) throw new Exception("glance sounds wrong");
+        Console.WriteLine($"[audio] glance (background, quieter): chime {chimeF:0.000}->{chimeB:0.000}, discover {discF:0.000}->{discB:0.000}, cart {cartB:0.000}, pup {pupB:0.000}, coin {coinB:0.000}; off mode chime played {chimeOff >= 0}");
+        if (chimeB != chimeF || discB != discF || chimeF <= 0 || cartB <= 0 || Math.Abs(pupB - 0.8f * Sfx.Volume) > 0.001f || coinB >= cartB || chimeOff >= 0) throw new Exception("glance sounds wrong");
     }
 
     // [audio] music cache stays small: after visiting every biome only the playing tune (+ one incoming) is kept

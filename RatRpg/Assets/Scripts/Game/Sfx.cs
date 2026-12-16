@@ -67,6 +67,10 @@ namespace RatRpg.Unity
             // glance sounds: soft bells that cut through when the window is in the background (D2)
             Clips["chime"] = Norm(Make("chime", 1.0f, t => Bell(t, 0f, 1319f, 0.55f) + Bell(t, 0.22f, 1047f, 0.75f)), BellPeak, BellRms);              // "ding-dong": migration is ready
             Clips["discover"] = Norm(Make("discover", 0.8f, t => Bell(t, 0f, 1047f, 0.35f) + Bell(t, 0.09f, 1319f, 0.35f) + Bell(t, 0.18f, 1568f, 0.6f)), BellPeak, BellRms);   // rising sparkle: first sighting / relic
+            // lost pup (A's event): tiny squeaks — high, short, gliding up; kept soft because high tones carry
+            Clips["pup"] = Norm(Make("pup", 0.45f, t => Squeak(t, 0f, 2100f, 0.09f) + Squeak(t, 0.16f, 2300f, 0.11f)), SqueakPeak, SqueakRms);
+            Clips["rescue"] = Norm(Make("rescue", 0.55f, t => Squeak(t, 0f, 1900f, 0.07f) + Squeak(t, 0.1f, 2300f, 0.07f) + Squeak(t, 0.2f, 2800f, 0.14f)
+                + Bell(t, 0.22f, 2093f, 0.3f) * 0.5f), SqueakPeak, SqueakRms);
         }
 
         private static readonly Dictionary<string, float> LastPlayed = new Dictionary<string, float>();
@@ -122,6 +126,8 @@ namespace RatRpg.Unity
                 case GameEventType.SkillUsed: Play("milestone", 0.8f); break;
                 case GameEventType.CartAppeared: case GameEventType.CartClicked: Play("cart"); break;
                 case GameEventType.PrestigeAvailable: Play("chime", 0.8f); break;
+                case GameEventType.PupAppeared: Play("pup", 0.8f); break;
+                case GameEventType.PupRescued: Play("rescue", 0.8f); break;   // PupMissed stays silent: no point nagging
                 case GameEventType.NewSpecies: case GameEventType.RelicFound: Play("discover", 0.7f); break;
                 case GameEventType.ItemDropped:
                     if (e.V >= 2) Play("legend"); // fanfare only for upgrades
@@ -133,6 +139,18 @@ namespace RatRpg.Unity
         private const float HitPeak = 0.35f, HitRms = 0.085f;
         private const float JinglePeak = 0.35f, JingleRms = 0.12f;
         private const float BellPeak = 0.32f, BellRms = 0.07f;
+        private const float SqueakPeak = 0.26f, SqueakRms = 0.06f;
+
+        /// <summary>One squeak at <paramref name="at"/>: sine gliding up ~35% with a little vibrato, quick attack.</summary>
+        private static float Squeak(float t, float at, float hz, float len)
+        {
+            if (t < at || t > at + len) return 0f;
+            float u = t - at, k = u / len;
+            // integrate the glide so the phase stays continuous
+            float phase = hz * (u + 0.35f * u * k * 0.5f) + 0.004f * (float)Math.Sin(u * 2 * Math.PI * 30) * hz / 30f;
+            float env = Math.Min(1f, u * 300f) * (float)Math.Sin(Math.PI * k);
+            return (float)Math.Sin(2 * Math.PI * phase) * env * 0.7f;
+        }
 
         /// <summary>Bell strike at <paramref name="at"/>: fundamental + inharmonic partials (2.76x, 5.4x) that die faster.</summary>
         private static float Bell(float t, float at, float hz, float len)
@@ -143,7 +161,7 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Sounds that are a reason to look at the window: kept at full volume while it is in the background ("quieter" mode).</summary>
-        public static bool IsGlance(string key) { return key == "cart" || key == "chime" || key == "discover" || key == "ending" || key == "migrate"; }
+        public static bool IsGlance(string key) { return key == "cart" || key == "pup" || key == "chime" || key == "discover" || key == "ending" || key == "migrate"; }
 
         /// <summary>Repetitive fight noise: extra quiet while the window is in the background ("quieter" mode).</summary>
         public static bool IsCombat(string key) { return key.StartsWith("hit", StringComparison.Ordinal) || key == "slam"; }
