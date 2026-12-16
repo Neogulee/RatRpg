@@ -1562,6 +1562,26 @@ namespace RatRpg.Core
                 "..kkkk..",
                 "........",
             });
+            LapColors["beetle"] = new[] { new[] { "806e4d", "5d5038", "9fd06a" }, new[] { "73378f", "522766", "9fd06a" }, new[] { "2662ac", "1c487d", "9fd06a" }, new[] { "a94c22", "7a3719", "9fd06a" } };
+            LapColors["slug"] = new[] { new[] { "b09a72", "86724c", "f0e090" }, new[] { "a258c5", "773496", "f0e090" }, new[] { "4c8ddd", "2364b4", "f0e090" }, new[] { "de7444", "b14c1f", "f0e090" } };
+            LapColors["sparrow"] = new[] { new[] { "9c875f", "726142", "f0e0c0" }, new[] { "8e45b1", "652e7f", "f0e0c0" }, new[] { "3179d0", "205699", "f0e0c0" }, new[] { "cf5e2b", "96421c", "f0e0c0" } };
+            LapColors["toad_chief"] = new[] { new[] { "9a855d", "726142", "f0d060" }, new[] { "8c42ae", "652e7f", "f0d060" }, new[] { "2e76cf", "205699", "f0d060" }, new[] { "cc5c29", "96421c", "f0d060" } };
+            LapColors["shroomling"] = new[] { new[] { "b49b6d", "846f49", "ffffff" }, new[] { "a351ca", "753294", "ffffff" }, new[] { "468ce2", "2162b1", "ffffff" }, new[] { "e3713d", "ae4a1d", "ffffff" } };
+            LapColors["spider"] = new[] { new[] { "7b6d52", "594e3a", "d04a6a" }, new[] { "713c8a", "502a62", "d04a6a" }, new[] { "2c63a6", "1f4778", "d04a6a" }, new[] { "a34e28", "75371c", "d04a6a" } };
+            LapColors["mole_bandit"] = new[] { new[] { "7d6f55", "5a4f3b", "3a3a5a" }, new[] { "733f8c", "502b62", "3a3a5a" }, new[] { "2e65a9", "204879", "3a3a5a" }, new[] { "a6502a", "76381d", "3a3a5a" } };
+            LapColors["spider_queen"] = new[] { new[] { "897550", "645537", "ffd75e" }, new[] { "7b399a", "57256f", "ffd75e" }, new[] { "2768b8", "184a87", "ffd75e" }, new[] { "b55023", "833715", "ffd75e" } };
+            LapColors["roach"] = new[] { new[] { "7b6845", "594b2f", "c08a5a" }, new[] { "6d308a", "4c1f62", "c08a5a" }, new[] { "205ca5", "144178", "c08a5a" }, new[] { "a2461d", "743012", "c08a5a" } };
+            LapColors["sludge"] = new[] { new[] { "9e8d6c", "6d6047", "a0d0a0" }, new[] { "9451b4", "633479", "a0d0a0" }, new[] { "4382ce", "255793", "a0d0a0" }, new[] { "d0693b", "904422", "a0d0a0" } };
+            LapColors["trap_golem"] = new[] { new[] { "a5987f", "807259", "d0a040" }, new[] { "9e67b8", "774390", "d0a040" }, new[] { "5b8fcf", "3269ad", "d0a040" }, new[] { "d17a53", "aa542e", "d0a040" } };
+            LapColors["sewer_croc"] = new[] { new[] { "8d7b58", "695a3f", "f0f0d0" }, new[] { "8140a0", "5d2c74", "f0f0d0" }, new[] { "2d6ebe", "1f518d", "f0f0d0" }, new[] { "bc5629", "893e1c", "f0f0d0" } };
+            LapColors["cat_soldier"] = new[] { new[] { "bda67d", "927b50", "7d8a99" }, new[] { "ae64d1", "8237a5", "7d8a99" }, new[] { "5b99e5", "246cc4", "7d8a99" }, new[] { "e78153", "c15220", "7d8a99" } };
+            LapColors["cat_archer"] = new[] { new[] { "85775d", "625844", "4f8a52" }, new[] { "7c4696", "5a326d", "4f8a52" }, new[] { "346eb4", "255085", "4f8a52" }, new[] { "b25830", "824022", "4f8a52" } };
+            LapColors["furball"] = new[] { new[] { "dcd2c0", "b8a98e", "f2a0b0" }, new[] { "d6b4e6", "af79c8", "f2a0b0" }, new[] { "b5d0f1", "70a1dd", "f2a0b0" }, new[] { "f1c3ae", "de8d69", "f2a0b0" } };
+            LapColors["cat_captain"] = new[] { new[] { "e0dcd5", "bab09e", "d9475a" }, new[] { "decde6", "b58cc8", "d9475a" }, new[] { "cfdef0", "85acdb", "d9475a" }, new[] { "efd5c9", "dc9b7e", "d9475a" } };
+            LapColors["bat"] = new[] { new[] { "6d6047", "524631", "d04a6a" }, new[] { "633479", "472159", "d04a6a" }, new[] { "255793", "183f6e", "d04a6a" }, new[] { "904422", "6a3015", "d04a6a" } };
+            LapColors["snake"] = new[] { new[] { "927c54", "6e5c3a", "f0e060" }, new[] { "833ba5", "5f267a", "f0e060" }, new[] { "276ec4", "195093", "f0e060" }, new[] { "c15423", "8f3c16", "f0e060" } };
+            LapColors["owl_sage"] = new[] { new[] { "9b8863", "726142", "6fb6ff" }, new[] { "8f48b0", "652e7f", "6fb6ff" }, new[] { "367bce", "205699", "6fb6ff" }, new[] { "cf602f", "96421c", "6fb6ff" } };
+            LapColors["great_owl"] = new[] { new[] { "bfb29a", "948362", "ffd75e" }, new[] { "b787ce", "8949a8", "ffd75e" }, new[] { "80abe0", "3577c8", "ffd75e" }, new[] { "e19978", "c65f30", "ffd75e" } };
         }
 
         private static void Add(string name, Dictionary<char, string> pal, string[] rows)
@@ -1569,10 +1589,35 @@ namespace RatRpg.Core
             All[name] = new PixelSprite { Name = name, Rows = rows, Palette = pal };
         }
 
+        // enemy key -> per lap (1..4): body, body dark, detail
+        public static readonly Dictionary<string, string[][]> LapColors = new Dictionary<string, string[][]>();
+
+        /// <summary>
+        /// A sprite by name. Enemy sprites also come re-tinted for a lap after the ending:
+        /// "enemy_beetle@lap2", "enemy_beetle_atk@lap2" (lap 0 or an unknown lap gives the plain sprite).
+        /// </summary>
         public static PixelSprite Get(string name)
         {
             PixelSprite s;
-            return All.TryGetValue(name, out s) ? s : null;
+            if (All.TryGetValue(name, out s)) return s;
+            int at = name.IndexOf("@lap");
+            if (at < 0) return null;
+            int lap;
+            if (!int.TryParse(name.Substring(at + 4), out lap)) return null;
+            var plain = Get(name.Substring(0, at));
+            if (plain == null) return null;
+            string key = plain.Name.StartsWith("enemy_") ? plain.Name.Substring(6) : null;
+            if (key != null && key.EndsWith("_atk")) key = key.Substring(0, key.Length - 4);
+            string[][] laps;
+            if (key == null || lap < 1 || !LapColors.TryGetValue(key, out laps)) return plain;
+            var cols = laps[System.Math.Min(lap, laps.Length) - 1];
+            var pal = new Dictionary<char, string>(plain.Palette);
+            if (pal.ContainsKey('a')) pal['a'] = cols[0];
+            if (pal.ContainsKey('A')) pal['A'] = cols[1];
+            if (pal.ContainsKey('z')) pal['z'] = cols[2];
+            s = new PixelSprite { Name = name, Rows = plain.Rows, Palette = pal };
+            All[name] = s;
+            return s;
         }
     }
 }
