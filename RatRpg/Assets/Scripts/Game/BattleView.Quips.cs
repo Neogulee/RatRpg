@@ -11,21 +11,31 @@ namespace RatRpg.Unity
         private Text _bubbleText;
         private float _bubbleTimer, _quipCooldown = 8f, _idleQuipIn = 45f;
         private int _bubbleHero = -1;
+        private long _bubbleEnemy = -1;           // a named boss is talking instead of a rat
+        private int _greetedZone = -1;            // bosses introduce themselves once per zone (not on every retry)
+        private float _replyIn;
+        private string _replyKey;
+        private Image _bubbleBg, _nubA, _nubB;
+        private static readonly Color RatBubble = new Color(1f, 0.98f, 0.92f, 0.95f);
+        private static readonly Color BossBubble = new Color(0.93f, 0.86f, 0.98f, 0.95f);
         private readonly System.Random _quipRng = new System.Random();
 
         private void InitQuips()
         {
-            var bg = UiKit.Image("Bubble", _rt, new Color(1f, 0.98f, 0.92f, 0.95f));
+            var bg = UiKit.Image("Bubble", _rt, RatBubble);
+            _bubbleBg = bg;
             _bubble = bg.rectTransform;
             _bubble.anchorMin = _bubble.anchorMax = Vector2.zero; // same frame as the actors: bottom-left
             _bubble.pivot = new Vector2(0.5f, 0);
             // a little nub pointing down at the speaker
-            var nub = UiKit.Image("BubbleNub", _bubble, bg.color).rectTransform;
+            _nubA = UiKit.Image("BubbleNub", _bubble, bg.color);
+            var nub = _nubA.rectTransform;
             nub.anchorMin = nub.anchorMax = new Vector2(0.5f, 0);
             nub.pivot = new Vector2(0.5f, 1);
             nub.sizeDelta = new Vector2(8, 5);
             nub.anchoredPosition = Vector2.zero;
-            var nub2 = UiKit.Image("BubbleNub2", nub, bg.color).rectTransform;
+            _nubB = UiKit.Image("BubbleNub2", nub, bg.color);
+            var nub2 = _nubB.rectTransform;
             nub2.anchorMin = nub2.anchorMax = new Vector2(0.5f, 0);
             nub2.pivot = new Vector2(0.5f, 1);
             nub2.sizeDelta = new Vector2(4, 3);
@@ -54,14 +64,35 @@ namespace RatRpg.Unity
             if (!Loc.Has(pick)) return;
             var lines = Loc.Get(pick).Split('|');
             string line = lines[_quipRng.Next(lines.Length)];
+            ShowBubble(line, RatBubble, 2.4f);
+            _bubbleHero = hero;
+        }
+
+        private void ShowBubble(string line, Color tint, float seconds)
+        {
             _bubbleText.text = line;
             float w = Mathf.Min(220f, 16f + line.Length * (Loc.Lang == "ko" ? 12.5f : 6.8f));
             _bubble.sizeDelta = new Vector2(w, 20);
-            _bubbleHero = hero;
-            _bubbleTimer = 2.4f;
+            _bubbleBg.color = _nubA.color = _nubB.color = tint;
+            _bubbleHero = -1;
+            _bubbleEnemy = -1;
+            _bubbleTimer = seconds;
             _quipCooldown = 9f;
             _bubble.gameObject.SetActive(true);
             _bubble.SetAsLastSibling();
+        }
+
+        /// <summary>A named boss announces itself; a rat answers a moment later.</summary>
+        private void BossSays(Unit boss)
+        {
+            string key = "bossline_" + boss.SpriteKey;
+            if (!Loc.Has(key)) return;
+            var lines = Loc.Get(key).Split('|');
+            ShowBubble(lines[_quipRng.Next(lines.Length)], BossBubble, 2.6f);
+            _bubbleEnemy = boss.SpawnId;
+            string own = "boss_meet_" + boss.SpriteKey;
+            _replyKey = Loc.Has("quip_" + own) && _quipRng.Next(3) > 0 ? own : "boss_meet";
+            _replyIn = 2.9f;
         }
 
         private void UpdateQuips(float dt)
@@ -74,12 +105,43 @@ namespace RatRpg.Unity
                 _idleQuipIn = 70f + (float)_quipRng.NextDouble() * 80f;
                 Quip(_quipRng.Next(2) == 0 ? "idle_hero" : "idle_" + BiomeDef.ForZone(G.S.Zone).Key);
             }
+            if (G.S.Zone != _greetedZone)
+                for (int i = 0; i < G.Enemies.Count; i++)
+                {
+                    var u = G.Enemies[i];
+                    if (!u.Named || !u.Alive || !_enemies.ContainsKey(u.SpawnId)) continue;
+                    _greetedZone = G.S.Zone;
+                    BossSays(u);
+                    break;
+                }
+            if (_replyIn > 0)
+            {
+                _replyIn -= dt;
+                if (_replyIn <= 0) Quip(_replyKey, -1, true);
+            }
             if (_bubbleTimer <= 0) return;
             _bubbleTimer -= dt;
-            if (_bubbleTimer <= 0 || _bubbleHero < 0 || !G.Heroes[_bubbleHero].Alive) { _bubble.gameObject.SetActive(false); _bubbleTimer = 0; return; }
+            float half = _bubble.sizeDelta.x / 2 + 4;
+            if (_bubbleEnemy >= 0)
+            {
+                EnemyView ev;
+                if (_bubbleTimer <= 0 || !_enemies.TryGetValue(_bubbleEnemy, out ev) || ev.Dying > 0) { HideBubble(); return; }
+                float x = ev.X, maxX = _rt.rect.width - half;
+                if (maxX > half) x = Mathf.Min(x, maxX);
+                _bubble.anchoredPosition = new Vector2(Mathf.Max(half, x), ev.Root.anchoredPosition.y + 16 * BossScale + 24);
+                return;
+            }
+            if (_bubbleTimer <= 0 || _bubbleHero < 0 || !G.Heroes[_bubbleHero].Alive) { HideBubble(); return; }
             var hv = _heroes[_bubbleHero];
             var p = hv.Root.anchoredPosition;
-            _bubble.anchoredPosition = new Vector2(Mathf.Max(_bubble.sizeDelta.x / 2 + 4, p.x), GroundY + 94);
+            _bubble.anchoredPosition = new Vector2(Mathf.Max(half, p.x), GroundY + 94);
+        }
+
+        private void HideBubble()
+        {
+            _bubble.gameObject.SetActive(false);
+            _bubbleTimer = 0;
+            _bubbleEnemy = -1;
         }
 
         private void QuipForEvent(GameEvent e)

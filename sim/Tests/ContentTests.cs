@@ -215,5 +215,25 @@ namespace RatRpg.Sim
             A.True(hits.Count > 0, "someone attacked");
             foreach (var h in hits) A.True(g.Enemies.Any(en => en.SpawnId.ToString() == h.S), "attacker id " + h.S);
         }
+
+        [Test] public static void Quips_BiomeHeroLines_AndBossLines_Exist()
+        {
+            foreach (var b in BiomeDef.All)
+            {
+                foreach (var h in HeroDef.All) A.True(Loc.Has("quip_idle_" + b.Key + "_" + h.Key), b.Key + "/" + h.Key);
+                A.True(Loc.Has("bossline_" + b.Boss.SpriteKey), "boss line " + b.Boss.Key);
+            }
+        }
+
+        [Test] public static void Quips_FitTheBubble()
+        {
+            // the bubble is at most 220px: ~16 Korean or ~30 Latin characters per line
+            foreach (var kv in Loc.Entries)
+            {
+                if (!kv.Key.StartsWith("quip_") && !kv.Key.StartsWith("bossline_")) continue;
+                foreach (var line in kv.Value[0].Split('|')) A.True(line.Length <= 16, kv.Key + " ko too long: " + line);
+                foreach (var line in kv.Value[1].Split('|')) A.True(line.Length <= 30, kv.Key + " en too long: " + line);
+            }
+        }
     }
 }
