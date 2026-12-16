@@ -43,6 +43,11 @@ namespace RatRpg.Core
             Add("offline_migrated", "이주 {0}번 (x{1} 강해짐, 도토리 +{2}) → 지금 지역 {3}", "Migrated {0}x (x{1} stronger, +{2} acorns), now zone {3}");
             Add("offline_relics", "유물 조각 +{0}", "Relic shards +{0}");
             Add("set_version", "버전 {0}", "Version {0}");
+            Add("cur_gold", "골드", "gold");
+            Add("tip_eta", "(지금 수입으로 약 {0})", "(~{0} at current income)");
+            Add("tip_hero_gain", "피해 {0}", "Damage {0}");
+            Add("tip_hero_awaken", "다음 각성 Lv.{0}까지 {1}레벨, 골드 {2} (각성 피해 {3})", "Awakening at Lv.{0}: {1} levels, {2} gold (damage {3})");
+            Add("tip_hero_awakens", "★ 각성! (피해 {0})", "★ Awakens! (damage {0})");
             Add("tip_kills", "처치 {0}", "{0} defeated");
             Add("tip_trad_other", "다른 쪽을 골랐어요", "You chose the other one");
         }
