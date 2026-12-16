@@ -222,6 +222,7 @@ public static class PreviewProgram
         FakeRuntime.Run(0.3f);
 
         // cheese cart: appears, gets clicked, gives a reward toast
+        g.CartTimer = Balance.CartIntervalMax; // keep the natural spawn away, or a new cart can pop up right after the click
         g.CartVisibleTimer = Balance.CartVisibleTime * 0.6;
         FakeRuntime.Run(0.5f);
         Shot("19_cart_visible");

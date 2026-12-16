@@ -31,7 +31,13 @@ namespace RatRpg.Unity
         public WindowTools.SizePreset WindowPreset
         {
             get { return (WindowTools.SizePreset)PlayerPrefs.GetInt("window_preset", 0); }
-            set { PlayerPrefs.SetInt("window_preset", (int)value); PlayerPrefs.Save(); StartCoroutine(ApplyWindow()); }
+            set
+            {
+                RememberWindow(); // each preset keeps its own spot
+                PlayerPrefs.SetInt("window_preset", (int)value);
+                PlayerPrefs.Save();
+                StartCoroutine(ApplyWindow());
+            }
         }
 
         public bool AlwaysOnTop
@@ -42,6 +48,7 @@ namespace RatRpg.Unity
 
         private float _acc;
         private float _saveTimer;
+        private bool _windowPlaced; // false while a resize/move is in flight, so we never remember a half-applied rect
         private UiRoot _ui;
 
         private void Awake()
@@ -73,12 +80,29 @@ namespace RatRpg.Unity
 
         private IEnumerator ApplyWindow()
         {
+            _windowPlaced = false;
             var preset = WindowPreset;
             WindowTools.ApplySize(preset);
             yield return null;
             yield return null;
-            if (preset == WindowTools.SizePreset.Bar) WindowTools.DockBottom(Screen.width, Screen.height);
+            // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
+            if (!WindowTools.RestorePosition(preset) && preset == WindowTools.SizePreset.Bar)
+                WindowTools.DockBottom(Screen.width, Screen.height);
             if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(true);
+            _windowPlaced = true;
+        }
+
+        private void RememberWindow()
+        {
+            if (!_windowPlaced) return;
+            WindowTools.RememberPosition(WindowPreset);
+            PlayerPrefs.Save();
+        }
+
+        private void SaveAll()
+        {
+            SaveSystem.Save(Game);
+            RememberWindow();
         }
 
         private void ApplyOfflineProgress()
@@ -135,7 +159,7 @@ namespace RatRpg.Unity
             }
 
             _saveTimer += dt;
-            if (_saveTimer >= AutosaveEvery) { _saveTimer = 0; SaveSystem.Save(Game); }
+            if (_saveTimer >= AutosaveEvery) { _saveTimer = 0; SaveAll(); }
         }
 
         private void FlushEvents()
@@ -189,13 +213,13 @@ namespace RatRpg.Unity
             _ui.Rebuild();
         }
 
-        private void OnApplicationPause(bool paused) { if (paused) SaveSystem.Save(Game); }
+        private void OnApplicationPause(bool paused) { if (paused) SaveAll(); }
         private void OnApplicationFocus(bool focus)
         {
             // a desktop idle game mostly sits in the background: render less, simulate the same (fixed step)
             Application.targetFrameRate = focus ? 30 : 10;
-            if (!focus) SaveSystem.Save(Game);
+            if (!focus) SaveAll();
         }
-        private void OnApplicationQuit() { SaveSystem.Save(Game); }
+        private void OnApplicationQuit() { SaveAll(); }
     }
 }
