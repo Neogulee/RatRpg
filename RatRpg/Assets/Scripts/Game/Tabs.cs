@@ -467,6 +467,10 @@ namespace RatRpg.Unity
             var reset = Option(list, () => _ui.ShowPopup(Loc.Get("set_reset"), Loc.Get("set_reset_confirm"), Loc.Get("ok"), () => _ui.Runner.ResetSave(), Loc.Get("cancel"), null));
             UiKit.SetButton(reset, Loc.Get("set_reset"), true);
             reset.GetComponent<Image>().color = UiKit.Hex("7a4a4a");
+            // which build this is, for bug reports (E)
+            var ver = UiKit.Row("Version", list, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var vt = UiKit.Text("T", ver, Loc.F("set_version", Application.version), 10, TextAnchor.MiddleCenter, UiKit.TextDim);
+            UiKit.Place(vt.rectTransform, 0, 0, 1, 1);
         }
 
         private void ShowHelp(int page)

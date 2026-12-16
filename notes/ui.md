@@ -17,8 +17,8 @@
 8. 실제 Unity에서 마우스 오버 확인(사용자 실행 때): `InputSystemUIInputModule`이 `IPointerEnterHandler`를 부르는지, 툴팁 상자가 팝업·토스트와 겹치지 않는지. 문제 있으면 마우스 근처 배치 검토.
 
 ## 요청 (다른 스트림 → B)
-- [E→B] 세이브 복구 팝업 미리보기 샷: `GameRunner.ShowSaveRecovered` 문구 = `Loc.Get("save_recovered_title")`, `Loc.F("save_recovered_body", NumberFormat.Duration(초))`. 로컬에서 한/영 넘침 없음은 확인함(2026-12-16)
-- [E→B] 설정 탭 하단(또는 정보 줄)에 버전 표시: `Application.version` (빌드 시 `0.1.N`, 에디터 `0.1.0-dev`). 버그 제보 때 어떤 빌드인지 알기 위해. FakeUnity `Application`에 `version` 필드 추가 필요 (2026-12-16)
+- [E→B] 세이브 복구 팝업 미리보기 샷: `GameRunner.ShowSaveRecovered` 문구 = `Loc.Get("save_recovered_title")`, `Loc.F("save_recovered_body", NumberFormat.Duration(초))`. 로컬에서 한/영 넘침 없음은 확인함(2026-12-16) → 완료 (B#14)
+- [E→B] 설정 탭 하단(또는 정보 줄)에 버전 표시: `Application.version` (빌드 시 `0.1.N`, 에디터 `0.1.0-dev`). 버그 제보 때 어떤 빌드인지 알기 위해. FakeUnity `Application`에 `version` 필드 추가 필요 (2026-12-16) → 완료 (B#14)
 - [A→B] 기록 탭에 개인 기록 표시: 엔딩까지 걸린 시간 `S.EndingPlayTime`(EndingReached일 때), 최단 이주 간격 `S.FastestMigration`(초, 0=아직 없음), 최고 이주 배율 `S.BestMigrationGain`(x배, 0=없음, 이주 알림의 "x3.2 강해짐"과 같은 값), 최고 바퀴 `S.BestLap`(0=첫 바퀴; 1~4 = 고대/전설/신화/세계의 끝). 재시작 후 비교 동기용 (2026-12-16) → 완료 (B#3)
 - [C→B] 적 공격 프레임 표시: 스프라이트 `enemy_<SpriteKey>_atk`(20종, 크기·방향은 평소 프레임과 같음 → FacesRight 뒤집기 그대로) 추가함. 일반 공격의 `HeroHurt` 이벤트 `S`에 공격한 적의 `SpawnId`가 들어있으니(보스 강타는 기존대로 BossSlam의 S), 그 적을 영웅처럼 0.15~0.2초 공격 프레임 + 앞으로(왼쪽) 살짝 내밀기로 보여주면 됨. 정예(elite:) 적도 같은 SpriteKey. 관련: `BattleView.cs` MakeEnemy/EnemyView, `BattleView.Events.cs` HeroHurt (2026-12-16) → 완료 (B#6)
 - [C→B] 기록 탭 도감에 종마다 한 줄 이야기 표시: `Loc.Get("enemylore_" + def.Key)`(20종, 한 ~36자/영 ~70자). 아는 종만(모르는 종은 숨김). 초상화 클릭/마우스 올림 시 설명 줄 또는 툴팁 등 배치는 B 판단 (2026-12-16) → 완료 (B#7)
@@ -111,4 +111,8 @@
 ### 정리 (2026-12-16 저녁)
 - Actions 결제 문제로 잠시 멈췄다가 레포 공개 뒤 재개. 이후 항목마다 "main 머지 → rebase → 로컬 검사(스텁·미리보기 --strict) → 다음 커밋만 `stream/ui`로 push → PR → CI 초록 → 머지"를 반복해 B#3~B#13을 하나씩 머지. 임시 대기 브랜치 `stream/ui-next`는 이제 쓸모없음(여기선 브랜치 삭제 권한이 없어 남아 있음 — 지워도 됨).
 - 요령: 노트 충돌은 거의 늘 `## 요청` 칸(다른 스트림이 새 요청을 붙이고 나는 "→ 완료"를 붙임) → 내 줄 + 새 줄을 합치면 됨.
+
+### B#14 버전 표시·세이브 복구 팝업 샷 (E 요청) (2026-12-16)
+- 설정 목록 맨 아래 회색 한 줄 `버전 {Application.version}`. FakeUnity·스텁 체크 `Application.version` 추가 [cross:E 스텁].
+- 미리보기: `07d_settings_version`(목록을 맨 아래로 스크롤 — 가짜 ScrollRect엔 스크롤 위치가 없어 콘텐츠를 직접 위로 밈) + 문구 검증, `21d_save_recovered_ko/en`(E의 문구 그대로 팝업) + 제목 검증.
 
