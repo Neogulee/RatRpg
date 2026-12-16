@@ -1,3 +1,4 @@
+import random
 # Generates RatRpg/Assets/Scripts/Core/PixelArt.cs and a preview PNG.
 import sys
 from PIL import Image
@@ -848,6 +849,84 @@ for name, rows, pal in sprites:
         assert len(r) == w, (name, i, len(r), w)
         for ch in r:
             assert ch in pal, (name, ch)
+
+# ---- ground strip tiles (transparent window): 16 wide, tile horizontally. Rows 0-5 surface (outline on top),
+# 6-17 soil, 18-23 dither fade to nothing. The surface line the characters stand on is row 4 (GROUND_TOP_ROW).
+GROUND_TOP_ROW = 4
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+GROUNDS = {
+ # biome: (profile above the surface per column, surface kind, palette)
+ 'meadow':    ([1, 2, 1, 0, 0, 1, 3, 1, 0, 1, 0, 2, 1, 0, 1, 1], 'grass',
+               {'T': '8fd06a', 't': '6aa84f', 'D': '8a6440', 'd': '6e4e32', 'p': 'a08a70', 'c': 'f2a0b0'}),
+ 'mushroom':  ([0, 1, 1, 0, 0, 0, 2, 2, 0, 0, 1, 0, 0, 0, 1, 0], 'moss',
+               {'T': '6f8a4a', 't': '4f6a34', 'D': '4a3a40', 'd': '382a30', 'p': '7a6a8a', 'c': 'd9475a'}),
+ 'sewer':     ([0] * 16, 'stone',
+               {'T': '6a7a70', 't': '46544a', 'D': '343e3a', 'd': '262e2b', 'p': '5a8a8a', 'c': '5a8a8a'}),
+ 'catcastle': ([0] * 16, 'stone',
+               {'T': 'b0a090', 't': '8a7a6a', 'D': '6e6054', 'd': '584c42', 'p': 'c8a850', 'c': 'c8a850'}),
+ 'owltower':  ([0] * 16, 'stone',
+               {'T': '5a5a80', 't': '3a3a58', 'D': '2c2c44', 'd': '20203a', 'p': '8a8ab0', 'c': '8a8ab0'}),
+}
+def ground_tile(biome):
+    prof, kind, _ = GROUNDS[biome]
+    W, H, top = 16, 24, GROUND_TOP_ROW
+    g = [['.'] * W for _ in range(H)]
+    rnd = random.Random('ground_' + biome)
+    for x in range(W):
+        h = prof[x]
+        for y in range(top - h, top + 2):            # tuft + surface band (2 rows)
+            g[y][x] = 'T' if y < top + 1 else 't'
+        if kind == 'moss' and h >= 2: g[top - h][x] = 'c'     # a tiny cap on the tallest moss
+        if kind == 'grass' and h == 0 and x % 5 == 3: g[top][x] = 'c'  # a petal here and there
+        for y in range(top + 2, H): g[y][x] = 'D'
+    if kind == 'stone':                               # slabs with mortar seams, staggered per row
+        for y in (top, top + 1):
+            for x in range(W):
+                if x % 8 == (0 if y == top else 4): g[y][x] = 'k'
+    for _ in range(10):                               # soil specks and pebbles
+        x, y = rnd.randrange(W), rnd.randrange(top + 3, 17)
+        g[y][x] = 'd'
+        if rnd.random() < 0.35: g[y][(x + 1) % W] = 'p'
+    # outline: every empty cell above / beside the surface that touches it (wrapping sideways so tiles join)
+    for y in range(top + 1):
+        for x in range(W):
+            if g[y][x] != '.': continue
+            if (y + 1 < H and g[y + 1][x] not in '.k') or g[y][(x - 1) % W] not in '.k' or g[y][(x + 1) % W] not in '.k':
+                g[y][x] = 'k'
+    for i, y in enumerate(range(18, H)):              # ordered dither fade
+        keep = 1 - (i + 1) / 7
+        for x in range(W):
+            if BAYER[y % 4][x % 4] / 16 >= keep: g[y][x] = '.'
+    return [''.join(r) for r in g]
+
+# ---- desktop-safe silhouettes: in the transparent window the strip floats over any wallpaper, so every
+# light pixel on the edge of a character / enemy / hat gets a dark outline in the free space next to it.
+# Sizes don't change; a light pixel on the very border of the canvas can't be outlined (kept to a minimum by hand).
+def _lum(h):
+    r, g, b = (int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+LIGHT = 0.45
+def outline_light(rows, pal):
+    H, W = len(rows), len(rows[0])
+    g = [list(r) for r in rows]
+    def opaque(x, y): return 0 <= x < W and 0 <= y < H and pal[rows[y][x]] is not None
+    for y in range(H):
+        for x in range(W):
+            if opaque(x, y): continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                if opaque(x + dx, y + dy) and _lum(pal[rows[y + dy][x + dx]]) > LIGHT:
+                    g[y][x] = 'k'
+                    break
+    return [''.join(r) for r in g]
+def needs_outline(name): return name.startswith('hero_') or name.startswith('enemy_') or name.startswith('prop_hat_')
+for b in GROUNDS: sprites.append(('ground_' + b, ground_tile(b), dict(PAL_COMMON, **GROUNDS[b][2])))
+
+# one clear pixel of margin (left, right, top) so edge pixels can be outlined too. Sprites are drawn with a
+# bottom-centre pivot, so nothing moves on screen; only Hats.SpriteHeadCol counts from the padded left edge.
+def pad(rows):
+    w = len(rows[0]) + 2
+    return ['.' * w] + ['.' + r + '.' for r in rows]
+sprites = [(n, outline_light(pad(r), p) if needs_outline(n) else r, p) for n, r, p in sprites]
 
 # ---- emit C#
 out = []
