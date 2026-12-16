@@ -7,7 +7,9 @@
 단위 테스트 + `balance`(23개 게이트) 필수. 수치를 바꿨으면 `endings`, `tradvalue`, `lapablate`, `story` 중 관련 도구로 근거를 남긴다. Core는 UnityEngine 금지·C# 9.
 
 ## 백로그 (위에서부터)
-1. 지표 하한 근처(영웅 제외 영향 등) 감시: `sensitivity` 주기적 재실행.
+1. 액티브 스킬 이득이 -1.4%(참고 지표, 목표 2~25%): 스킬을 써도 진행이 안 빨라짐. `ablate`/`story`로 원인(재사용 대기·효과량·자동 시전과 겹침) 찾고 Balance로 조정.
+2. 첫 1시간 정체(3.1분, 상한 5분)가 ±10% 노브 4개(ItemDropChance-, FarmRetrySeconds-, SlingerMarkPerMilestone-, BossTimeLimit+)에서 깨짐 — 여유 확보 검토.
+3. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음: 위 두 항목 뒤).
 
 ## 요청 (다른 스트림 → A)
 - (비어 있음)
@@ -55,3 +57,11 @@
 - `finalstretch 6 720 [지역목록]`(지역 목록 인자 추가)로 캐주얼 도달 일차: 241=9.1, 277=16.0, 289=18.4, 292=20.0, 295=21.0, 297=22.0, 299=23.1, **300=24.0일**(시드 6개 범위 23.1~24.1).
 - 기준을 정함: (1) 캐주얼이 4주 안에 세계의 끝, (2) 마지막 구간에 하루 넘게 멈추는 지역이 없을 것. 둘 다 충족(마지막 바이옴은 하루 약 2지역으로 서서히 느려질 뿐 벽 없음) → 수치 변경 없음.
 - NOTES.md "알려진 특성"의 옛 수치(16일에 ~210)를 갱신.
+
+### A6 sensitivity 재실행 (2026-12-16)
+- 기본 상태 23/23. ±10%에서 깨지는 지표(성장률류 HpGrowth·GoldGrowth·HeroCostGrowth·MilestoneDmgMult·AcornExponent는 원래 민감 — 제외하고 보면):
+  - `deadair_early_min`(3.1분/상한 5분): ItemDropChance-10% → 5.02, FarmRetrySeconds-10% → 5.38, SlingerMarkPerMilestone-10% → 5.35, BossTimeLimit+10% → 5.74. 가장 여유 없는 게이트.
+  - `first_prestige_min`(39.1분/상한 45분): BossTimeLimit±, FarmRetrySeconds-, HerbHaste+ 에서 48~60분.
+  - `class_min_impact`(11.3%/하한 8%): ItemMainPerZonePct-10% → 7.37.
+  - `cart_value`(18.1%/상한 30%): 몇몇 노브에서 30~38%.
+- 참고 지표인 액티브 스킬 이득이 -1.4%로 목표 범위(2~25%) 밖 → 백로그 1번으로.
