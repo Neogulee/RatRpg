@@ -807,6 +807,28 @@ def enemy_pal(key):
     shape, a, A, z = ENEMIES[key]
     p = dict(PAL_COMMON); p.update({'a': a, 'A': A, 'z': z}); return p
 
+# ---- lap variants: after the ending each lap re-tints its foes (body a/A, detail z). Outline and eyes stay.
+import colorsys
+LAP_THEMES = {  # lap: (target colour, hue/saturation pull)
+ 1: ('a8987a', 0.75),   # Ancient: weathered stone
+ 2: ('9a4ac0', 0.70),   # Legendary: venom violet
+ 3: ('5a9ae8', 0.70),   # Mythic: starlight blue
+ 4: ('e8703a', 0.70),   # World's End: sunset ember
+}
+def _rgb(h): return tuple(int(h[i:i+2], 16) / 255 for i in (0, 2, 4))
+def _hex(c): return ''.join('%02x' % max(0, min(255, round(v * 255))) for v in c)
+def lap_tint(col, lap, pull_scale=1.0):
+    th, pull = LAP_THEMES[lap]; pull *= pull_scale
+    h, l, sat = colorsys.rgb_to_hls(*_rgb(col))
+    th_h, th_l, th_s = colorsys.rgb_to_hls(*_rgb(th))
+    dh = ((th_h - h + 0.5) % 1.0) - 0.5            # shortest way round the hue wheel
+    h2 = th_h if pull_scale >= 1 else (h + dh * pull) % 1.0   # body: take the lap's hue outright (no muddy in-betweens)
+    s2 = sat + (th_s - sat) * pull
+    l2 = l + (th_l - l) * pull * 0.3                # keep most of the original light/dark
+    return _hex(colorsys.hls_to_rgb(h2, l2, s2))
+# detail (z) keeps the species' own colour so each foe stays recognisable
+LAP_COLORS = {k: [(lap_tint(a, n), lap_tint(A, n), z) for n in (1, 2, 3, 4)] for k, (shape, a, A, z) in ENEMIES.items()}
+
 sprites = []
 for k in HEROES: sprites.append(('hero_'+k, hero_grid(k), hero_pal(k)))
 for k in HEROES: sprites.append(('hero_'+k+'_atk', hero_grid_atk(k), hero_pal(k)))
@@ -842,9 +864,42 @@ for name, rows, pal in sprites:
     out.append('            {')
     for r in rows: out.append('                "%s",' % r)
     out.append('            });')
+for k, cols in LAP_COLORS.items():
+    out.append('            LapColors["%s"] = new[] { %s };' % (k, ', '.join('new[] { "%s", "%s", "%s" }' % c for c in cols)))
 out.append('        }\n')
 out.append('        private static void Add(string name, Dictionary<char, string> pal, string[] rows)\n        {\n            All[name] = new PixelSprite { Name = name, Rows = rows, Palette = pal };\n        }\n')
-out.append('        public static PixelSprite Get(string name)\n        {\n            PixelSprite s;\n            return All.TryGetValue(name, out s) ? s : null;\n        }\n    }\n}')
+out.append('''        // enemy key -> per lap (1..4): body, body dark, detail
+        public static readonly Dictionary<string, string[][]> LapColors = new Dictionary<string, string[][]>();
+
+        /// <summary>
+        /// A sprite by name. Enemy sprites also come re-tinted for a lap after the ending:
+        /// "enemy_beetle@lap2", "enemy_beetle_atk@lap2" (lap 0 or an unknown lap gives the plain sprite).
+        /// </summary>
+        public static PixelSprite Get(string name)
+        {
+            PixelSprite s;
+            if (All.TryGetValue(name, out s)) return s;
+            int at = name.IndexOf("@lap");
+            if (at < 0) return null;
+            int lap;
+            if (!int.TryParse(name.Substring(at + 4), out lap)) return null;
+            var plain = Get(name.Substring(0, at));
+            if (plain == null) return null;
+            string key = plain.Name.StartsWith("enemy_") ? plain.Name.Substring(6) : null;
+            if (key != null && key.EndsWith("_atk")) key = key.Substring(0, key.Length - 4);
+            string[][] laps;
+            if (key == null || lap < 1 || !LapColors.TryGetValue(key, out laps)) return plain;
+            var cols = laps[System.Math.Min(lap, laps.Length) - 1];
+            var pal = new Dictionary<char, string>(plain.Palette);
+            if (pal.ContainsKey('a')) pal['a'] = cols[0];
+            if (pal.ContainsKey('A')) pal['A'] = cols[1];
+            if (pal.ContainsKey('z')) pal['z'] = cols[2];
+            s = new PixelSprite { Name = name, Rows = plain.Rows, Palette = pal };
+            All[name] = s;
+            return s;
+        }
+    }
+}''')
 open(sys.argv[1], 'w', encoding='utf-8').write('\n'.join(out) + '\n')
 
 # ---- preview

@@ -294,5 +294,27 @@ namespace RatRpg.Sim
                 }
             }
         }
+
+        [Test] public static void LapVariants_RetintBodyOnly()
+        {
+            foreach (var e in BiomeDef.AllEnemies())
+                for (int lap = 1; lap <= 4; lap++)
+                    foreach (var suffix in new[] { "", "_atk" })
+                    {
+                        var plain = PixelArt.Get("enemy_" + e.SpriteKey + suffix);
+                        var tint = PixelArt.Get("enemy_" + e.SpriteKey + suffix + "@lap" + lap);
+                        A.True(tint != null && tint != plain, e.Key + suffix + " lap " + lap);
+                        A.Eq(string.Join("", plain.Rows), string.Join("", tint.Rows));
+                        A.True(tint.Palette['a'] != plain.Palette['a'], "body re-tinted " + e.Key);
+                        A.Eq(plain.Palette['k'], tint.Palette['k']);
+                        A.True(PixelArt.Get("enemy_" + e.SpriteKey + suffix + "@lap" + lap) == tint, "cached");
+                    }
+            A.True(PixelArt.Get("enemy_beetle@lap0") == PixelArt.Get("enemy_beetle"), "lap 0 is plain");
+            A.True(PixelArt.Get("prop_coin@lap2") == PixelArt.Get("prop_coin"), "non-enemies stay plain");
+            A.True(PixelArt.Get("enemy_beetle@lapX") == null && PixelArt.Get("nope@lap1") == null);
+            // each lap has its own look
+            var bodies = Enumerable.Range(1, 4).Select(l => PixelArt.Get("enemy_slug@lap" + l).Palette['a']).Distinct().Count();
+            A.Eq(4, bodies);
+        }
     }
 }
