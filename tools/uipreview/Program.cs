@@ -336,6 +336,11 @@ public static class PreviewProgram
             double rms = Math.Sqrt(clip.Data.Average(v => (double)v * v));
             Console.WriteLine($"[audio] {clip.name,-18} {clip.Data.Length / (double)clip.Frequency,5:0.0}s peak {peak:0.00} rms {rms:0.000}");
             if (peak > 1.0f) throw new Exception("clipping in " + clip.name);
+            // [audio] level rules: every clip at most 0.35 peak (this is a quiet desktop game), none silent or broken
+            if (clip.Data.Any(v => float.IsNaN(v) || float.IsInfinity(v))) throw new Exception("NaN/inf samples in " + clip.name);
+            if (peak > 0.355f) throw new Exception($"{clip.name} too loud: peak {peak:0.00} > 0.35");
+            if (rms < 0.01) throw new Exception($"{clip.name} is (nearly) silent: rms {rms:0.0000}");
+            if (clip.Data.Count(v => Math.Abs(v) >= peak * 0.999f) > clip.Data.Length / 50) throw new Exception(clip.name + " is flat-topped (hard clipped) for more than 2% of samples");
             if (clip.name.StartsWith("music_") || clip.name.StartsWith("sfx_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
         }
         // boss mixes (loop + boss layer, as heard in game) so the overlay can be judged in context
