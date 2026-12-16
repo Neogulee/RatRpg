@@ -18,6 +18,16 @@ namespace RatRpg.Core
             Add("rec_lap_2", "전설의 땅", "Legendary lands");
             Add("rec_lap_3", "신화의 땅", "Mythic lands");
             Add("rec_lap_4", "세계의 끝", "World's End");
+            Add("cmp_vs", "{0} 착용 대비:", "vs {0}'s:");
+            Add("cmp_vs_empty", "{0} 빈 칸 대비:", "vs {0}'s empty slot:");
+            Add("cmp_same", "차이 없음", "no change");
+            Add("cmp_lose_legend", "★ 전설 능력 잃음", "★ loses legendary power");
+            Add("cmp_stat_0", "피해", "Dmg");
+            Add("cmp_stat_1", "체력", "HP");
+            Add("cmp_stat_2", "골드", "Gold");
+            Add("cmp_stat_3", "치명타", "Crit");
+            Add("cmp_stat_4", "공속", "Speed");
+            Add("cmp_stat_5", "흡혈", "Leech");
         }
     }
 }

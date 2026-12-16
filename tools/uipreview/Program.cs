@@ -119,6 +119,45 @@ public static class PreviewProgram
         var stashItem = FakeRuntime.All<UnityEngine.UI.Button>().FirstOrDefault(b => b.gameObject.name == "Item");
         if (stashItem != null) { stashItem.onClick.Invoke(); FakeRuntime.Run(0.3f); Shot("08_gear_selected"); }
 
+        // gear comparison: a stash weapon vs what the best-fit hero wears, stat by stat
+        {
+            var w = ItemGen.Generate(g.Rng, g.S.NextItemId++, 12, 0, false, Rarity.Rare);
+            w.Slot = ItemSlot.Weapon; w.MainPct = 30; w.Legendary = LegendaryEffect.None;
+            w.Affixes.Clear(); w.Affixes.Add(new Affix(AffixType.CritChance, 4)); w.Affixes.Add(new Affix(AffixType.GoldPct, 10));
+            var old = w.Clone(); old.MainPct = 18; old.Affixes.Clear(); old.Affixes.Add(new Affix(AffixType.CritChance, 6));
+            // helper: forge-scaled main folds into damage; crit is not forged
+            var d = GearTab.Stats(w, 2.0); var o = GearTab.Stats(old, 2.0);
+            if (d[(int)AffixType.DmgPct] - o[(int)AffixType.DmgPct] != 24 || d[(int)AffixType.CritChance] - o[(int)AffixType.CritChance] != -2 || d[(int)AffixType.GoldPct] != 20)
+                throw new Exception("GearTab.Stats deltas wrong");
+            runner.enabled = false; // keep auto-equip away from the test items
+            // every hired hero holds the reference weapon, so whoever is "best fit" compares against it
+            var was = new Item[HeroDef.Count];
+            for (int i = 0; i < HeroDef.Count; i++)
+                if (g.S.IsHired((HeroClass)i)) { was[i] = g.S.GetEquipped((HeroClass)i, ItemSlot.Weapon); g.S.SetEquipped((HeroClass)i, ItemSlot.Weapon, old.Clone()); }
+            if (GearTab.BestFor(g, w) < 0) throw new Exception("no hero to compare with");
+            g.S.Inventory.Insert(0, w);
+            FakeRuntime.Click(Loc.Get("tab_party"));
+            FakeRuntime.Run(0.2f);
+            FakeRuntime.Click(Loc.Get("tab_gear"));
+            FakeRuntime.Run(0.3f);
+            FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Item").onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            string line = GearTab.CompareLine(g, w);
+            if (!line.Contains("▲") || !line.Contains("▼")) throw new Exception("compare line should show both a gain and a loss: " + line);
+            ExpectText(Loc.Get("cmp_stat_3") + " ▼", "crit loss in comparison");
+            ExpectText(Loc.Get("cmp_stat_2") + " ▲", "gold gain in comparison");
+            Shot("08b_gear_compare");
+            Screen.width = 1000; Screen.height = 280;
+            FakeRuntime.Run(0.3f);
+            Shot("08c_gear_compare_compact");
+            Screen.width = 1600; Screen.height = 300;
+            for (int i = 0; i < HeroDef.Count; i++)
+                if (g.S.IsHired((HeroClass)i)) g.S.SetEquipped((HeroClass)i, ItemSlot.Weapon, was[i]);
+            g.S.Inventory.Remove(w);
+            runner.enabled = true;
+            FakeRuntime.Run(0.3f);
+        }
+
         // migrate, then show the confirmation popup
         while (!g.CanPrestige()) { for (int i = 0; i < 1200; i++) g.Tick(0.05); g.Events.Clear(); AutoPlayer.SpendGold(g); if (g.S.PlayTime > 4 * 3600) break; }
         FakeRuntime.Click(Loc.Get("tab_migrate"));
