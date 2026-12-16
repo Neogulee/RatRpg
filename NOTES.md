@@ -21,11 +21,11 @@ cd ../.. && dotnet build tools/uipreview -c Release && rm -rf /tmp/pv && \
 - 리팩터 회귀 확인: `git worktree add /tmp/wt <이전커밋>` 후 양쪽에서 `PREVIEW_SEED=77 dotnet run --project tools/uipreview ...` → JSON `cmp` (결정적). 로직은 `balance` 리포트 diff(생성 시각 줄만 달라야 함).
 
 다음 후보 (위에서부터):
-1. (완료 #37) 재능·마을 "다음 레벨 +N%".
-2. (완료 #37) 벽 힌트.
-3. (완료) 엔딩 전후 일지 점검: 엔딩 후 신규 지역 30~40분에 하나(방치형으로 적당), 중복 알림 1건 수정.
+1. 설정에 "알림 적게" 토글: 중요 알림(첫 발견·이주·엔딩·벽 힌트)만. 방치형 사용자는 창을 작게 띄워두므로 소음 선택권.
+2. 기록 탭에 "엔딩까지 걸린 시간"·"최고 이주 배율" 등 개인 기록 — 재시작(데이터 초기화) 후 비교 동기.
+3. 아깝다(벽 근접) 알림이 2분에 3번 나오는 경우 있음(9h 일지) — 45초 묶음 검토.
 4. 실제 Unity 실행 확인은 사용자가 나중에 몰아서 (6000.5.6f1 + Input System).
-(최근 완료: #31~#36 — 불씨 보강, 바퀴 특성·업적·모자·음악·대사, 엔딩 후 영웅 기여 측정, 이주 이득 표시)
+(최근 완료: #36 이주 배율, #37 다음 레벨 효과·벽 힌트, 엔딩 알림 중복)
 
 분석 도구 모음 (sim): `lapablate N H`, `endings <persona> N`, `tradvalue N [1xyz,...]`, `runs <policy> <seed>`, `failrate N`, `story <h> [fromH]`, `sensitivity`, `longrun`. 모두 `Name=value` 밸런스 덮어쓰기 가능.
 
