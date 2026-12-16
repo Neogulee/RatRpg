@@ -359,6 +359,20 @@ public static class PreviewProgram
             if (inBoss < 0.9f || Music.BossLayerLevel > 0.01f) throw new Exception("boss music layer did not fade in/out");
         }
 
+        // [audio] biome change crossfade: old loop dips out, new one comes back up
+        {
+            var from = Music.CurrentBiome;
+            var to = BiomeDef.All.First(b => b.Key != from).Key;
+            Music.PlayBiome(to);
+            FakeRuntime.Run(0.4f);
+            float mid = Music.SwitchLevel;
+            FakeRuntime.Run(2.5f);
+            Console.WriteLine($"[audio] music switch {from}->{to}: level mid-fade {mid:0.00}, settled {Music.SwitchLevel:0.00}");
+            if (mid > 0.8f || Music.SwitchLevel < 0.99f) throw new Exception("music switch did not fade");
+            Music.PlayBiome(from);
+            FakeRuntime.Run(3f);
+        }
+
         // [audio] burst: six different sounds in one frame -> only a few get through
         {
             FakeRuntime.Run(1f);

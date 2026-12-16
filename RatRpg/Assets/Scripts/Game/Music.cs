@@ -19,6 +19,9 @@ namespace RatRpg.Unity
         private static Game _game;
         private static float _bossMix;      // 0..1 current boss layer level
         private const float BossFadeIn = 1.2f, BossFadeOut = 2.5f;
+        private static float _switchMix = 1f;      // 0..1: dips to 0 while one biome's loop hands over to the next
+        private static AudioClip _nextClip, _nextLayer;
+        private const float SwitchOut = 0.7f, SwitchIn = 1.0f;
 
         public static float Volume
         {
@@ -33,8 +36,8 @@ namespace RatRpg.Unity
 
         private static void ApplyVolume()
         {
-            if (_src != null) _src.volume = Volume * 0.5f;
-            if (_boss != null) _boss.volume = Volume * 0.5f * _bossMix;
+            if (_src != null) _src.volume = Volume * 0.5f * _switchMix;
+            if (_boss != null) _boss.volume = Volume * 0.5f * _bossMix * _switchMix;
         }
 
         /// <summary>Biome of the loop that is playing ("meadow" before any). Sound effects follow it.</summary>
@@ -47,6 +50,9 @@ namespace RatRpg.Unity
                 return at > 0 ? _current.Substring(0, at) : _current;
             }
         }
+
+        /// <summary>Level of the loop during a biome change (1 = settled). For checks.</summary>
+        public static float SwitchLevel { get { return _switchMix; } }
 
         /// <summary>True while the boss layer is (at least partly) audible. For checks.</summary>
         public static float BossLayerLevel { get { return _bossMix; } }
@@ -67,6 +73,18 @@ namespace RatRpg.Unity
         internal static void Tick(float dt)
         {
             if (_boss == null) return;
+            // biome change: fade the old loop out, swap, fade the new one in
+            if (_nextClip != null)
+            {
+                _switchMix = Math.Max(0f, _switchMix - dt / SwitchOut);
+                if (_switchMix <= 0f) StartClips(_nextClip, _nextLayer);
+                ApplyVolume();
+            }
+            else if (_switchMix < 1f)
+            {
+                _switchMix = Math.Min(1f, _switchMix + dt / SwitchIn);
+                ApplyVolume();
+            }
             bool want = _game != null && Game.IsBossStage(_game.S.Stage) && _game.Enemies.Exists(u => u.IsBoss);
             float target = want ? 1f : 0f;
             if (_bossMix == target) return;
@@ -90,6 +108,14 @@ namespace RatRpg.Unity
                 Clips[key + "#boss"] = Generate(key, true);
             }
             layer = Clips[key + "#boss"];
+            if (_src.clip == null) { StartClips(clip, layer); return; }   // first tune: no fade
+            _nextClip = clip;
+            _nextLayer = layer;
+        }
+
+        private static void StartClips(AudioClip clip, AudioClip layer)
+        {
+            _nextClip = _nextLayer = null;
             _src.clip = clip;
             _boss.clip = layer;
             ApplyVolume();
