@@ -74,6 +74,7 @@ namespace RatRpg.Unity
             _ui.Init(this);
 
             if (!fresh) ApplyOfflineProgress();
+            if (!fresh) ShowSaveRecovered(); // after the offline popup, so it is on top
             Music.PlayBiome(BiomeDef.ForZone(Game.S.Zone).Key, BiomeDef.Lap(Game.S.Zone));
             StartCoroutine(ApplyWindow());
         }
@@ -103,6 +104,15 @@ namespace RatRpg.Unity
         {
             SaveSystem.Save(Game);
             RememberWindow();
+        }
+
+        /// <summary>save.json was missing or broken and a backup was loaded: say so, and from how long ago.</summary>
+        private void ShowSaveRecovered()
+        {
+            var r = SaveSystem.LastLoad;
+            if (r == null || !r.Recovered) return;
+            double age = Math.Max(0, SaveSystem.NowUnix() - Game.S.LastSaveUnix);
+            _ui.ShowPopup(Loc.Get("save_recovered_title"), Loc.F("save_recovered_body", NumberFormat.Duration(age)), Loc.Get("ok"), null, null, null);
         }
 
         private void ApplyOfflineProgress()

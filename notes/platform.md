@@ -1,15 +1,14 @@
 # 스트림 E — 플랫폼·빌드·CI
 
 ## 소유
-`Game/GameRunner.cs`, `Game/WindowTools.cs`, `Game/WindowPlacement.cs`, `Game/SaveSystem.cs`, `Assets/Editor/**`, `RatRpg/ProjectSettings/**`, `RatRpg/Packages/**`, `.github/**`, `tools/unitycheck/**`, `Core/Loc.Platform.cs`, `CLAUDE.md`.
+`Game/GameRunner.cs`, `Game/WindowTools.cs`, `Game/WindowPlacement.cs`, `Game/SaveFiles.cs`, `Game/SaveSystem.cs`, `Assets/Editor/**`, `RatRpg/ProjectSettings/**`, `RatRpg/Packages/**`, `.github/**`, `tools/unitycheck/**`, `Core/Loc.Platform.cs`, `CLAUDE.md`.
 
 ## 검사
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. 세이브 백업 회전(최근 3개) + 손상 시 이전 백업에서 복구 알림.
-2. 시작 시간·메모리 점검: 절차 생성(스프라이트·소리·음악) 비용을 로그로 측정, 필요하면 지연 생성.
-3. 창 크기도 기억: 빌드는 `resizableWindow = true`(BuildScript)라 사용자가 끌어서 바꾼 크기가 재시작 시 프리셋 크기로 돌아감. 프리셋별 W/H 저장 → 복구(작업 영역보다 크면 줄이기).
+1. 시작 시간·메모리 점검: 절차 생성(스프라이트·소리·음악) 비용을 로그로 측정, 필요하면 지연 생성.
+2. 창 크기도 기억: 빌드는 `resizableWindow = true`(BuildScript)라 사용자가 끌어서 바꾼 크기가 재시작 시 프리셋 크기로 돌아감. 프리셋별 W/H 저장 → 복구(작업 영역보다 크면 줄이기).
 
 ## 요청 (다른 스트림 → E)
 - (비어 있음)
@@ -41,4 +40,11 @@
 - CI `itch` 잡: `unity` 잡 출력(`built`, `version`)을 받아 같은 이름 아티팩트를 내려받아 업로드. 조건은 `v*` 태그 또는 수동 실행 `publish_itch` 체크 + 시크릿 `BUTLER_API_KEY` + 변수 `ITCH_GAME`. 없으면 요약 안내 후 건너뜀.
 - 검증: shellcheck·actionlint 통과(ui-preview 루프 변수 따옴표 경고도 정리). 가짜 butler로 실패 4경로·성공 경로·CRLF 버전 파일 정리 확인. 실제 업로드는 키가 있어야 확인 가능.
 - **사용자 할 일**: README "itch.io 배포" 1~4 (게임 페이지 생성, API 키 → `BUTLER_API_KEY`, 변수 `ITCH_GAME`, 태그 푸시). Windows 빌드 시크릿(E2)이 먼저 있어야 함.
+
+### E4 세이브 백업 회전 + 손상 복구 알림 (2026-12-16)
+- `Game/SaveFiles.cs`(UnityEngine 미참조): `save.json`은 임시 파일에 쓰고 `Flush(true)` 뒤 교체. 교체 직전 `save.json → bak1 → bak2 → bak3` 회전, 단 **10분에 한 번**만(20초 자동저장마다 돌리면 백업 3개가 1분 안에 다 덮임).
+- 불러오기 순서: `save.json` → `save.json.tmp`(교체 중 꺼짐 = 가장 최신이라 조용히 사용) → bak1~3 → 옛 빌드의 `save.bak.json`. 빈 파일·파싱 실패는 건너뜀. `save.json`이 깨졌으면 `save.corrupt.json`으로 보관(원인 조사용). 첫 회전 때 옛 `save.bak.json` 정리. 데이터 초기화는 전부 삭제.
+- 백업에서 불러오면 시작 시 "세이브 복구" 팝업(오프라인 팝업 위): 몇 전 백업인지 + 그 사이는 오프라인 진행으로 채움. 문자열은 `Loc.Platform.cs`.
+- 검증: 임시 콘솔 15케이스(첫 실행, 회전 간격, 3개 유지, 손상·빈 파일·깨진 bak1, 교체 중 꺼짐, 옛 백업, 전부 손상, 초기화) 통과. 미리보기에 임시 샷을 넣어 팝업 한/영 둘 다 넘침 없음 확인 후 되돌림. 미리보기 실행에서 `save.bak1.json` 생성 확인.
+- [E→B] 요청: 복구 팝업 미리보기 샷.
 

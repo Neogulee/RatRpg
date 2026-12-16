@@ -5,6 +5,9 @@ namespace RatRpg.Core
     {
         static partial void AddPlatform()
         {
+            // shown at startup when save.json was missing or broken and a rotating backup was loaded instead
+            Add("save_recovered_title", "세이브 복구", "Save recovered");
+            Add("save_recovered_body", "저장 파일이 손상되어 {0} 전 백업에서 불러왔어요.\n그동안의 시간은 오프라인 진행으로 채웠어요.", "The save file was damaged, so the backup from {0} ago was loaded.\nThe time since then counted as offline progress.");
         }
     }
 }
