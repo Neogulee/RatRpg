@@ -10,7 +10,7 @@
 1. 지표 하한 근처 감시: `sensitivity` 주기적 재실행(다음 큰 수치 변경 뒤).
 
 ## 요청 (다른 스트림 → A)
-- [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
+- [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - [B→A] 개인 기록이 "데이터 초기화"에서 같이 지워짐: `GameRunner.ResetSave()`가 새 `GameState`를 만들어 `FastestMigration`·`BestMigrationGain`·`EndingPlayTime`·`BestStageEver`(BestLap)가 사라진다. 재시작 후 비교가 목적이면 초기화 때 넘겨줄 필드를 정해 주세요(예: `GameState.CarryRecordsFrom(old)` + 테스트; GameRunner는 E 소유라 한 줄 호출만). 화면은 B#3에서 이미 표시 중 (2026-12-16) → 완료 (A9)
 
 ## 기록
@@ -140,3 +140,9 @@
 - 맞바꿈: 미니 모드 이득은 해금 ≤6에서만 생김(@20h mini/적극: 5 → 0.69, 6 → 0.63, 7 → 0.57, 8~9 → 0.59, 10 → 0.60; @40h 5 → 0.64, 8 → 0.50). 즉 "방치형 엔딩 ≥12h"와 "손 안 대도 손해 적게"(A2)가 정면으로 부딪힘.
 - 결정: 해금 5 유지. 절대 하한 12h는 근거 기록이 없었고(DESIGN §4에도 없음), 지키려던 것은 "신경 써서 하면 확실히 빠르다"라고 보고 **상대 게이트**로 바꿈: `ending_idle_vs_active` 1.5~4배(현재 1.92). `ending_idle_h` 하한은 10h로(시드 최저 11.5h). 게이트 26/26.
 - 영향: 방치형 플레이어는 첫 접속일(14h) 안에 엔딩 도달 — 데스크탑 방치형으로 하루 켜 두면 1막이 끝나는 속도. 더 길게 원하면 엔딩 전 전체 속도(EnemyHpGrowth 등)로 조정할 일이지 자동화를 늦출 일은 아님.
+
+### A14 sensitivity 재실행 (A10~A13 뒤, 2026-12-17)
+- 기본 26/26. 성장률류(EnemyHpGrowth·GoldGrowth·HeroCostGrowth·MilestoneDmgMult·AcornExponent)는 여전히 ±10%에 크게 반응(원래 그럼).
+- A6 대비 바뀐 점: **biome_wall이 가장 약함** — EnemyAtkGrowth-10% 3.02, MilestoneHpMult+10% 3.67, BossHpMult-10% 3.22, BossAtkMult-10% 4.11, BossTimeLimit+10% 3.26, TalentDmgPerLevel+10% 3.59, EmberAura+10% 4.41, HerbAura+10% 3.35. 대부분 "더 쉽게" 방향 → 비율 지표의 분모(중앙 바이옴 시간)가 줄어서. 백로그 1번으로.
+- 그대로인 약한 곳: `deadair_early_min`(ItemDropChance-, FarmRetrySeconds-, SlingerMark-, BossTimeLimit+에서 5.0~5.4), `first_prestige_min`(BossTimeLimit±, FarmRetry-, HerbHaste+, MilestoneDmg+에서 45~60).
+- 새 게이트 `ending_idle_vs_active`는 성장률 노브 외엔 안 깨짐. `class_min_impact`는 Slinger+10% 6.02, 성장률 몇 개에서 7 안팎.
