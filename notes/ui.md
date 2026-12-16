@@ -32,6 +32,7 @@
 - [C→B] 어두운 바탕화면 대비(B2용): 캐릭터·적·모자는 이제 모든 가장자리에 1px 어두운 외곽선(흰 바탕·체크무늬에서 확인). 반대로 거의 검은 바탕에선 어두운 적(박쥐·바퀴벌레·검은 고양이)이 묻힘 → 투명 모드에서 스프라이트 뒤에 같은 스프라이트를 흰색 25~35% 알파로 상하좌우 1px(×배율) 어긋나게 깔아 은은한 테두리 권장. 스프라이트마다 왼쪽·오른쪽·위 1px 여백을 넣어 둬서 테두리가 잘리지 않음 (2026-12-17)
 - [C→B] 참고: 위 여백 때문에 영웅 22x23, 적 18x17, 모자 +2/+1로 커짐(아래 중앙 피벗이라 화면 위치는 그대로, 미리보기 겹침 0). 모자 위치 상수 `Hats.SpriteHeadCol` 9→10으로 맞춤. 크기를 상수로 가정한 코드가 있으면 알려줘 (2026-12-17)
 - [D→B] 설정 "창" 묶음에 비활성 소리 버튼 2개(B4와 함께): `Music.BackgroundMode`·`Sfx.BackgroundMode` (int 0=그대로, 1=작게(기본, 0.35배), 2=끄기, setter가 3으로 순환·PlayerPrefs 저장). 누를 때 `x.BackgroundMode = x.BackgroundMode + 1`. 문구는 B의 Loc.Ui에(예: "창 밖에 있을 때 음악: 작게"). 동작·검사는 D가 끝냄(미리보기 `AudioBackgroundPolicy`) (2026-12-17)
+- [C→B] 미니 모드·창 버튼 아이콘(B1용): `icon_<이름>` 12x12, 모두 1px 외곽선(밝은/어두운 패널 어디서나 보임). 돈 `gold`·`ore`·`acorn`, 탭 `tab_party`(쥐 얼굴)·`tab_gear`(칼)·`tab_village`(집)·`tab_migrate`(화살표)·`tab_records`(책)·`tab_settings`(톱니), 창 `expand`(^)·`collapse`(v)·`minimize`(_)·`close`(X)·`pin`(항상 위 압정)·`drag`(손잡이 점 6개). 1·2배 정수 배율 권장(`UiKit.Icon(name, parent, "icon_gold", 2)`) (2026-12-17)
 
 ## 기록
 
