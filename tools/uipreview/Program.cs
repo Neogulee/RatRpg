@@ -80,12 +80,13 @@ public static class PreviewProgram
             ExpectText(Loc.Get("rec_fastest") + ": ", "fastest migration line");
             var s0 = g.S;
             runner.enabled = false; // fake records must not reach the simulation (achievements, laps)
-            bool endingWas = s0.EndingReached; double endT = s0.EndingPlayTime, fast = s0.FastestMigration, gain = s0.BestMigrationGain; int best = s0.BestStageEver;
-            s0.EndingReached = true; s0.EndingPlayTime = 8 * 3600 + 12 * 60; s0.FastestMigration = 21 * 60 + 3; s0.BestMigrationGain = 3.2;
+            bool endingWas = s0.EndingReached; double endT = s0.EndingPlayTime, fast = s0.FastestMigration, gain = s0.BestMigrationGain, fastEnd = s0.FastestEnding; int best = s0.BestStageEver, restarts = s0.Restarts;
+            s0.EndingReached = true; s0.EndingPlayTime = s0.FastestEnding = 8 * 3600 + 12 * 60; s0.Restarts = 2; s0.FastestMigration = 21 * 60 + 3; s0.BestMigrationGain = 3.2;
             s0.BestStageEver = (4 * Balance.FinalZone + 5) * Balance.StagesPerZone; // deep into the last lap: the longest lap name
             FakeRuntime.Click(Loc.Get("tab_records"));
             FakeRuntime.Run(0.5f);
-            ExpectText(Loc.Get("rec_ending") + ": " + NumberFormat.Duration(s0.EndingPlayTime), "time to ending");
+            ExpectText(Loc.Get("rec_ending") + ": " + NumberFormat.Duration(s0.FastestEnding), "fastest ending");
+            ExpectText(Loc.F("rec_restarts", 2), "restart count");
             ExpectText("x" + NumberFormat.Short(3.2), "best migration gain");
             ExpectText(Loc.Get("rec_lap") + ": " + Loc.Get("rec_lap_4"), "best lap name");
             Shot("06b_records_personal");
@@ -116,7 +117,7 @@ public static class PreviewProgram
             FakeRuntime.Click(Loc.Get("set_language"));
             FakeRuntime.Run(0.3f);
             if (Loc.Lang != "ko") throw new Exception("language toggle did not return to Korean (records)");
-            s0.EndingReached = endingWas; s0.EndingPlayTime = endT; s0.FastestMigration = fast; s0.BestMigrationGain = gain; s0.BestStageEver = best;
+            s0.EndingReached = endingWas; s0.EndingPlayTime = endT; s0.FastestMigration = fast; s0.BestMigrationGain = gain; s0.BestStageEver = best; s0.FastestEnding = fastEnd; s0.Restarts = restarts;
             runner.enabled = true;
         }
 

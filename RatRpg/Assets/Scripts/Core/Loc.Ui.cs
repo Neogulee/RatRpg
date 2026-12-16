@@ -8,8 +8,9 @@ namespace RatRpg.Core
             Add("set_toasts_all", "알림: 전부", "Notifications: all");
             Add("set_toasts_quiet", "알림: 중요한 것만", "Notifications: important only");
             Add("rec_title", "개인 기록", "Personal records");
+            Add("rec_restarts", "(재시작 {0}회 포함)", "(across {0} restarts)");
             Add("rec_none", "—", "—");
-            Add("rec_ending", "엔딩까지", "Time to ending");
+            Add("rec_ending", "최단 엔딩", "Fastest ending");
             Add("rec_fastest", "최단 이주 간격", "Fastest migration");
             Add("rec_gain", "최고 이주 배율", "Best migration gain");
             Add("rec_lap", "최고 바퀴", "Best lap");
