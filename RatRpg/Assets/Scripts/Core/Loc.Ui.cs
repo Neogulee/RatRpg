@@ -49,6 +49,11 @@ namespace RatRpg.Core
             Add("set_sec_display", "화면·언어", "Display & language");
             Add("set_sec_game", "게임", "Game");
             Add("set_sec_data", "데이터", "Data");
+            Add("set_bg_music", "다른 창 볼 때 음악: {0}", "Music in the background: {0}");
+            Add("set_bg_sfx", "다른 창 볼 때 효과음: {0}", "Sounds in the background: {0}");
+            Add("bgmode_0", "그대로", "same");
+            Add("bgmode_1", "작게", "quieter");
+            Add("bgmode_2", "끄기", "off");
             Add("set_version", "버전 {0}", "Version {0}");
             Add("cur_gold", "골드", "gold");
             Add("tip_eta", "(지금 수입으로 약 {0})", "(~{0} at current income)");

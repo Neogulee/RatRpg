@@ -428,7 +428,7 @@ namespace RatRpg.Unity
     public sealed class SettingsTab : ITab
     {
         private UiRoot _ui;
-        private Button _lang, _top, _size, _keep, _vol, _scale, _music, _quiet;
+        private Button _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx;
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -440,6 +440,9 @@ namespace RatRpg.Unity
             Section(list, "set_sec_window");
             _size = Option(list, () => _ui.Runner.WindowPreset = (WindowTools.SizePreset)(((int)_ui.Runner.WindowPreset + 1) % 3));
             _top = Option(list, () => _ui.Runner.AlwaysOnTop = !_ui.Runner.AlwaysOnTop);
+            // sound while working in another window (D): same / quieter / off
+            _bgMusic = Option(list, () => Music.BackgroundMode = Music.BackgroundMode + 1);
+            _bgSfx = Option(list, () => Sfx.BackgroundMode = Sfx.BackgroundMode + 1);
             Section(list, "set_sec_sound");
             _quiet = Option(list, () => UiRoot.QuietToasts = !UiRoot.QuietToasts);
             _vol = Option(list, () => { Sfx.Volume = Sfx.Volume >= 0.95f ? 0f : Sfx.Volume + 0.1f; Sfx.Play("coin"); });
@@ -513,6 +516,8 @@ namespace RatRpg.Unity
             UiKit.SetButton(_vol, Loc.F("set_volume", Mathf.RoundToInt(Sfx.Volume * 10)), true);
             UiKit.SetButton(_music, Loc.F("set_music", Mathf.RoundToInt(Music.Volume * 10)), true);
             UiKit.SetButton(_quiet, Loc.Get(UiRoot.QuietToasts ? "set_toasts_quiet" : "set_toasts_all"), true);
+            UiKit.SetButton(_bgMusic, Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), true);
+            UiKit.SetButton(_bgSfx, Loc.F("set_bg_sfx", Loc.Get("bgmode_" + Sfx.BackgroundMode)), true);
             UiKit.SetButton(_keep, Loc.F("set_keep", Loc.Get("rarity_" + _ui.Game.S.KeepMinRarity)), true);
         }
 
