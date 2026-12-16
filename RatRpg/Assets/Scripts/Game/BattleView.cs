@@ -108,6 +108,10 @@ namespace RatRpg.Unity
             UiKit.Place(_sky.rectTransform, 0, 0, 1, 1);
             _ground = UiKit.Image("Ground", _rt, Color.green);
             UiKit.Place(_ground.rectTransform, 0, 0, 1, 0, 0, 0, 0, -GroundY);
+            // transparent mode's ground: the biome's tile repeated (C); its 5th row is where feet stand
+            _groundTiles = UiKit.Rect("GroundTiles", _rt);
+            UiKit.Place(_groundTiles, 0, 0, 1, 1);
+            _groundTiles.gameObject.SetActive(false);
             // distant hills sit on the horizon, behind everything else
             for (int i = 0; i < 5; i++)
             {
@@ -267,6 +271,7 @@ namespace RatRpg.Unity
             srt.pivot = new Vector2(0.5f, 0);
             srt.anchoredPosition = Vector2.zero;
             if (SpriteFactory.FacesRight(u.SpriteKey)) srt.localScale = new Vector3(-1, 1, 1);
+            if (_transparent) SpriteHalo.Attach(v.Sprite, v.Root);
             if (u.IsBoss)
             {
                 var crown = UiKit.Icon("Crown", v.Root, "prop_crown", 4);
@@ -292,6 +297,30 @@ namespace RatRpg.Unity
         }
 
         private RectTransform _headerBand;
+        private RectTransform _groundTiles;
+        private readonly List<Image> _tiles = new List<Image>();
+        private float _tilesFor = -1;
+        private bool _transparent;
+        private const float TileW = 48f, TileH = 72f, TileSurface = 12f; // 16x24 at 3x; feet on row 4
+
+        /// <summary>Enough tiles to cover the strip, re-laid out when it gets wider (mini mode, window presets).</summary>
+        private void LayoutGroundTiles()
+        {
+            if (!_transparent) return;
+            float w = _rt.rect.width;
+            if (w == _tilesFor) return;
+            _tilesFor = w;
+            int need = (int)System.Math.Ceiling(w / TileW) + 1;
+            while (_tiles.Count < need) _tiles.Add(UiKit.Image("Tile", _groundTiles, Color.white));
+            var sp = SpriteFactory.Get("ground_" + _biomeKey);
+            for (int i = 0; i < _tiles.Count; i++)
+            {
+                _tiles[i].gameObject.SetActive(i < need);
+                _tiles[i].sprite = sp;
+                _tiles[i].enabled = sp != null;
+                UiKit.PlaceAt(_tiles[i].rectTransform, 0, 0, i * TileW, GroundY + TileSurface, TileW, TileH, 0, 1);
+            }
+        }
 
         /// <summary>
         /// Transparent mode (the desktop shows through): no sky, hills, sky props or header shade — only the ground
@@ -299,9 +328,15 @@ namespace RatRpg.Unity
         /// </summary>
         public void ApplyTransparent(bool on)
         {
+            _transparent = on;
             _sky.gameObject.SetActive(!on);
             foreach (var h in _hills) h.gameObject.SetActive(!on);
-            for (int i = 10; i < _decor.Count; i++) _decor[i].gameObject.SetActive(!on); // sky half of the props
+            foreach (var d in _decor) d.gameObject.SetActive(!on); // ground props would hang under the tiles' fade
+            _ground.gameObject.SetActive(!on);
+            _groundTiles.gameObject.SetActive(on);
+            _tilesFor = -1;
+            LayoutGroundTiles();
+            if (on) foreach (var hv in _heroes) if (hv != null && hv.Sprite.GetComponent<SpriteHalo>() == null) SpriteHalo.Attach(hv.Sprite, hv.Root);
             _headerBand.GetComponent<Image>().color = on ? new Color(0, 0, 0, 0) : new Color(0.08f, 0.06f, 0.1f, 0.45f);
         }
 
@@ -323,6 +358,7 @@ namespace RatRpg.Unity
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
+            LayoutGroundTiles();
             float off = Mathf.Max(0f, (_rt.rect.width - DesignWidth) / 2f);
             if (off != SceneOffset)
             {
