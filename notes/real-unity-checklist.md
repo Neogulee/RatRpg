@@ -11,6 +11,8 @@ Unity 6000.5.6f1로 프로젝트를 열고 Play(또는 Windows 빌드) 한 번�
 - [ ] `Player.log`(`%USERPROFILE%\AppData\LocalLow\Neogulee\Burrow Brigade\`)의 `[startup]` 줄과 10분 뒤 `[perf]` 줄 붙여 주기 — E
 - [ ] 클론 직후 프로젝트를 열면 Main 씬이 열려 있고 Play 바로 동작 — E
 
+- [ ] 빌드한 exe의 작업표시줄·Alt+Tab·탐색기 아이콘이 16/32 크기에서도 뭉개지지 않은 쥐 얼굴 — E/C
+
 ## 입력
 - [ ] 버튼 클릭·스크롤 동작(Input System UI 모듈) — E/B
 - [ ] 키 1·2 기술 사용 — B
