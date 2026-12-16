@@ -77,7 +77,7 @@ namespace RatRpg.Unity
         private RectTransform _bossBar;
         private Button _push;
         private readonly Button[] _skills = new Button[GameState.SkillCount];
-        private Button _cart;
+        private Button _cart, _pup;
         private readonly HeroView[] _heroes = new HeroView[HeroDef.Count];
         private readonly Dictionary<long, EnemyView> _enemies = new Dictionary<long, EnemyView>();
         private readonly List<Floater> _floaters = new List<Floater>();
@@ -186,6 +186,14 @@ namespace RatRpg.Unity
             UiKit.Label(_cart).text = "";
             UiKit.PlaceAt(_cart.GetComponent<RectTransform>(), 0, 0, 0, GroundY + 70, 60, 42, 0.5f, 0);
             _cart.gameObject.SetActive(false);
+            // the lost pup (A): a small rat that wanders across; click to walk it home
+            _pup = UiKit.Button("Pup", _rt, "", () => _ui.Runner.Act(() => G.ClickPup()), 1, Color.white);
+            var pupImg = _pup.GetComponent<Image>();
+            pupImg.sprite = SpriteFactory.Get("pup") ?? SpriteFactory.Get("hero_" + HeroDef.Get((HeroClass)0).Key);
+            UiKit.Label(_pup).text = "";
+            float pw = pupImg.sprite != null ? pupImg.sprite.rect.width * 1.5f : 24f, ph = pupImg.sprite != null ? pupImg.sprite.rect.height * 1.5f : 24f;
+            UiKit.PlaceAt(_pup.GetComponent<RectTransform>(), 0, 0, 0, GroundY, pw, ph, 0.5f, 0);
+            _pup.gameObject.SetActive(false);
 
             ApplyBiome();
         }
@@ -345,6 +353,7 @@ namespace RatRpg.Unity
         {
             if (RectTransformUtility.RectangleContainsScreenPoint(_headerBand, screenPos, null)) return true; // buttons, and the drag handle (E1)
             if (_cart != null && _cart.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_cart.transform, screenPos, null)) return true; // Unity tests hidden rects too
+            if (_pup != null && _pup.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_pup.transform, screenPos, null)) return true;
             foreach (var hv in _heroes) if (hv != null && RectTransformUtility.RectangleContainsScreenPoint(hv.Root, screenPos, null)) return true;
             foreach (var ev in _enemies.Values) if (RectTransformUtility.RectangleContainsScreenPoint(ev.Root, screenPos, null)) return true;
             return false;
@@ -520,7 +529,16 @@ namespace RatRpg.Unity
             {
                 float frac = (float)(G.CartVisibleTimer / Balance.CartVisibleTime);
                 var crt = _cart.GetComponent<RectTransform>();
-                crt.anchoredPosition = new Vector2(Mathf.Lerp(120, 700, frac), GroundY + 60 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
+                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(120, 700, frac), GroundY + 60 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
+            }
+
+            // lost pup: hops left to right in front of everyone while it is visible
+            bool pup = G.PupVisible;
+            if (_pup.gameObject.activeSelf != pup) { _pup.gameObject.SetActive(pup); if (pup) _pup.transform.SetAsLastSibling(); }
+            if (pup)
+            {
+                float k = 1f - (float)(G.PupVisibleTimer / Balance.PupVisibleTime);
+                _pup.GetComponent<RectTransform>().anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(30, DesignWidth - 30, k), GroundY - 6 + Mathf.Abs(Mathf.Sin(Time.time * 9)) * 4);
             }
 
             _uiTimer -= dt;

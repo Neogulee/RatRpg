@@ -372,6 +372,7 @@ namespace RatRpg.Unity
             sb.Append(Loc.Get("stat_legends")).Append(": ").Append(s.LegendariesFound).Append("  (")
               .Append(Loc.F("stat_legcodex", s.LegendaryCodexCount(), HeroDef.Count * GameState.LegendaryPowerKinds)).Append(")\n");
             sb.Append(Loc.F("stat_achievements", s.Achievements.Count, AchievementDef.All.Length, Math.Round(Balance.AchievementGoldBonus * 100 * s.Achievements.Count)));
+            if (s.PupsRescued > 0) sb.Append("    ").Append(Loc.F("stat_pups", s.PupsRescued));
             UiKit.SetText(_stats, sb.ToString());
             // records survive a data reset (A): the title says how many restarts they span
             UiKit.SetText(_recTitle, Loc.Get("rec_title") + (s.Restarts > 0 ? "  " + UiKit.Rich(Loc.F("rec_restarts", s.Restarts), UiKit.TextDim) : ""));
