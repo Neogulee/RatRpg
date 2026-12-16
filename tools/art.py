@@ -870,6 +870,16 @@ ICONS = {
 }
 for k, rows in ICONS.items(): assert len(rows) == 12 and all(len(r) == 12 for r in rows), k
 
+# ---- glance cues (B3): tiny attention-getters for the strip edge / cart / collapsed panel. Outlined like characters.
+CUES = {
+ 'sparkle_0': [".......", ".......", "...w...", "..wyw..", "...w...", ".......", "......."],
+ 'sparkle_1': ["...w...", "...w...", "..wyw..", "wwyyyww", "..wyw..", "...w...", "...w..."],
+ 'sparkle_2': ["...w...", "..wyw..", ".wyyyw.", "wyyyyyw", ".wyyyw.", "..wyw..", "...w..."],
+ 'arrow_down': ["..kkk..", "..kyk..", "..kyk..", "kkkykkk", "kyyyyyk", ".kyyyk.", "..kyk..", "...k..."],
+ 'arrow_up': ["...k...", "..klk..", ".klllk.", "klllllk", "kkklkkk", "..klk..", "..klk..", "..kkk.."],
+ 'badge': [".kkkkk.", "krrwrrk", "krrwrrk", "krrwrrk", "krrrrrk", "krrwrrk", ".kkkkk."],
+}
+
 # ---- ground strip tiles (transparent window): 16 wide, tile horizontally. Rows 0-5 surface (outline on top),
 # 6-17 soil, 18-23 dither fade to nothing. The surface line the characters stand on is row 4 (GROUND_TOP_ROW).
 GROUND_TOP_ROW = 4
@@ -938,7 +948,8 @@ def outline_light(rows, pal):
                     g[y][x] = 'k'
                     break
     return [''.join(r) for r in g]
-def needs_outline(name): return name.startswith('hero_') or name.startswith('enemy_') or name.startswith('prop_hat_')
+def needs_outline(name): return name.startswith('hero_') or name.startswith('enemy_') or name.startswith('prop_hat_') or name.startswith('cue_')
+for k, rows in CUES.items(): sprites.append(('cue_' + k, rows, PAL_COMMON))
 for k, rows in ICONS.items(): sprites.append(('icon_' + k, rows, PAL_COMMON))
 for b in GROUNDS: sprites.append(('ground_' + b, ground_tile(b), dict(PAL_COMMON, **GROUNDS[b][2])))
 

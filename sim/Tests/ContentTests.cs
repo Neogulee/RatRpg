@@ -345,7 +345,7 @@ namespace RatRpg.Sim
             foreach (var ps in PixelArt.All.Values.ToList())
             {
                 bool hat = ps.Name.StartsWith("prop_hat_");
-                if (!(hat || ps.Name.StartsWith("hero_") || ps.Name.StartsWith("enemy_") || ps.Name.StartsWith("icon_")) || ps.Name.Contains("@")) continue;
+                if (!(hat || ps.Name.StartsWith("hero_") || ps.Name.StartsWith("enemy_") || ps.Name.StartsWith("icon_") || ps.Name.StartsWith("cue_")) || ps.Name.Contains("@")) continue;
                 for (int y = 0; y < ps.Height; y++)
                     for (int x = 0; x < ps.Width; x++)
                     {
@@ -390,6 +390,14 @@ namespace RatRpg.Sim
                 A.True(ic != null, "icon_" + k);
                 A.Eq(12, ic.Width); A.Eq(12, ic.Height);
             }
+        }
+
+        [Test] public static void GlanceCues_Exist()
+        {
+            foreach (var k in new[] { "sparkle_0", "sparkle_1", "sparkle_2", "arrow_down", "arrow_up", "badge" })
+                A.True(PixelArt.Get("cue_" + k) != null, "cue_" + k);
+            // the twinkle frames share a size so they can swap in place
+            A.Eq(PixelArt.Get("cue_sparkle_0").Width, PixelArt.Get("cue_sparkle_2").Width);
         }
     }
 }

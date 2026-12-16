@@ -1631,6 +1631,74 @@ namespace RatRpg.Core
                 "..kkkk..",
                 "........",
             });
+            Add("cue_sparkle_0", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'w', "ffffff"}, {'y', "ffd75e"} }, new[]
+            {
+                ".........",
+                ".........",
+                "....k....",
+                "...kwk...",
+                "..kwywk..",
+                "...kwk...",
+                "....k....",
+                ".........",
+            });
+            Add("cue_sparkle_1", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'w', "ffffff"}, {'y', "ffd75e"} }, new[]
+            {
+                "....k....",
+                "...kwk...",
+                "...kwk...",
+                ".kkwywkk.",
+                "kwwyyywwk",
+                ".kkwywkk.",
+                "...kwk...",
+                "...kwk...",
+            });
+            Add("cue_sparkle_2", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'w', "ffffff"}, {'y', "ffd75e"} }, new[]
+            {
+                "....k....",
+                "...kwk...",
+                "..kwywk..",
+                ".kwyyywk.",
+                "kwyyyyywk",
+                ".kwyyywk.",
+                "..kwywk..",
+                "...kwk...",
+            });
+            Add("cue_arrow_down", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'y', "ffd75e"} }, new[]
+            {
+                ".........",
+                "...kkk...",
+                "...kyk...",
+                "...kyk...",
+                ".kkkykkk.",
+                ".kyyyyyk.",
+                "..kyyyk..",
+                "...kyk...",
+                "....k....",
+            });
+            Add("cue_arrow_up", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'l', "7fd06a"} }, new[]
+            {
+                ".........",
+                "....k....",
+                "...klk...",
+                "..klllk..",
+                ".klllllk.",
+                ".kkklkkk.",
+                "...klk...",
+                "...klk...",
+                "...kkk...",
+            });
+            Add("cue_badge", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'r', "d9475a"}, {'w', "ffffff"} }, new[]
+            {
+                ".........",
+                "..kkkkk..",
+                ".krrwrrk.",
+                ".krrwrrk.",
+                ".krrwrrk.",
+                ".krrrrrk.",
+                ".krrwrrk.",
+                "..kkkkk..",
+            });
             Add("icon_gold", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'w', "ffffff"}, {'y', "ffd75e"} }, new[]
             {
                 "............",
