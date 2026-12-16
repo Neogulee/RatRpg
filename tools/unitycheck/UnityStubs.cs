@@ -344,7 +344,7 @@ namespace UnityEditor
     public static class EditorUserBuildSettings { public static BuildTarget activeBuildTarget; }
     public static class PlayerSettings
     {
-        public static string companyName, productName;
+        public static string companyName, productName, bundleVersion;
         public static bool runInBackground, resizableWindow, visibleInBackground, allowFullscreenSwitch;
         public static UnityEngine.FullScreenMode fullScreenMode;
         public static int defaultScreenWidth, defaultScreenHeight;

@@ -18,6 +18,26 @@ namespace RatRpg.EditorTools
     {
         public const string ScenePath = "Assets/Scenes/Main.unity";
 
+        /// <summary>Product name used for the executable, the zip and the itch.io upload.</summary>
+        public const string ExeName = "BurrowBrigade";
+
+        /// <summary>
+        /// Major.minor of the game: the ONE place to bump it. CI appends the run number as the patch
+        /// (`-buildNumber N` → 0.1.N); local builds get ".0-dev". Shown via Application.version.
+        /// </summary>
+        public const string BaseVersion = "0.1";
+
+        /// <summary>Version for this build: -buildVersion (explicit, e.g. a tag) wins, then -buildNumber, then dev.</summary>
+        public static string ResolveVersion()
+        {
+            string v = GetArg("-buildVersion");
+            if (!string.IsNullOrEmpty(v) && !v.Equals("none", StringComparison.OrdinalIgnoreCase)) return v.TrimStart('v');
+            string n = GetArg("-buildNumber");
+            int num;
+            if (!string.IsNullOrEmpty(n) && int.TryParse(n, out num) && num >= 0) return BaseVersion + "." + num;
+            return BaseVersion + ".0-dev";
+        }
+
         static BuildScript()
         {
             EditorApplication.delayCall += () =>
@@ -66,6 +86,7 @@ namespace RatRpg.EditorTools
 
         public static void ApplyPlayerSettings()
         {
+            PlayerSettings.bundleVersion = ResolveVersion();
             PlayerSettings.companyName = "Neogulee";
             PlayerSettings.productName = "Burrow Brigade";
             PlayerSettings.runInBackground = true;
@@ -135,7 +156,7 @@ namespace RatRpg.EditorTools
         [MenuItem("RatRpg/Build Windows")]
         public static void BuildWindows()
         {
-            Build(BuildTarget.StandaloneWindows64, "build/StandaloneWindows64/BurrowBrigade.exe");
+            Build(BuildTarget.StandaloneWindows64, "build/StandaloneWindows64/" + ExeName + ".exe");
         }
 
         /// <summary>Entry point for game-ci/unity-builder (buildMethod).</summary>
@@ -149,7 +170,7 @@ namespace RatRpg.EditorTools
                 BuildTarget parsed;
                 if (Enum.TryParse(targetArg, out parsed)) target = parsed;
             }
-            if (string.IsNullOrEmpty(path)) path = "build/" + target + "/BurrowBrigade" + (target == BuildTarget.StandaloneWindows64 ? ".exe" : "");
+            if (string.IsNullOrEmpty(path)) path = "build/" + target + "/" + ExeName + (target == BuildTarget.StandaloneWindows64 ? ".exe" : "");
             Build(target, path);
         }
 
@@ -166,15 +187,21 @@ namespace RatRpg.EditorTools
                 options = BuildOptions.None,
             };
             var report = BuildPipeline.BuildPlayer(options);
-            Debug.Log("Build result: " + report.summary.result + " size " + report.summary.totalSize);
+            Debug.Log("Build result: " + report.summary.result + " size " + report.summary.totalSize + " version " + PlayerSettings.bundleVersion);
+            if (report.summary.result == BuildResult.Succeeded)
+            {
+                // CI reads this to name the artifact / itch.io upload; players can see it too
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), "version.txt"), PlayerSettings.bundleVersion + "\n");
+            }
             if (Application.isBatchMode)
                 EditorApplication.Exit(report.summary.result == BuildResult.Succeeded ? 0 : 1);
         }
 
         private static string GetArg(string name)
         {
+            // last occurrence wins: game-ci passes its own args first (e.g. -buildVersion none), ours come after
             var args = Environment.GetCommandLineArgs();
-            for (int i = 0; i < args.Length - 1; i++) if (args[i] == name) return args[i + 1];
+            for (int i = args.Length - 2; i >= 0; i--) if (args[i] == name) return args[i + 1];
             return null;
         }
     }
