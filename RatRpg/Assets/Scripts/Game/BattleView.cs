@@ -43,6 +43,9 @@ namespace RatRpg.Unity
             public int Slot;
             public Image Shield;
             public float LastBlocked = -9f;
+            public Sprite Idle, Attack;   // attack frame flashes when this enemy lands a hit
+            public float Lunge;
+            public bool ShowingAttack;
         }
 
         private sealed class Projectile
@@ -244,6 +247,8 @@ namespace RatRpg.Unity
             float scale = u.IsBoss ? BossScale : u.IsMinion ? EnemyScale * 0.8f : EnemyScale;
             UiKit.PlaceAt(v.Root, 0, 0, v.X, GroundY + 36, 16 * scale, 16 * scale + 20, 0.5f, 0);
             v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey, scale);
+            v.Idle = v.Sprite.sprite;
+            v.Attack = SpriteFactory.Get("enemy_" + u.SpriteKey + "_atk") ?? v.Idle;
             var srt = v.Sprite.rectTransform;
             srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
             srt.pivot = new Vector2(0.5f, 0);
@@ -366,8 +371,11 @@ namespace RatRpg.Unity
                     _enemies[u.SpawnId] = ev;
                 }
                 ev.Hurt = Mathf.Max(0, ev.Hurt - dt);
+                ev.Lunge = Mathf.Max(0, ev.Lunge - dt);
+                bool eatk = ev.Lunge > 0;
+                if (eatk != ev.ShowingAttack) { ev.ShowingAttack = eatk; ev.Sprite.sprite = eatk ? ev.Attack : ev.Idle; }
                 var p = ev.Root.anchoredPosition;
-                p.x = ev.X;
+                p.x = ev.X - (eatk ? (ev.Boss ? 12f : 8f) : 0f); // lean toward the party
                 p.y = Mathf.MoveTowards(p.y, GroundY - 4, 220 * dt); // hop down into place (never crosses a neighbour)
                 ev.Root.anchoredPosition = p;
                 Color tint = LapTint(BiomeDef.Lap(G.S.Zone));
