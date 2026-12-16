@@ -332,10 +332,11 @@ public static partial class PreviewProgram
         AudioGlance();
 
         // render every music loop and sound effect to WAV; check levels
-        for (int lap = 1; lap <= 4; lap++) Music.PlayBiome("catcastle", lap);   // [audio] every post-ending lap's boss layer gets level-checked too
+        for (int lap = 1; lap <= 4; lap++) { Music.PlayBiome("catcastle", lap); Music.FinishPending(); }   // [audio] every post-ending lap's boss layer gets level-checked too
         foreach (var b in BiomeDef.All)
         {
             Music.PlayBiome(b.Key);
+            Music.FinishPending();   // loops are computed on a worker thread
             string hk = Sfx.HitKey();   // [audio] each biome has its own hit sound
             if (hk != "hit:" + b.Key && !(b.Key == "meadow" && hk == "hit")) throw new Exception("biome " + b.Key + " plays hit sound " + hk);
         }
@@ -353,6 +354,7 @@ public static partial class PreviewProgram
             if (clip.Data.Count(v => Math.Abs(v) >= peak * 0.999f) > clip.Data.Length / 50) throw new Exception(clip.name + " is flat-topped (hard clipped) for more than 2% of samples");
             if (clip.name.StartsWith("music_") || clip.name.StartsWith("sfx_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
         }
+        AudioCache();
         // boss mixes (loop + boss layer, as heard in game) so the overlay can be judged in context
         foreach (var layer in AudioClip.Created.Where(c => c.Data != null && c.name.EndsWith("_boss")))
         {
