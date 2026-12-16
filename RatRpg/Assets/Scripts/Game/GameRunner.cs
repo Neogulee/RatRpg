@@ -155,6 +155,7 @@ namespace RatRpg.Unity
             StartCoroutine(ApplyWindow());
             StartCoroutine(StartMusicAfterFirstFrame());
             UiRoot.AttentionWanted += OnAttention;
+            WindowTools.RepairAutoStart(); // start-with-Windows entry follows the exe if the folder moved
         }
 
         /// <summary>
