@@ -8,10 +8,22 @@ namespace RatRpg.Core
     {
         // ============================================================== achievements
 
+        // hats already announced (seeded on the first check, so a loaded save doesn't re-announce old hats).
+        // Kept across calls: lap / codex hats unlock from progress made between checks, not from the achievements below.
+        private bool[] _hatsKnown;
+
+        private void MarkHatKnown(int hat)
+        {
+            if (_hatsKnown != null && hat >= 0 && hat < _hatsKnown.Length) _hatsKnown[hat] = true;
+        }
+
         public void CheckAchievements()
         {
-            var hatWas = new bool[Hats.Keys.Length];
-            for (int h = 0; h < hatWas.Length; h++) hatWas[h] = Hats.IsUnlocked(S, h);
+            if (_hatsKnown == null)
+            {
+                _hatsKnown = new bool[Hats.Keys.Length];
+                for (int h = 0; h < _hatsKnown.Length; h++) _hatsKnown[h] = Hats.IsUnlocked(S, h);
+            }
             int maxHeroLv = 0;
             foreach (var l in S.HeroLevels) if (l > maxHeroLv) maxHeroLv = l;
             foreach (var a in AchievementDef.All)
@@ -36,8 +48,8 @@ namespace RatRpg.Core
                     Emit(GameEventType.Achievement, 0, 0, a.Id);
                 }
             }
-            for (int h = 0; h < hatWas.Length; h++)
-                if (!hatWas[h] && Hats.IsUnlocked(S, h)) Emit(GameEventType.HatUnlocked, h, 0, Hats.Keys[h]);
+            for (int h = 0; h < _hatsKnown.Length; h++)
+                if (!_hatsKnown[h] && Hats.IsUnlocked(S, h)) { _hatsKnown[h] = true; Emit(GameEventType.HatUnlocked, h, 0, Hats.Keys[h]); }
         }
 
         /// <summary>Saves the RNG position so a reloaded game continues the same stream.</summary>

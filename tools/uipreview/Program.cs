@@ -317,6 +317,15 @@ public static class PreviewProgram
         FakeRuntime.Run(2f);
         Shot("18c_late_lap_en");
         g.S.Language = langBefore; Loc.Lang = langBefore;
+        // a named boss introduces itself in its own bubble (content stream) [cross:C]
+        g.S.Stage = 2 * zpb * Balance.StagesPerZone;
+        for (int i = 0; i < HeroDef.Count; i++) g.S.HeroLevels[i] = 25 * 2 * zpb; // weak enough that the boss stands
+        g.RefreshHeroStats(true);
+        g.ResetCombat();
+        for (int i = 0; i < 8; i++) { g.Tick(0.05); foreach (var u in g.Enemies) if (u.Named) u.Hp = u.MaxHp = 1e30; FakeRuntime.Run(0.1f); }
+        var named = g.Enemies.First(u => u.Named);
+        if (!Loc.Get("bossline_" + named.SpriteKey).Split('|').Any(l => FakeRuntime.DrawList().Contains(l))) throw new Exception("boss greeting not shown: " + named.Key);
+        Shot("18d_boss_greeting");
 
         // offline popup on next launch
         // soak: 20 minutes of real-time frames; live UI objects must stay bounded

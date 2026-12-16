@@ -218,6 +218,206 @@ namespace RatRpg.Core
                 "....kssk...kssk.tG..",
                 "....kkkk...kkkk.....",
             });
+            Add("hero_digger_happy", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'c', "a8743c"}, {'d', "6e4a24"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'h', "8a5a3a"}, {'k', "2b1d24"}, {'m', "b8c4d0"}, {'p', "f2a0b0"}, {'r', "d9475a"}, {'s', "e2b9a0"}, {'t', "e8a8b4"}, {'x', "ffd75e"} }, new[]
+            {
+                "....................",
+                "..kkk.........kkk...",
+                ".keeek.......keeek..",
+                ".kepek.......kepek..",
+                ".kepeekkkkkkkeepek..",
+                "..keekhhhhhhhkeek...",
+                "...khhhhhhhhhhhk....",
+                "..khhhffffffhhhhk...",
+                "..khhffffffffffmmmm.",
+                "..khffffffffffmk.G.m",
+                "..kffkffffffkfffkG..",
+                "..kfkfkffffkfkffkG..",
+                "..kfpffffffffppfkG..",
+                "...kffffkrkfffk..G..",
+                "....kkfffkfffkk..G..",
+                "....kcccxxxccck..G..",
+                "...kfcccccccccfk.G..",
+                "...kfkccdddcckfk.G..",
+                "....kccccccccckttG..",
+                "....kddkkkkkddk..G..",
+                "....kssk...kssk.t...",
+                "....kkkk...kkkk.....",
+            });
+            Add("hero_digger_hurt", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'c', "a8743c"}, {'d', "6e4a24"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'h', "8a5a3a"}, {'k', "2b1d24"}, {'m', "b8c4d0"}, {'p', "f2a0b0"}, {'s', "e2b9a0"}, {'t', "e8a8b4"}, {'u', "6fb6ff"}, {'x', "ffd75e"} }, new[]
+            {
+                "....................",
+                "..kkk.........kkk...",
+                ".keeek.......keeek..",
+                ".kepek.......kepek..",
+                ".kepeekkkkkkkeepek..",
+                "..keekhhhhhhhkeek...",
+                "...khhhhhhhhhhhk....",
+                "..khhhffffffhhhhk...",
+                "..khhffffffffffmumm.",
+                "..khffffffffffmuuG.m",
+                "..kffkffffffkfffkG..",
+                "..kfffkffffkffffkG..",
+                "..kffkfffkffkfpfkG..",
+                "...kffffkfkfffk..G..",
+                "....kkfffffffkk..G..",
+                "....kcccxxxccck..G..",
+                "...kfcccccccccfk.G..",
+                "...kfkccdddcckfk.G..",
+                "....kccccccccckttG..",
+                "....kddkkkkkddk..G..",
+                "....kssk...kssk.t...",
+                "....kkkk...kkkk.....",
+            });
+            Add("hero_slinger_happy", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'M', "7d8a99"}, {'c', "4f8a52"}, {'d', "2f5a34"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'g', "9a6a3c"}, {'h', "c94f4f"}, {'k', "2b1d24"}, {'p', "f2a0b0"}, {'r', "d9475a"}, {'s', "e2b9a0"}, {'t', "e8a8b4"}, {'x', "e8e0c0"} }, new[]
+            {
+                "....................",
+                "..kkk.........kkk...",
+                ".keeek.......keeek..",
+                ".kepek.......kepek..",
+                ".kepeekkkkkkkeepek..",
+                "..keekhhhhhhhkeek...",
+                "...khhhhhhhhhhhk....",
+                "..khhhffffffhhhhk...",
+                "..khhffffffffffhk...",
+                "..khfffffffffffk..gg",
+                "..kffkffffffkfffk.GM",
+                "..kfkfkffffkfkffkG..",
+                "..kfpffffffffppfkG..",
+                "...kffffkrkfffk.G...",
+                "....kkfffkfffkk.....",
+                "....kcccxxxccck.....",
+                "...kfcccccccccfk....",
+                "...kfkccdddcckfk....",
+                "....kcccccccccktt...",
+                "....kddkkkkkddk..t..",
+                "....kssk...kssk.t...",
+                "....kkkk...kkkk.....",
+            });
+            Add("hero_slinger_hurt", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'M', "7d8a99"}, {'c', "4f8a52"}, {'d', "2f5a34"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'g', "9a6a3c"}, {'h', "c94f4f"}, {'k', "2b1d24"}, {'p', "f2a0b0"}, {'s', "e2b9a0"}, {'t', "e8a8b4"}, {'u', "6fb6ff"}, {'x', "e8e0c0"} }, new[]
+            {
+                "....................",
+                "..kkk.........kkk...",
+                ".keeek.......keeek..",
+                ".kepek.......kepek..",
+                ".kepeekkkkkkkeepek..",
+                "..keekhhhhhhhkeek...",
+                "...khhhhhhhhhhhk....",
+                "..khhhffffffhhhhk...",
+                "..khhffffffffffhu...",
+                "..khfffffffffffuu.gg",
+                "..kffkffffffkfffk.GM",
+                "..kfffkffffkffffkG..",
+                "..kffkfffkffkfpfkG..",
+                "...kffffkfkfffk.G...",
+                "....kkfffffffkk.....",
+                "....kcccxxxccck.....",
+                "...kfcccccccccfk....",
+                "...kfkccdddcckfk....",
+                "....kcccccccccktt...",
+                "....kddkkkkkddk..t..",
+                "....kssk...kssk.t...",
+                "....kkkk...kkkk.....",
+            });
+            Add("hero_herbalist_happy", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"}, {'c', "7fb6d9"}, {'d', "4a7fa3"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'g', "9a6a3c"}, {'h', "f0e6d0"}, {'k', "2b1d24"}, {'l', "7fd06a"}, {'p', "f2a0b0"}, {'r', "d9475a"}, {'s', "e2b9a0"}, {'t', "e8a8b4"}, {'x', "f2a0b0"} }, new[]
+            {
+                "....................",
+                "..kkk.........kkk...",
+                ".keeek.......keeek..",
+                ".kepek.......kepek..",
+                ".kepeekkkkkkkeepek..",
+                "..keekhhhhhhhkeekl..",
+                "...khhhhhhhhhhhklLl.",
+                "..khhhffffffhhhhLgL.",
+                "..khhffffffffffhkg..",
+                "..khfffffffffffk.g..",
+                "..kffkffffffkfffkg..",
+                "..kfkfkffffkfkffkg..",
+                "..kfpffffffffppfkg..",
+                "...kffffkrkfffk..g..",
+                "....kkfffkfffkk..g..",
+                "....kcccxxxccck..g..",
+                "...kfcccccccccfk.g..",
+                "...kfkccdddcckfk.g..",
+                "....kccccccccckttg..",
+                "....kddkkkkkddk..g..",
+                "....kssk...kssk.tg..",
+                "....kkkk...kkkk.....",
+            });
+            Add("hero_herbalist_hurt", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"}, {'c', "7fb6d9"}, {'d', "4a7fa3"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'g', "9a6a3c"}, {'h', "f0e6d0"}, {'k', "2b1d24"}, {'l', "7fd06a"}, {'p', "f2a0b0"}, {'s', "e2b9a0"}, {'t', "e8a8b4"}, {'u', "6fb6ff"}, {'x', "f2a0b0"} }, new[]
+            {
+                "....................",
+                "..kkk.........kkk...",
+                ".keeek.......keeek..",
+                ".kepek.......kepek..",
+                ".kepeekkkkkkkeepek..",
+                "..keekhhhhhhhkeekl..",
+                "...khhhhhhhhhhhklLl.",
+                "..khhhffffffhhhhLgL.",
+                "..khhffffffffffhug..",
+                "..khfffffffffffuug..",
+                "..kffkffffffkfffkg..",
+                "..kfffkffffkffffkg..",
+                "..kffkfffkffkfpfkg..",
+                "...kffffkfkfffk..g..",
+                "....kkfffffffkk..g..",
+                "....kcccxxxccck..g..",
+                "...kfcccccccccfk.g..",
+                "...kfkccdddcckfk.g..",
+                "....kccccccccckttg..",
+                "....kddkkkkkddk..g..",
+                "....kssk...kssk.tg..",
+                "....kkkk...kkkk.....",
+            });
+            Add("hero_embermage_happy", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'c', "8a4fb0"}, {'d', "5a2f7a"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'h', "3c3550"}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'p', "f2a0b0"}, {'r', "d9475a"}, {'s', "e2b9a0"}, {'t', "e8a8b4"}, {'x', "ff8a3c"}, {'y', "ffd75e"} }, new[]
+            {
+                "....................",
+                "..kkk.........kkk...",
+                ".keeek.......keeek..",
+                ".kepek.......kepek..",
+                ".kepeekkkkkkkeepek..",
+                "..keekhhhhhhhkeekr..",
+                "...khhhhhhhhhhhk.o..",
+                "..khhhffffffhhhhoyo.",
+                "..khhffffffffffhkG..",
+                "..khfffffffffffk.G..",
+                "..kffkffffffkfffkG..",
+                "..kfkfkffffkfkffkG..",
+                "..kfpffffffffppfkG..",
+                "...kffffkrkfffk..G..",
+                "....kkfffkfffkk..G..",
+                "....kcccxxxccck..G..",
+                "...kfcccccccccfk.G..",
+                "...kfkccdddcckfk.G..",
+                "....kccccccccckttG..",
+                "....kddkkkkkddk..G..",
+                "....kssk...kssk.tG..",
+                "....kkkk...kkkk.....",
+            });
+            Add("hero_embermage_hurt", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'c', "8a4fb0"}, {'d', "5a2f7a"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'h', "3c3550"}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'p', "f2a0b0"}, {'r', "d9475a"}, {'s', "e2b9a0"}, {'t', "e8a8b4"}, {'u', "6fb6ff"}, {'x', "ff8a3c"}, {'y', "ffd75e"} }, new[]
+            {
+                "....................",
+                "..kkk.........kkk...",
+                ".keeek.......keeek..",
+                ".kepek.......kepek..",
+                ".kepeekkkkkkkeepek..",
+                "..keekhhhhhhhkeekr..",
+                "...khhhhhhhhhhhk.o..",
+                "..khhhffffffhhhhoyo.",
+                "..khhffffffffffhuG..",
+                "..khfffffffffffuuG..",
+                "..kffkffffffkfffkG..",
+                "..kfffkffffkffffkG..",
+                "..kffkfffkffkfpfkG..",
+                "...kffffkfkfffk..G..",
+                "....kkfffffffkk..G..",
+                "....kcccxxxccck..G..",
+                "...kfcccccccccfk.G..",
+                "...kfkccdddcckfk.G..",
+                "....kccccccccckttG..",
+                "....kddkkkkkddk..G..",
+                "....kssk...kssk.tG..",
+                "....kkkk...kkkk.....",
+            });
             Add("enemy_beetle", new Dictionary<char, string> { {'.', null}, {'A', "2e4a22"}, {'a', "4f7a3a"}, {'k', "2b1d24"}, {'z', "9fd06a"} }, new[]
             {
                 "................",
@@ -1232,6 +1432,113 @@ namespace RatRpg.Core
                 "..yyyyy..",
                 ".........",
                 ".........",
+            });
+            Add("prop_hat_laurel", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"}, {'l', "7fd06a"}, {'y', "ffd75e"} }, new[]
+            {
+                "L.L...L.L",
+                "lLlL.LlLl",
+                ".lLlLlLl.",
+                "..yyyyy..",
+            });
+            Add("prop_hat_horns", new Dictionary<char, string> { {'.', null}, {'H', "f0e0c0"}, {'M', "7d8a99"}, {'k', "2b1d24"}, {'m', "b8c4d0"}, {'w', "ffffff"} }, new[]
+            {
+                "k.......k",
+                "Hk.....kH",
+                "kHk...kHk",
+                ".kHkkkHk.",
+                ".kmmmmMk.",
+                "kmmwmmmMk",
+                "kMMMMMMMk",
+            });
+            Add("prop_hat_tiara", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'u', "6fb6ff"}, {'w', "ffffff"}, {'y', "ffd75e"} }, new[]
+            {
+                "....y....",
+                "...yyy...",
+                "..yywyy..",
+                "...yyy...",
+                "..y.u.y..",
+                "kyyyyyyyk",
+            });
+            Add("prop_deco_clover", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"}, {'l', "7fd06a"} }, new[]
+            {
+                ".ll.ll.",
+                "lLlllLl",
+                ".llLll.",
+                "..lLl..",
+                "...L...",
+            });
+            Add("prop_deco_butterfly", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'p', "f2a0b0"}, {'t', "e8a8b4"} }, new[]
+            {
+                "pp.pp",
+                "ptktp",
+                ".pkp.",
+                "pp.pp",
+            });
+            Add("prop_deco_fern", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"} }, new[]
+            {
+                "..L.....",
+                ".L.L..L.",
+                "L.L.LL..",
+                "..LLL...",
+                "...L....",
+            });
+            Add("prop_deco_firefly", new Dictionary<char, string> { {'.', null}, {'l', "7fd06a"}, {'y', "ffd75e"} }, new[]
+            {
+                ".l.",
+                "lyl",
+                ".l.",
+            });
+            Add("prop_deco_puddle", new Dictionary<char, string> { {'.', null}, {'u', "5a8a8a"}, {'w', "a8d0d0"} }, new[]
+            {
+                ".uuuuu..",
+                "uwuuuuuu",
+                ".uuuuuu.",
+            });
+            Add("prop_deco_grate", new Dictionary<char, string> { {'M', "7d8a99"}, {'k', "2b1d24"} }, new[]
+            {
+                "kkkkkkk",
+                "kMkMkMk",
+                "kMkMkMk",
+                "kMkMkMk",
+                "kkkkkkk",
+            });
+            Add("prop_deco_yarn", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'r', "d9475a"}, {'t', "e8a8b4"} }, new[]
+            {
+                "..kkk..",
+                ".krrtk.",
+                "krtrrrk",
+                "krrtrrk",
+                ".krrtk.",
+                "..kkkrr",
+            });
+            Add("prop_deco_window", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'u', "6fb6ff"}, {'w', "ffffff"} }, new[]
+            {
+                "..kkk..",
+                ".kuuuk.",
+                "kuuwuuk",
+                "kuukuuk",
+                "kkkkkkk",
+                "kuukuuk",
+                "kuuuuuk",
+                "kkkkkkk",
+            });
+            Add("prop_deco_books", new Dictionary<char, string> { {'.', null}, {'g', "9a6a3c"}, {'k', "2b1d24"}, {'r', "d9475a"}, {'u', "6fb6ff"} }, new[]
+            {
+                "..kkkkk.",
+                "..krrrk.",
+                ".kkkkkkk",
+                ".kuuuuuk",
+                "kkkkkkk.",
+                "kgggggk.",
+                "kkkkkkk.",
+            });
+            Add("prop_deco_feather", new Dictionary<char, string> { {'.', null}, {'e', "b8aeb8"}, {'k', "2b1d24"}, {'w', "ffffff"} }, new[]
+            {
+                "....w",
+                "...we",
+                "..we.",
+                ".we..",
+                "k....",
             });
             Add("prop_coin", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'y', "ffd75e"} }, new[]
             {

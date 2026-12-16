@@ -404,7 +404,9 @@ namespace RatRpg.Core
                     S.EndingReached = true;
                     S.EndingPlayTime = S.PlayTime;
                     Emit(GameEventType.Ending);
-                    Emit(GameEventType.HatUnlocked, Hats.Keys.Length - 1, 0, "crown");
+                    int crown = System.Array.IndexOf(Hats.Keys, "crown");
+                    Emit(GameEventType.HatUnlocked, crown, 0, "crown");
+                    MarkHatKnown(crown);
                 }
             }
         }

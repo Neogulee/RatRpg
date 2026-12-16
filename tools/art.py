@@ -589,6 +589,100 @@ PROPS = {
   ".........",
   ".........",
  ], {}),
+ 'hat_laurel': ([   # lap 1 (Ancient): a wreath of old gold-veined leaves
+  "L.L...L.L",
+  "lLlL.LlLl",
+  ".lLlLlLl.",
+  "..yyyyy..",
+ ], {}),
+ 'hat_horns': ([    # lap 2 (Legendary): a horned helm
+  "k.......k",
+  "Hk.....kH",
+  "kHk...kHk",
+  ".kHkkkHk.",
+  ".kmmmmMk.",
+  "kmmwmmmMk",
+  "kMMMMMMMk",
+ ], {'H': 'f0e0c0'}),
+ 'hat_tiara': ([    # lap 3 (Mythic): a star tiara
+  "....y....",
+  "...yyy...",
+  "..yywyy..",
+  "...yyy...",
+  "..y.u.y..",
+  "kyyyyyyyk",
+ ], {}),
+ 'deco_clover': ([   # meadow ground
+  ".ll.ll.",
+  "lLlllLl",
+  ".llLll.",
+  "..lLl..",
+  "...L...",
+ ], {}),
+ 'deco_butterfly': ([   # meadow sky
+  "pp.pp",
+  "ptktp",
+  ".pkp.",
+  "pp.pp",
+ ], {}),
+ 'deco_fern': ([   # mushroom grove ground
+  "..L.....",
+  ".L.L..L.",
+  "L.L.LL..",
+  "..LLL...",
+  "...L....",
+ ], {}),
+ 'deco_firefly': ([   # mushroom grove sky
+  ".l.",
+  "lyl",
+  ".l.",
+ ], {}),
+ 'deco_puddle': ([   # sewer ground
+  ".uuuuu..",
+  "uwuuuuuu",
+  ".uuuuuu.",
+ ], {'u': '5a8a8a', 'w': 'a8d0d0'}),
+ 'deco_grate': ([   # sewer wall
+  "kkkkkkk",
+  "kMkMkMk",
+  "kMkMkMk",
+  "kMkMkMk",
+  "kkkkkkk",
+ ], {}),
+ 'deco_yarn': ([   # cat castle ground
+  "..kkk..",
+  ".krrtk.",
+  "krtrrrk",
+  "krrtrrk",
+  ".krrtk.",
+  "..kkkrr",
+ ], {}),
+ 'deco_window': ([   # cat castle wall
+  "..kkk..",
+  ".kuuuk.",
+  "kuuwuuk",
+  "kuukuuk",
+  "kkkkkkk",
+  "kuukuuk",
+  "kuuuuuk",
+  "kkkkkkk",
+ ], {}),
+ 'deco_books': ([   # owl tower ground
+  "..kkkkk.",
+  "..krrrk.",
+  ".kkkkkkk",
+  ".kuuuuuk",
+  "kkkkkkk.",
+  "kgggggk.",
+  "kkkkkkk.",
+ ], {}),
+ 'deco_feather': ([   # owl tower sky, drifting down
+  "....w",
+  "...we",
+  "..we.",
+  ".we..",
+  "k....",
+ ], {}),
  'coin': ([
   "..kkkk..",
   ".kyyyyk.",
@@ -619,6 +713,27 @@ WEAPONS_ATK = {
  'embermage': line(17, 5, 17, 20, 'G') + [(17,3,'o'),(16,4,'o'),(18,4,'o'),(17,4,'y'),(17,2,'r'),(16,2,'y'),(18,2,'y'),(15,3,'o'),(19,3,'o')],
 }
 
+# portrait expressions: face overlays on the idle sprite (eyes rows 10-11, cheeks row 12, mouth row 13)
+FACES = {
+ # happy: eyes squeezed into ^ ^, open smile, rosy cheeks
+ 'happy': [(5,10,'k'),(6,10,'f'),(4,11,'k'),(6,11,'k'),(5,11,'f'),
+           (12,10,'k'),(11,10,'f'),(11,11,'k'),(13,11,'k'),(12,11,'f'),
+           (4,12,'p'),(13,12,'p'),
+           (8,13,'k'),(9,13,'r'),(10,13,'k'),(9,14,'k')],
+ # hurt: eyes shut tight, wobbly mouth, a sweat drop
+ 'hurt':  [(5,10,'k'),(6,10,'f'),(5,11,'f'),(6,11,'k'),(5,12,'k'),   # >
+           (12,10,'k'),(11,10,'f'),(12,11,'f'),(11,11,'k'),(12,12,'k'), # <
+           (4,12,'f'),(13,12,'f'),
+           (8,13,'k'),(9,13,'f'),(10,13,'k'),(9,12,'k'),
+           (16,8,'u'),(16,9,'u'),(15,9,'u')],
+}
+
+def hero_grid_face(key, face):
+    g = [list(r) for r in hero_grid(key)]
+    for (x, y, ch) in FACES[face]:
+        g[y][x] = ch
+    return [''.join(r) for r in g]
+
 def hero_grid_atk(key):
     g = [list(r) for r in HERO_BASE]
     for (x, y, ch) in WEAPONS_ATK[key]:
@@ -642,6 +757,8 @@ def enemy_pal(key):
 sprites = []
 for k in HEROES: sprites.append(('hero_'+k, hero_grid(k), hero_pal(k)))
 for k in HEROES: sprites.append(('hero_'+k+'_atk', hero_grid_atk(k), hero_pal(k)))
+for k in HEROES:
+    for face in FACES: sprites.append(('hero_'+k+'_'+face, hero_grid_face(k, face), hero_pal(k)))
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k, SHAPES[v[0]], enemy_pal(k)))
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k+'_atk', SHAPES_ATK[v[0]], enemy_pal(k)))
 for k, (rows, extra) in PROPS.items():
