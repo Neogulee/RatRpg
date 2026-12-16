@@ -268,6 +268,30 @@ namespace RatRpg.Sim
                     Console.WriteLine($"failures/h before ending {pre / preH:0.0}, after {post / Math.Max(1, postH):0.0} (wall-clock incl. offline)");
                     return 0;
                 }
+                case "gearcheck":
+                {
+                    // does choosing gear matter? (a) progress when the wearer of each item is random,
+                    // (b) how often a hero already wears 2-3 items from one biome (would a biome set bonus be a choice or a freebie?)
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 6;
+                    double hours = args.Length > 2 ? double.Parse(args[2]) : 6;
+                    foreach (var mode in new[] { "normal", "shuffle", "nogear" })
+                    {
+                        var zs = new System.Collections.Generic.List<double>();
+                        var same = new int[4];
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = Persona.Active();
+                            p.ShuffleGear = mode == "shuffle"; p.NoGear = mode == "nogear";
+                            var r = Runner.Run(p, hours, (ulong)(700 + i));
+                            lock (zs) { zs.Add(r.BestStageAt(hours) / (double)Balance.StagesPerZone); foreach (var c in r.SameBiomeMax) same[c]++; }
+                        });
+                        zs.Sort();
+                        int tot = same[0] + same[1] + same[2] + same[3];
+                        Console.WriteLine($"{mode,-8} zone@{hours}h median {zs[n / 2]:0.0}  (min {zs[0]:0.0} max {zs[n - 1]:0.0})" +
+                            (mode == "nogear" ? "" : $"  same-biome items per hero: 3={100.0 * same[3] / tot:0}% 2={100.0 * same[2] / tot:0}% 1={100.0 * same[1] / tot:0}% 0={100.0 * same[0] / tot:0}%"));
+                    }
+                    return 0;
+                }
                 case "lapablate":
                 {
                     // does each hero matter after the ending (laps add armor/venom/wards/flanking)? zone at H hours without that hero's levels
