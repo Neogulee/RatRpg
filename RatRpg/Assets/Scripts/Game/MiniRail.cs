@@ -24,17 +24,17 @@ namespace RatRpg.Unity
             UiKit.Image("Bg", rt, UiKit.Panel).rectTransform.SetAsFirstSibling();
             UiKit.Place((RectTransform)rt.GetChild(0), 0, 0, 1, 1);
 
-            var coin = UiKit.Icon("Coin", rt, "prop_coin", 2);
-            UiKit.PlaceAt(coin.rectTransform, 0, 1, 8, -14, 16, 16);
+            var coin = UiKit.Icon("Coin", rt, "icon_gold", 1.5f);
+            UiKit.PlaceAt(coin.rectTransform, 0, 1, 8, -14, 18, 18);
             _gold = UiKit.Text("Gold", rt, "", 13, TextAnchor.MiddleLeft);
             UiKit.Place(_gold.rectTransform, 0, 1, 1, 1, 28, -24, 4, 4);
             _rate = UiKit.Text("Rate", rt, "", 10, TextAnchor.MiddleLeft, UiKit.TextDim);
             UiKit.Place(_rate.rectTransform, 0, 1, 1, 1, 28, -40, 4, 24);
-            var ore = UiKit.Icon("Ore", rt, "prop_ore", 1.5f);
+            var ore = UiKit.Icon("Ore", rt, "icon_ore", 1);
             UiKit.PlaceAt(ore.rectTransform, 0, 1, 8, -52, 12, 12);
             _ore = UiKit.Text("OreV", rt, "", 11, TextAnchor.MiddleLeft);
             UiKit.Place(_ore.rectTransform, 0, 1, 0.5f, 1, 22, -60, 0, 44);
-            var acorn = UiKit.Icon("Acorn", rt, "prop_acorn", 1.5f);
+            var acorn = UiKit.Icon("Acorn", rt, "icon_acorn", 1);
             UiKit.PlaceAt(acorn.rectTransform, 0.5f, 1, 2, -52, 12, 12);
             _acorns = UiKit.Text("AcornV", rt, "", 11, TextAnchor.MiddleLeft);
             UiKit.Place(_acorns.rectTransform, 0.5f, 1, 1, 1, 16, -60, 2, 44);
@@ -46,8 +46,14 @@ namespace RatRpg.Unity
             {
                 int idx = i;
                 int col = i % 2, row = i / 2;
-                var b = UiKit.Button("RailTab" + i, rt, Loc.Get(PanelView.TabKey(i)), () => _ui.SetPanelOpen(true, idx), 11);
+                // icon buttons (C's 12x12 tab icons at 2x); the name shows on hover
+                var b = UiKit.Button("RailTab" + i, rt, "", () => _ui.SetPanelOpen(true, idx), 11);
                 UiKit.Place(b.GetComponent<RectTransform>(), col * 0.5f, 1, (col + 1) * 0.5f, 1, col == 0 ? 4 : 2, -(68 + 30 * (row + 1)) + 4, col == 0 ? 2 : 4, 68 + 30 * row);
+                string key = PanelView.TabKey(i);
+                var ic = UiKit.Icon("Icon", b.transform, "icon_" + key, 2);
+                if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0.5f, 0.5f, 0, 0, 24, 24);
+                else UiKit.Label(b).text = Loc.Get(key); // no icon yet: the word
+                UiKit.Tooltip(b, () => Loc.Get(key));
                 var dot = UiKit.Image("Badge", b.transform, UiKit.Accent);
                 UiKit.PlaceAt(dot.rectTransform, 1, 1, -3, -3, 6, 6, 1, 1);
                 dot.enabled = false;

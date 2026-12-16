@@ -456,8 +456,15 @@ public static partial class PreviewProgram
         Shot("00b_mini_compact");
         Screen.width = 1600; Screen.height = 300;
         FakeRuntime.Run(0.3f);
-        // a rail tab opens the panel right on that tab
-        FakeRuntime.Click(Loc.Get("tab_village"));
+        // rail tabs are icons (C) with the name on hover; one opens the panel right on that tab
+        var railVillage = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "RailTab2");
+        if (railVillage.transform.Children.OfType<RectTransform>().All(c => c.gameObject.name != "Icon")) throw new Exception("rail tab without an icon");
+        railVillage.gameObject.Components.OfType<RatRpg.Unity.TooltipSource>().First().OnPointerEnter(null);
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("tab_village"), "rail tab name on hover");
+        Shot("00d_mini_tab_hover");
+        FakeRuntime.Unhover();
+        railVillage.onClick.Invoke();
         FakeRuntime.Run(0.3f);
         var panel = FakeRuntime.All<RatRpg.Unity.PanelView>().First();
         if (!RatRpg.Unity.UiRoot.PanelOpen || panel.CurrentTab != 2) throw new Exception("rail tab did not open the village tab (open " + RatRpg.Unity.UiRoot.PanelOpen + ", tab " + panel.CurrentTab + ")");
@@ -536,6 +543,8 @@ public static partial class PreviewProgram
         RatRpg.Unity.UiRoot.AttentionWanted += listen;
         Runner.enabled = false;
         ui.SetPanelOpen(false, -1);
+        g.CartVisibleTimer = 0; g.PupVisibleTimer = 0; // a natural cart may already be up: start from "off" so the signal has an edge
+        FakeRuntime.Run(0.7f);
         g.CartVisibleTimer = 10;
         FakeRuntime.Run(1.0f);
         if (ui.GlowReason != RatRpg.Unity.EdgeGlow.Reason.Cart) throw new Exception("no edge pulse for the cart: " + ui.GlowReason);
@@ -574,7 +583,8 @@ public static partial class PreviewProgram
         Action<string> listen = w => heard.Add(w);
         RatRpg.Unity.UiRoot.AttentionWanted += listen;
         Runner.enabled = false;
-        FakeRuntime.Run(4f); // let older toasts fade
+        g.CartVisibleTimer = 0; g.PupVisibleTimer = 0;
+        FakeRuntime.Run(4f); // let older toasts fade (and the signal see "off")
         g.PupVisibleTimer = Balance.PupVisibleTime;
         Fire(new GameEvent { Type = GameEventType.PupAppeared });
         FakeRuntime.Run(1.0f);
