@@ -57,6 +57,31 @@ public static class PreviewProgram
         for (int p = 0; p < portraits.Count; p++) for (int k = 0; k <= p * 2 + 1; k++) portraits[p].onClick.Invoke();
         FakeRuntime.Run(2);
         Shot("02_party_after_25min");
+        // hover help on the party buttons: next level, the distance to the awakening, what "max" buys
+        {
+            var digger = (HeroClass)0;
+            if (!FakeRuntime.Hover(Prefix("levelup"))) throw new Exception("no level-up button to hover");
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.HeroName(digger) + "  " + Loc.F("level", g.S.HeroLevels[0]) + " → ", "level-up tooltip header");
+            Shot("02e_tooltip_levelup");
+            FakeRuntime.Unhover();
+            if (RatRpg.Unity.Tips.Affordable(g, digger, 10000) > 1)
+            {
+                if (!FakeRuntime.Hover(Loc.Get("buy_max"))) throw new Exception("no max button to hover");
+                FakeRuntime.Run(0.3f);
+                ExpectText(" → " + Loc.F("level", g.S.HeroLevels[0] + RatRpg.Unity.Tips.Affordable(g, digger, 10000)), "max tooltip target level");
+                FakeRuntime.Unhover();
+            }
+            var unhired = Enumerable.Range(0, HeroDef.Count).Select(i => (HeroClass)i).FirstOrDefault(h => g.S.HeroLevels[(int)h] == 0 && g.IsHeroUnlocked(h));
+            if (g.S.HeroLevels[(int)unhired] == 0 && FakeRuntime.Hover(Prefix("hire")))
+            {
+                FakeRuntime.Run(0.3f);
+                ExpectText(Prefix("tip_cost"), "hire tooltip cost line");
+                Shot("02f_tooltip_hire");
+                FakeRuntime.Unhover();
+            }
+            FakeRuntime.Run(0.3f);
+        }
         // the Rally skill unlocks at zone 5: click it like a player would
         if (!g.SkillReady(0)) throw new Exception("Rally should be ready by zone " + g.S.Zone);
         FakeRuntime.Click(Loc.Get("skill_0") + "!");
@@ -129,6 +154,19 @@ public static class PreviewProgram
         FakeRuntime.Run(0.3f);
         var stashItem = FakeRuntime.All<UnityEngine.UI.Button>().FirstOrDefault(b => b.gameObject.name == "Item");
         if (stashItem != null) { stashItem.onClick.Invoke(); FakeRuntime.Run(0.3f); Shot("08_gear_selected"); }
+        {
+            // hover an equipped slot: its full description
+            var worn = FakeRuntime.All<UnityEngine.UI.Button>().FirstOrDefault(b => b.gameObject.name == "Slot" && b.gameObject.Components.OfType<RatRpg.Unity.TooltipSource>().Any());
+            if (worn != null)
+            {
+                worn.gameObject.Components.OfType<RatRpg.Unity.TooltipSource>().First().OnPointerEnter(null);
+                FakeRuntime.Run(0.3f);
+                ExpectText("  (" + Prefix("item_zone"), "equipped slot tooltip");
+                Shot("08d_tooltip_slot");
+                FakeRuntime.Unhover();
+                FakeRuntime.Run(0.2f);
+            }
+        }
 
         // gear comparison: a stash weapon vs what the best-fit hero wears, stat by stat
         {

@@ -188,6 +188,9 @@ namespace RatRpg.Unity
                 UiKit.PlaceAt(r.B10.GetComponent<RectTransform>(), 1, 0.5f, -70, 11, 34, 21, 1, 0.5f);
                 r.BMax = UiKit.Button("BMax", row, Loc.Get("buy_max"), () => _ui.Runner.Act(() => _ui.Game.LevelUpMany(hh, 10000)), 11);
                 UiKit.PlaceAt(r.BMax.GetComponent<RectTransform>(), 1, 0.5f, -70, -11, 34, 21, 1, 0.5f);
+                UiKit.Tooltip(r.B1, () => Tips.HeroLevel(_ui.Game, hh, 1));
+                UiKit.Tooltip(r.B10, () => Tips.HeroLevel(_ui.Game, hh, 10));
+                UiKit.Tooltip(r.BMax, () => Tips.HeroLevel(_ui.Game, hh, 0));
                 r.Auto = UiKit.Button("Auto", row, Loc.Get("auto"), () => ToggleAuto(hh), 11);
                 UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0.5f, -4, 0, 62, 44, 1, 0.5f);
                 _rows[(int)h] = r;
