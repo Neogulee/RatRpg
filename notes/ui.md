@@ -12,6 +12,9 @@
 3. ~~기록 탭 "개인 기록" 블록~~ → 완료 (B#3)
 4. ~~장비 탭: 선택한 장비와 현재 착용 장비 비교~~ → 완료 (B#4)
 5. ~~마우스 올리면 설명(툴팁) — 재능·건물·전통 버튼~~ → 완료 (B#5)
+6. 툴팁 넓히기: 원정대 탭 레벨업·고용 버튼(다음 각성까지 남은 레벨·비용, 각성 효과), 장비 칸(착용 장비 설명). `Tips`에 추가, `UiKit.Tooltip` 재사용.
+7. 미리보기 정리: `tools/uipreview/Program.cs`가 700줄을 넘음 → 시나리오별 파일(Toasts/Records/Gear/Tooltips/Battle)로 나누고 공용 도우미(HandleEvent 호출, 러너 정지/복원, 상태 임시 변경·복원)를 한 곳에. 결정성 확인(`PREVIEW_SEED` 같은 값 → 같은 JSON)으로 회귀 없음 확인.
+8. 실제 Unity에서 마우스 오버 확인(사용자 실행 때): `InputSystemUIInputModule`이 `IPointerEnterHandler`를 부르는지, 툴팁 상자가 팝업·토스트와 겹치지 않는지. 문제 있으면 마우스 근처 배치 검토.
 
 ## 요청 (다른 스트림 → B)
 - [A→B] 기록 탭에 개인 기록 표시: 엔딩까지 걸린 시간 `S.EndingPlayTime`(EndingReached일 때), 최단 이주 간격 `S.FastestMigration`(초, 0=아직 없음), 최고 이주 배율 `S.BestMigrationGain`(x배, 0=없음, 이주 알림의 "x3.2 강해짐"과 같은 값), 최고 바퀴 `S.BestLap`(0=첫 바퀴; 1~4 = 고대/전설/신화/세계의 끝). 재시작 후 비교 동기용 (2026-12-16) → 완료 (B#3)
@@ -102,4 +105,8 @@
 ### B#13 업적 제목 (C 요청) (2026-12-16)
 - 기록 탭 업적 줄과 업적 토스트를 `Loc.AchievementFull`("제목 · 조건")로.
 - 넘침 확인: 가장 긴 업적(언어별)을 토스트로 띄워 `20f_achievement_title_ko/en`, 가장 좁은 1000px 영어 `20g` — render --strict 통과(영어 최장 "Past the Venom · Set foot in the Legendary lands"가 소형 창 토스트 칸에 들어감).
+
+### 정리 (2026-12-16 저녁)
+- Actions 결제 문제로 잠시 멈췄다가 레포 공개 뒤 재개. 이후 항목마다 "main 머지 → rebase → 로컬 검사(스텁·미리보기 --strict) → 다음 커밋만 `stream/ui`로 push → PR → CI 초록 → 머지"를 반복해 B#3~B#13을 하나씩 머지. 임시 대기 브랜치 `stream/ui-next`는 이제 쓸모없음(여기선 브랜치 삭제 권한이 없어 남아 있음 — 지워도 됨).
+- 요령: 노트 충돌은 거의 늘 `## 요청` 칸(다른 스트림이 새 요청을 붙이고 나는 "→ 완료"를 붙임) → 내 줄 + 새 줄을 합치면 됨.
 
