@@ -73,8 +73,14 @@ namespace RatRpg.Unity
         [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int vKey);
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
 
+        [DllImport("shell32.dll")] private static extern IntPtr SHAppBarMessage(uint msg, ref APPBARDATA data);
+
         [StructLayout(LayoutKind.Sequential)]
         private struct POINT { public int X, Y; }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct APPBARDATA { public int cbSize; public IntPtr hWnd; public uint uCallbackMessage; public uint uEdge; public RECT rc; public IntPtr lParam; }
+        private const uint ABM_GETAUTOHIDEBAREX = 0x0000000B, ABE_TOP = 1, ABE_BOTTOM = 3;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT { public int Left, Top, Right, Bottom; }
@@ -125,17 +131,45 @@ namespace RatRpg.Unity
             catch (Exception e) { Debug.LogWarning("GetWindowRect failed: " + e.Message); return false; }
         }
 
-        /// <summary>Work area (screen minus taskbar) of the monitor nearest to <paramref name="r"/>; Windows picks it even if r is off every screen.</summary>
-        private static bool TryWorkArea(WinRect r, out WinRect area)
+        /// <summary>Work area (screen minus taskbar) and full rect of the monitor nearest to <paramref name="r"/>;
+        /// Windows picks one even if r is off every screen.</summary>
+        private static bool TryMonitor(WinRect r, out WinRect work, out WinRect full)
         {
-            area = default(WinRect);
+            work = full = default(WinRect);
             var rr = new RECT { Left = r.X, Top = r.Y, Right = r.Right, Bottom = r.Bottom };
             IntPtr mon = MonitorFromRect(ref rr, MONITOR_DEFAULTTONEAREST);
             if (mon == IntPtr.Zero) return false;
             var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
             if (!GetMonitorInfo(mon, ref info)) return false;
-            area = ToWin(info.rcWork);
-            return area.W > 0 && area.H > 0;
+            work = ToWin(info.rcWork);
+            full = ToWin(info.rcMonitor);
+            return work.W > 0 && work.H > 0;
+        }
+
+        private static bool AutoHideBarOn(WinRect monitor, uint edge)
+        {
+            var d = new APPBARDATA
+            {
+                cbSize = Marshal.SizeOf(typeof(APPBARDATA)), uEdge = edge,
+                rc = new RECT { Left = monitor.X, Top = monitor.Y, Right = monitor.Right, Bottom = monitor.Bottom },
+            };
+            return SHAppBarMessage(ABM_GETAUTOHIDEBAREX, ref d) != IntPtr.Zero;
+        }
+
+        /// <summary>Area a window may dock in: the work area (taskbar excluded wherever it is), minus a 2 px strip on
+        /// an edge with an auto-hidden taskbar so it can still pop up.</summary>
+        private static bool TryDockArea(WinRect r, out WinRect area)
+        {
+            WinRect full;
+            if (!TryMonitor(r, out area, out full)) return false;
+            try
+            {
+                area = WindowPlacement.ReserveAutoHide(area,
+                    area.Bottom == full.Bottom && AutoHideBarOn(full, ABE_BOTTOM),
+                    area.Y == full.Y && AutoHideBarOn(full, ABE_TOP));
+            }
+            catch (Exception) { } // shell call unavailable: plain work area
+            return true;
         }
 
         private static void MoveTo(WinRect r)
@@ -151,8 +185,9 @@ namespace RatRpg.Unity
                 WinRect win;
                 if (!TryGetWindowRect(out win)) return;
                 WinRect area;
-                if (!TryWorkArea(win, out area)) return;
+                if (!TryDockArea(win, out area)) return;
                 MoveTo(WindowPlacement.DockBottom(Mathf.Max(w, win.W), Mathf.Max(h, win.H), area));
+                _lastDockArea = area;
             }
             catch (Exception e) { Debug.LogWarning("Dock failed: " + e.Message); }
         }
@@ -166,6 +201,8 @@ namespace RatRpg.Unity
             PlayerPrefs.SetInt(k + "x", win.X);
             PlayerPrefs.SetInt(k + "y", win.Y);
             PlayerPrefs.SetInt(k + "ok", 1);
+            WinRect area;
+            PlayerPrefs.SetInt(k + "edge", TryDockArea(win, out area) ? (int)WindowPlacement.EdgeOf(win, area) : 0);
         }
 
         /// <summary>
@@ -182,8 +219,11 @@ namespace RatRpg.Unity
                 if (!TryGetWindowRect(out win)) return false;
                 var saved = new WinRect(PlayerPrefs.GetInt(k + "x", win.X), PlayerPrefs.GetInt(k + "y", win.Y), win.W, win.H);
                 WinRect area;
-                if (!TryWorkArea(saved, out area)) return false;
-                var target = WindowPlacement.ClampInto(saved, area);
+                if (!TryDockArea(saved, out area)) return false;
+                var edge = (WindowPlacement.DockEdge)PlayerPrefs.GetInt(k + "edge", 0);
+                // docked last time: stick to the same edge of today's work area (taskbar moved, resolution changed...)
+                var target = edge != WindowPlacement.DockEdge.None ? WindowPlacement.DockTo(saved, area, edge) : WindowPlacement.ClampInto(saved, area);
+                _lastDockArea = area;
                 if (target.X != saved.X || target.Y != saved.Y)
                     Debug.Log("Window position " + saved + " was off-screen; moved into " + area);
                 MoveTo(target);
@@ -246,7 +286,41 @@ namespace RatRpg.Unity
         {
             POINT p;
             if (!_dragging || !GetCursorPos(out p)) return;
-            MoveTo(new WinRect(_dragWin0.X + p.X - _dragCursor0.X, _dragWin0.Y + p.Y - _dragCursor0.Y, _dragWin0.W, _dragWin0.H));
+            var target = new WinRect(_dragWin0.X + p.X - _dragCursor0.X, _dragWin0.Y + p.Y - _dragCursor0.Y, _dragWin0.W, _dragWin0.H);
+            WinRect area;
+            if (TryDockArea(target, out area))
+            {
+                WindowPlacement.DockEdge edge;
+                target = WindowPlacement.Snap(target, area, WindowPlacement.SnapDistance, out edge);
+                _lastDockArea = area;
+            }
+            MoveTo(target);
+        }
+
+        private static WinRect _lastDockArea;
+
+        /// <summary>
+        /// Call every couple of seconds. If this preset is docked and the dock area changed under it (taskbar moved or
+        /// auto-hide toggled, resolution or scaling changed, window sent to another monitor with Win+Shift+Arrow),
+        /// stick it to the same edge again. Only reacts to area changes, so it never fights the user. True if moved.
+        /// </summary>
+        public static bool KeepDocked(SizePreset preset)
+        {
+            try
+            {
+                if (_dragging) return false;
+                var edge = (WindowPlacement.DockEdge)PlayerPrefs.GetInt(PosKey(preset) + "edge", 0);
+                WinRect win, area;
+                if (!TryGetWindowRect(out win) || !TryDockArea(win, out area)) return false;
+                bool changed = area.X != _lastDockArea.X || area.Y != _lastDockArea.Y || area.W != _lastDockArea.W || area.H != _lastDockArea.H;
+                _lastDockArea = area;
+                if (!changed || edge == WindowPlacement.DockEdge.None) return false;
+                var target = WindowPlacement.DockTo(win, area, edge);
+                if (target.X == win.X && target.Y == win.Y) return false;
+                MoveTo(target);
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("KeepDocked failed: " + e.Message); return false; }
         }
 
         /// <summary>Stop moving. Returns true if a drag was in progress (caller remembers the new position).</summary>
@@ -286,6 +360,7 @@ namespace RatRpg.Unity
         public static bool EndDrag() { return false; }
         public static bool IsDragging { get { return false; } }
         public static bool TickAltDrag() { return false; }
+        public static bool KeepDocked(SizePreset preset) { return false; }
         public static void SetAlwaysOnTop(bool on) { }
         public static void DockBottom(int w, int h) { }
         public static bool TryGetWindowRect(out WinRect rect) { rect = default(WinRect); return false; }

@@ -63,6 +63,7 @@ namespace RatRpg.Unity
         }
 
         private bool _wasDragging;
+        private float _dockTimer;
         private float _acc;
         private float _saveTimer;
         private bool _windowPlaced; // false while a resize/move is in flight, so we never remember a half-applied rect
@@ -196,6 +197,12 @@ namespace RatRpg.Unity
             // window moves: Alt+drag fallback here, UI-forwarded drags end in WindowTools; remember where it landed
             if (WindowTools.TickAltDrag() || (_wasDragging && !WindowTools.IsDragging)) RememberWindow();
             _wasDragging = WindowTools.IsDragging;
+            _dockTimer += Time.unscaledDeltaTime;
+            if (_dockTimer >= 2f)
+            {
+                _dockTimer = 0;
+                if (_windowPlaced && WindowTools.KeepDocked(WindowPreset)) RememberWindow();
+            }
             float dt = Time.unscaledDeltaTime;
             if (dt > 10f)
             {

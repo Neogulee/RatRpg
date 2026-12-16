@@ -7,12 +7,11 @@
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터)
-1. **E2 작업표시줄 위 도킹 다듬기**: 작업 영역(이미 `MONITORINFO.rcWork` 사용) 기준 아래/위 가장자리에 정확히 붙이기, 가장자리 근처 드래그 시 달라붙기(스냅), 작업표시줄 위치(아래/위/옆)·자동 숨김 대응, 모니터 이동 시 재도킹.
-2. **E3 투명 배경 + 클릭 통과(선택 옵션)**: 카메라 배경 알파 0, PlayerSettings `useFlipModelSwapchain=false`, `DwmExtendFrameIntoClientArea(-1)`; 매 프레임 마우스가 UI/캐릭터 위면 클릭 받기, 아니면 `WS_EX_LAYERED|WS_EX_TRANSPARENT`로 통과. B가 "지금 커서 아래가 상호작용 영역인가" 함수를 제공. 참고: MIT 라이선스 UniWindowController(kirurobo) 방식. 실패 시(구형 GPU 등) 자동으로 불투명 모드.
-3. **E4 다른 일 배려**: 전경 창이 전체화면(게임·영상)이면 렌더 멈춤/숨김(시뮬레이션은 계속), 최소화 중 렌더 0fps. 현재 30/10fps 정책과 함께 실제 CPU·GPU 사용률을 로그로(설정 "성능 정보" 한 줄은 B 요청).
-4. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
-5. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
-6. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
+1. **E3 투명 배경 + 클릭 통과(선택 옵션)**: 카메라 배경 알파 0, PlayerSettings `useFlipModelSwapchain=false`, `DwmExtendFrameIntoClientArea(-1)`; 매 프레임 마우스가 UI/캐릭터 위면 클릭 받기, 아니면 `WS_EX_LAYERED|WS_EX_TRANSPARENT`로 통과. B가 "지금 커서 아래가 상호작용 영역인가" 함수를 제공. 참고: MIT 라이선스 UniWindowController(kirurobo) 방식. 실패 시(구형 GPU 등) 자동으로 불투명 모드.
+2. **E4 다른 일 배려**: 전경 창이 전체화면(게임·영상)이면 렌더 멈춤/숨김(시뮬레이션은 계속), 최소화 중 렌더 0fps. 현재 30/10fps 정책과 함께 실제 CPU·GPU 사용률을 로그로(설정 "성능 정보" 한 줄은 B 요청).
+3. **E5 작업표시줄 깜빡임**: 창이 비활성일 때 중요한 일(이주 적기, 수레, 엔딩)에 `FlashWindowEx` 한 번 — 어떤 이벤트인지는 B와 합의, 설정으로 끄기.
+4. **E6 Windows 시작 시 자동 실행** 옵션(HKCU Run 키, 기본 꺼짐).
+5. **E7 실제 Unity 확인 목록 관리**: `notes/real-unity-checklist.md`에 모든 스트림의 "실제 실행에서만 확인 가능" 항목을 모으고, 사용자가 한 번에 돌릴 순서로 정리.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17)
@@ -81,4 +80,11 @@
 - 설정 문자열 `settings_window_frame`/`_hint`를 `Loc.Platform.cs`에 추가, UI 연결은 B(요청 칸). 닫기 버튼이 생길 때까지는 Alt+F4·작업표시줄 우클릭.
 - 검증: 스텁·실제 Unity DLL 타입체크 둘 다 `UNITY_STANDALONE_WIN` 정의로 Win32 블록까지 컴파일. 동작은 실기 전용 → `real-unity-checklist.md` "창"에 4줄 추가(+E 이전 항목 위치·크기·로그·씬 4줄).
 - 알려진 한계: 보이는/안 보이는 전환 때 저장된 바깥 좌표가 테두리 두께만큼 어긋날 수 있음(다음 저장에서 바로잡힘). DPI 배율이 다른 모니터 사이 이동은 Windows가 처리(Unity 기본 DPI 인식).
+
+### E2(데스크탑) 작업표시줄 위 도킹 (2026-12-17)
+- 도킹 영역 = 창이 있는 모니터의 작업 영역(`rcWork`라 작업표시줄이 아래·위·옆 어디든 제외됨). 작업표시줄 자동 숨김이면 `SHAppBarMessage(ABM_GETAUTOHIDEBAREX)`로 그 가장자리를 찾아 2px 비워 둠(마우스로 작업표시줄을 다시 띄울 수 있게, 항상 위일 때도).
+- 끌기 자석: 드래그 중 영역 위/아래 가장자리 16px 안이면 붙고, 좌우도 16px 안이면 맞춤. 영역 밖(다른 모니터 쪽)은 건드리지 않아 모니터 사이 이동 가능.
+- 붙은 가장자리(`DockEdge` 없음/아래/위)를 프리셋별 `window_pos_<p>_edge`에 저장 → 다음 실행엔 그 날의 작업 영역 같은 가장자리에 붙임(작업표시줄을 옮겼거나 해상도가 바뀌어도).
+- 2초마다 `KeepDocked`: 붙어 있는 창이고 **도킹 영역이 바뀌었을 때만**(작업표시줄 이동·자동 숨김 전환·해상도/배율·Win+Shift+화살표로 다른 모니터) 다시 붙임 → 사용자가 떼어 놓은 창과 싸우지 않음.
+- 순수 계산 `WindowPlacement.DockTo/EdgeOf/Snap/ReserveAutoHide`, 임시 콘솔 8케이스 추가(총 18) 통과: 10px 위 → 아래 붙음, 가운데 안 붙음, 모서리, 다른 모니터 X 유지, 왼쪽 작업표시줄, 자동 숨김 2px, 영역보다 큰 창.
 
