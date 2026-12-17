@@ -22,6 +22,8 @@ namespace RatRpg.Core
         ItemRerolled,          // L3: an option rerolled (A = option index, V = new AffixType, S = item id)
         HeirloomReturned,      // L3: the heirloom is back after a migration (A = hero or -1 = bag, S = item id)
         ChestOffered,          // a chest's cards were put on the table (A = cards)
+        MemberJoined,          // F1: a rat joined the burrow (A = class, V = stars, S = member id)
+        MemberAssigned,        // F1: a member took a class slot on the expedition (A = slot, V = arrival level, S = member id)
         SynergyTierUp,         // a tag synergy reached a new tier (A = KeywordTag, V = tier 1..3)
         ChestOpened,           // a chest card was taken (A = card index, V = 1 if the chest opened itself, S = tag of its first keyword)
     }
@@ -144,6 +146,7 @@ namespace RatRpg.Core
             for (int i = 0; i < HeroDef.Count; i++)
                 Heroes[i] = new Unit { IsHero = true, Class = (HeroClass)i, Key = HeroDef.All[i].Key };
             if (S.HeroLevels[0] <= 0) S.HeroLevels[0] = 1; // the digger is always with you
+            S.EnsureFamily();
             RefreshHeroStats(true);
             CartTimer = Rng.Range(Balance.CartIntervalMin, Balance.CartIntervalMax) * 0.5;
             _pupRng = new Rng((seed ?? state.RngState) ^ 0x9E3779B97F4A7C15UL);
@@ -175,7 +178,7 @@ namespace RatRpg.Core
         /// <summary>Level cost including the Thrift talent discount.</summary>
         public double CostOf(HeroClass h, int currentLevel)
         {
-            return LevelCost(h, currentLevel) * Math.Pow(1 - Balance.ThriftDiscountPerLevel, S.Talents[(int)TalentType.Thrift]);
+            return LevelCost(h, currentLevel) * Math.Pow(1 - Balance.ThriftDiscountPerLevel, S.Talents[(int)TalentType.Thrift]) * TraitCostMult(h);
         }
 
         /// <summary>Auto-training (auto level-up) unlocks at zone 3 or after the first migration.</summary>
@@ -310,21 +313,21 @@ namespace RatRpg.Core
         {
             get
             {
-                return Balance.TalentLuckPerLevel * S.Talents[(int)TalentType.LuckyTail];
+                return Balance.TalentLuckPerLevel * S.Talents[(int)TalentType.LuckyTail] + TraitLuck;
             }
         }
 
         public double HeroDmg(HeroClass h)
         {
             var u = Heroes[(int)h];
-            double d = BaseHeroDmg(h, S.HeroLevels[(int)h]) * GlobalDmgMult * (1 + GearSum(h, AffixType.DmgPct) / 100.0);
+            double d = BaseHeroDmg(h, S.HeroLevels[(int)h]) * GlobalDmgMult * (1 + GearSum(h, AffixType.DmgPct) / 100.0) * StarMult(h);
             if (u.Alive && u.HpFrac < 0.5 && HasLegendary(h, LegendaryEffect.Berserk)) d *= 2;
             return double.IsNaN(d) ? 0 : Math.Min(d, NumberCeiling);
         }
 
         public double HeroMaxHp(HeroClass h)
         {
-            double v = BaseHeroHp(h, S.HeroLevels[(int)h]) * GlobalHpMult * HerbAura * (1 + GearSum(h, AffixType.HpPct) / 100.0);
+            double v = BaseHeroHp(h, S.HeroLevels[(int)h]) * GlobalHpMult * HerbAura * (1 + GearSum(h, AffixType.HpPct) / 100.0) * StarMult(h) * TraitHpMult(h);
             return double.IsNaN(v) ? 1 : Math.Min(v, NumberCeiling);
         }
 
@@ -375,7 +378,7 @@ namespace RatRpg.Core
 
         public double HeroInterval(HeroClass h)
         {
-            return HeroDef.Get(h).AttackInterval / (1 + GearSum(h, AffixType.AtkSpeedPct) / 100.0) / HerbHaste / SwarmHaste;
+            return HeroDef.Get(h).AttackInterval / (1 + GearSum(h, AffixType.AtkSpeedPct) / 100.0) / HerbHaste / SwarmHaste / TraitSpeed(h);
         }
 
         public double HeroCrit(HeroClass h)

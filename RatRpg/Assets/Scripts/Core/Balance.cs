@@ -146,6 +146,12 @@ namespace RatRpg.Core
         public static double RerollSalvageMult = 1.0, RerollCostGrowth = 1.5;
         public static double HeirloomRefitDiscount = 0.5;
 
+        // ---- burrow family (F1, notes/roster.md). 3 stars = today's heroes exactly
+        public static double MemberStarStep = 0.15;        // base damage/HP per star away from 3 (1 star 0.7x .. 5 stars 1.3x)
+        public static double MemberCatchUpFrac = 0.8;      // a member joining the party arrives at least at this share of the party's average level
+        public static double TraitGluttonHeal = 2.0, TraitCuriousDiscount = 0.15, TraitTimidCut = 0.10, TraitBraveDmg = 0.15, TraitBraveAt = 0.7;
+        public static double TraitLuckyLuck = 0.10, TraitStubbornHp = 0.2, TraitNimbleSpeed = 0.10;
+
         // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
         // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
         public static int[] CampStageLevels = { 1, 5, 15 };

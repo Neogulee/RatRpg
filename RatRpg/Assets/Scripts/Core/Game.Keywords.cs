@@ -51,6 +51,8 @@ namespace RatRpg.Core
                     }
                 }
             }
+            AddMemberTags(_tagCount); // members' own tags (F1)
+            for (int t = 0; t < KeywordDef.TagCount; t++) if (_tagCount[t] > 0) _anyKeyword = true;
             for (int t = 0; t < KeywordDef.TagCount; t++)
             {
                 int tier = KeywordDef.Tier(_tagCount[t]);
@@ -259,7 +261,7 @@ namespace RatRpg.Core
         private void Heal(Unit u, double amount)
         {
             if (!u.Alive || amount <= 0) return;
-            u.Hp = Math.Min(u.MaxHp, u.Hp + amount * HealMult);
+            u.Hp = Math.Min(u.MaxHp, u.Hp + amount * HealMult * TraitHealMult(u));
             if (TagTier(KeywordTag.Cheese) >= 2) { u.PoisonTimer = 0; u.PoisonDps = 0; }
         }
     }

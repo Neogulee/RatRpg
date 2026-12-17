@@ -53,6 +53,7 @@ F2. 별 등급 표시, 성격 아이콘(첫 묶음 8개), 이름 목록 한/영 
 - ~~[A→C] 길 잃은 아기 쥐 스프라이트~~ → 완료(C13)(작은 쥐, 걷기 2~4프레임, 보따리나 도토리 하나 들고 두리번) — B가 `Game.PupVisible` 동안 전장에 걷게 표시 예정 (2026-12-17)
 - [A→C] R2 보이는 진행 데이터(Core/Goals.cs): `Goals.BuildingStage(S, BuildingType)` → -1 안 지음 / 0·1·2 그림 단계(레벨 1/5/15, `Balance.CampStageLevels`), `Goals.CampStages`=3. 진행 깃발 `Goals.Flags(game)` → `Total`(지역당 10, 마지막=보스), `Cleared`(이번 런에 꽂은 깃발 — 밀려나도 유지), `Current`(지금 위치 0-based), `AtBoss`, `Fraction`. 캐주얼 기준 단계 1은 약 2시간, 단계 2는 약 8시간에 생김 (2026-12-17) — 건물 4종(대장간·훈련장·곡물창고·보물창고) × 3단계 그림 기준
 - ~~[A→C] L1 키워드 문구 다듬기~~ → 완료(C24): 키워드 18개·태그 6개·단계 설명 18줄 문구 초안을 `Loc.Gameplay.cs`(`kw_N`, `kwd_N`, `tag_T`, `tag_T_1..3`)에 넣었습니다. 다듬기 환영(키 유지) (2026-12-17)
+- [A→C] F1: 성격 8종 문구 초안 `trait_N`/`traitd_N`, 직업 이름 `class_N`, 쥐 이름 `rat_name_0..15`(16개, C가 40개 이상으로 늘려 주세요 — 키만 이어 붙이면 `MemberDef.NameCount`가 알아서 셈), 표시 형식 `member_name_fmt`("{0} {1}"/"{1} the {0}"). 외형 조합 씨앗은 `Member.Look`(0~99999) (2026-12-18)
 
 ## 기록
 
