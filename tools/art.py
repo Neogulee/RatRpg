@@ -982,7 +982,7 @@ def needs_outline(name): return name.startswith('hero_') or name.startswith('ene
 for k, rows in PUP.items(): sprites.append((k, rows, PAL_COMMON))
 for k, rows in CUES.items(): sprites.append(('cue_' + k, rows, PAL_COMMON))
 for k, rows in ICONS.items(): sprites.append(('icon_' + k, rows, PAL_COMMON))
-for b in GROUNDS: sprites.append(('ground_' + b, ground_tile(b), dict(PAL_COMMON, **GROUNDS[b][2])))
+# ground_<biome> tiles now come from tools/world_hd.py (32x48, hero pixel density); GROUNDS/ground_tile kept for the palettes
 
 # one clear pixel of margin (left, right, top) so edge pixels can be outlined too. Sprites are drawn with a
 # bottom-centre pivot, so nothing moves on screen; only Hats.SpriteHeadCol counts from the padded left edge.

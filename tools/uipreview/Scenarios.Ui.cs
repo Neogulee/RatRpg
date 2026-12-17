@@ -749,7 +749,7 @@ public static partial class PreviewProgram
         if (count("Far") < 2 || count("Mid") < 2 || count("GroundEdge") < 2) throw new Exception("diorama: a parallax layer does not cover the width");
         Screen.width = 1920;
         FakeRuntime.Run(0.4f);
-        int big = FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.activeInHierarchy && i.gameObject.name == "Prop" && i.sprite != null && (i.sprite.name.StartsWith("world_") || i.sprite.name.StartsWith("hd_")));
+        int big = FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.activeInHierarchy && i.gameObject.name == "Prop" && i.sprite != null && (i.sprite.name.StartsWith("world_") || (i.sprite.name.StartsWith("hd_") && !i.sprite.name.StartsWith("hd_prop_"))));
         if (big < 5) throw new Exception("diorama: only " + big + " things standing at 1920 besides the fighters (want ~15 with them)");
         if (count("Prop") < big + 12) throw new Exception("diorama: too few small things in the grass");
         // marching slides the far layer slower than the near one (time-based)
