@@ -601,6 +601,9 @@ namespace RatRpg.Unity
 
         private void OnAttention(string what)
         {
+            // A's chest signal is plain "chest" (ChestReady); only a full shelf is worth a blink (the next one opens
+            // the oldest by itself), so E decides that here from the game state
+            if (what == "chest" && Game != null && Game.ChestsWaiting >= Balance.ChestMax) what = "chest_full";
             float since = Time.unscaledTime - _lastFlash;
             if (!WindowPlacement.ShouldFlash(what, FlashTaskbar, _focused, Yielding, since)) return;
             _lastFlash = Time.unscaledTime;
