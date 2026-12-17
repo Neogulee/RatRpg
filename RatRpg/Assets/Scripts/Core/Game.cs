@@ -21,6 +21,8 @@ namespace RatRpg.Core
         ItemRefit,             // L3: item brought up to the current zone (A = new zone, S = item id)
         ItemRerolled,          // L3: an option rerolled (A = option index, V = new AffixType, S = item id)
         HeirloomReturned,      // L3: the heirloom is back after a migration (A = hero or -1 = bag, S = item id)
+        ChestOffered,          // a chest's cards were put on the table (A = cards)
+        SynergyTierUp,         // a tag synergy reached a new tier (A = KeywordTag, V = tier 1..3)
         ChestOpened,           // a chest card was taken (A = card index, V = 1 if the chest opened itself, S = tag of its first keyword)
     }
 

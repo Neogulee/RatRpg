@@ -449,6 +449,27 @@ namespace RatRpg.Sim
             A.Eq(3, AutoPlayer.DraftChests(r, AutoPlayer.DraftStrategy.Random, null, new Rng(3)));
         }
 
+        [Test] public static void Events_ChestOffered_SynergyTierUp()
+        {
+            var g = Arena(10, 10, 10, 10);
+            g.Events.Clear();
+            Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.HuntBoss));
+            A.True(!g.Events.Any(e => e.Type == GameEventType.SynergyTierUp), "1 hunt: no tier yet");
+            Wear(g, HeroClass.Slinger, Kw(ItemSlot.Charm, Keyword.HuntElite));
+            var up = g.Events.Where(e => e.Type == GameEventType.SynergyTierUp).ToList();
+            A.Eq(1, up.Count); A.Eq((int)KeywordTag.Hunt, up[0].A); A.Eq(1.0, up[0].V);
+            g.Events.Clear(); g.RefreshHeroStats(false);
+            A.True(!g.Events.Any(e => e.Type == GameEventType.SynergyTierUp), "same tier: quiet");
+            g.GainChest(5); g.Events.Clear();
+            g.OpenChest();
+            A.True(g.Events.Any(e => e.Type == GameEventType.ChestOffered && e.A == Balance.ChestOfferSize));
+            g.Events.Clear(); g.OpenChest();
+            A.True(!g.Events.Any(e => e.Type == GameEventType.ChestOffered), "reopening the same offer is not news");
+            // a loaded game with a built party doesn't announce its tiers
+            var back = new Game(SaveCodec.Deserialize(SaveCodec.Serialize(g.S)));
+            A.True(!back.Events.Any(e => e.Type == GameEventType.SynergyTierUp));
+        }
+
         [Test] public static void NoKeywords_FightsExactlyAsBefore()
         {
             // keyword dice are a separate stream: a keyword-free game is untouched by L1 (also checked by the balance report)

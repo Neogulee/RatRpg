@@ -41,7 +41,8 @@ namespace RatRpg.Core
             if (S.ChestZones.Count == 0) return false;
             int zone = S.ChestZones[0];
             S.ChestZones.RemoveAt(0);
-            S.ChestOffer.AddRange(MakeOffer(Math.Max(zone, S.Zone))); // cards come at today's level: an old chest is not a worse chest
+            S.ChestOffer.AddRange(MakeOffer(Math.Max(zone, S.Zone)));
+            Emit(GameEventType.ChestOffered, S.ChestOffer.Count); // cards come at today's level: an old chest is not a worse chest
             return true;
         }
 
