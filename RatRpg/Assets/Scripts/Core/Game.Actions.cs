@@ -28,6 +28,7 @@ namespace RatRpg.Core
                 var u = Heroes[i];
                 u.MaxHp = HeroMaxHp(h); u.Hp = RespawnTimer > 0 ? 0 : u.MaxHp; u.Cooldown = 0.5; u.Interval = HeroInterval(h);
                 AutoEquipFromInventory();
+                PlaceHeirloom();
             }
             else EmitCombat(GameEventType.LevelUp, i, L);
             if (L % Balance.MilestoneEvery == 0) Emit(GameEventType.HeroMilestone, i, L);
@@ -150,7 +151,8 @@ namespace RatRpg.Core
             S.Acorns += gain;
             S.TotalAcornsEarned += gain;
             S.Prestiges++;
-            // equipped and stored gear is melted into ore for the village
+            // the heirloom (L3) steps aside; the rest of the gear is melted into ore for the village
+            TakeHeirloomAcross();
             double ore = 0;
             for (int i = 0; i < S.Equipped.Length; i++) if (S.Equipped[i] != null) { ore += ItemGen.SalvageValue(S.Equipped[i]); S.Equipped[i] = null; }
             foreach (var it in S.Inventory) ore += ItemGen.SalvageValue(it);
@@ -180,6 +182,7 @@ namespace RatRpg.Core
             ResetCombat();
             RefreshHeroStats(true);
             Emit(GameEventType.Prestige, S.Prestiges, gain, prevMax.ToString());
+            PlaceHeirloom();
             if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) { S.AutoMigrate = true; Emit(GameEventType.AutoMigrateUnlocked); } // on by default: hands-off players shouldn't need to find the toggle
             if (S.Prestiges == Balance.AutoSkillUnlockPrestiges) Emit(GameEventType.SkillReady, -1, 2); // V=2: skills now auto-cast
             _lastProgressTime = S.PlayTime;

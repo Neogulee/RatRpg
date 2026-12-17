@@ -22,6 +22,8 @@ namespace RatRpg.Core
         public LegendaryEffect Legendary;
         public int NameSeed;       // picks a flavor name
         public List<Keyword> Keywords = new List<Keyword>(); // trigger options with a tag (L1); empty on numeric gear
+        public int Rerolls;        // L3: times an option was rerolled (raises the next cost)
+        public bool Heirloom;      // L3: came across a migration (cheaper refits)
         public bool HasKeywords { get { return Keywords.Count > 0; } }
 
         public double AffixSum(AffixType t)
@@ -138,6 +140,24 @@ namespace RatRpg.Core
                 it.Keywords.Add(pool[kwRng.Range(0, pool.Count)]);
             }
             return it;
+        }
+
+        /// <summary>Rescale an item's numbers to another zone (refit / heirloom). Keywords and legendary power are untouched.</summary>
+        public static void Rescale(Item it, int zone)
+        {
+            zone = Math.Max(1, zone);
+            if (zone == it.Zone) return;
+            double mult = Balance.RarityStatMult[(int)it.Rarity];
+            double oldMain = Balance.ItemMainBasePct + Balance.ItemMainPerZonePct * (it.Zone - 1);
+            double newMain = Balance.ItemMainBasePct + Balance.ItemMainPerZonePct * (zone - 1);
+            if (oldMain > 0) it.MainPct = Math.Round(it.MainPct * newMain / oldMain, 1);
+            for (int i = 0; i < it.Affixes.Count; i++)
+            {
+                var a = it.Affixes[i];
+                double o = AffixValue(a.Type, it.Zone, mult), n = AffixValue(a.Type, zone, mult);
+                if (o > 0) it.Affixes[i] = new Affix(a.Type, Math.Round(a.Value * n / o, 1));
+            }
+            it.Zone = zone;
         }
 
         public static double AffixValue(AffixType t, int zone, double rarityMult)

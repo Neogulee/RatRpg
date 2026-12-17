@@ -18,6 +18,9 @@ namespace RatRpg.Core
         PupAppeared, PupRescued, PupMissed,
         EnemyBurning,          // keyword burn lit (combat-only; V = burn dps, S = enemy SpawnId)
         ChestReady,            // a boss chest is waiting (A = chests waiting)
+        ItemRefit,             // L3: item brought up to the current zone (A = new zone, S = item id)
+        ItemRerolled,          // L3: an option rerolled (A = option index, V = new AffixType, S = item id)
+        HeirloomReturned,      // L3: the heirloom is back after a migration (A = hero or -1 = bag, S = item id)
         ChestOpened,           // a chest card was taken (A = card index, V = 1 if the chest opened itself, S = tag of its first keyword)
     }
 

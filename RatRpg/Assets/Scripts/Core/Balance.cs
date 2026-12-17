@@ -136,6 +136,12 @@ namespace RatRpg.Core
         public static int ChestOfferSize = 3;
         public static double ChestLuck = 1.0;       // extra rarity luck for chest cards
 
+        // ---- keeping a favorite (L3) — ore costs sized from the item's salvage value
+        public static double RefitSalvageMult = 2.0;      // a full refit costs 2 salvages of the refitted item...
+        public static double RefitFullCostZones = 10;     // ...when it is 10+ zones behind (closer = proportionally less)
+        public static double RerollSalvageMult = 1.0, RerollCostGrowth = 1.5;
+        public static double HeirloomRefitDiscount = 0.5;
+
         // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
         // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
         public static int[] CampStageLevels = { 1, 5, 15 };
