@@ -233,6 +233,112 @@ namespace RatRpg.Sim
             A.True(Enumerable.Range(0, 6).Count(x => g.TagTier((KeywordTag)x) >= 1) >= 3, "several tags active");
         }
 
+        // ---------------------------------------------------------------- L2 chests
+
+        [Test] public static void Chest_KeysFromBosses_FirstKillsCountMore()
+        {
+            var g = Arena(10, 10, 10, 10);
+            var ready = 0;
+            void KillBoss() { var b = Foe(g, hp: 1, boss: true); for (int k = 0; k < 100 && b.Alive; k++) g.Tick(0.1); ready += g.Events.Count(e => e.Type == GameEventType.ChestReady); g.Events.Clear(); A.True(!b.Alive, "boss down"); }
+            for (int i = 0; i < 6; i++) KillBoss();
+            // arena stage == best stage: every kill is "first ever" -> 3 keys each, 18 keys = 1 chest
+            A.Eq(1, ready, "six first-ever bosses = one chest");
+            A.Eq(1, g.ChestsWaiting);
+            A.Near(0, g.S.ChestKeys, 1e-9);
+            g.S.BestStageEver = g.S.Stage + 50; // now they are re-kills: 1 key each
+            for (int i = 0; i < 17; i++) KillBoss();
+            A.Eq(1, g.ChestsWaiting);
+            A.Near(17.0 / Balance.ChestKeysNeeded, g.ChestKeyProgress, 1e-9);
+        }
+
+        [Test] public static void Chest_OfferRules_MainTagOtherTagAny()
+        {
+            for (int seed = 0; seed < 30; seed++)
+            {
+                var g = Arena(10, 10, 10, 10, (ulong)(seed + 1));
+                Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.StoneGuard, Keyword.StoneScales));
+                A.Eq(KeywordTag.Stone, g.MainTag().Value);
+                g.GainChest(12);
+                A.True(g.OpenChest());
+                A.Eq(Balance.ChestOfferSize, g.ChestOffer.Count);
+                A.True(g.ChestOffer.All(it => it.HasKeywords && it.Rarity >= Rarity.Rare && it.Zone == 12));
+                var tags = g.ChestOffer.Select(it => it.Keywords.Select(KeywordDef.TagOf).Distinct().ToList()).ToList();
+                A.True(tags.Any(t => t.Count == 1 && t[0] == KeywordTag.Stone), "a card of the main tag");
+                A.True(tags.Any(t => t.Count == 1 && t[0] != KeywordTag.Stone), "a card of another tag");
+                // reopening shows the same cards
+                var ids = g.ChestOffer.Select(it => it.Id).ToList();
+                A.True(g.OpenChest()); A.True(g.ChestOffer.Select(it => it.Id).SequenceEqual(ids));
+            }
+        }
+
+        [Test] public static void Chest_Pick_EquipsOrBags_RestBecomesOre()
+        {
+            var g = Arena(10, 10, 10, 10);
+            g.GainChest(5); g.GainChest(6);
+            g.OpenChest();
+            var card = g.ChestOffer[1];
+            double ore = g.S.Ore;
+            A.True(g.PickChest(1, HeroClass.Slinger));
+            A.True(g.S.GetEquipped(HeroClass.Slinger, card.Slot) == card, "equipped where asked");
+            A.True(g.S.Ore > ore, "the other two became ore");
+            A.Eq(0, g.ChestOffer.Count); A.Eq(1, g.ChestsWaiting); A.Eq(1, g.S.ChestsOpened);
+            A.True(g.Events.Any(e => e.Type == GameEventType.ChestOpened && e.A == 1 && e.V == 0));
+            g.OpenChest();
+            var c2 = g.ChestOffer[0];
+            A.True(g.PickChest(0));
+            A.True(g.S.Inventory.Contains(c2), "no hero chosen: to the bag (keyword gear isn't auto-equipped)");
+            A.True(!g.PickChest(0), "nothing on the table");
+            A.True(!g.OpenChest(), "no chests left");
+        }
+
+        [Test] public static void Chest_Overflow_OpensOldestItself_NothingLost()
+        {
+            var g = Arena(10, 10, 10, 10);
+            for (int i = 0; i < Balance.ChestMax; i++) g.GainChest(3 + i);
+            g.Events.Clear();
+            int bag = g.S.Inventory.Count;
+            g.GainChest(9);
+            A.Eq(Balance.ChestMax, g.ChestsWaiting);
+            A.True(g.Events.Any(e => e.Type == GameEventType.ChestOpened && e.V == 1), "auto-opened");
+            A.Eq(bag + 1, g.S.Inventory.Count);
+            A.Eq(3, g.S.Inventory.Last().Zone, "the oldest chest (zone 3) went");
+            A.True(g.S.ChestZones.SequenceEqual(new[] { 4, 5, 9 }));
+            // an offer left on the table is the first to go
+            g.OpenChest();
+            var left = g.ChestOffer.ToList();
+            g.GainChest(10); g.GainChest(11);
+            A.True(left.Any(it => g.S.Inventory.Contains(it)), "the open offer was taken first (best card)");
+        }
+
+        [Test] public static void Chest_SaveRoundtrip()
+        {
+            var g = Arena(10, 10, 0, 0);
+            g.S.ChestKeys = 7;
+            g.GainChest(4); g.GainChest(8);
+            g.OpenChest();
+            var back = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Near(7, back.ChestKeys, 1e-9);
+            A.True(back.ChestZones.SequenceEqual(new[] { 8 }));
+            A.Eq(3, back.ChestOffer.Count);
+            A.True(back.ChestOffer.Select(i => i.Keywords.Count).SequenceEqual(g.ChestOffer.Select(i => i.Keywords.Count)));
+            var g2 = new Game(back);
+            A.True(g2.PickChest(2));
+        }
+
+        [Test] public static void Chests_NeverMoveTheFightsDice()
+        {
+            // a run where chests pile up and open themselves fights exactly like one where they don't exist
+            var a = Game.NewGame(13); var b = Game.NewGame(13);
+            b.S.ChestKeys = -1e9; // never reaches a chest
+            for (int i = 0; i < 36000; i++)
+            {
+                a.Tick(0.1); b.Tick(0.1); a.Events.Clear(); b.Events.Clear();
+                if (i % 50 == 0) { AutoPlayer.SpendGold(a); AutoPlayer.SpendGold(b); }
+            }
+            A.True(a.S.ChestsOpened > 0 || a.ChestsWaiting > 0, "chests happened");
+            A.Eq(a.S.TotalKills, b.S.TotalKills);
+        }
+
         [Test] public static void NoKeywords_FightsExactlyAsBefore()
         {
             // keyword dice are a separate stream: a keyword-free game is untouched by L1 (also checked by the balance report)

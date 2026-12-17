@@ -49,6 +49,7 @@ namespace RatRpg.Sim
         public List<Sample> Samples = new List<Sample>();
         public List<double> MeaningfulTimes = new List<double>();   // only while online
         public int PupsSeen, PupsRescued;
+        public List<(double t, int stage, bool firstEver)> BossKillTimes = new List<(double, int, bool)>(); // every boss kill (online and offline)
         public List<(double t, int[] b)> BuildingSamples = new List<(double, int[])>(); // village levels over time (one per sample)
         public List<double> PrestigeCountTimes = new List<double>(); // time of the n-th migration (index n-1)
         public List<(double t, string kind)> GlanceTimes = new List<(double, string)>(); // online moments worth looking up for (see GlanceKind)
@@ -84,6 +85,7 @@ namespace RatRpg.Sim
             {
                 case GameEventType.CartAppeared: return "cart";
                 case GameEventType.PupAppeared: return "pup";
+                case GameEventType.ChestReady: return "chest";
                 case GameEventType.SkillReady: return e.V == 0 && !g.AutoSkillsUnlocked ? "skill" : null; // V=1 unlock / V=2 auto-cast notice are not calls to act
                 case GameEventType.PrestigeAvailable: return g.S.AutoMigrate ? null : "migrate";
                 case GameEventType.TraditionAvailable: return "tradition";
@@ -248,6 +250,7 @@ namespace RatRpg.Sim
             {
                 if (online && IsMeaningful(e)) res.MeaningfulTimes.Add(e.Time);
                 if (online) { var gk = GlanceKind(e, g); if (gk != null) res.GlanceTimes.Add((e.Time, gk)); }
+                if (e.Type == GameEventType.BossKilled) res.BossKillTimes.Add((e.Time, e.A, e.V == 1));
                 switch (e.Type)
                 {
                     case GameEventType.Prestige:

@@ -129,6 +129,13 @@ namespace RatRpg.Core
         public static double TreasureGoldTier2 = 0.25;    // party gold
         public static double TreasureDropTier3 = 0.5;     // item drop chance
 
+        // ---- boss chests = draft (L2). `bosskills` sim: active ~60 boss kills/h (first-ever 2-15/h) ->
+        //      1 key per boss, 3 for a first-ever one, 18 keys a chest = ~2-5 chests/h for an active player
+        public static double ChestKeysNeeded = 18, ChestKeysPerBoss = 1, ChestKeysFirstKill = 3;
+        public static int ChestMax = 3;             // waiting on the shelf; a 4th opens the oldest itself (best score)
+        public static int ChestOfferSize = 3;
+        public static double ChestLuck = 1.0;       // extra rarity luck for chest cards
+
         // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
         // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
         public static int[] CampStageLevels = { 1, 5, 15 };

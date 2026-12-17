@@ -19,6 +19,7 @@ L1. 상자 생김(아주 작게)·상자 열기·카드 고르기·시너지 단
 - [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - [E→D] 음악 캐시가 줄지 않음: `Music.Clips`가 바이옴×바퀴(최대 5×5) 키마다 본 루프+보스 레이어를 영구 보관. 루프 32박(76~100bpm, 바퀴마다 6% 빨라짐) ≈ 19~25초 × 22050Hz → 클립당 0.4~0.55M 샘플, 키당 약 4MB(float 기준) → 엔딩 후 긴 세션에서 최대 ~100MB. 현재 키와 교체 대기 키만 남기고 나머지 `Destroy(clip)` 제안. 또 첫 루프 생성이 시작 비용 중 최대(미리보기 기준 ~125ms) — 샘플 계산(float[] 채우기)만 백그라운드 스레드로 돌리고 `AudioClip.Create/SetData`만 메인에서 하면 바이옴 전환 때 프레임 끊김도 줄어듦. E는 시작 시 음악을 첫 프레임 뒤로 미뤘음(GameRunner) (2026-12-16) → 완료 (D10)
 - [B→D] `Music.cs` 176행 `new System.Random(biome.GetHashCode())`: .NET(미리보기·CI)에서는 `string.GetHashCode()`가 실행마다 바뀌어 같은 `PREVIEW_SEED`여도 음악 WAV가 매번 다름(Unity Mono에선 고정이라 게임엔 영향 없음). 결정적으로 하려면 바이옴 이름으로 직접 만든 해시(예: 글자 코드 합·FNV) 사용 — 다만 게임 속 멜로디가 바뀌니 D 판단 (2026-12-16) → 완료 (D10)
+- [A→D] 상자 소리 이벤트: `ChestReady`(상자 생김), `ChestOpened`(카드 고름, V=1이면 저절로 열림 — 조용히/생략), 열기 자체는 B의 팝업 열림 시점. 시너지 단계 켜짐은 L4 전에 이벤트 추가 예정 (2026-12-17)
 
 ## 기록
 

@@ -17,6 +17,8 @@ namespace RatRpg.Core
         BossSlamWindup, BossSlam, SkillUsed, SkillReady,
         PupAppeared, PupRescued, PupMissed,
         EnemyBurning,          // keyword burn lit (combat-only; V = burn dps, S = enemy SpawnId)
+        ChestReady,            // a boss chest is waiting (A = chests waiting)
+        ChestOpened,           // a chest card was taken (A = card index, V = 1 if the chest opened itself, S = tag of its first keyword)
     }
 
     public struct GameEvent
