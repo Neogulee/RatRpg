@@ -451,7 +451,7 @@ public static partial class PreviewProgram
         ExpectText(NumberFormat.Short(g.S.Gold).Substring(0, 2), "gold on the rail");
         // world zoom (R2): whole-pixel characters; ↑ zooms in, the field's width caps it
         int zIn = battle.ZoomInUse;
-        var heroImg = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.sprite != null && im.gameObject.name == "Sprite" && im.sprite == SpriteFactory.Get("hero_" + HeroDef.Get((HeroClass)0).Key));
+        var heroImg = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.sprite != null && im.gameObject.name == "Sprite" && im.transform.parent != null && im.transform.parent.gameObject.name.StartsWith("Hero_")); // idle or attack frame (same size)
         float px = ((RectTransform)heroImg.transform).WorldRect.width * FakeRuntime.CanvasScale / heroImg.sprite.rect.width;
         if (Math.Abs(px - zIn) > 0.01f) throw new Exception("hero not drawn at whole pixels: " + px + " screen px per art px, zoom " + zIn);
         UnityEngine.InputSystem.Keyboard.Pressed.Add("up");
@@ -740,16 +740,18 @@ public static partial class PreviewProgram
         g.S.Buildings[0] = 15; g.S.Buildings[1] = 5; g.S.Buildings[2] = 1; g.S.Buildings[3] = 0; // camp at every art stage, one plot still empty
         FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetTransparent(true);
         FakeRuntime.ClearBackground = true;
-        Screen.width = 1920; Screen.height = 300;
+        Screen.width = 2560; Screen.height = 300; // the whole camp needs a wide strip at the default 5x
         FakeRuntime.Run(0.4f);
         Func<string, int> count = n => FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.activeInHierarchy && i.gameObject.name == n && i.sprite != null);
-        string[] want = { "world_sign", "world_house_0_2", "world_house_1_1", "world_house_2_0" }; // the 4th plot only fits from 2560 up
+        string[] want = { "world_sign", "world_house_0_2", "world_house_1_1", "world_house_2_0", "world_house_3_-1" };
         foreach (var w in want)
-            if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(i => i.gameObject.activeInHierarchy && i.sprite != null && i.sprite.name == w)) throw new Exception("diorama: " + w + " not drawn at 1920");
+            if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(i => i.gameObject.activeInHierarchy && i.sprite != null && i.sprite.name == w)) throw new Exception("diorama: " + w + " not drawn at 2560");
         if (count("Far") < 2 || count("Mid") < 2 || count("GroundEdge") < 2) throw new Exception("diorama: a parallax layer does not cover the width");
+        Screen.width = 1920;
+        FakeRuntime.Run(0.4f);
         int big = FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.activeInHierarchy && i.gameObject.name == "Prop" && i.sprite != null && i.sprite.name.StartsWith("world_"));
-        if (big < 9) throw new Exception("diorama: only " + big + " things standing at 1920 besides the fighters (want ~15 with them)");
-        if (count("Prop") < big + 20) throw new Exception("diorama: too few small things in the grass");
+        if (big < 5) throw new Exception("diorama: only " + big + " things standing at 1920 besides the fighters (want ~15 with them)");
+        if (count("Prop") < big + 12) throw new Exception("diorama: too few small things in the grass");
         // marching slides the far layer slower than the near one (time-based)
         var far = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Far");
         var edge = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "GroundEdgeLayer");

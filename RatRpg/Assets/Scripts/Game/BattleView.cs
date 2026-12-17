@@ -94,8 +94,8 @@ namespace RatRpg.Unity
 
         // order on screen from the back (left) to the front (right)
         private static readonly HeroClass[] Order = { HeroClass.Herbalist, HeroClass.EmberMage, HeroClass.Slinger, HeroClass.Digger };
-        private static readonly float[] HeroX = { 60, 140, 220, 305 };
-        private static readonly float[] EnemyX = { 420, 510, 600 };
+        private static readonly float[] HeroX = { 56, 120, 184, 248 }; // R3b: packed tighter so 5x still leaves room for the world
+        private static readonly float[] EnemyX = { 350, 420, 490 };
 
         public void Init(UiRoot ui)
         {
@@ -239,7 +239,8 @@ namespace RatRpg.Unity
             return 0;
         }
 
-        private static readonly float[] BesideBossX = { 400, 640 }; // a boss stands at 530 and is ~96px wide: minions flank it
+        private static readonly float[] BesideBossX = { 326, 540 }; // a boss stands at BossX and is ~96 units wide: minions flank it
+        private const float BossX = 430;
 
         private float SlotX(int slot)
         {
@@ -247,14 +248,14 @@ namespace RatRpg.Unity
             foreach (var kv in _enemies) if (kv.Value.Boss && kv.Value.Dying <= 0) { boss = true; break; }
             var xs = boss ? BesideBossX : EnemyX;
             if (slot < xs.Length) return xs[slot];
-            return xs[xs.Length - 1] + 70 + 60 * (slot - xs.Length); // extras queue up behind
+            return xs[xs.Length - 1] + 56 + 50 * (slot - xs.Length); // extras queue up behind
         }
 
         private EnemyView MakeEnemy(Unit u, int slotHint)
         {
             var v = new EnemyView { Id = u.SpawnId, Boss = u.IsBoss };
             v.Slot = u.IsBoss ? -1 : FreeSlot();
-            v.X = u.IsBoss ? 530 : SlotX(v.Slot);
+            v.X = u.IsBoss ? BossX : SlotX(v.Slot);
             v.Root = UiKit.Rect("Enemy", _actors);
             float scale = u.IsBoss ? BossScale : EnemyScale; // minions were 0.8x (blurry); same pixel size now
             UiKit.PlaceAt(v.Root, 0, 0, v.X, GroundY + 36, 16 * scale, 16 * scale + 20, 0.5f, 0);
@@ -347,7 +348,7 @@ namespace RatRpg.Unity
         }
 
         // ---- world zoom (R2): characters at whole-pixel sizes, 3x = the old size, 4x (default) ≈ 90px heroes
-        public const int MinZoom = 3, MaxZoom = 6, DefaultZoom = 4, FloorZoom = 2;
+        public const int MinZoom = 3, MaxZoom = 6, DefaultZoom = 5, FloorZoom = 2; // 5x: heroes ~90px like the references
         public static event System.Action ZoomChanged;
         public static int WorldZoom
         {
@@ -398,7 +399,7 @@ namespace RatRpg.Unity
         private void ApplyZoomIfReady() { if (_actors != null) ApplyZoom(); }
 
         /// <summary>Width the fighters' slots were laid out for (the battle area beside an open panel at 1280).</summary>
-        public const float DesignWidth = 742f;
+        public const float DesignWidth = 600f; // fighters' slots span 30..560 (R3b; was 742)
         /// <summary>How far the fighters are moved right so they stand in the middle of a wider field (mini mode).</summary>
         public float SceneOffset { get; private set; }
 
@@ -560,7 +561,7 @@ namespace RatRpg.Unity
             {
                 float frac = (float)(G.CartVisibleTimer / Balance.CartVisibleTime);
                 var crt = _cart.GetComponent<RectTransform>();
-                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(120, 700, frac) * Zoom, (GroundY + 60) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
+                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(100, DesignWidth - 40, frac) * Zoom, (GroundY + 72) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
                 _cartArrow.rectTransform.anchoredPosition = new Vector2(0, 6 + Mathf.Abs(Mathf.Sin(Time.time * 5)) * 5);
             }
 
