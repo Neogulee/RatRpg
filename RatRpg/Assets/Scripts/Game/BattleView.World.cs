@@ -60,7 +60,7 @@ namespace RatRpg.Unity
                 img.gameObject.SetActive(i < need && sp != null);
                 img.sprite = sp;
                 img.color = tint;
-                if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, i * WorldArt.Period * U, y, sp.rect.width * U, sp.rect.height * U, 0, 0);
+                if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, i * WorldArt.Period * U, y, sp.rect.width * U * WorldArt.UnitScale(sp), sp.rect.height * U * WorldArt.UnitScale(sp), 0, 0);
             }
         }
 
@@ -84,7 +84,7 @@ namespace RatRpg.Unity
             img.gameObject.SetActive(sp != null);
             img.sprite = sp;
             img.color = Color.white;
-            if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, (float)System.Math.Round(x / U) * U, y, sp.rect.width * U, sp.rect.height * U, 0.5f, 0);
+            if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, (float)System.Math.Round(x / U) * U, y, sp.rect.width * U * WorldArt.UnitScale(sp), sp.rect.height * U * WorldArt.UnitScale(sp), 0.5f, 0);
             return img;
         }
 
@@ -103,8 +103,11 @@ namespace RatRpg.Unity
 
             Color far, mid;
             BiomeTints(out far, out mid);
-            FillLayer(_far, _farImgs, WorldArt.Far(_biomeKey), "Far", GroundY - 2 * U, far, wUnits);
-            FillLayer(_mid, _midImgs, WorldArt.Mid(_biomeKey), "Mid", GroundY - 2 * U, mid, wUnits);
+            var farSp = WorldArt.Far(_biomeKey); var midSp = WorldArt.Mid(_biomeKey);
+            if (WorldArt.Coloured(farSp)) far = new Color(1f, 1f, 1f, 0.5f); // already painted in the biome's pastels [cross:C]
+            if (WorldArt.Coloured(midSp)) mid = new Color(1f, 1f, 1f, 0.5f);
+            FillLayer(_far, _farImgs, farSp, "Far", GroundY - 2 * U, far, wUnits);
+            FillLayer(_mid, _midImgs, midSp, "Mid", GroundY - 2 * U, mid, wUnits);
             FillLayer(_edge, _edgeImgs, WorldArt.Edge(_biomeKey), "GroundEdge", GroundY - 3 * U, Color.white, wUnits);
 
             _propsUsed = 0;
@@ -123,7 +126,7 @@ namespace RatRpg.Unity
             foreach (int b in order)
             {
                 var sp = WorldArt.House((BuildingType)b, camp[b]);
-                float half = WorldArt.HouseWidth(camp[b]) * U / 2;
+                float half = sp.rect.width * U * WorldArt.UnitScale(sp) / 2;
                 if (x - 2 * half < 0) break; // the whole burrow on screen
                 Prop(sp, x - half, feet);
                 taken.Add(new Vector2(x - 2 * half, x));
@@ -133,7 +136,7 @@ namespace RatRpg.Unity
             // zone flags past the enemies, then the next zone's entrance at the far right
             float right = wUnits;
             var gate = WorldArt.Gate(_biomeKey);
-            float gateW = gate.rect.width * U;
+            float gateW = gate.rect.width * U * WorldArt.UnitScale(gate);
             bool roomRight = right - fieldR > gateW + 40;
             if (roomRight)
             {
@@ -163,7 +166,7 @@ namespace RatRpg.Unity
                 bool tree = rng.NextDouble() < 0.55;
                 var sp = inField ? null : tree ? WorldArt.Tree(_biomeKey, rng.Next(2)) : WorldArt.Bush(_biomeKey);
                 if (sp == null) continue;
-                float half = sp.rect.width * U / 2;
+                float half = sp.rect.width * U * WorldArt.UnitScale(sp) / 2;
                 bool clash = false;
                 foreach (var t in taken) if (fx + half > t.x && fx - half < t.y) { clash = true; break; }
                 if (clash) continue;
