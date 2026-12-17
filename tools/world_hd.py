@@ -493,6 +493,54 @@ def dock():
     return c
 
 
+# ---------------------------------------------------------------- R5 little motions: kill smoke 3f, grass sway 2f, critters 2f
+def smoke(f):
+    c = Canvas(24, 20)
+    puffs = [((12, 13, 5), (8, 15, 3.4), (16, 15, 3.4)),
+             ((12, 10, 7), (6, 13, 4.4), (18, 12, 4.6), (12, 15, 5)),
+             ((7, 8, 3.4), (17, 7, 3.6), (12, 13, 3), (4, 15, 2), (20, 14, 2.2))][f]
+    for (x, y, r) in puffs: c.ell(x, y, r, r * .9, hx('e8e4ec'))
+    for (x, y, r) in puffs: c.ell(x - r * .3, y - r * .3, r * .45, r * .4, hx('ffffff'))
+    c.outline()
+    return c
+
+
+def deco_sway(name):
+    """The second frame of a swaying grass tuft / flower: tips leaning one pixel."""
+    c = deco(name)
+    g = [r[:] for r in c.g]
+    for y in range(c.h // 2):
+        for x in range(c.w): c.g[y][x] = g[y][x - 1] if x > 0 else None
+    return c
+
+
+def critter(kind, f):
+    if kind == 'butterfly':
+        c = Canvas(12, 10)
+        wing = hx('f2a0b0'); spot = hx('ffd860')
+        if f == 0:                                                  # wings open: big upper pair, small lower pair
+            for side in (-1, 1):
+                c.ell(6 + side * 3, 3, 2.8, 2.4, wing); c.ell(6 + side * 2.4, 7, 1.8, 1.6, hx('f07a96'))
+                c.put(6 + side * 3, 3, spot)
+        else:                                                       # wings folded up
+            c.ell(4.6, 3, 1.4, 2.8, wing); c.ell(7.4, 3, 1.4, 2.8, wing)
+        c.rect(6, 2, 6, 8, hx('3a2a30')); c.put(5, 0, hx('3a2a30')); c.put(7, 0, hx('3a2a30'))
+    elif kind == 'bird':                                            # a little sparrow flying past (faces left)
+        c = Canvas(14, 10)
+        c.ell(7, 6, 4.4, 3, hx('a07850')); c.ell(4, 5, 2.4, 2.4, hx('a07850')); c.put(3, 4, hx('3a2430')); c.put(1, 5, hx('f0a040'))
+        c.ell(8, 7, 3, 1.6, hx('f0e0c0'))
+        if f == 0: c.rect(7, 1, 9, 4, hx('6a4a2a'))
+        else: c.rect(8, 7, 11, 8, hx('6a4a2a'))
+    else:                                                           # snail creeping (stretches)
+        c = Canvas(16, 10)
+        st = 1 if f else 0
+        c.rect(1, 7, 12 + st, 8, hx('d8c8a8')); c.put(0 if not st else 0, 5, hx('d8c8a8')); c.rect(1 - 0, 5, 2, 7, hx('d8c8a8'))
+        c.put(1, 3, hx('3a2a30')); c.put(3, 3, hx('3a2a30'))
+        c.ell(9 + st, 5, 4.4, 4, hx('c08a50')); c.ell(9 + st, 5, 2.4, 2.2, hx('e0b070')); c.put(9 + st, 5, hx('8a5a34'))
+    c.outline()
+    return c
+
+
 def build_all():
     out = []
     def add(key, cv):
@@ -507,6 +555,10 @@ def build_all():
     for d in DECOS: add('prop_deco_' + d, deco(d))
     add('sign', sign())
     add('dock', dock())
+    for f in range(3): add('fx_smoke%d' % f, smoke(f))
+    for d in ('grass', 'flower', 'fern', 'clover'): add('prop_deco_' + d + '_b', deco_sway(d))
+    for k in ('butterfly', 'bird', 'snail'):
+        for f in range(2): add('critter_%s%d' % (k, f), critter(k, f))
     for st in (0, 1, 2):
         add('flag_%d' % st, flag(st, False)); add('flag_%db' % st, flag(st, True))
     for b in BIOMES:
