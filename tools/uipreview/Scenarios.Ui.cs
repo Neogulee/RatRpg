@@ -22,9 +22,9 @@ public static partial class PreviewProgram
                 FakeRuntime.Unhover();
                 if (RatRpg.Unity.Tips.Affordable(g, digger, 10000) > 1)
                 {
-                    if (!FakeRuntime.Hover(Loc.Get("buy_max"))) throw new Exception("no max button to hover");
+                    if (!FakeRuntime.Hover(Prefix("levelup"))) throw new Exception("no level-up button to hover");
                     FakeRuntime.Run(0.3f);
-                    ExpectText(" → " + Loc.F("level", g.S.HeroLevels[0] + RatRpg.Unity.Tips.Affordable(g, digger, 10000)), "max tooltip target level");
+                    ExpectText(Loc.F("level", g.S.HeroLevels[0] + RatRpg.Unity.Tips.Affordable(g, digger, 10000)), "max target level in the level-up hint (right-click)");
                     FakeRuntime.Unhover();
                 }
                 var unhired = Enumerable.Range(0, HeroDef.Count).Select(i => (HeroClass)i).FirstOrDefault(h => g.S.HeroLevels[(int)h] == 0 && g.IsHeroUnlocked(h));

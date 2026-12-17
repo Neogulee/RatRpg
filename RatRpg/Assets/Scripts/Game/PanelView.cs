@@ -12,7 +12,7 @@ namespace RatRpg.Unity
         void OnGameEvent(GameEvent e);
     }
 
-    /// <summary>Right-hand panel: resource bar, tab buttons, and the active tab's content.</summary>
+    /// <summary>The menu window's inside: tab column (icons + names, resources under it) and the active tab's content.</summary>
     public sealed class PanelView : MonoBehaviour
     {
         private UiRoot _ui;
@@ -34,43 +34,64 @@ namespace RatRpg.Unity
             var bg = UiKit.Image("Bg", rt, UiKit.Panel);
             UiKit.Place(bg.rectTransform, 0, 0, 1, 1);
 
-            // resources
-            var res = UiKit.Rect("Resources", rt);
-            UiKit.Place(res, 0, 1, 1, 1, 6, -26, 6, 2);
-            _gold = Resource(res, "prop_coin", 0f);
-            _ore = Resource(res, "prop_ore", 0.4f);
-            _acorns = Resource(res, "prop_acorn", 0.68f);
-
-            // tabs
-            var tabs = UiKit.Rect("Tabs", rt);
-            UiKit.Place(tabs, 0, 1, 1, 1, 4, -54, 4, 28);
+            // R4b: a tab column on the left (icon + name, like the references' menus), the resources under it,
+            // and the tab's content filling the rest
+            var col = UiKit.Image("TabColumn", rt, UiKit.WithAlpha(Color.black, 0.18f));
+            UiKit.Place(col.rectTransform, 0, 0, 0, 1, 0, 0, -TabColumnW, 0);
+            _tabCol = col.rectTransform;
             _tabButtons = new Button[TabKeys.Length];
             _badges = new Image[TabKeys.Length];
             for (int i = 0; i < TabKeys.Length; i++)
             {
                 int idx = i;
-                var b = UiKit.Button("Tab" + i, tabs, Loc.Get(TabKeys[i]), () => Select(idx), 12);
-                UiKit.Place(b.GetComponent<RectTransform>(), i / (float)TabKeys.Length, 0, (i + 1) / (float)TabKeys.Length, 1, 1, 0, 1, 0);
+                var b = UiKit.Button("Tab" + i, _tabCol, Loc.Get(TabKeys[i]), () => Select(idx), 13);
+                var label = UiKit.Label(b);
+                label.alignment = TextAnchor.MiddleLeft;
+                UiKit.Place(label.rectTransform, 0, 0, 1, 1, 38, 0, 4, 0);
+                var ic = UiKit.Icon("Icon", b.transform, "icon_" + TabKeys[i], 2);
+                if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, 8, 0, 24, 24, 0, 0.5f);
+                else ic.enabled = false;
                 _tabButtons[i] = b;
                 var dot = UiKit.Image("Badge", b.transform, UiKit.Accent);
-                UiKit.PlaceAt(dot.rectTransform, 1, 1, -4, -4, 7, 7, 1, 1);
+                UiKit.PlaceAt(dot.rectTransform, 1, 1, -5, -5, 7, 7, 1, 1);
                 dot.enabled = false;
                 _badges[i] = dot;
             }
+            var res = UiKit.Rect("Resources", _tabCol);
+            UiKit.Place(res, 0, 0, 1, 0, 6, 4, 4, -ResH);
+            _gold = Resource(res, "prop_coin", 2);
+            _ore = Resource(res, "prop_ore", 1);
+            _acorns = Resource(res, "prop_acorn", 0);
 
             _content = UiKit.Rect("Content", rt);
-            UiKit.Place(_content, 0, 0, 1, 1, 4, 4, 4, 58);
+            UiKit.Place(_content, 0, 0, 1, 1, TabColumnW + 6, 4, 4, 4);
+            LayoutTabs();
             Select(_lastTab);
         }
 
-        private Text Resource(RectTransform parent, string icon, float x)
+        private const float TabColumnW = 158f, ResH = 66f;
+        private RectTransform _tabCol;
+        private float _laidH = -1;
+
+        /// <summary>Resource line <paramref name="slot"/> (0 = bottom) under the tabs: icon and amount.</summary>
+        private Text Resource(RectTransform parent, string icon, int slot)
         {
             var ic = UiKit.Icon("Icon", parent, icon, 2);
-            UiKit.PlaceAt(ic.rectTransform, x, 0.5f, 10, 0, 16, 16);
-            var t = UiKit.Text("Value", parent, "", 14, TextAnchor.MiddleLeft);
-            UiKit.Place(t.rectTransform, x, 0, x + 0.32f, 1, 22, 0, 0, 0);
+            UiKit.PlaceAt(ic.rectTransform, 0, 0, 10, slot * 21 + 10, 16, 16, 0.5f, 0.5f);
+            var t = UiKit.Text("Value", parent, "", 12, TextAnchor.MiddleLeft);
+            UiKit.PlaceAt(t.rectTransform, 0, 0, 22, slot * 21, TabColumnW - 30, 20, 0, 0);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             return t;
+        }
+
+        /// <summary>Tabs share the column's height above the resources (44 high when there is room, the menu window can be short).</summary>
+        private void LayoutTabs()
+        {
+            float H = ((RectTransform)transform).rect.height;
+            _laidH = H;
+            float th = Mathf.Clamp((H - ResH - 8) / TabKeys.Length, 24, 44);
+            for (int i = 0; i < _tabButtons.Length; i++)
+                UiKit.PlaceAt(_tabButtons[i].GetComponent<RectTransform>(), 0, 1, 4, -4 - i * th, TabColumnW - 8, th - 3, 0, 1);
         }
 
         public void Select(int idx)
@@ -103,11 +124,12 @@ namespace RatRpg.Unity
 
         private void Update()
         {
+            if (Mathf.Abs(((RectTransform)transform).rect.height - _laidH) > 0.5f) LayoutTabs();
             _refresh -= Time.unscaledDeltaTime;
             if (_refresh > 0) return;
             _refresh = 0.2f;
             var g = _ui.Game;
-            UiKit.SetText(_gold, NumberFormat.Short(g.S.Gold) + UiKit.Rich("  +" + NumberFormat.Short(g.GoldPerSecEma) + Loc.Get("per_sec"), UiKit.TextDim));
+            UiKit.SetText(_gold, NumberFormat.Short(g.S.Gold) + UiKit.Rich(" +" + NumberFormat.Short(g.GoldPerSecEma) + Loc.Get("per_sec"), UiKit.TextDim));
             UiKit.SetText(_ore, NumberFormat.Short(g.S.Ore));
             UiKit.SetText(_acorns, NumberFormat.Short(g.S.Acorns));
             UpdateBadges(g);
@@ -154,7 +176,10 @@ namespace RatRpg.Unity
         {
             public HeroClass H;
             public Text Name, Stats;
-            public Button B1, B10, BMax, Auto;
+            public Button B1, Auto;
+            public RectTransform Card;
+            public float HatScale = 1;
+            public bool Tall;
             public Image Portrait;
             public Image Hat;
             public int HatShown = -2;
@@ -166,44 +191,84 @@ namespace RatRpg.Unity
         private UiRoot _ui;
         private readonly Row[] _rows = new Row[HeroDef.Count];
 
+        private RectTransform _area;
+        private Vector2 _laidFor = new Vector2(-1, -1);
+
+        /// <summary>
+        /// R4b: one card per hero in a 2x2 grid (a single column when the menu is narrow): portrait, name and level,
+        /// stats, the "auto" toggle in the card's corner and one level-up button — hold it to keep levelling, right-click
+        /// for as many as the gold allows (was x1 / x10 / max / auto, four buttons per row).
+        /// </summary>
         public void Build(UiRoot ui, RectTransform area)
         {
             _ui = ui;
-            ScrollRect sr;
-            var list = UiKit.ScrollList("List", area, out sr);
-            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1);
+            _area = area;
             foreach (var h in new[] { HeroClass.Digger, HeroClass.Slinger, HeroClass.Herbalist, HeroClass.EmberMage })
             {
                 var r = new Row { H = h };
-                var row = UiKit.Row("Hero", list, 54, UiKit.PanelLight);
-                r.Portrait = UiKit.Icon("Portrait", row, "hero_" + HeroDef.Get(h).Key, 1); // 48px heroes: 1x keeps the old 2x footprint
+                var card = UiKit.Image("Hero", area, UiKit.PanelLight).rectTransform;
+                r.Card = card;
+                r.Portrait = UiKit.Icon("Portrait", card, "hero_" + HeroDef.Get(h).Key, 1);
                 r.Face = r.Portrait.sprite;
                 r.Happy = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_happy") ?? r.Face;
                 r.Hurt = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_hurt") ?? r.Face;
-                UiKit.PlaceAt(r.Portrait.rectTransform, 0, 0.5f, 26, -22, 42, 49, 0.5f, 0); // native size: pixels stay whole
                 r.Portrait.raycastTarget = true;
                 var hh0 = h;
                 var pb = r.Portrait.gameObject.AddComponent<Button>();
                 pb.targetGraphic = r.Portrait;
                 pb.onClick.AddListener(() => CycleHat(hh0));
+                UiKit.Tooltip(pb, () => Loc.Get("hat_click_hint"));
                 r.Hat = HatOverlay(r.Portrait, 1);
-                r.Name = UiKit.Text("Name", row, "", 13, TextAnchor.UpperLeft);
-                UiKit.Place(r.Name.rectTransform, 0, 0, 1, 1, 50, 30, 172, 3);
-                r.Stats = UiKit.Text("Stats", row, "", 10, TextAnchor.LowerLeft, UiKit.TextDim);
-                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, 50, 2, 172, 20);
+                r.Name = UiKit.Text("Name", card, "", 14, TextAnchor.UpperLeft);
+                r.Stats = UiKit.Text("Stats", card, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
                 var hh = h;
-                r.B1 = UiKit.Button("B1", row, "", () => _ui.Runner.Act(() => _ui.Game.LevelUp(hh)), 11);
-                UiKit.PlaceAt(r.B1.GetComponent<RectTransform>(), 1, 0.5f, -104, 0, 64, 44, 1, 0.5f);
-                r.B10 = UiKit.Button("B10", row, Loc.Get("buy_x10"), () => _ui.Runner.Act(() => _ui.Game.LevelUpMany(hh, 10)), 11);
-                UiKit.PlaceAt(r.B10.GetComponent<RectTransform>(), 1, 0.5f, -70, 11, 34, 21, 1, 0.5f);
-                r.BMax = UiKit.Button("BMax", row, Loc.Get("buy_max"), () => _ui.Runner.Act(() => _ui.Game.LevelUpMany(hh, 10000)), 11);
-                UiKit.PlaceAt(r.BMax.GetComponent<RectTransform>(), 1, 0.5f, -70, -11, 34, 21, 1, 0.5f);
-                UiKit.Tooltip(r.B1, () => Tips.HeroLevel(_ui.Game, hh, 1));
-                UiKit.Tooltip(r.B10, () => Tips.HeroLevel(_ui.Game, hh, 10));
-                UiKit.Tooltip(r.BMax, () => Tips.HeroLevel(_ui.Game, hh, 0));
-                r.Auto = UiKit.Button("Auto", row, Loc.Get("auto"), () => ToggleAuto(hh), 11);
-                UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0.5f, -4, 0, 62, 44, 1, 0.5f);
+                r.B1 = UiKit.Button("B1", card, "", () => _ui.Runner.Act(() => _ui.Game.LevelUp(hh)), 12);
+                var hold = r.B1.gameObject.AddComponent<HoldRepeat>();
+                hold.Repeat = () => _ui.Runner.Act(() => _ui.Game.LevelUp(hh));
+                hold.Right = () => _ui.Runner.Act(() => _ui.Game.LevelUpMany(hh, 10000));
+                UiKit.Tooltip(r.B1, () => LevelTip(hh));
+                r.Auto = UiKit.Button("Auto", card, Loc.Get("auto"), () => ToggleAuto(hh), 10);
+                UiKit.Tooltip(r.Auto, () => Loc.Get(_ui.Game.AutoLevelUnlocked ? "auto_hint" : "auto_locked_hint"));
                 _rows[(int)h] = r;
+            }
+            Layout();
+        }
+
+        private string LevelTip(HeroClass h)
+        {
+            var g = _ui.Game;
+            string t = Tips.HeroLevel(g, h, 1);
+            int more = Tips.Affordable(g, h, 10000);
+            int L = g.S.HeroLevels[(int)h];
+            if (L > 0) t += "\n" + UiKit.Rich(Loc.F("levelup_more_hint", Loc.F("level", L + System.Math.Max(1, more))), UiKit.TextDim);
+            return t;
+        }
+
+        /// <summary>Cards fill the tab: 2x2 when wide enough, else one column; the portrait doubles when the card is tall.</summary>
+        private void Layout()
+        {
+            var size = _area.rect.size;
+            _laidFor = size;
+            int cols = size.x >= 520 ? 2 : 1, rows = (_rows.Length + cols - 1) / cols;
+            float gap = 6, cw = (size.x - gap * (cols - 1)) / cols, ch = Mathf.Max(96, (size.y - gap * (rows - 1)) / rows);
+            int order = 0;
+            foreach (var h in new[] { HeroClass.Digger, HeroClass.Slinger, HeroClass.Herbalist, HeroClass.EmberMage })
+            {
+                var r = _rows[(int)h];
+                int c = order % cols, row = order / cols;
+                order++;
+                UiKit.PlaceAt(r.Card, 0, 1, c * (cw + gap), -row * (ch + gap), cw, ch, 0, 1);
+                float k = ch >= 170 ? 2 : 1; // whole-pixel portrait: 2x in a tall card
+                UiKit.PlaceAt(r.Portrait.rectTransform, 0, 1, 8, -8, 42 * k, 49 * k, 0, 1);
+                ShowHat(r.Hat, r.HatShown, k);
+                r.HatScale = k;
+                r.Tall = k > 1;
+                r.Stats.fontSize = r.Tall ? 12 : 11;
+                float left = 16 + 42 * k;
+                UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -26, 66, 6);
+                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 48, 8, 30);
+                UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 1, -6, -6, 56, 22, 1, 1);
+                UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, left, 8, 8, -36);
             }
         }
 
@@ -265,6 +330,7 @@ namespace RatRpg.Unity
         public void Refresh()
         {
             var g = _ui.Game;
+            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
             foreach (var r in _rows)
             {
                 int L = g.S.HeroLevels[(int)r.H];
@@ -278,7 +344,7 @@ namespace RatRpg.Unity
                 else
                 {
                     int next = (L / Balance.MilestoneEvery + 1) * Balance.MilestoneEvery;
-                    stats = Loc.F("dps", NumberFormat.Short(g.HeroDmg(r.H))) + "  " + Loc.F("hp", NumberFormat.Short(g.HeroMaxHp(r.H))) + "  " + Loc.F("next_milestone", next);
+                    stats = Loc.F("dps", NumberFormat.Short(g.HeroDmg(r.H))) + (r.Tall ? "\n" : "  ") + Loc.F("hp", NumberFormat.Short(g.HeroMaxHp(r.H))) + "\n" + Loc.F("next_milestone", next); // a line each in a tall card
                     string buff = PartyBuff(g, r.H);
                     if (buff != null) stats += "\n" + UiKit.Rich(buff, UiKit.Good);
                 }
@@ -291,20 +357,19 @@ namespace RatRpg.Unity
                 int hatNow = g.S.HeroHats[(int)r.H];
                 if (hatNow != r.HatShown)
                 {
-                    r.HatShown = hatNow; ShowHat(r.Hat, hatNow, 1);
+                    r.HatShown = hatNow; ShowHat(r.Hat, hatNow, r.HatScale);
                     r.Face = HeroFrame(r.H, "", hatNow); r.Happy = HeroFrame(r.H, "_happy", hatNow) ?? r.Face; r.Hurt = HeroFrame(r.H, "_hurt", hatNow) ?? r.Face; // [cross:C]
                     r.Portrait.sprite = r.Mood == 2 ? r.Hurt : r.Mood == 1 ? r.Happy : r.Face;
                 }
 
                 double cost = g.CostOf(r.H, L);
                 string label = L == 0 ? Loc.F("hire", NumberFormat.Short(cost)) : Loc.F("levelup", 1, NumberFormat.Short(cost));
-                UiKit.SetButton(r.B1, label, unlocked && g.S.Gold >= cost);
-                bool canMany = unlocked && L > 0 && g.S.Gold >= cost;
-                UiKit.SetButton(r.B10, Loc.Get("buy_x10"), canMany);
-                UiKit.SetButton(r.BMax, Loc.Get("buy_max"), canMany);
+                bool can = unlocked && g.S.Gold >= cost;
+                UiKit.SetButton(r.B1, label, can);
+                r.B1.GetComponent<Image>().color = can ? UiKit.Hex("5f8a43") : UiKit.BtnColor; // affordable: the one green thing on the card
                 bool autoOn = g.S.HeroAutoWeights[(int)r.H] > 0;
                 bool autoUnlocked = g.AutoLevelUnlocked;
-                UiKit.SetButton(r.Auto, autoUnlocked ? Loc.Get("auto") + "\n" + Loc.Get(autoOn ? "on" : "off") : Loc.Get("auto") + "\n-", autoUnlocked);
+                UiKit.SetButton(r.Auto, Loc.Get("auto") + " " + (autoUnlocked ? Loc.Get(autoOn ? "on" : "off") : "-"), autoUnlocked);
                 r.Auto.GetComponent<Image>().color = autoUnlocked && autoOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
             }
         }
@@ -381,5 +446,29 @@ namespace RatRpg.Unity
         }
 
         public void OnGameEvent(GameEvent e) { }
+    }
+
+    /// <summary>Hold a button to keep repeating it (after a short wait, faster and faster); right-click for the big step.</summary>
+    public sealed class HoldRepeat : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHandler, UnityEngine.EventSystems.IPointerUpHandler, UnityEngine.EventSystems.IPointerExitHandler
+    {
+        public System.Action Repeat, Right;
+        private bool _held;
+        private float _t, _next;
+        private int _n;
+
+        public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e)
+        {
+            if (e != null && e.button == UnityEngine.EventSystems.PointerEventData.InputButton.Right) { if (Right != null) Right(); return; }
+            _held = true; _t = 0; _next = 0.45f; _n = 0;
+        }
+        public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { _held = false; }
+        public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e) { _held = false; }
+
+        private void Update()
+        {
+            if (!_held || Repeat == null) return;
+            _t += Time.unscaledDeltaTime;
+            while (_t >= _next) { Repeat(); _n++; _next += Mathf.Max(0.03f, 0.14f - _n * 0.01f); }
+        }
     }
 }

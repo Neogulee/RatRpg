@@ -47,6 +47,10 @@ namespace RatRpg.Core
             Add("menu_title", "땅굴 본부", "Burrow HQ");
             Add("dock_door", "본부 들어가기 (메뉴)", "Enter the HQ (menu)");
             Add("menu_close_hint", "닫기 (Esc)", "Close (Esc)");
+            Add("levelup_more_hint", "꾹 누르면 계속 · 우클릭은 최대({0})", "Hold to keep going · right-click for max ({0})");
+            Add("hat_click_hint", "초상화를 누르면 모자 바꾸기", "Click the portrait to change hats");
+            Add("auto_hint", "자동 레벨업: 이 영웅에게도 골드를 쓸지", "Auto level-up: spend gold on this hero too");
+            Add("auto_locked_hint", "자동 레벨업은 나중에 열려요", "Auto level-up unlocks later");
             Add("boss_timer_hint", "보스 제한 시간", "Boss time limit");
             Add("push_hint", "켜면 이길 수 있는 만큼 앞 지역으로 나아가요", "When on, the party advances as far as it can win");
             Add("skill_active", "발동 중 {0}초", "Active {0}s");
