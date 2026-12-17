@@ -1,0 +1,211 @@
+using System.Collections.Generic;
+using RatRpg.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RatRpg.Unity
+{
+    // The diorama around the fight (redesign R3): far and middle silhouettes that slide while the party marches, a
+    // bumpy ground edge, and things standing on the ground over the whole width, left to right:
+    // camp burrows → signpost → (the party and the enemies) → zone flags → the next zone's entrance.
+    // Units inside the layers: 3 per art pixel, magnified by Zoom like the fighters, so everything is whole pixels.
+    public sealed partial class BattleView
+    {
+        private RectTransform _far, _mid, _edge, _props;
+        private readonly List<Image> _farImgs = new List<Image>(), _midImgs = new List<Image>(), _edgeImgs = new List<Image>();
+        private readonly List<Image> _propImgs = new List<Image>();
+        private int _propsUsed;
+        private string _worldKey = "";
+        private float _march; // art pixels marched (time-based: only while Game.Marching)
+        private const float MarchSpeed = 40f; // art px per second for the near ground; far layers slower
+
+        private const float U = 3f; // layer units per art pixel
+
+        /// <summary>Builds the layer containers in drawing order: far, mid, edge (behind the ground tiles), then props.</summary>
+        private void InitWorldBack()
+        {
+            _far = WorldLayer("Far");
+            _mid = WorldLayer("Mid");
+            _edge = WorldLayer("GroundEdgeLayer"); // under the tiles: their grass tufts stay in front of the bumps
+        }
+
+        private void InitWorldFront()
+        {
+            _props = WorldLayer("Props");
+        }
+
+        private RectTransform WorldLayer(string name)
+        {
+            var rt = UiKit.Rect(name, _rt);
+            UiKit.Place(rt, 0, 0, 1, 1);
+            rt.pivot = Vector2.zero;
+            return rt;
+        }
+
+        private void ZoomWorld(Vector3 v)
+        {
+            if (_far == null) return;
+            _far.localScale = v; _mid.localScale = v; _edge.localScale = v; _props.localScale = v;
+            _worldKey = "";
+        }
+
+        /// <summary>Enough copies of a repeating layer to cover the width plus one period for sliding.</summary>
+        private void FillLayer(RectTransform layer, List<Image> imgs, Sprite sp, string name, float y, Color tint, float widthUnits)
+        {
+            int need = (int)System.Math.Ceiling(widthUnits / (WorldArt.Period * U)) + 1;
+            while (imgs.Count < need) imgs.Add(UiKit.Image(name, layer, Color.white));
+            for (int i = 0; i < imgs.Count; i++)
+            {
+                var img = imgs[i];
+                img.gameObject.SetActive(i < need && sp != null);
+                img.sprite = sp;
+                img.color = tint;
+                if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, i * WorldArt.Period * U, y, sp.rect.width * U, sp.rect.height * U, 0, 0);
+            }
+        }
+
+        /// <summary>Far and mid tints per biome: mid-tone (they must show on light and dark desktops), alpha under 0.5 so they never read as a filled band.</summary>
+        private void BiomeTints(out Color far, out Color mid)
+        {
+            switch (_biomeKey)
+            {
+                case "mushroom": far = new Color(0.72f, 0.6f, 0.92f, 0.44f); mid = new Color(0.36f, 0.5f, 0.3f, 0.48f); break;
+                case "sewer": far = new Color(0.56f, 0.68f, 0.66f, 0.42f); mid = new Color(0.32f, 0.4f, 0.36f, 0.48f); break;
+                case "catcastle": far = new Color(0.76f, 0.66f, 0.88f, 0.44f); mid = new Color(0.5f, 0.56f, 0.4f, 0.48f); break;
+                case "owltower": far = new Color(0.5f, 0.54f, 0.8f, 0.44f); mid = new Color(0.26f, 0.34f, 0.4f, 0.48f); break;
+                default: far = new Color(0.56f, 0.72f, 0.9f, 0.4f); mid = new Color(0.36f, 0.6f, 0.32f, 0.48f); break;
+            }
+        }
+
+        private Image Prop(Sprite sp, float x, float y)
+        {
+            if (_propsUsed == _propImgs.Count) _propImgs.Add(UiKit.Image("Prop", _props, Color.white));
+            var img = _propImgs[_propsUsed++];
+            img.gameObject.SetActive(sp != null);
+            img.sprite = sp;
+            img.color = Color.white;
+            if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, (float)System.Math.Round(x / U) * U, y, sp.rect.width * U, sp.rect.height * U, 0.5f, 0);
+            return img;
+        }
+
+        /// <summary>Lays the world out again when the width, zoom, biome, camp or flags changed.</summary>
+        private void LayoutWorld()
+        {
+            if (_far == null || string.IsNullOrEmpty(_biomeKey)) return;
+            var g = G;
+            float wUnits = _rt.rect.width / Zoom; // the strip's width in layer units
+            var flags = Goals.Flags(g);
+            var camp = new int[4];
+            for (int i = 0; i < camp.Length; i++) camp[i] = Goals.BuildingStage(g.S, (BuildingType)i);
+            string key = _biomeKey + "|" + Mathf.RoundToInt(wUnits) + "|" + _zoomInUse + "|" + Mathf.RoundToInt(SceneOffset) + "|" + camp[0] + camp[1] + camp[2] + camp[3] + "|" + flags.Cleared + "/" + flags.Current;
+            if (key == _worldKey) return;
+            _worldKey = key;
+
+            Color far, mid;
+            BiomeTints(out far, out mid);
+            FillLayer(_far, _farImgs, WorldArt.Far(_biomeKey), "Far", GroundY - 2 * U, far, wUnits);
+            FillLayer(_mid, _midImgs, WorldArt.Mid(_biomeKey), "Mid", GroundY - 2 * U, mid, wUnits);
+            FillLayer(_edge, _edgeImgs, WorldArt.Edge(_biomeKey), "GroundEdge", GroundY - 3 * U, Color.white, wUnits);
+
+            _propsUsed = 0;
+            float feet = GroundY - U; // props stand one art pixel into the grass
+            float fieldL = SceneOffset / Zoom, fieldR = fieldL + DesignWidth;
+            var taken = new List<Vector2>(); // occupied [x0, x1] spans for the fillers
+
+            // signpost right behind the party (R5 hangs the zone name and goal on it)
+            float signX = fieldL + 4;
+            Prop(WorldArt.Sign(), signX, feet);
+            taken.Add(new Vector2(signX - 30, signX + 30));
+
+            // camp: the village burrows, nearest the party first, as far left as there is room
+            float x = fieldL - 24;
+            int[] order = { (int)BuildingType.Forge, (int)BuildingType.TrainingHall, (int)BuildingType.Granary, (int)BuildingType.Treasury };
+            foreach (int b in order)
+            {
+                var sp = WorldArt.House((BuildingType)b, camp[b]);
+                float half = WorldArt.HouseWidth(camp[b]) * U / 2;
+                if (x - 2 * half < 0) break; // the whole burrow on screen
+                Prop(sp, x - half, feet);
+                taken.Add(new Vector2(x - 2 * half, x));
+                x -= 2 * half + 2 * U;
+            }
+
+            // zone flags past the enemies, then the next zone's entrance at the far right
+            float right = wUnits;
+            var gate = WorldArt.Gate(_biomeKey);
+            float gateW = gate.rect.width * U;
+            bool roomRight = right - fieldR > gateW + 40;
+            if (roomRight)
+            {
+                Prop(gate, right - gateW / 2 - 6, feet);
+                taken.Add(new Vector2(right - gateW - 12, right));
+                float span = right - gateW - 24 - (fieldR + 8);
+                // a flag every 40+ units (cloth 24 + air); if the zone has more stages than fit, show a window around the current one (boss flag always last)
+                int n = Mathf.Min(flags.Total, (int)(span / 40));
+                int first = Mathf.Clamp(flags.Current - n / 2, 0, Mathf.Max(0, flags.Total - n));
+                float step = n > 0 ? span / n : 0;
+                for (int k = 0; k < n; k++)
+                {
+                    int i = first + k;
+                    if (k == n - 1) i = flags.Total - 1;
+                    float fx = fieldR + 8 + step * (k + 0.5f);
+                    int state = i < flags.Cleared ? 2 : i == flags.Current ? 1 : 0;
+                    Prop(WorldArt.Flag(state, i == flags.Total - 1), fx, feet);
+                    taken.Add(new Vector2(fx - 18, fx + 18));
+                }
+            }
+
+            // fill what is left with trees and bushes so the whole width has something standing on it
+            var rng = new System.Random(_biomeKey.GetHashCode() & 0xffff);
+            for (float fx = 30; fx < wUnits - 20; fx += 70 + (float)rng.NextDouble() * 50)
+            {
+                bool inField = fx > fieldL + 40 && fx < fieldR - 20;
+                bool tree = rng.NextDouble() < 0.55;
+                var sp = inField ? null : tree ? WorldArt.Tree(_biomeKey, rng.Next(2)) : WorldArt.Bush(_biomeKey);
+                if (sp == null) continue;
+                float half = sp.rect.width * U / 2;
+                bool clash = false;
+                foreach (var t in taken) if (fx + half > t.x && fx - half < t.y) { clash = true; break; }
+                if (clash) continue;
+                Prop(sp, fx, feet);
+                taken.Add(new Vector2(fx - half, fx + half));
+            }
+            // small things in the grass everywhere (in front of the bumps, behind the feet): flowers, rocks, mushrooms, pipes
+            string[] deco = GroundDeco();
+            for (float fx = 16, k = 0; fx < wUnits - 10; fx += 44 + (float)rng.NextDouble() * 40, k++)
+            {
+                var sp = SpriteFactory.Get("prop_" + deco[(int)k % deco.Length]);
+                if (sp != null) Prop(sp, fx, feet - U).gameObject.name = "Prop";
+            }
+            for (int i = _propsUsed; i < _propImgs.Count; i++) _propImgs[i].gameObject.SetActive(false);
+        }
+
+        private string[] GroundDeco()
+        {
+            switch (_biomeKey)
+            {
+                case "mushroom": return new[] { "deco_mushroom", "deco_grass", "deco_fern", "deco_mushroom" };
+                case "sewer": return new[] { "deco_rock", "deco_puddle", "deco_grate" };
+                case "catcastle": return new[] { "deco_brick", "deco_rock", "deco_yarn" };
+                case "owltower": return new[] { "deco_rock", "deco_books", "deco_feather" };
+                default: return new[] { "deco_grass", "deco_flower", "deco_rock", "deco_clover" };
+            }
+        }
+
+        /// <summary>While the party marches between stages the far layers slide slower than the near ground.</summary>
+        private void SlideWorld(float dt)
+        {
+            if (_far == null) return;
+            if (G.Marching) _march += dt * MarchSpeed;
+            Slide(_far, 0.2f); Slide(_mid, 0.45f); Slide(_edge, 1f);
+            int t = (int)_march % 16; // the 16-px ground tile
+            _groundTiles.anchoredPosition = new Vector2(-t * U * Zoom, 0);
+        }
+
+        private void Slide(RectTransform layer, float speed)
+        {
+            int s = (int)(_march * speed) % WorldArt.Period; // whole art pixels only
+            layer.anchoredPosition = new Vector2(-s * U * Zoom, 0);
+        }
+    }
+}
