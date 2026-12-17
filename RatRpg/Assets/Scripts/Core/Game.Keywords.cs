@@ -93,6 +93,9 @@ namespace RatRpg.Core
                 m *= 1 + Balance.SwarmPackPct * pack * others;
             }
             if (attacker.TreasureCharge > 0) { m *= 1 + attacker.TreasureCharge; attacker.TreasureCharge = 0; }
+            if (attacker.StoneScales > 0) m *= 1 + Balance.StoneFistPct * attacker.StoneScales; // stone fist
+            int ct = TagTier(KeywordTag.Cheese);
+            if (ct > 0 && attacker.HpFrac >= Balance.CheeseWellFedAt) m *= 1 + Balance.CheeseWellFedDmg[ct]; // well fed
             return m;
         }
 
@@ -210,7 +213,8 @@ namespace RatRpg.Core
             double reflect = Balance.StoneSpikesPct * Kw(hero, Keyword.StoneSpikes) + (TagTier(KeywordTag.Stone) >= 3 ? Balance.StoneMirrorPct : 0);
             if (reflect > 0 && attacker != null && attacker.Alive)
             {
-                attacker.Hp -= dmg * reflect;
+                // spiked stone strikes back with the hero's own weight (a small foe's tap would reflect next to nothing)
+                attacker.Hp -= Math.Max(dmg, HeroDmg(hero.Class)) * reflect;
                 if (!attacker.Alive) OnEnemyKilled(attacker, hero);
             }
             return dmg;

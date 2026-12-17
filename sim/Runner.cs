@@ -18,12 +18,14 @@ namespace RatRpg.Sim
         public bool SmartSkills;            // watching the fight: saves Rally for boss attempts
         public double[] HeroWeights;        // null = default. 0 weight = never level that hero (ablation)
         public double[] HeroWeightsAfterEnding; // switch to these once the ending is reached (post-ending ablation)
+        public AutoPlayer.DraftStrategy Draft = AutoPlayer.DraftStrategy.None; // boss chests (L4)
+        public KeywordTag? FocusTag;        // Focus draft: this tag (null = whatever the party has most)
         public bool NoGear;                 // ablation: never equip items
         public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
 
-        public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8 }; }
-        public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15 }; }
+        public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8, Draft = AutoPlayer.DraftStrategy.Focus }; } // builds on its main tag
+        public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15, Draft = AutoPlayer.DraftStrategy.Greedy }; }
         public static Persona Mini() { return new Persona { Name = "mini", CheckInterval = 2 * 3600, CartClickProb = 0.01, UsesSkills = false }; } // mini-mode strip: opens the panel every ~2h
         public static Persona Idle() { return new Persona { Name = "idle", CheckInterval = 3600, CartClickProb = 0.02 }; }
         public static Persona RandomActive() { return new Persona { Name = "random", CheckInterval = 60, CartClickProb = 0.8, RandomPlayer = true }; }
@@ -49,6 +51,9 @@ namespace RatRpg.Sim
         public List<Sample> Samples = new List<Sample>();
         public List<double> MeaningfulTimes = new List<double>();   // only while online
         public int PupsSeen, PupsRescued;
+        public List<double> ChestPickTimes = new List<double>(); // hand picks (online)
+        public List<(double t, int stage)> RunWalls = new List<(double, int)>(); // furthest stage of each run, at its migration
+        public List<(double t, int tier, int count)> TopTag = new List<(double, int, int)>(); // per sample: best tag tier and its count
         public List<(double t, int stage, bool firstEver)> BossKillTimes = new List<(double, int, bool)>(); // every boss kill (online and offline)
         public List<(double t, int[] b)> BuildingSamples = new List<(double, int[])>(); // village levels over time (one per sample)
         public List<double> PrestigeCountTimes = new List<double>(); // time of the n-th migration (index n-1)
@@ -227,6 +232,8 @@ namespace RatRpg.Sim
                     nextSample += sampleEvery;
                     for (int h = 0; h < HeroDef.Count; h++) if (g.S.IsHired((HeroClass)h)) res.SameBiomeMax.Add(SameBiomeMax(g, (HeroClass)h));
                     res.BuildingSamples.Add((g.S.PlayTime, (int[])g.S.Buildings.Clone()));
+                    int topC = 0; for (int tg = 0; tg < KeywordDef.TagCount; tg++) topC = Math.Max(topC, g.TagCount((KeywordTag)tg));
+                    res.TopTag.Add((g.S.PlayTime, KeywordDef.Tier(topC), topC));
                     res.Samples.Add(new Sample
                     {
                         Time = g.S.PlayTime, Stage = g.S.Stage, MaxStage = g.S.MaxStage, BestStage = g.S.BestStageEver,
@@ -251,10 +258,12 @@ namespace RatRpg.Sim
                 if (online && IsMeaningful(e)) res.MeaningfulTimes.Add(e.Time);
                 if (online) { var gk = GlanceKind(e, g); if (gk != null) res.GlanceTimes.Add((e.Time, gk)); }
                 if (e.Type == GameEventType.BossKilled) res.BossKillTimes.Add((e.Time, e.A, e.V == 1));
+                if (online && e.Type == GameEventType.ChestOpened && e.V == 0) res.ChestPickTimes.Add(e.Time);
                 switch (e.Type)
                 {
                     case GameEventType.Prestige:
                         res.PrestigeTimes.Add(e.Time);
+                        int wall; if (int.TryParse(e.S, out wall)) res.RunWalls.Add((e.Time, wall));
                         res.PrestigeCountTimes.Add(e.Time);
                         res.RunLog.Add($"{e.Time / 60:0}m z{int.Parse(e.S) / Balance.StagesPerZone} +{NumberFormat.Short(e.V)}");
                         res.RunMaxStages.Add(int.Parse(e.S));
@@ -323,6 +332,7 @@ namespace RatRpg.Sim
             if (p.UsesSkills && !p.SmartSkills) for (int i = 0; i < GameState.SkillCount; i++) g.UseSkill(i);
             if (p.RandomPlayer)
             {
+                AutoPlayer.DraftChests(g, AutoPlayer.DraftStrategy.Random, null, rng);
                 // spends on random heroes, random buildings, random talents; prestiges at random-ish points
                 for (int k = 0; k < 400; k++)
                 {
@@ -336,6 +346,7 @@ namespace RatRpg.Sim
                 return;
             }
             if (g.AutoMigrateUnlocked && !p.RandomPlayer) g.S.AutoMigrate = true;
+            AutoPlayer.DraftChests(g, p.Draft, p.FocusTag, rng);
             AutoPlayer.SpendGold(g, Weights(g, p));
             AutoPlayer.SpendOre(g);
             AutoPlayer.TidyInventory(g);

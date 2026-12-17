@@ -39,27 +39,41 @@ namespace RatRpg.Sim
             }
             // first-hour gates (first migration, early dead air) sit near their caps: judge them on many short runs, not 5 seeds
             for (int i = 0; i < (quick ? 4 : 24); i++) jobs.Add(("early", Persona.Active(), 1.5, (ulong)(5000 + i)));
+            // chest drafting (L4): run walls of build strategies on an active player, paired seeds
+            for (int i = 0; i < (quick ? 4 : 24); i++)
+            {
+                ulong sd = (ulong)(1500 + i);
+                var none = Persona.Active(); none.Draft = AutoPlayer.DraftStrategy.None; none.Name = "draftNone";
+                var greedy = Persona.Active(); greedy.Draft = AutoPlayer.DraftStrategy.Greedy; greedy.Name = "draftGreedy";
+                jobs.Add(("draftNone", none, 6, sd)); jobs.Add(("draftGreedy", greedy, 6, sd)); jobs.Add(("draftFocus", Persona.Active(), 6, sd));
+                if (i < (quick ? 2 : 24))
+                    for (int t = 0; t < KeywordDef.TagCount; t++)
+                    {
+                        var f = Persona.Active(); f.FocusTag = (KeywordTag)t; f.Name = "draftTag" + t;
+                        jobs.Add(("draftTag" + t, f, 6, sd));
+                    }
+            }
             // skills: small early effect, so many short paired runs (5 seeds gave the sign of the noise)
             for (int i = 0; i < (quick ? 4 : 24); i++)
             {
                 jobs.Add(("skillOn", Persona.Active(), 2, (ulong)(1000 + i)));
-                jobs.Add(("skillOff", new Persona { Name = "skillOff", CheckInterval = 60, CartClickProb = 0.8, UsesSkills = false }, 2, (ulong)(1000 + i)));
+                jobs.Add(("skillOff", new Persona { Name = "skillOff", CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0.8, UsesSkills = false }, 2, (ulong)(1000 + i)));
             }
             foreach (var s in ablationSeeds)
             {
                 jobs.Add(("active6", Persona.Active(), 6, s));
                 jobs.Add(("random", Persona.RandomActive(), 6, s));
-                jobs.Add(("tradA", new Persona { Name = "tradA", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = 0 }, 12, s));
-                jobs.Add(("tradB", new Persona { Name = "tradB", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = 1 }, 12, s));
-                jobs.Add(("tradNone", new Persona { Name = "tradNone", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = -2 }, 12, s));
-                jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, CartClickProb = 0, PupClickProb = 0.8 }, 6, s));
-                jobs.Add(("nopup", new Persona { Name = "nopup", CheckInterval = 60, CartClickProb = 0.8, PupClickProb = 0 }, 6, s));
+                jobs.Add(("tradA", new Persona { Name = "tradA", CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0.8, TraditionPolicy = 0 }, 12, s));
+                jobs.Add(("tradB", new Persona { Name = "tradB", CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0.8, TraditionPolicy = 1 }, 12, s));
+                jobs.Add(("tradNone", new Persona { Name = "tradNone", CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0.8, TraditionPolicy = -2 }, 12, s));
+                jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0, PupClickProb = 0.8 }, 6, s));
+                jobs.Add(("nopup", new Persona { Name = "nopup", CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0.8, PupClickProb = 0 }, 6, s));
                 jobs.Add(("nogear", new Persona { Name = "nogear", CheckInterval = 60, CartClickProb = 0.8, NoGear = true }, 6, s));
                 for (int h = 0; h < HeroDef.Count; h++)
                 {
                     var w = (double[])AutoPlayer.HeroWeights.Clone();
                     w[h] = 0;
-                    jobs.Add(("no_hero_" + h, new Persona { Name = "no_hero_" + h, CheckInterval = 60, CartClickProb = 0.8, HeroWeights = w }, 6, s));
+                    jobs.Add(("no_hero_" + h, new Persona { Name = "no_hero_" + h, CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0.8, HeroWeights = w }, 6, s));
                 }
             }
             var results = new RunResult[jobs.Count];
@@ -88,6 +102,24 @@ namespace RatRpg.Sim
 
             var values = new Dictionary<string, double>();
             values["first_upgrade_s"] = Med(by["active"].Select(r => r.FirstLevelUpTime));
+            {
+                // L4: how deep each run gets before it migrates (2h+, when chests have had time to build something)
+                double Wall(string k) { return by[k].Average(r => { var w = r.RunWalls.Where(x => x.t >= 2 * 3600).ToList(); return w.Count > 0 ? w.Average(x => (double)x.stage) : 0; }); }
+                double baseW = Wall("draftNone");
+                var gains = new List<double>();
+                for (int t = 0; t < KeywordDef.TagCount; t++) gains.Add(Wall("draftTag" + t) - baseW);
+                double best = gains.Max();
+                values["build_diversity"] = best <= 0 ? 0 : gains.Count(x => x >= 0.5 * best);
+                double gGain = Wall("draftGreedy") - baseW, fGain = Wall("draftFocus") - baseW;
+                values["focus_vs_greedy"] = gGain <= 0 ? (fGain > 0 ? 9 : 0) : fGain / gGain;
+                double picks = 0, hrs = 0;
+                foreach (var r in by["draftFocus"])
+                {
+                    picks += r.ChestPickTimes.Count(x => x >= 0.5 * 3600);
+                    hrs += r.OnlineWindows.Sum(w => Math.Max(0, Math.Min(w.end, 6 * 3600) - Math.Max(w.start, 0.5 * 3600))) / 3600;
+                }
+                values["chest_picks_h"] = hrs > 0 ? picks / hrs : 0;
+            }
             values["first_prestige_min"] = Med(by["early"].Select(r => r.FirstPrestigeTime < 0 ? double.PositiveInfinity : r.FirstPrestigeTime / 60));
             values["ending_active_h"] = Med(by["active"].Select(EndH));
             values["ending_casual_h"] = Med(by["casual"].Select(EndH));

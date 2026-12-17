@@ -41,7 +41,7 @@ namespace RatRpg.Core
             if (S.ChestZones.Count == 0) return false;
             int zone = S.ChestZones[0];
             S.ChestZones.RemoveAt(0);
-            S.ChestOffer.AddRange(MakeOffer(zone));
+            S.ChestOffer.AddRange(MakeOffer(Math.Max(zone, S.Zone))); // cards come at today's level: an old chest is not a worse chest
             return true;
         }
 
@@ -103,7 +103,8 @@ namespace RatRpg.Core
             var tags = new KeywordTag?[] { main, (KeywordTag)other, null };
             var offer = new List<Item>();
             for (int i = 0; i < Balance.ChestOfferSize && i < tags.Length; i++)
-                offer.Add(ItemGen.GenerateKeyworded(_kwRng, _kwRng, S.NextItemId++, zone, Luck + Balance.ChestLuck, null, tags[i]));
+                offer.Add(ItemGen.GenerateKeyworded(_kwRng, _kwRng, S.NextItemId++, zone, Luck + Balance.ChestLuck, null, tags[i],
+                    i == 0 && MainTag().HasValue ? Balance.ChestMainTagKeywords : 0)); // the "keep building" card: 2 of your tag
             // shuffle so "the main tag" isn't always the left card
             for (int i = offer.Count - 1; i > 0; i--) { int j = _kwRng.Range(0, i + 1); var t = offer[i]; offer[i] = offer[j]; offer[j] = t; }
             return offer;

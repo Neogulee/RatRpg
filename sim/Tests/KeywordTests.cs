@@ -240,15 +240,18 @@ namespace RatRpg.Sim
             var g = Arena(10, 10, 10, 10);
             var ready = 0;
             void KillBoss() { var b = Foe(g, hp: 1, boss: true); for (int k = 0; k < 100 && b.Alive; k++) g.Tick(0.1); ready += g.Events.Count(e => e.Type == GameEventType.ChestReady); g.Events.Clear(); A.True(!b.Alive, "boss down"); }
-            for (int i = 0; i < 6; i++) KillBoss();
-            // arena stage == best stage: every kill is "first ever" -> 3 keys each, 18 keys = 1 chest
-            A.Eq(1, ready, "six first-ever bosses = one chest");
+            // arena stage == best stage: every kill is "first ever" -> ChestKeysFirstKill keys each
+            int firsts = (int)Math.Ceiling(Balance.ChestKeysNeeded / Balance.ChestKeysFirstKill);
+            for (int i = 0; i < firsts; i++) KillBoss();
+            A.Eq(1, ready, firsts + " first-ever bosses = one chest");
             A.Eq(1, g.ChestsWaiting);
-            A.Near(0, g.S.ChestKeys, 1e-9);
-            g.S.BestStageEver = g.S.Stage + 50; // now they are re-kills: 1 key each
-            for (int i = 0; i < 17; i++) KillBoss();
-            A.Eq(1, g.ChestsWaiting);
-            A.Near(17.0 / Balance.ChestKeysNeeded, g.ChestKeyProgress, 1e-9);
+            double left = firsts * Balance.ChestKeysFirstKill - Balance.ChestKeysNeeded;
+            A.Near(left, g.S.ChestKeys, 1e-9);
+            g.S.BestStageEver = g.S.Stage + 50; // now they are re-kills: ChestKeysPerBoss each
+            int more = (int)((Balance.ChestKeysNeeded - left - 1) / Balance.ChestKeysPerBoss);
+            for (int i = 0; i < more; i++) KillBoss();
+            A.Eq(1, g.ChestsWaiting, "re-kills fill slower");
+            A.Near((left + more * Balance.ChestKeysPerBoss) / Balance.ChestKeysNeeded, g.ChestKeyProgress, 1e-9);
         }
 
         [Test] public static void Chest_OfferRules_MainTagOtherTagAny()
@@ -301,7 +304,7 @@ namespace RatRpg.Sim
             A.Eq(Balance.ChestMax, g.ChestsWaiting);
             A.True(g.Events.Any(e => e.Type == GameEventType.ChestOpened && e.V == 1), "auto-opened");
             A.Eq(bag + 1, g.S.Inventory.Count);
-            A.Eq(3, g.S.Inventory.Last().Zone, "the oldest chest (zone 3) went");
+            A.Eq(Math.Max(3, g.S.Zone), g.S.Inventory.Last().Zone, "the oldest chest went (cards at today's level)");
             A.True(g.S.ChestZones.SequenceEqual(new[] { 4, 5, 9 }));
             // an offer left on the table is the first to go
             g.OpenChest();
@@ -421,6 +424,29 @@ namespace RatRpg.Sim
             A.True(g.Prestige());
             A.True(g.S.Inventory.Contains(bag) || g.S.Equipped.Contains(bag));
             A.True(SaveCodec.Deserialize(SaveCodec.Serialize(g.S)).HeirloomPending == null);
+        }
+
+        // ---------------------------------------------------------------- L4 bots
+
+        [Test] public static void DraftBots_FocusBuildsATag_NoneLeavesChests()
+        {
+            var g = Arena(10, 10, 10, 10);
+            for (int i = 0; i < 3; i++) g.GainChest(10);
+            A.Eq(0, AutoPlayer.DraftChests(g, AutoPlayer.DraftStrategy.None, null, new Rng(1)));
+            A.Eq(3, g.ChestsWaiting);
+            A.Eq(3, AutoPlayer.DraftChests(g, AutoPlayer.DraftStrategy.Focus, KeywordTag.Hunt, new Rng(1)));
+            A.Eq(0, g.ChestsWaiting);
+            A.True(g.TagCount(KeywordTag.Hunt) >= 3, "focus built hunt: " + g.TagCount(KeywordTag.Hunt));
+            A.True(g.Heirloom != null && g.Heirloom.Keywords.Any(k => KeywordDef.TagOf(k) == KeywordTag.Hunt), "keeps a hunt piece as heirloom");
+            // adaptive focus follows what the party already has
+            var a = Arena(10, 10, 10, 10, 9);
+            Wear(a, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.SwarmPack, Keyword.SwarmRally));
+            for (int i = 0; i < 3; i++) a.GainChest(10);
+            AutoPlayer.DraftChests(a, AutoPlayer.DraftStrategy.Focus, null, new Rng(2));
+            A.True(a.TagCount(KeywordTag.Swarm) >= 4, "kept building swarm: " + a.TagCount(KeywordTag.Swarm));
+            var r = Arena(10, 10, 10, 10, 4);
+            for (int i = 0; i < 3; i++) r.GainChest(10);
+            A.Eq(3, AutoPlayer.DraftChests(r, AutoPlayer.DraftStrategy.Random, null, new Rng(3)));
         }
 
         [Test] public static void NoKeywords_FightsExactlyAsBefore()

@@ -13,8 +13,8 @@ namespace RatRpg.Core
             Add("kw_4", "치즈 부스러기", "Cheese Crumbs"); Add("kwd_4", "처치하면 가장 다친 동료를 치즈로 치료해요", "Kills toss a crumb that heals the most wounded ally");
             Add("kw_5", "승전 치즈", "Victory Cheese"); Add("kwd_5", "스테이지를 깨면 모두 회복해요", "Clearing a stage heals the whole party");
             Add("kw_6", "비상 치즈", "Emergency Wedge"); Add("kwd_6", "스테이지마다 한 번, 위험하면 크게 회복해요", "Once per stage, falling low eats a big wedge");
-            Add("kw_7", "돌 비늘", "Stone Scales"); Add("kwd_7", "맞을수록 돌 비늘이 붙어 덜 아파요(스테이지마다 초기화)", "Each hit grows a scale: less damage taken (resets each stage)");
-            Add("kw_8", "가시 돌", "Spiked Stone"); Add("kwd_8", "맞으면 받은 피해 일부를 되돌려요", "Reflects part of the damage taken");
+            Add("kw_7", "돌 비늘", "Stone Scales"); Add("kwd_7", "맞을수록 돌 비늘이 붙어 덜 아프고 더 세게 때려요(스테이지마다 초기화)", "Each hit grows a scale: less damage taken, harder hits (resets each stage)");
+            Add("kw_8", "가시 돌", "Spiked Stone"); Add("kwd_8", "맞으면 가시로 되받아쳐요", "Strikes back with spikes when hit");
             Add("kw_9", "돌 방패", "Stone Guard"); Add("kwd_9", "스테이지마다 첫 공격을 막아요", "Blocks the first hit each stage");
             Add("kw_10", "떼 공격", "Pile On"); Add("kwd_10", "동료가 공격할 때 가끔 같이 때려요", "Sometimes strikes along when an ally attacks");
             Add("kw_11", "우리 떼", "Pack"); Add("kwd_11", "서 있는 동료마다 피해가 늘어요", "More damage for every ally standing");
@@ -30,13 +30,13 @@ namespace RatRpg.Core
             Add("tag_0_2", "4: 불이 옆 적에게 번져요", "4: Burns spread to a neighbor");
             Add("tag_0_3", "6: 불타던 적이 쓰러지면 터져요", "6: Burning foes explode on death");
             Add("tag_1", "치즈", "Cheese");
-            Add("tag_1_1", "2: 모든 회복 +30%", "2: All healing +30%");
-            Add("tag_1_2", "4: 회복이 독도 씻어요", "4: Heals also cleanse poison");
-            Add("tag_1_3", "6: 처치할 때마다 모두 조금 회복", "6: Every kill heals the party a little");
+            Add("tag_1_1", "2: 모든 회복 +50%, 배부르면(체력 70%↑) 피해 +10%", "2: Healing +50%; well fed (70%+ HP) +10% damage");
+            Add("tag_1_2", "4: 회복이 독도 씻고, 배부르면 피해 +25%", "4: Heals cleanse poison; well fed +25% damage");
+            Add("tag_1_3", "6: 처치마다 모두 회복, 배부르면 피해 +50%", "6: Every kill heals the party; well fed +50% damage");
             Add("tag_2", "돌", "Stone");
             Add("tag_2_1", "2: 돌 효과 x1.5", "2: Stone effects x1.5");
             Add("tag_2_2", "4: 원정대 받는 피해 -10%", "4: Party takes 10% less damage");
-            Add("tag_2_3", "6: 모두 받은 피해를 되돌려요", "6: Everyone reflects damage");
+            Add("tag_2_3", "6: 모두 맞으면 되받아쳐요", "6: Everyone strikes back when hit");
             Add("tag_3", "떼", "Swarm");
             Add("tag_3_1", "2: 떼 효과 x1.5", "2: Swarm effects x1.5");
             Add("tag_3_2", "4: 따라 때리기 더 자주", "4: Pile-ons happen more often");

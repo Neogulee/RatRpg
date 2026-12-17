@@ -92,49 +92,53 @@ namespace RatRpg.Core
         // ---------- Village (ore) ----------
         // ---- keywords & tag synergies (L1, notes/loot.md) ----
         public static int[] SynergyThresholds = { 2, 4, 6 };     // party count of one tag -> tier 1/2/3
-        public static double[] SynergyTagMult = { 1.0, 1.5, 2.0, 2.6 }; // that tag's keyword effects x this per tier (0..3)
+        public static double[] SynergyTagMult = { 1.0, 1.75, 2.5, 3.5 }; // that tag's keyword effects x this per tier (0..3)
         public static double EpicSecondKeywordChance = 0.35;
-        public static double KeywordScoreBase = 30, KeywordScorePerZone = 6; // auto-equip "value" of one keyword (only used when AutoEquipKeywords is on)
+        public static double KeywordScoreBase = 10, KeywordScorePerZone = 2; // auto-equip "value" of one keyword (only used when AutoEquipKeywords is on)
         // ember
-        public static double BurnFraction = 0.6;     // of the hit that lit it, dealt over BurnDuration
+        public static double BurnFraction = 1.2;     // of the hit that lit it, dealt over BurnDuration
         public static double BurnDuration = 3.0;
-        public static double EmberSpreadFraction = 0.5;   // tier 2: a new burn also lights one other enemy at this strength
-        public static double EmberBlastPctMaxHp = 0.15;   // tier 3: a burning enemy that dies blasts the others for this share of its max HP
+        public static double EmberSpreadFraction = 0.8;   // tier 2: a new burn also lights one other enemy at this strength
+        public static double EmberBlastPctMaxHp = 0.3;   // tier 3: a burning enemy that dies blasts the others for this share of its max HP
         // cheese
         public static double CheeseKillHealPct = 0.04;    // of the wounded ally's max HP
         public static double CheeseClearHealPct = 0.08;   // party, on stage clear
         public static double CheeseStashAt = 0.3, CheeseStashHealPct = 0.35;
-        public static double CheeseTierHealMult = 0.3;    // tier 1+: every heal (herbs too) +30% per tier above 0
-        public static double CheeseFeastPct = 0.02;       // tier 3: every kill heals the party
+        public static double CheeseTierHealMult = 0.5;    // tier 1+: every heal (herbs too) +30% per tier above 0
+        public static double CheeseFeastPct = 0.04;
+        public static double[] CheeseWellFedDmg = { 0, 0.1, 0.25, 0.5 };  // by cheese tier: party damage while the hitter is above WellFedAt HP
+        public static double CheeseWellFedAt = 0.7;       // tier 3: every kill heals the party
         // stone
-        public static double StoneScalePct = 0.04;        // damage taken -4% per scale
-        public static int StoneScaleMax = 5;
-        public static double StoneSpikesPct = 0.3;        // of damage taken, reflected
-        public static double StoneWallPct = 0.10;         // tier 2: the whole party takes 10% less
-        public static double StoneMirrorPct = 0.2;        // tier 3: every hero reflects 20%
+        public static double StoneScalePct = 0.06;        // damage taken -4% per scale
+        public static int StoneScaleMax = 8;
+        public static double StoneFistPct = 0.1;     // each stone scale also adds this much damage to its hero (stone fist)
+        public static double StoneSpikesPct = 1.0;        // counter-strike: x max(damage taken, the hero's hit)
+        public static double StoneWallPct = 0.3;         // tier 2: the whole party takes 10% less
+        public static double StoneMirrorPct = 1.0;        // tier 3: every hero reflects 20%
         // swarm
         public static double SwarmFollowChance = 0.2, SwarmFollowDmg = 0.5;
-        public static double SwarmPackPct = 0.08;         // +8% damage per other standing ally
+        public static double SwarmPackPct = 0.06;         // +8% damage per other standing ally
         public static double SwarmRallyCut = 0.3;         // of this hero's attack interval, on an ally's kill
         public static double SwarmFollowBonusTier2 = 0.15;
-        public static double SwarmHasteTier3 = 0.15;      // whole party attack speed
+        public static double SwarmHasteTier3 = 0.2;      // whole party attack speed
         // hunt
-        public static double HuntBossPct = 0.3, HuntElitePct = 0.4, HuntExecutePct = 0.35, HuntExecuteAt = 0.33;
-        public static double HuntTimerTier2 = 0.2;        // boss time limit +20%
-        public static double HuntBossTier3 = 0.3;         // party damage to bosses +30%
+        public static double HuntBossPct = 0.6, HuntElitePct = 0.6, HuntExecutePct = 0.6, HuntExecuteAt = 0.33;
+        public static double HuntTimerTier2 = 0.5;        // boss time limit +20%
+        public static double HuntBossTier3 = 1.0;         // party damage to bosses +30%
         // treasure
         public static double TreasureChargePct = 0.5;     // next attack after a kill
         public static double TreasureGoldPct = 0.3;
         public static double TreasureOreChance = 0.15;
-        public static double TreasureGoldTier2 = 0.25;    // party gold
-        public static double TreasureDropTier3 = 0.5;     // item drop chance
+        public static double TreasureGoldTier2 = 0.35;    // party gold
+        public static double TreasureDropTier3 = 1.0;     // item drop chance
 
         // ---- boss chests = draft (L2). `bosskills` sim: active ~60 boss kills/h (first-ever 2-15/h) ->
-        //      1 key per boss, 3 for a first-ever one, 18 keys a chest = ~2-5 chests/h for an active player
-        public static double ChestKeysNeeded = 18, ChestKeysPerBoss = 1, ChestKeysFirstKill = 3;
+        //      1 key per boss, 3 for a first-ever one. L4: 22 keys a chest = ~3.5-4 picks/h (active), ending active 6.2h (18: 5.5h)
+        public static double ChestKeysNeeded = 22, ChestKeysPerBoss = 1, ChestKeysFirstKill = 3;
         public static int ChestMax = 3;             // waiting on the shelf; a 4th opens the oldest itself (best score)
         public static int ChestOfferSize = 3;
         public static double ChestLuck = 1.0;       // extra rarity luck for chest cards
+        public static int ChestMainTagKeywords = 2;  // the main-tag card carries this many keywords of that tag (runs are ~30 min: builds must form fast)
 
         // ---- keeping a favorite (L3) — ore costs sized from the item's salvage value
         public static double RefitSalvageMult = 2.0;      // a full refit costs 2 salvages of the refitted item...
