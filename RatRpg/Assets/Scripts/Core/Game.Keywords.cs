@@ -27,6 +27,9 @@ namespace RatRpg.Core
             return n;
         }
 
+        private readonly int[] _tierWas = new int[KeywordDef.TagCount];
+        private bool _kwSeen; // the first refresh (new game / load) is not news
+
         private void RefreshKeywords()
         {
             Array.Clear(_kw, 0, _kw.Length);
@@ -48,6 +51,13 @@ namespace RatRpg.Core
                     }
                 }
             }
+            for (int t = 0; t < KeywordDef.TagCount; t++)
+            {
+                int tier = KeywordDef.Tier(_tagCount[t]);
+                if (_kwSeen && tier > _tierWas[t]) Emit(GameEventType.SynergyTierUp, t, tier);
+                _tierWas[t] = tier;
+            }
+            _kwSeen = true;
         }
 
         /// <summary>Strength of a keyword's effect on a hero: copies x its tag's synergy multiplier.</summary>
