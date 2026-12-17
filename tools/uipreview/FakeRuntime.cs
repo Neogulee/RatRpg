@@ -319,6 +319,7 @@ public static class FakeRuntime
         var sprites = new Dictionary<string, Sprite>();
         sb.Append("{\"w\":").Append(Screen.width).Append(",\"h\":").Append(Screen.height);
         if (ClearBackground) sb.Append(",\"bg\":\"clear\""); // transparent mode: render.py composites over several desktops
+        sb.Append(",\"scale\":").Append(_scale.ToString(System.Globalization.CultureInfo.InvariantCulture)); // screen px per logical (canvas) px, for the quality gates
         sb.Append(",\"ops\":[");
         bool first = true;
         if (_canvas != null) Walk((RectTransform)_canvas.transform, 1f, ((RectTransform)_canvas.transform).WorldRect, sb, ref first, sprites);

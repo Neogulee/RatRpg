@@ -684,4 +684,34 @@ public static partial class PreviewProgram
         ui.SetPanelOpen(true, 0);
         FakeRuntime.Run(0.3f);
     }
+
+    /// <summary>
+    /// desk_*: what someone sees on their screen. Transparent (the target) and today's opaque default, at three widths,
+    /// in mini mode with a quiet moment (no popup). render.py composites them and prints the Q1~Q6 gates.
+    /// </summary>
+    private static void DeskShots()
+    {
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1);
+        FakeRuntime.Run(6f); // toasts fade
+        foreach (bool clear in new[] { true, false })
+        {
+            ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+            ui.SetTransparent(clear);
+            FakeRuntime.ClearBackground = clear;
+            foreach (int w in new[] { 1920, 2560, 3440 })
+            {
+                Screen.width = w; Screen.height = 300; // the full-width preset: work-area width x 300
+                FakeRuntime.Run(0.6f);
+                Shot("desk_" + (clear ? "clear_" : "opaque_") + w);
+            }
+        }
+        Screen.width = 1600; Screen.height = 300;
+        FakeRuntime.ClearBackground = false;
+        ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetTransparent(false);
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
+    }
 }
