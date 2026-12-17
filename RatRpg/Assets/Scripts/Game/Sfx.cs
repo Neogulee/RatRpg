@@ -103,6 +103,11 @@ namespace RatRpg.Unity
                 + Bell(t, 0.3f, 2093f, 0.7f) * 0.8f), BellPeak, BellRms);                                                                // rising shimmer: a set clicked into place
             foreach (var k in new[] { "chest", "card" }) Soften(Clips[k], 4000f);
 
+            // burrow family (notes/roster.md, F1): a newcomer's little "hello" (two soft notes and a squeak), and a light pat when the line-up changes
+            Clips["join"] = Norm(Make("join", 0.5f, t => Jingle(t, new[] { 79f, 84f }, new[] { 0.11f, 0.3f }, 0.6f) * 0.8f + Squeak(t, 0.18f, 1800f, 0.08f) * 0.5f), 0.28f, 0.07f);
+            Clips["slot"] = Norm(Make("slot", 0.09f, t => Noise(t) * Env(t, 0.012f) * 0.25f + Tri(t, 330 - t * 900) * Env(t, 0.07f) * 0.8f), 0.22f, 0.05f);
+            foreach (var k in new[] { "join", "slot" }) Soften(Clips[k], 4000f);
+
             // marching footsteps: a soft low "tup", two slightly different so a walk does not sound like a metronome
             Clips["step"] = Norm(Make("step", 0.08f, t => (Noise(t) * Env(t, 0.025f) * 0.4f + Sine(t, 115 - t * 500) * Env(t, 0.07f)) * 0.6f), 0.2f, 1f);
             Clips["step2"] = Norm(Make("step2", 0.08f, t => (Noise(t) * Env(t, 0.025f) * 0.4f + Sine(t, 100 - t * 450) * Env(t, 0.07f)) * 0.6f), 0.2f, 1f);
@@ -146,6 +151,16 @@ namespace RatRpg.Unity
                 case "chest_open": Play("chest_open", 0.8f); break;
                 case "card": Play("card", 0.7f); break;
                 case "synergy": Play("synergy", 0.8f); break;
+            }
+        }
+
+        /// <summary>Roster sounds by name until A's family events exist: "join" (a rat joins the burrow), "slot" (line-up changed).</summary>
+        public static void PlayRoster(string kind)
+        {
+            switch (kind)
+            {
+                case "join": Play("join", 0.6f); break;
+                case "slot": PlayQuiet("slot", 0.4f); break;
             }
         }
 
