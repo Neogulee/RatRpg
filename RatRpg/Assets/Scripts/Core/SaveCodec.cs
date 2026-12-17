@@ -37,7 +37,7 @@ namespace RatRpg.Core
                 ["skillCd"] = new List<object>(Array.ConvertAll(s.SkillCooldown, x => (object)x)),
                 ["skillOn"] = new List<object>(Array.ConvertAll(s.SkillActive, x => (object)x)),
                 ["legPowers"] = new List<object>(Array.ConvertAll(s.LegendaryPowers, x => (object)(double)x)),
-                ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
+                ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["autoKw"] = s.AutoEquipKeywords, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
                 ["saved"] = s.LastSaveUnix,
@@ -51,7 +51,8 @@ namespace RatRpg.Core
         {
             var o = (Dictionary<string, object>)new Parser(json).ParseValue();
             var s = new GameState();
-            s.Version = I(o, "v", 1);
+            int savedVersion = I(o, "v", 1); // older saves: items without keywords (read as empty)
+            s.Version = Math.Max(savedVersion, GameState.CurrentVersion);
             s.Gold = D(o, "gold"); s.Ore = D(o, "ore"); s.Acorns = D(o, "acorns"); s.Relics = D(o, "relics"); s.TotalAcornsEarned = D(o, "acornsTotal");
             s.RunGoldEarned = D(o, "runGold"); s.LifetimeGold = D(o, "lifeGold");
             s.Stage = Math.Max(1, I(o, "stage", 1)); s.MaxStage = Math.Max(s.Stage, I(o, "maxStage", 1));
@@ -83,7 +84,7 @@ namespace RatRpg.Core
                 for (int i = 0; i < sol.Count && i < s.SkillActive.Length; i++) if (sol[i] is double d2) s.SkillActive[i] = d2;
             if (o.TryGetValue("legPowers", out var lp) && lp is List<object> lpl)
                 for (int i = 0; i < lpl.Count && i < s.LegendaryPowers.Length; i++) if (lpl[i] is double d) s.LegendaryPowers[i] = (int)d;
-            s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
+            s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.AutoEquipKeywords = B(o, "autoKw", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
             s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
             if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;
             s.LastSaveUnix = D(o, "saved");
@@ -131,11 +132,13 @@ namespace RatRpg.Core
         {
             var aff = new List<object>();
             foreach (var a in it.Affixes) aff.Add(new List<object> { (int)a.Type, a.Value });
-            return new Dictionary<string, object>
+            var d = new Dictionary<string, object>
             {
                 ["id"] = (double)it.Id, ["slot"] = (int)it.Slot, ["r"] = (int)it.Rarity, ["z"] = it.Zone,
                 ["m"] = it.MainPct, ["a"] = aff, ["leg"] = (int)it.Legendary, ["n"] = it.NameSeed,
             };
+            if (it.Keywords.Count > 0) { var kw = new List<object>(); foreach (var k in it.Keywords) kw.Add((int)k); d["kw"] = kw; }
+            return d;
         }
 
         private static Item ItemFrom(Dictionary<string, object> o)
@@ -149,6 +152,11 @@ namespace RatRpg.Core
                 foreach (var x in al)
                     if (x is List<object> pair && pair.Count == 2)
                         it.Affixes.Add(new Affix((AffixType)(int)(double)pair[0], (double)pair[1]));
+            // v2+: keywords. Older saves have none; unknown numbers (a newer build's keyword) are dropped, not crashed on.
+            if (o.TryGetValue("kw", out var kwo) && kwo is List<object> kl)
+                foreach (var x in kl)
+                    if (x is double dk && dk >= 1 && dk < KeywordDef.Count && !it.Keywords.Contains((Keyword)(int)dk) && it.Keywords.Count < 3)
+                        it.Keywords.Add((Keyword)(int)dk);
             return it;
         }
 

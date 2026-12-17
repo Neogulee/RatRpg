@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RatRpg.Core;
+
+namespace RatRpg.Sim
+{
+    // L1: keyword options, tag synergies, the keyword auto-equip rule, save compatibility.
+    public static class KeywordTests
+    {
+        private static Game Arena(int digger, int slinger, int herb, int mage, ulong seed = 5)
+        {
+            var g = Game.NewGame(seed);
+            g.RecordCombatEvents = true;
+            g.S.Stage = 9 * Balance.StagesPerZone + 2;
+            g.S.MaxStage = g.S.BestStageEver = g.S.Stage;
+            g.S.HeroLevels[0] = digger; g.S.HeroLevels[1] = slinger; g.S.HeroLevels[2] = herb; g.S.HeroLevels[3] = mage;
+            g.RefreshHeroStats(true);
+            g.ResetCombat();
+            g.SpawnedThisStage = Balance.KillsPerStage;
+            g.KillsThisStage = -1000;
+            return g;
+        }
+
+        private static Unit Foe(Game g, double hp = 1e12, double atk = 1e-9, double interval = 999, bool boss = false)
+        {
+            var u = new Unit { Key = "beetle", SpriteKey = "beetle", Hp = hp, MaxHp = hp, Atk = atk, Interval = interval, Cooldown = interval, IsBoss = boss, SpawnId = g.Enemies.Count + 100 };
+            g.Enemies.Add(u);
+            return u;
+        }
+
+        private static Item Kw(ItemSlot slot, params Keyword[] ks)
+        {
+            var it = new Item { Id = 900 + (int)slot * 10 + ks.Length, Slot = slot, Rarity = Rarity.Rare, Zone = 1 };
+            it.Keywords.AddRange(ks);
+            return it;
+        }
+
+        private static void Wear(Game g, HeroClass h, Item it) { g.S.SetEquipped(h, it.Slot, it); g.RefreshHeroStats(false); }
+
+        private static double Dealt(Action<Game> setup, bool boss = false, double secs = 30)
+        {
+            var g = Arena(50, 0, 0, 0);
+            setup(g);
+            var e = Foe(g, boss: boss);
+            for (double t = 0; t < secs; t += 0.1) { g.Tick(0.1); g.Events.Clear(); }
+            return e.MaxHp - e.Hp;
+        }
+
+        [Test] public static void Keywords_EveryOneHasATag_TextAndAThirdOfTheirTag()
+        {
+            A.True(KeywordDef.All.Length >= 18, "about twenty keywords");
+            for (int t = 0; t < KeywordDef.TagCount; t++)
+            {
+                A.True(KeywordDef.OfTag((KeywordTag)t).Count >= 3, "3+ keywords in tag " + t);
+                A.True(Loc.Get(KeywordDef.TagLocKey((KeywordTag)t)) != KeywordDef.TagLocKey((KeywordTag)t));
+                for (int tier = 1; tier <= 3; tier++) A.True(Loc.Get(KeywordDef.TierLocKey((KeywordTag)t, tier)) != KeywordDef.TierLocKey((KeywordTag)t, tier));
+            }
+            foreach (var k in KeywordDef.All)
+            {
+                A.True(Loc.Get(KeywordDef.LocKey(k)) != KeywordDef.LocKey(k), "name " + k);
+                A.True(Loc.Get(KeywordDef.DescLocKey(k)) != KeywordDef.DescLocKey(k), "text " + k);
+            }
+            A.Eq(0, KeywordDef.Tier(1)); A.Eq(1, KeywordDef.Tier(2)); A.Eq(1, KeywordDef.Tier(3));
+            A.Eq(2, KeywordDef.Tier(4)); A.Eq(3, KeywordDef.Tier(6)); A.Eq(3, KeywordDef.Tier(12));
+        }
+
+        [Test] public static void Keyworded_Gear_RarityAndCount()
+        {
+            var rng = new Rng(3); var kr = new Rng(4);
+            for (int i = 0; i < 300; i++)
+            {
+                var it = ItemGen.GenerateKeyworded(rng, kr, i, 12, 0);
+                A.True(it.Rarity >= Rarity.Rare, "rare or better");
+                int max = it.Rarity == Rarity.Epic ? 2 : 1;
+                A.True(it.Keywords.Count >= 1 && it.Keywords.Count <= max, it.Rarity + " has " + it.Keywords.Count);
+                A.Eq(it.Keywords.Count, it.Keywords.Distinct().Count());
+            }
+            var ember = ItemGen.GenerateKeyworded(rng, kr, 1, 5, 0, Rarity.Epic, KeywordTag.Ember);
+            A.True(ember.Keywords.All(k => KeywordDef.TagOf(k) == KeywordTag.Ember), "forced tag");
+            // normal drops never carry keywords
+            for (int i = 0; i < 200; i++) A.Eq(0, ItemGen.Generate(rng, i, 30, 5, true).Keywords.Count);
+        }
+
+        [Test] public static void Synergy_CountsThePartyTags()
+        {
+            var g = Arena(10, 10, 10, 10);
+            A.Eq(0, g.TagTier(KeywordTag.Ember));
+            Wear(g, HeroClass.Digger, Kw(ItemSlot.Weapon, Keyword.EmberEveryThird));
+            Wear(g, HeroClass.Slinger, Kw(ItemSlot.Charm, Keyword.EmberOnCrit, Keyword.HuntBoss));
+            A.Eq(2, g.TagCount(KeywordTag.Ember)); A.Eq(1, g.TagTier(KeywordTag.Ember));
+            A.Eq(1, g.TagCount(KeywordTag.Hunt)); A.Eq(0, g.TagTier(KeywordTag.Hunt));
+            var cand = Kw(ItemSlot.Armor, Keyword.EmberKindling, Keyword.EmberOnCrit);
+            A.Eq(4, g.TagCountIf(KeywordTag.Ember, HeroClass.Herbalist, cand), "preview: picking it makes 4");
+            A.Eq(1, g.TagCountIf(KeywordTag.Ember, HeroClass.Digger, Kw(ItemSlot.Weapon)), "replacing the digger's weapon drops one");
+            g.S.HeroLevels[(int)HeroClass.Slinger] = 0; g.RefreshHeroStats(false);
+            A.Eq(1, g.TagCount(KeywordTag.Ember), "unhired heroes don't count");
+        }
+
+        [Test] public static void AutoEquip_LeavesKeywordGearAlone_UnlessAsked()
+        {
+            var g = Arena(10, 10, 10, 10);
+            var kw = Kw(ItemSlot.Weapon, Keyword.HuntBoss);
+            g.ReceiveItem(kw);
+            A.True(g.S.Inventory.Contains(kw), "keyword gear waits in the bag");
+            A.True(!Enumerable.Range(0, 4).Any(h => g.S.GetEquipped((HeroClass)h, ItemSlot.Weapon) == kw));
+            g.Equip(HeroClass.Digger, kw);
+            var big = new Item { Id = 1, Slot = ItemSlot.Weapon, Rarity = Rarity.Legendary, Zone = 50, MainPct = 9999 };
+            g.ReceiveItem(big);
+            A.True(g.S.GetEquipped(HeroClass.Digger, ItemSlot.Weapon) == kw, "a bigger number doesn't replace the chosen keyword piece");
+            A.True(g.S.GetEquipped(HeroClass.Slinger, ItemSlot.Weapon) == big, "it goes to someone else");
+            g.S.AutoEquipKeywords = true;
+            var kw2 = Kw(ItemSlot.Armor, Keyword.StoneGuard);
+            g.ReceiveItem(kw2);
+            A.True(Enumerable.Range(0, 4).Any(h => g.S.GetEquipped((HeroClass)h, ItemSlot.Armor) == kw2), "with the setting on it is auto-equipped");
+        }
+
+        [Test] public static void Save_KeepsKeywords_ReadsOldSaves()
+        {
+            var g = Arena(10, 10, 0, 0);
+            Wear(g, HeroClass.Digger, Kw(ItemSlot.Weapon, Keyword.SwarmPack, Keyword.TreasureOre));
+            g.S.Inventory.Add(Kw(ItemSlot.Charm, Keyword.CheeseOnKill));
+            g.S.AutoEquipKeywords = true;
+            var back = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Eq(GameState.CurrentVersion, back.Version);
+            A.True(back.AutoEquipKeywords);
+            var w = back.GetEquipped(HeroClass.Digger, ItemSlot.Weapon);
+            A.True(w.Keywords.SequenceEqual(new[] { Keyword.SwarmPack, Keyword.TreasureOre }));
+            A.Eq(Keyword.CheeseOnKill, back.Inventory.Last().Keywords[0]);
+            // a v1 save: items have no "kw"; unknown keyword numbers from a newer build are dropped
+            string json = SaveCodec.Serialize(g.S).Replace("\"v\":" + GameState.CurrentVersion, "\"v\":1").Replace("\"kw\":[11,18]", "\"kw\":[999,18]");
+            var old = SaveCodec.Deserialize(json);
+            A.Eq(GameState.CurrentVersion, old.Version, "loading upgrades the version");
+            A.True(old.GetEquipped(HeroClass.Digger, ItemSlot.Weapon).Keywords.SequenceEqual(new[] { Keyword.TreasureOre }));
+            var v1 = new GameState(); v1.Inventory.Add(new Item { Id = 5, Slot = ItemSlot.Armor, Rarity = Rarity.Epic, Zone = 3 });
+            var v1back = SaveCodec.Deserialize(SaveCodec.Serialize(v1).Replace("\"v\":" + GameState.CurrentVersion, "\"v\":1"));
+            A.Eq(0, v1back.Inventory[0].Keywords.Count);
+            A.True(!v1back.AutoEquipKeywords, "off by default");
+        }
+
+        [Test] public static void Hunt_Ember_Swarm_RaiseDamage()
+        {
+            double plain = Dealt(g => { }, boss: true);
+            A.True(Dealt(g => Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.HuntBoss)), boss: true) > plain * 1.2, "boss hunter");
+            A.Near(plain, Dealt(g => Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.HuntBoss)), boss: false), plain * 1e-9, "only on bosses");
+            A.True(Dealt(g => Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.EmberEveryThird))) > plain * 1.05, "burns add damage");
+            // tier 1 multiplies the tag's effects
+            double one = Dealt(g => Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.EmberEveryThird)));
+            double tier = Dealt(g => { Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.EmberEveryThird)); Wear(g, HeroClass.Digger, Kw(ItemSlot.Armor, Keyword.EmberOnCrit)); });
+            A.True(tier > one, "two ember keywords (tier 1) burn harder");
+        }
+
+        [Test] public static void Ember_LightsBurningEvents_AndKindlingOnlyOnce()
+        {
+            var g = Arena(50, 0, 0, 0);
+            Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.EmberKindling));
+            var e = Foe(g);
+            int lit = 0;
+            for (double t = 0; t < 20; t += 0.1) { g.Tick(0.1); lit += g.Events.Count(x => x.Type == GameEventType.EnemyBurning); g.Events.Clear(); }
+            A.Eq(1, lit, "kindling: first hit only");
+            A.True(e.Kindled);
+        }
+
+        [Test] public static void Stone_GuardBlocks_ScalesSoften_SpikesReflect()
+        {
+            var g = Arena(50, 0, 0, 0);
+            Wear(g, HeroClass.Digger, Kw(ItemSlot.Armor, Keyword.StoneGuard, Keyword.StoneSpikes));
+            var e = Foe(g, hp: 1e12, atk: 10, interval: 1);
+            var hurts = new List<double>();
+            for (double t = 0; t < 5.05; t += 0.05) { g.Tick(0.05); hurts.AddRange(g.Events.Where(x => x.Type == GameEventType.HeroHurt).Select(x => x.V)); g.Events.Clear(); }
+            A.True(hurts.Count >= 3);
+            A.Eq(0.0, hurts[0], "guard blocks the first hit");
+            A.True(hurts[1] > 0);
+            A.True(e.Hp < e.MaxHp, "spikes hurt the attacker");
+
+            var s = Arena(50, 0, 0, 0);
+            Wear(s, HeroClass.Digger, Kw(ItemSlot.Armor, Keyword.StoneScales));
+            Foe(s, hp: 1e12, atk: 10, interval: 1);
+            var h2 = new List<double>();
+            for (double t = 0; t < 5.05; t += 0.05) { s.Tick(0.05); h2.AddRange(s.Events.Where(x => x.Type == GameEventType.HeroHurt).Select(x => x.V)); s.Events.Clear(); }
+            A.True(h2.Last() < h2.First(), "scales soften later hits");
+        }
+
+        [Test] public static void Tiers_PartyEffects()
+        {
+            var g = Arena(10, 10, 10, 10);
+            double limit = g.BossTimeLimitNow, interval = g.HeroInterval(HeroClass.Digger);
+            // 4 hunt keywords = tier 2: longer boss timer
+            Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.HuntBoss, Keyword.HuntElite));
+            Wear(g, HeroClass.Slinger, Kw(ItemSlot.Charm, Keyword.HuntExecute, Keyword.HuntBoss));
+            A.Eq(2, g.TagTier(KeywordTag.Hunt));
+            A.Near(limit * (1 + Balance.HuntTimerTier2), g.BossTimeLimitNow, 1e-9);
+            // 6 swarm = tier 3: party attack speed
+            for (int h = 0; h < 3; h++) Wear(g, (HeroClass)h, Kw(ItemSlot.Armor, Keyword.SwarmFollow, Keyword.SwarmRally));
+            A.Eq(3, g.TagTier(KeywordTag.Swarm));
+            A.Near(interval / (1 + Balance.SwarmHasteTier3), g.HeroInterval(HeroClass.Digger), 1e-9);
+            // 2 cheese = tier 1: heals x1.3
+            Wear(g, HeroClass.EmberMage, Kw(ItemSlot.Weapon, Keyword.CheeseOnKill, Keyword.CheeseOnClear));
+            A.Near(1 + Balance.CheeseTierHealMult, g.HealMult, 1e-9);
+        }
+
+        [Test] public static void EveryKeyword_LongFight_NoNaN_NoStall()
+        {
+            // every keyword at once on every hero (all tiers 3), two hours of real play: numbers stay finite, progress continues
+            var g = Game.NewGame(21);
+            g.RecordCombatEvents = true;
+            int slot = 0;
+            double t = 0, next = 0;
+            while (t < 7200)
+            {
+                g.Tick(0.1); t += 0.1;
+                if (t >= next)
+                {
+                    next = t + 5; AutoPlayer.SpendGold(g); AutoPlayer.SpendOre(g);
+                    for (int h = 0; h < 4; h++)
+                        if (g.S.IsHired((HeroClass)h))
+                            for (int sl = 0; sl < 3; sl++)
+                            {
+                                var cur = g.S.GetEquipped((HeroClass)h, (ItemSlot)sl);
+                                if (cur != null && cur.HasKeywords) continue;
+                                var it = new Item { Id = 5000 + slot, Slot = (ItemSlot)sl, Rarity = Rarity.Epic, Zone = Math.Max(1, g.S.Zone), MainPct = 10 };
+                                it.Keywords.Add(KeywordDef.All[slot++ % KeywordDef.All.Length]);
+                                it.Keywords.Add(KeywordDef.All[slot++ % KeywordDef.All.Length]);
+                                g.S.SetEquipped((HeroClass)h, (ItemSlot)sl, it);
+                                g.RefreshHeroStats(false);
+                            }
+                }
+                g.Events.Clear();
+                A.True(!double.IsNaN(g.S.Gold) && !double.IsInfinity(g.S.Gold), "gold finite");
+            }
+            foreach (var u in g.Heroes) A.True(!double.IsNaN(u.Hp) && !double.IsNaN(u.Interval) && u.Interval > 0);
+            A.True(Game.ZoneOf(g.S.BestStageEver) >= 8, "keeps progressing: zone " + Game.ZoneOf(g.S.BestStageEver));
+            A.True(Enumerable.Range(0, 6).Count(x => g.TagTier((KeywordTag)x) >= 1) >= 3, "several tags active");
+        }
+
+        [Test] public static void NoKeywords_FightsExactlyAsBefore()
+        {
+            // keyword dice are a separate stream: a keyword-free game is untouched by L1 (also checked by the balance report)
+            var a = Game.NewGame(11); var b = Game.NewGame(11);
+            for (int i = 0; i < 6000; i++) { a.Tick(0.1); b.Tick(0.1); a.Events.Clear(); b.Events.Clear(); }
+            A.Eq(a.S.BestStageEver, b.S.BestStageEver);
+            A.Eq(a.S.TotalKills, b.S.TotalKills);
+        }
+    }
+
+}

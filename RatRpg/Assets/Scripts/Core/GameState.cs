@@ -6,7 +6,7 @@ namespace RatRpg.Core
     /// <summary>Everything that is saved. Runtime-only combat state lives in <see cref="Game"/>.</summary>
     public sealed class GameState
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2; // 2: item keywords (L1)
         public int Version = CurrentVersion;
 
         // currencies
@@ -89,6 +89,7 @@ namespace RatRpg.Core
         // settings
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
         public bool AutoPush = true;
+        public bool AutoEquipKeywords;     // off: keyword gear is never auto-equipped or auto-replaced (the player's build stays put)
         public bool AutoMigrate;           // unlocked after AutoMigrateUnlockPrestiges migrations
         public double[] HeroAutoWeights = (double[])AutoPlayer.HeroWeights.Clone(); // 0 = auto-training skips this hero
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged

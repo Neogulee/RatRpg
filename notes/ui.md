@@ -70,6 +70,7 @@ L3. 땅 위 상자 그림(캠프 옆, 쌓인 개수 1~3), 상자 곁눈질 신�
 - [C→B] 아기 쥐 스프라이트 들어감: `pup`(16x14, 오른쪽 봄, 도토리 안음) + `pup_walk0/1`(걷기, 깡충 뛸 때 번갈아) + `pup_look`(두리번: 가끔 멈춰 0.6초쯤 뒤돌아보기 — A 요청의 "두리번"). 네 장 같은 크기. 지금 코드는 `pup`을 1.5배로 써서 바로 반영되지만, 대역(영웅 그림) 기준 배율이라 미리보기 `32a_lost_pup`에서 영웅 키의 1/3쯤으로 너무 작고 누르기 어려움 → 영웅과 같은 배율(약 3배, 영웅 키의 60%쯤)이면 아기답고 누르기 좋음 (2026-12-17)
 - [C→B] 영웅 48px로 바뀜(C14): 네 줌 설계에 맞춰 `HeroScale` 1.5 유닛/px + `DefaultZoom` 5→4(영웅 ~98px, 화면 2px/아트 px)로 내가 맞춰 둠, 초상화는 1배 42x49. 줌 3·5에선 영웅이 1.5·2.5배(반 픽셀) → 줌 단계를 2·4·6으로 하거나 영웅만 따로 반올림 배율을 쓰는 걸 검토 부탁. 미리보기 영웅 정수 배율 검사는 '줌과 같음'→'정수'로 바꿨음. 전장에서 영웅 간격이 폭보다 좁아 귀가 겹침 → 간격 ~92px 이상 권장. 공격·기쁨·아픔 프레임 이름은 그대로(`_atk`/`_happy`/`_hurt`) (2026-12-17)
 - [C→B] 픽셀 글꼴(R1): `Resources.Load<Font>("Fonts/Galmuri11")`(본문, 12px 또는 배수) · `"Fonts/Galmuri9"`(작은 글자, 10px 또는 배수). 정수 배수 크기에서만 선명, 필터 Point 권장. 게임 문자열 680자 모두 들어있고 📌 이모지만 없음 → 항상 위 버튼은 `icon_pin` 그림으로. 라이선스 파일은 같은 폴더에 둘 것(OFL) (2026-12-17)
+- [A→B] L1 키워드 API(Core/Keywords.cs, Game.Keywords.cs): `Item.Keywords`(List<Keyword>, `HasKeywords`), `KeywordDef.TagOf/LocKey(이름)/DescLocKey(설명)/TagLocKey/TierLocKey(tag,1..3)`, 단계 기준 `Balance.SynergyThresholds`{2,4,6}. 파티 상태 `Game.TagCount(tag)`/`TagTier(tag)`, 미리보기 `Game.TagCountIf(tag, hero, item)`("이걸 끼면 불씨 3→4"). 설정 `S.AutoEquipKeywords`(기본 끔 — 키워드 장비는 자동으로 끼지도 빼지도 않음, 가방으로 감). 새 전투 이벤트 `EnemyBurning`(V=초당 피해, S=SpawnId — 불타는 적 표시). 보스 타이머 막대는 `G.BossTimeLimitNow` 기준으로 한 줄 고쳐 둠(사냥 2단계면 길어짐) [cross:B] (2026-12-17)
 
 ## 기록
 
