@@ -416,7 +416,14 @@ namespace RatRpg.Sim
         [Test] public static void PixelFont_ShipsWithItsLicense()
         {
             // Galmuri (OFL-1.1): the licence must travel with the font files
-            string dir = System.IO.Path.Combine("..", "RatRpg", "Assets", "Resources", "Fonts");
+            string dir = null; // the tests run from sim/, the repo root or bin/ — walk up to the repo
+            foreach (var start in new[] { System.IO.Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+                for (var d = new System.IO.DirectoryInfo(start); d != null && dir == null; d = d.Parent)
+                {
+                    string c = System.IO.Path.Combine(d.FullName, "RatRpg", "Assets", "Resources", "Fonts");
+                    if (System.IO.Directory.Exists(c)) dir = c;
+                }
+            A.True(dir != null, "Resources/Fonts found");
             foreach (var f in new[] { "Galmuri11.ttf", "Galmuri9.ttf", "Galmuri-OFL.txt" })
                 A.True(System.IO.File.Exists(System.IO.Path.Combine(dir, f)), f);
             A.True(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "Galmuri-OFL.txt")).Contains("SIL Open Font License"), "OFL text");
