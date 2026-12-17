@@ -28,12 +28,26 @@ namespace RatRpg.Unity
         public static Func<int> StripHeight = () => 320;
         public static Func<int> OpaqueStripHeight = () => 180;
 
+        /// <summary>Full-canvas mode (see-through): height of the world strip inside the whole-work-area window, and the
+        /// world width of the bar/compact presets. B sets these from its zoom (300 x zoom etc.).</summary>
+        public static Func<int> WorldHeight = () => 300;
+        public static Func<SizePreset, int> PresetWorldWidth = p => p == SizePreset.Compact ? 1000 : 1280;
+
+        /// <summary>Opaque fallback: how much the window grows upward while the menu is open (B: popup height x zoom).</summary>
+        public static Func<int> MenuHeight = () => 330;
+
         /// <summary>Apply the preset's size, or the size the user last dragged this preset to (resizable build).
         /// <paramref name="opaqueStrip"/>: transparency is off or failed, so the full-width strip uses the low height.</summary>
-        public static void ApplySize(SizePreset preset, bool opaqueStrip, int stripMargins = 0)
+        public static void ApplySize(SizePreset preset, bool opaqueStrip, int stripMargins = 0, bool fullCanvas = false)
         {
 #if !UNITY_EDITOR
             int sw = Screen.currentResolution.width, sh = Screen.currentResolution.height;
+            if (fullCanvas)
+            {
+                // see-through: the window is the whole work area whatever the preset; the preset sizes the world inside
+                Screen.SetResolution(DockAreaWidth(sw), DockAreaHeight(sh - 80), FullScreenMode.Windowed);
+                return;
+            }
             int w, h;
             switch (preset)
             {
@@ -392,6 +406,7 @@ namespace RatRpg.Unity
             WinRect win;
             POINT p;
             if (!TryGetWindowRect(out win) || !GetCursorPos(out p)) return;
+            _contentDrag = DragsContent != null && DragsContent();
             _dragging = true;
             _dragCursor0 = p;
             _dragWin0 = win;
@@ -403,6 +418,12 @@ namespace RatRpg.Unity
         {
             POINT p;
             if (!_dragging || !GetCursorPos(out p)) return;
+            if (_contentDrag)
+            {
+                // full canvas: the window stays put, the world slides inside it (GameRunner)
+                if (ContentDrag != null) ContentDrag(p.X - _dragCursor0.X, p.Y);
+                return;
+            }
             var target = new WinRect(_dragWin0.X + p.X - _dragCursor0.X, _dragWin0.Y + p.Y - _dragCursor0.Y, _dragWin0.W, _dragWin0.H);
             WinRect area;
             if (TryDockArea(target, out area))
@@ -415,6 +436,7 @@ namespace RatRpg.Unity
         }
 
         private static WinRect _lastDockArea;
+        private static bool _contentDrag;
 
         /// <summary>
         /// Call every couple of seconds. If this preset is docked and the dock area changed under it (taskbar moved or
@@ -463,6 +485,9 @@ namespace RatRpg.Unity
                 bool lmb = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
                 if (_dragging) { if (lmb) { Drag(); return false; } return EndDrag(); }
                 if (!lmb || (GetAsyncKeyState(VK_MENU) & 0x8000) == 0 || GetForegroundWindow() != Handle) return false;
+                // see-through: only over something drawn (the window spans the whole work area; Alt+drag in another
+                // app's empty-looking spot must stay that app's)
+                if (_transparent && _clickThrough) return false;
                 WinRect win;
                 POINT p;
                 if (!TryGetWindowRect(out win) || !GetCursorPos(out p)) return false;
@@ -651,6 +676,46 @@ namespace RatRpg.Unity
             }
             catch (Exception) { }
         }
+        // ---- opaque fallback: grow upward while the menu is open --------------------------------------------------
+        private static bool _grown;
+        private static WinRect _beforeGrow;
+
+        /// <summary>Grow the window upward by <paramref name="extra"/> px keeping its bottom edge (and the battlefield
+        /// pixels) where they are. Unity follows the new client size (resizable player).</summary>
+        public static bool GrowUp(int extra)
+        {
+            try
+            {
+                WinRect win, area;
+                if (_grown || !TryGetWindowRect(out win) || !TryDockArea(win, out area)) return false;
+                var r = WindowPlacement.GrowUp(win, extra, area);
+                if (r.H == win.H) return false;
+                _beforeGrow = win;
+                _grown = true;
+                SetWindowPos(Handle, IntPtr.Zero, r.X, r.Y, r.W, r.H, SWP_NOZORDER | SWP_NOACTIVATE);
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("GrowUp failed: " + e.Message); return false; }
+        }
+
+        /// <summary>Back to the size before <see cref="GrowUp"/> (menu closed).</summary>
+        public static bool UnGrow()
+        {
+            if (!_grown) return false;
+            _grown = false;
+            try
+            {
+                WinRect win;
+                if (!TryGetWindowRect(out win)) return false;
+                // keep the current bottom (the strip may have been docked again meanwhile)
+                SetWindowPos(Handle, IntPtr.Zero, win.X, win.Bottom - _beforeGrow.H, _beforeGrow.W, _beforeGrow.H, SWP_NOZORDER | SWP_NOACTIVATE);
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("UnGrow failed: " + e.Message); return false; }
+        }
+
+        public static bool IsGrown { get { return _grown; } }
+
         // ---- staying nearby (redesign R3) ------------------------------------------------------------------------
 
         /// <summary>Put the full-width strip at its margins on the given edge of the monitor it is on (size already set).</summary>
@@ -779,6 +844,9 @@ namespace RatRpg.Unity
         }
 #else
         public static bool EnsureTopmost() { return false; }
+        public static bool GrowUp(int extra) { return false; }
+        public static bool UnGrow() { return false; }
+        public static bool IsGrown { get { return false; } }
         public static void PlaceStrip(int left, int right, WindowPlacement.DockEdge edge) { }
         public static bool TryStripState(out int left, out int right, out WindowPlacement.DockEdge edge, out bool widthStale)
         { left = right = 0; edge = WindowPlacement.DockEdge.Bottom; widthStale = false; return false; }
@@ -814,6 +882,11 @@ namespace RatRpg.Unity
         public static void RememberPosition(SizePreset preset) { }
         public static bool RestorePosition(SizePreset preset) { return false; }
 #endif
+
+        /// <summary>Set by GameRunner: true while drags should slide the world inside a full-canvas window instead of
+        /// moving the window; <see cref="ContentDrag"/> gets (dx since drag start, cursor screen y) in screen px.</summary>
+        public static Func<bool> DragsContent;
+        public static Action<int, int> ContentDrag;
 
         /// <summary>Quit (for the frameless window's own close button); saving happens in GameRunner.OnApplicationQuit.</summary>
         public static void Close()
