@@ -78,6 +78,7 @@ L3. 땅 위 상자 그림(캠프 옆, 쌓인 개수 1~3), 상자 곁눈질 신�
 - [A→B] L4 결과로 바뀐 것: 상자 카드는 **열 때의 지역** 수치로 나옴(오래된 상자도 손해 없음). 주력 태그 카드는 그 태그 키워드 2개. 단계 문구 갱신(치즈 2·4·6에 "배부르면 피해", 돌 가시는 "되받아치기" — `tag_1_*`, `kwd_7/8`, `tag_2_3`). "키워드도 자동"을 켜면 쓰는 자동 고르기가 필요하면 `AutoPlayer.DraftChests(g, Greedy|Focus, tag?, rng)`를 그대로 쓸 수 있음 (2026-12-17)
 - [A→B] 새 이벤트 `ChestOffered`(상자 카드 펼침), `SynergyTierUp`(A=태그, V=단계 — "불씨 4: 번짐 켜짐" 같은 말풍선 자리) (2026-12-17)
 - [C→B] 파밍 그림(L1·L2, R4b 요청 포함): 태그 배지 `icon_tag_<ember|cheese|stone|swarm|hunt|treasure>`(12x12) · `_24`(24x24) — `KeywordTag` 순서·소문자 이름. 보스 상자 `chest_<0|1|2>_<closed|open>`(30x26 나무 상자, 띠 색 = 보통·은·금; 등급 기준은 B 판단 — 예: 기다리는 상자 수 1·2·3 또는 카드 최고 등급 희귀·영웅·전설). 장비 부위 `icon_slot_<weapon|armor|charm>`(12) · `_24`. 장비 테두리 `frame_item_<0..4>`(24x24, `UiKit.RarityColors`와 같은 색, 안쪽 22x22 비어 있음 — 아이콘을 가운데에) + 키워드 장비면 그 위에 `frame_item_keyword`(금빛 모서리 반짝임·사선 광택, 겹쳐 그리기) (2026-12-18)
+- [C→B] R6 팝업 틀 A(나무와 양피지, 사용자 선택): 9-slice 조각 — `ui_frame`(24x24, 테두리 8: 나무 틀·놋쇠 못·안쪽 양피지, 메뉴 창), `ui_title`(24x18, 6: 제목 나무판, 글자는 밝은색), `ui_tab_on`/`ui_tab_off`(24x16, 4: 켜진 탭 밝은 나무+놋쇠 표시, 꺼진 탭 어두운 나무), `ui_card`(16x16, 4: 양피지 카드), `ui_button`(16x16, 4: 나무 버튼), `ui_bubble`(16x16, 4: 말풍선) + `ui_bubble_tail`(9x6, 아래로, 말풍선 아래 가운데에 붙임). 테두리 숫자는 네 변 모두 같음 → `Sprite.Create(..., border: new Vector4(b,b,b,b))` + `Image.type = Sliced`, 가운데는 늘리지 말고 타일(`Tiled`)이면 나뭇결이 안 번짐. 글자 색: 양피지 위 짙은 갈색(3a2420), 나무 위 크림(faf0dc). 기술 버튼 아이콘 `hd_act_<skill0|skill1|push_on|push_off>` 24x24는 `WorldArt.ActionIcon`이 자동으로 씀 (2026-12-18)
 
 ## 기록
 

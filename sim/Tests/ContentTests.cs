@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using RatRpg.Core;
@@ -482,6 +483,20 @@ namespace RatRpg.Sim
                 if (kv.Key.StartsWith("kwd_") || (kv.Key.StartsWith("tag_") && kv.Key.Count(ch => ch == '_') == 2))
                     A.True(kv.Value[0].Length <= 36 && kv.Value[1].Length <= 72, kv.Key + " line too long: " + kv.Value[0]);
             }
+        }
+
+        [Test] public static void UiMaterial_NineSlices_AreSquareEnoughToSlice()
+        {
+            // R6 style A: every 9-slice piece leaves a middle to stretch (border*2 < size), action icons fit their 24x24 box
+            var border = new Dictionary<string, int> { { "ui_frame", 8 }, { "ui_title", 6 }, { "ui_tab_on", 4 }, { "ui_tab_off", 4 }, { "ui_card", 4 }, { "ui_button", 4 }, { "ui_bubble", 4 } };
+            foreach (var kv in border)
+            {
+                var p = PixelArt.Get(kv.Key);
+                A.True(p != null, kv.Key);
+                A.True(p.Width > kv.Value * 2 && p.Height > kv.Value * 2, kv.Key + " has a middle");
+            }
+            A.True(PixelArt.Get("ui_bubble_tail") != null);
+            foreach (var k in new[] { "skill0", "skill1", "push_on", "push_off" }) { var a = PixelArt.Get("hd_act_" + k); A.Eq(24, a.Width); A.Eq(24, a.Height); }
         }
     }
 }
