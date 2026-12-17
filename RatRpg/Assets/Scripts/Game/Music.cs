@@ -68,7 +68,7 @@ namespace RatRpg.Unity
 
         public static float Volume
         {
-            get { return PlayerPrefs.GetInt("music_volume", 2) / 10f; }
+            get { return PlayerPrefs.GetInt("music_volume", 6) / 10f; }
             set
             {
                 PlayerPrefs.SetInt("music_volume", Mathf.Clamp((int)Math.Round(value * 10), 0, 10));
@@ -79,7 +79,7 @@ namespace RatRpg.Unity
 
         private static void ApplyVolume()
         {
-            float v = Volume * 0.5f * _switchMix * _focusMix;
+            float v = Volume * _switchMix * _focusMix;
             if (_src != null) _src.volume = v;
             if (_boss != null) _boss.volume = v * _bossMix;
         }
@@ -110,6 +110,11 @@ namespace RatRpg.Unity
             _boss.playOnAwake = false;
             _boss.loop = true;
             host.AddComponent<MusicDriver>();
+            // The scene's camera has no AudioListener (it only draws UI). Without a listener Unity plays nothing at all,
+            // so make sure there is exactly one.
+            var cam = Camera.main;
+            if ((cam == null || cam.GetComponent<AudioListener>() == null) && host.GetComponent<AudioListener>() == null)
+                host.AddComponent<AudioListener>();
             Ambience.Init(host);
             ApplyVolume();
         }
@@ -416,7 +421,7 @@ namespace RatRpg.Unity
         /// <summary>0..1 in tenths, kept per player. Default low: it should be felt more than heard.</summary>
         public static float Volume
         {
-            get { return PlayerPrefs.GetInt("ambience_volume", 3) / 10f; }
+            get { return PlayerPrefs.GetInt("ambience_volume", 5) / 10f; }
             set { PlayerPrefs.SetInt("ambience_volume", Mathf.Clamp((int)Math.Round(value * 10), 0, 10)); PlayerPrefs.Save(); }
         }
 
@@ -490,7 +495,7 @@ namespace RatRpg.Unity
                 if (_mix <= 0f) Start(_want);
             }
             else if (_mix < 1f) _mix = Math.Min(1f, _mix + dt / SwitchIn);
-            _level = Volume * 0.5f * _mix * policy * (1f - 0.5f * boss);
+            _level = Volume * _mix * policy * (1f - 0.5f * boss);
             _src.volume = _level;
         }
 

@@ -14,7 +14,7 @@ namespace RatRpg.Unity
 
         public static float Volume
         {
-            get { return PlayerPrefs.GetInt("sfx_volume", 2) / 10f; }   // first run: 2 (was 3) — R2, quieter by default
+            get { return PlayerPrefs.GetInt("sfx_volume", 6) / 10f; }
             set { PlayerPrefs.SetInt("sfx_volume", Mathf.Clamp((int)Math.Round(value * 10), 0, 10)); PlayerPrefs.Save(); }
         }
 
@@ -46,6 +46,14 @@ namespace RatRpg.Unity
 
         public static void Init(GameObject host)
         {
+            // Until 2026-12-17 the game had no AudioListener, so every volume a player picked was picked in silence:
+            // forget those once so the audible defaults apply.
+            if (PlayerPrefs.GetInt("audio_levels_v", 0) < 2)
+            {
+                foreach (var k in new[] { "sfx_volume", "music_volume", "ambience_volume" }) PlayerPrefs.DeleteKey(k);
+                PlayerPrefs.SetInt("audio_levels_v", 2);
+                PlayerPrefs.Save();
+            }
             _src = host.AddComponent<AudioSource>();
             _src.playOnAwake = false;
             // hit: one timbre per biome, all normalised to the same peak so changing biome never changes loudness

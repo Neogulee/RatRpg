@@ -209,4 +209,22 @@ public static partial class PreviewProgram
         Console.WriteLine($"[audio] footsteps: {marching} during a {Balance.StageTransitionTime:0.0}s march, {after} in 1.5s after");
         if (marching < 2 || after > 0) throw new Exception("marching footsteps wrong");
     }
+
+    // [audio] can anything be heard at all? one AudioListener, and first-run levels well above "practically silent"
+    private static void AudioAudible()
+    {
+        bool listener = Runner.gameObject.GetComponent<AudioListener>() != null;
+        // first-run defaults: drop any volume a scenario set, read the defaults, put things back
+        var keys = new[] { "sfx_volume", "music_volume", "ambience_volume" };
+        var saved = keys.Select(k => PlayerPrefs.GetInt(k, -1)).ToArray();
+        foreach (var k in keys) PlayerPrefs.DeleteKey(k);
+        float mv = Music.Volume, sv = Sfx.Volume, av = Ambience.Volume;
+        for (int k = 0; k < keys.Length; k++) if (saved[k] >= 0) PlayerPrefs.SetInt(keys[k], saved[k]);
+        double Rms(string name) { var c = AudioClip.Created.LastOrDefault(x => x.name == name && x.Data != null); return c == null ? 0 : Math.Sqrt(c.Data.Average(v => (double)v * v)); }
+        double Db(double x) { return 20 * Math.Log10(Math.Max(x, 1e-9)); }
+        double music = Db(mv * Rms("music_meadow")), hit = Db(0.8 * sv * Rms("sfx_hit")), amb = Db(av * Rms("amb_meadow"));
+        Console.WriteLine($"[audio] audible: listener {listener}; first-run volumes music {mv:0.0} sfx {sv:0.0} ambience {av:0.0} -> rms music {music:0} dBFS, hit {hit:0} dBFS, ambience {amb:0} dBFS");
+        if (!listener) throw new Exception("no AudioListener: the game would be silent");
+        if (music < -36 || hit < -34 || amb < -42) throw new Exception("first-run audio practically inaudible");
+    }
 }
