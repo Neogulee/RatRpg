@@ -440,6 +440,59 @@ def deco(name):
 DECOS = ['flower', 'grass', 'rock', 'clover', 'mushroom', 'fern', 'puddle', 'grate', 'brick', 'yarn', 'books', 'feather']
 
 
+# ---------------------------------------------------------------- the dock: notice board + burrow HQ + hanging money sign (B's fixed layout x2)
+DOCK_W, DOCK_H = 156, 80
+
+
+def _area(x, y, w, h):
+    """B's areas are in 78x40 placeholder pixels from the bottom-left -> hd rect (x0, top, x1, bottom) from the top-left."""
+    return x * 2, DOCK_H - (y + h) * 2, x * 2 + w * 2 - 1, DOCK_H - y * 2 - 1
+
+
+BOARD, DOOR, MONEY = _area(1, 13, 28, 21), _area(49, 0, 12, 14), _area(38, 27, 34, 9)
+
+
+def dock():
+    c = Canvas(DOCK_W, DOCK_H)
+    wood, wood_d, wood_l = hx('b08858'), hx('7a5434'), hx('c8a070')
+    bx0, by0, bx1, by1 = BOARD
+    for px in (bx0 + 6, bx1 - 7):                                    # posts
+        c.rect(px, by1 - 4, px + 3, DOCK_H - 1, wood_d)
+    for i in range(8):                                               # striped awning over the board
+        y = by0 - 10 + i
+        c.rect(bx0 - 2 + (7 - i) // 2, y, bx1 + 2 - (7 - i) // 2, y, wood_d if i == 7 else None)
+        for x in range(bx0 - 2 + (7 - i) // 2, bx1 + 3 - (7 - i) // 2):
+            if i < 7: c.put(x, y, hx('d9475a') if (x // 6) % 2 else hx('f4ead8'))
+    c.rect(bx0 - 1, by0 - 1, bx1 + 1, by1 + 1, wood_d)               # frame
+    c.rect(bx0, by0, bx1, by1, wood)                                 # plank area (tab icons sit here)
+    for y in range(by0 + 6, by1, 14): c.rect(bx0, y, bx1, y, wood_l)
+    c.ell(bx0 + 7, by1 + 2, 2, 2, hx('d9475a')); c.ell(bx1 - 7, by1 + 2, 2, 2, hx('4a78b8'))   # pins
+    # burrow HQ: a big grass dome
+    grass, grass_l, soil = hx('8fd06a'), hx('a8dc80'), hx('a07a52')
+    c.ell(110, DOCK_H, 46, 54, soil, clip=lambda x, y: y < DOCK_H)
+    c.ell(110, DOCK_H + 4, 46, 54, grass, clip=lambda x, y: y < DOCK_H - 10)
+    c.ell(104, DOCK_H - 6, 36, 44, grass_l, clip=lambda x, y: y < DOCK_H - 30)
+    for (x, y, col) in ((78, 50, 'f2a0b0'), (92, 36, 'ffd860'), (128, 40, 'f2a0b0'), (140, 56, 'f4f0e8')):
+        c.ell(x, y, 1.6, 1.6, hx(col))
+    for (wx, wy) in ((84, 59), (136, 59)):                           # lit round windows
+        c.ell(wx, wy, 5, 5, wood_d); c.ell(wx, wy, 3.6, 3.6, hx('ffe08a')); c.rect(wx, wy - 3, wx, wy + 3, wood_d)
+    dx0, dy0, dx1, dy1 = DOOR                                        # round door = "open the menu"
+    cx = (dx0 + dx1) / 2 + .5
+    c.ell(cx, DOCK_H, 13, 29, wood_d, clip=lambda x, y: y < DOCK_H)
+    c.ell(cx, DOCK_H, 11, 27, hx('8a5a34'), clip=lambda x, y: y < DOCK_H)
+    for x in range(dx0 + 3, dx1 - 1, 4): c.rect(x, dy0 + 4, x, DOCK_H - 1, hx('6e4428'))
+    c.ell(dx1 - 4, DOCK_H - 14, 1.6, 1.6, hx('ffd24a'))
+    c.rect(147, 12, 153, 40, hx('8a8a96')); c.rect(146, 10, 154, 13, hx('6a6a74')); c.put(150, 9, hx('ff9a40'))   # chimney
+    for i, (sx, sy) in enumerate(((148, 4), (143, 1))): c.ell(sx, sy, 3, 2.4, hx('e8e8f0'))
+    c.rect(66, 52, 67, DOCK_H - 1, hx('3a2a20')); c.ell(66.5, 49, 2.4, 3, hx('ffe08a'))   # lantern
+    mx0, my0, mx1, my1 = MONEY                                       # hanging money sign (light: dark text sits on it)
+    for rx in (mx0 + 8, mx1 - 8): c.rect(rx, 0, rx, my0 - 1, hx('8a6a44'))
+    c.rect(mx0, my0, mx1, my1, wood_d)
+    c.rect(mx0 + 2, my0 + 2, mx1 - 2, my1 - 2, hx('e8d8b8'))
+    c.outline()
+    return c
+
+
 def build_all():
     out = []
     def add(key, cv):
@@ -453,6 +506,7 @@ def build_all():
         for st in (-1, 0, 1, 2): add('house_%d_%d' % (bi, st), house(bi, st))
     for d in DECOS: add('prop_deco_' + d, deco(d))
     add('sign', sign())
+    add('dock', dock())
     for st in (0, 1, 2):
         add('flag_%d' % st, flag(st, False)); add('flag_%db' % st, flag(st, True))
     for b in BIOMES:
