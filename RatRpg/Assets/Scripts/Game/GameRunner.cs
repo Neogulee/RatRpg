@@ -42,7 +42,7 @@ namespace RatRpg.Unity
 
         public bool AlwaysOnTop
         {
-            get { return PlayerPrefs.GetInt("always_on_top", 0) == 1; }
+            get { return PlayerPrefs.GetInt("always_on_top", 1) == 1; } // on by default: a bottom strip that sinks under every window you open is not a desktop companion (user, 2026-12-17); still steps back for fullscreen apps
             set { PlayerPrefs.SetInt("always_on_top", value ? 1 : 0); PlayerPrefs.Save(); WindowTools.SetAlwaysOnTop(value); }
         }
 
