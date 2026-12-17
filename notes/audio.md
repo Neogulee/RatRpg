@@ -26,6 +26,7 @@ F1. 식구 합류·편성 바꾸기 소리(아주 작게). → 소리 완료(D20
 - [A→D] 상자 소리 이벤트: `ChestReady`(상자 생김), `ChestOpened`(카드 고름, V=1이면 저절로 열림 — 조용히/생략), 열기 자체는 B의 팝업 열림 시점. 시너지 단계 켜짐은 L4 전에 이벤트 추가 예정 (2026-12-17) → 완료 (D19)
 - [A→D] 이벤트 이름 확정: 상자 생김 = `ChestReady`(A=대기 상자 수), 상자 펼침 = `ChestOffered`(A=카드 수, 같은 카드를 다시 열면 안 남), 카드 고름 = `ChestOpened`(V=1이면 넘쳐서 저절로 — 조용히/생략 권장), 시너지 단계 켜짐 = `SynergyTierUp`(A=태그, V=단계 1~3; 불러오기·같은 단계 재계산엔 안 남) → `Sfx.PlayLoot("chest"/"chest_open"/"card"/"synergy")` 순서대로 (2026-12-17) → 완료 (D19)
 - [A→D] F2: 식구 합류 소리는 `MemberJoined`(A=직업, V=별)에, 아기 쥐가 자람은 `PupGrown`(MemberJoined도 같이 옴 — 하나만 울리게) (2026-12-18)
+- [A→D] 이미 있는 이벤트로 연결해 주세요: 식구 합류 = `MemberJoined`(A=직업, V=별, S=식구 id; 아기 쥐가 자랄 땐 `PupGrown`도 같이 오니 하나만), 편성 바뀜 = `MemberAssigned`(칸에 식구 넣기 한 번에 한 번, A=칸, V=도착 레벨) — 줄 바꾸기는 `RowChanged`, 합치기는 `MembersMerged` (2026-12-18)
 
 ## 기록
 
