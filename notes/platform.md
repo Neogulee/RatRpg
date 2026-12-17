@@ -8,9 +8,8 @@
 
 ## 백로그 (위에서부터) — 재설계 3 (근거: notes/benchmark.md)
 옛 E8(창을 위로 키우기)은 **취소**: 큰 투명 창 + 클릭 통과가 더 단순하고 깜빡임 없음.
-1. **R3 곁에 있기 설정**(Rusty 기준): 항상 위 토글, 모니터 바꾸기, 띠 길이(좌우 여백, Tiny Pasture처럼 양끝 드래그) + 위치, **화면 공유 숨김**(`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, Win10 2004+; 미지원이면 숨김). 문자열 `Loc.Platform.cs`, 토글 자리는 B 카드.
-2. **R4 실기 체크리스트 재작성**: 새 화면 기준(투명 띠·독·카드·줌·Protect·모니터)으로 `real-unity-checklist.md` 갱신. 사용자 1회 실행이 여전히 최대 병목.
-3. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
+1. **R4 실기 체크리스트 재작성**: 새 화면 기준(투명 띠·독·카드·줌·Protect·모니터)으로 `real-unity-checklist.md` 갱신. 사용자 1회 실행이 여전히 최대 병목.
+2. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
@@ -144,4 +143,12 @@
 - GameRunner 클릭 통과는 `HitMask.Current`가 있으면 그것, 없으면 지금처럼 `UiRoot.IsInteractiveAt`(사각형) → B가 마스크를 채우기 전까지 동작 그대로.
 - 임시 콘솔 15케이스 통과(빈 마스크, 땅 안·위 여유·허공, 돌출부와 옆, 마스크 밖, 스프라이트·가장자리·위, 32개 넘게 늘어남, 지우기, 모달).
 - [E→B] 요청: 땅·원경 그릴 때 `HitMask.Current`를 만들어 땅 윗선(원경 실루엣은 넣지 않음 = 통과), 매 프레임(또는 바뀔 때) 캐릭터·적·수레·독 건물·팝업 상자를 채워 달라.
+
+### R3 곁에 있기 설정 (재설계 3, 2026-12-17)
+- **띠 길이·위치**: 화면 너비 띠를 "좌우 여백 + 가장자리"로 기억(`strip_margin_l/r`, `strip_edge`). 적용할 때 그날의 모니터 작업 영역에서 `WindowPlacement.StripRect`로 계산(여백이 너무 크면 최소 폭 640을 남기게 같은 비율로 줄임) → 해상도·모니터가 바뀌어도 모양 유지. 띠를 옆으로·다른 모니터로 끌어 놓으면 놓은 자리에서 여백·가장자리를 읽어 저장, 모니터 밖으로 삐져나오면 그 모니터 폭으로 다시 맞춤.
+- 끝 잡고 길이 바꾸기(B 손잡이용): `GameRunner.BeginStripResize(왼쪽?)` → 드래그 중 `StripResizeMargin()`(안내선 그릴 자리, 화면 px) → `EndStripResize()`에서 한 번만 크기 변경(드래그 중 깜빡임 없음). `SetStripMargins`, `ResetStripLength`.
+- **다른 모니터로**: `GameRunner.NextMonitor()` — 오른쪽 → 아래 → 맨 왼쪽/위로 돌아감. `EnumDisplayMonitors` 콜백 대신 현재 모니터 옆 점을 `MonitorFromPoint`로 찔러 찾음. 띠면 그 모니터 폭으로 다시 맞춤.
+- **화면 공유 숨김**: `GameRunner.HideFromCapture`(기본 꺼짐) → `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`. `RtlGetVersion` 빌드 19041(Win10 2004) 미만이면 그 플래그가 숨김 대신 검은 상자가 되므로 `WindowTools.SupportsCaptureHide`=false → B는 토글 자체를 숨김.
+- 항상 위는 기존 `AlwaysOnTop` 그대로. 문자열 6개(`settings_next_monitor`, `settings_strip_length`(+`_hint`), `settings_strip_reset`, `settings_hide_capture`(+`_hint`)).
+- 순수 계산 7케이스 추가(총 33) 통과. 설정 v3 이전 때 띠 키도 초기화.
 

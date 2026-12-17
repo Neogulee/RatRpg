@@ -166,6 +166,47 @@ namespace RatRpg.Unity
             return Math.Min(Math.Max(wanted, min), max);
         }
 
+        // ---- full-width strip with user margins (redesign R3: strip length + position) ------------------------------
+
+        /// <summary>Margins that still leave at least <paramref name="minWidth"/> of strip (shrinks both evenly if not).</summary>
+        public static void FitMargins(ref int left, ref int right, int areaWidth, int minWidth)
+        {
+            left = Math.Max(0, left); right = Math.Max(0, right);
+            int room = Math.Max(0, areaWidth - minWidth);
+            if (left + right <= room) return;
+            if (left + right == 0) return;
+            double k = room / (double)(left + right);
+            left = (int)(left * k); right = (int)(right * k);
+        }
+
+        /// <summary>The strip inside a dock area: margins from the left/right ends, flush to the edge (None = bottom).</summary>
+        public static WinRect StripRect(WinRect area, int left, int right, int height, DockEdge edge, int minWidth)
+        {
+            FitMargins(ref left, ref right, area.W, minWidth);
+            int w = Math.Max(1, area.W - left - right);
+            var r = new WinRect(area.X + left, 0, w, Math.Min(height, area.H));
+            r.Y = edge == DockEdge.Top ? area.Y : area.Bottom - r.H;
+            return r;
+        }
+
+        /// <summary>Margins and edge of a strip window as it sits now (after the user dragged it).</summary>
+        public static void MarginsOf(WinRect win, WinRect area, out int left, out int right, out DockEdge edge)
+        {
+            left = Math.Max(0, win.X - area.X);
+            right = Math.Max(0, area.Right - win.Right);
+            edge = EdgeOf(win, area);
+            if (edge == DockEdge.None) edge = Math.Abs(win.Y - area.Y) < Math.Abs(win.Bottom - area.Bottom) ? DockEdge.Top : DockEdge.Bottom;
+        }
+
+        /// <summary>New margin for the end being dragged to <paramref name="cursorX"/> (screen px), keeping the strip
+        /// at least <paramref name="minWidth"/> wide.</summary>
+        public static int MarginFromCursor(bool leftEnd, int cursorX, WinRect area, int otherMargin, int minWidth)
+        {
+            int max = Math.Max(0, area.W - otherMargin - minWidth);
+            int m = leftEnd ? cursorX - area.X : area.Right - cursorX;
+            return Math.Min(Math.Max(m, 0), max);
+        }
+
         /// <summary>Clamp a window size into [min, max] per axis; max wins if the screen is smaller than min.</summary>
         public static void ClampSize(ref int w, ref int h, int maxW, int maxH, int minW, int minH)
         {

@@ -30,7 +30,7 @@ namespace RatRpg.Unity
 
         /// <summary>Apply the preset's size, or the size the user last dragged this preset to (resizable build).
         /// <paramref name="opaqueStrip"/>: transparency is off or failed, so the full-width strip uses the low height.</summary>
-        public static void ApplySize(SizePreset preset, bool opaqueStrip)
+        public static void ApplySize(SizePreset preset, bool opaqueStrip, int stripMargins = 0)
         {
 #if !UNITY_EDITOR
             int sw = Screen.currentResolution.width, sh = Screen.currentResolution.height;
@@ -40,7 +40,7 @@ namespace RatRpg.Unity
                 case SizePreset.Compact: w = 1000; h = 280; break;
                 case SizePreset.FullWidth:
                     // width follows the monitor and height follows the drawing: never the user's drag
-                    w = DockAreaWidth(sw);
+                    w = Math.Max(MinWidth, DockAreaWidth(sw) - Math.Max(0, stripMargins));
                     h = WindowPlacement.StripHeight(opaqueStrip ? OpaqueStripHeight() : StripHeight(), DockAreaHeight(sh - 80), MinHeight);
                     Screen.SetResolution(w, h, FullScreenMode.Windowed);
                     return;
@@ -98,6 +98,17 @@ namespace RatRpg.Unity
         [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr hWnd, uint colorKey, byte alpha, uint flags);
         [DllImport("user32.dll")] private static extern bool ScreenToClient(IntPtr hWnd, ref POINT p);
         [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+        [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(POINT pt, uint flags);
+        [DllImport("user32.dll")] private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
+        [DllImport("ntdll.dll")] private static extern int RtlGetVersion(ref OSVERSIONINFOW info);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct OSVERSIONINFOW
+        {
+            public int dwOSVersionInfoSize, dwMajorVersion, dwMinorVersion, dwBuildNumber, dwPlatformId;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string szCSDVersion;
+        }
+        private const uint MONITOR_DEFAULTTONULL = 0, WDA_NONE = 0, WDA_EXCLUDEFROMCAPTURE = 0x11;
         [DllImport("user32.dll")] private static extern bool FlashWindowEx(ref FLASHWINFO info);
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegSetKeyValueW(IntPtr hKey, string subKey, string valueName, uint type, string data, uint bytes);
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] private static extern int RegDeleteKeyValueW(IntPtr hKey, string subKey, string valueName);
@@ -621,7 +632,119 @@ namespace RatRpg.Unity
             }
             catch (Exception) { }
         }
+        // ---- staying nearby (redesign R3) ------------------------------------------------------------------------
+
+        /// <summary>Put the full-width strip at its margins on the given edge of the monitor it is on (size already set).</summary>
+        public static void PlaceStrip(int left, int right, WindowPlacement.DockEdge edge)
+        {
+            try
+            {
+                WinRect win, area;
+                if (!TryGetWindowRect(out win) || !TryDockArea(win, out area)) return;
+                MoveTo(WindowPlacement.StripRect(area, left, right, win.H, edge, MinWidth));
+                _lastDockArea = area;
+            }
+            catch (Exception e) { Debug.LogWarning("PlaceStrip failed: " + e.Message); }
+        }
+
+        /// <summary>Where the strip sits now as margins + edge (after a drag), and whether it now overhangs the
+        /// monitor it is on (dragged to another monitor: needs a re-size).</summary>
+        public static bool TryStripState(out int left, out int right, out WindowPlacement.DockEdge edge, out bool widthStale)
+        {
+            left = right = 0; edge = WindowPlacement.DockEdge.Bottom; widthStale = false;
+            WinRect win, area;
+            if (!TryGetWindowRect(out win) || !TryDockArea(win, out area)) return false;
+            WindowPlacement.MarginsOf(win, area, out left, out right, out edge);
+            widthStale = win.Right > area.Right || win.X < area.X;
+            return true;
+        }
+
+        /// <summary>The margin a dragged strip end would get at the cursor now (for a live guide and on release).</summary>
+        public static bool TryMarginAtCursor(bool leftEnd, int otherMargin, out int margin)
+        {
+            margin = 0;
+            WinRect win, area;
+            POINT p;
+            if (!GetCursorPos(out p) || !TryGetWindowRect(out win) || !TryDockArea(win, out area)) return false;
+            margin = WindowPlacement.MarginFromCursor(leftEnd, p.X, area, otherMargin, MinWidth);
+            return true;
+        }
+
+        /// <summary>
+        /// Move the window to the next monitor: the one to the right, else below, else wrap to the leftmost/topmost.
+        /// Probing points next to the current monitor avoids EnumDisplayMonitors' callback. False with one monitor.
+        /// </summary>
+        public static bool MoveToNextMonitor()
+        {
+            try
+            {
+                WinRect win, work, full;
+                if (!TryGetWindowRect(out win) || !TryMonitor(win, out work, out full)) return false;
+                int cy = full.Y + full.H / 2, cx = full.X + full.W / 2;
+                IntPtr next = MonitorFromPoint(new POINT { X = full.Right + 1, Y = cy }, MONITOR_DEFAULTTONULL);
+                if (next == IntPtr.Zero) next = MonitorFromPoint(new POINT { X = cx, Y = full.Bottom + 1 }, MONITOR_DEFAULTTONULL);
+                if (next == IntPtr.Zero)
+                {
+                    // wrap: walk left (then up) monitor by monitor to the first one
+                    var at = full;
+                    for (int guard = 0; guard < 16; guard++)
+                    {
+                        IntPtr m = MonitorFromPoint(new POINT { X = at.X - 1, Y = at.Y + at.H / 2 }, MONITOR_DEFAULTTONULL);
+                        if (m == IntPtr.Zero) m = MonitorFromPoint(new POINT { X = at.X + at.W / 2, Y = at.Y - 1 }, MONITOR_DEFAULTTONULL);
+                        if (m == IntPtr.Zero) break;
+                        var info = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+                        if (!GetMonitorInfo(m, ref info)) break;
+                        at = ToWin(info.rcMonitor);
+                        next = m;
+                    }
+                }
+                if (next == IntPtr.Zero) return false;
+                var ni = new MONITORINFO { cbSize = Marshal.SizeOf(typeof(MONITORINFO)) };
+                if (!GetMonitorInfo(next, ref ni)) return false;
+                var target = ToWin(ni.rcWork);
+                if (target.X == work.X && target.Y == work.Y) return false;
+                MoveTo(WindowPlacement.DockTo(new WinRect(target.X, target.Bottom - win.H, win.W, win.H), target, WindowPlacement.DockEdge.Bottom));
+                return true;
+            }
+            catch (Exception e) { Debug.LogWarning("Next monitor failed: " + e.Message); return false; }
+        }
+
+        private static int _osBuild = -1;
+        private static int OsBuild
+        {
+            get
+            {
+                if (_osBuild < 0)
+                {
+                    try
+                    {
+                        var v = new OSVERSIONINFOW { dwOSVersionInfoSize = Marshal.SizeOf(typeof(OSVERSIONINFOW)) };
+                        _osBuild = RtlGetVersion(ref v) == 0 && v.dwMajorVersion >= 10 ? v.dwBuildNumber : 0;
+                    }
+                    catch (Exception) { _osBuild = 0; }
+                }
+                return _osBuild;
+            }
+        }
+
+        /// <summary>Windows 10 2004 (build 19041) or later; older builds would paint a black box instead of hiding.</summary>
+        public static bool SupportsCaptureHide { get { return OsBuild >= 19041; } }
+
+        /// <summary>Hide from screenshots, recordings and screen sharing (still visible on your own screen).</summary>
+        public static bool SetHideFromCapture(bool on)
+        {
+            if (on && !SupportsCaptureHide) return false;
+            try { return SetWindowDisplayAffinity(Handle, on ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE); }
+            catch (Exception e) { Debug.LogWarning("Capture hide failed: " + e.Message); return false; }
+        }
 #else
+        public static void PlaceStrip(int left, int right, WindowPlacement.DockEdge edge) { }
+        public static bool TryStripState(out int left, out int right, out WindowPlacement.DockEdge edge, out bool widthStale)
+        { left = right = 0; edge = WindowPlacement.DockEdge.Bottom; widthStale = false; return false; }
+        public static bool TryMarginAtCursor(bool leftEnd, int otherMargin, out int margin) { margin = 0; return false; }
+        public static bool MoveToNextMonitor() { return false; }
+        public static bool SupportsCaptureHide { get { return false; } }
+        public static bool SetHideFromCapture(bool on) { return !on; }
         public static bool SupportsAutoStart { get { return false; } }
         public static bool AutoStart { get { return false; } set { } }
         public static void RepairAutoStart() { }
