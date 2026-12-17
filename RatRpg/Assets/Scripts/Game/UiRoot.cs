@@ -17,12 +17,22 @@ namespace RatRpg.Unity
 
         private Canvas _canvas;
         private CanvasScaler _scaler;
-        public static readonly float[] UiScales = { 1f, 1.15f, 1.3f };
+        /// <summary>Whole-UI pixel zoom (R2): 0 = auto (2x on 4K-tall monitors, else 1x), then 1x/2x/3x — integers only, so pixels stay crisp.</summary>
+        public static readonly int[] UiScales = { 0, 1, 2, 3 };
+        public int UiZoom
+        {
+            get
+            {
+                int z = UiScales[UiScaleIndex];
+                if (z > 0) return z;
+                return Screen.currentResolution.height >= 2000 ? 2 : 1;
+            }
+        }
 
         public int UiScaleIndex
         {
             get { return Mathf.Clamp(PlayerPrefs.GetInt("ui_scale", 0), 0, UiScales.Length - 1); }
-            set { PlayerPrefs.SetInt("ui_scale", value); PlayerPrefs.Save(); ApplyUiScale(); }
+            set { PlayerPrefs.SetInt("ui_scale", value); PlayerPrefs.Save(); ApplyUiScale(); if (Runner != null) Runner.ReapplyWindow(); } // the strip grows with the zoom (E)
         }
 
         /// <summary>"Fewer notifications": only first discoveries, migration, the ending, wall hints and legendaries.</summary>
@@ -71,8 +81,8 @@ namespace RatRpg.Unity
 
         private void ApplyUiScale()
         {
-            float k = UiScales[UiScaleIndex];
-            _scaler.referenceResolution = new Vector2(1280 / k, 300 / k);
+            _scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            _scaler.scaleFactor = UiZoom;
         }
         private RectTransform _root;
         private BattleView _battle;
@@ -92,6 +102,9 @@ namespace RatRpg.Unity
         {
             Runner = runner;
             Current = this;
+            // the platform sizes the strip from these (E-R1): logical height (popup air included) x UI zoom
+            WindowTools.StripHeight = () => 320 * UiZoom;
+            WindowTools.OpaqueStripHeight = () => 180 * UiZoom;
             EnsureEventSystem();
             var go = new GameObject("Canvas", typeof(RectTransform));
             go.transform.SetParent(transform, false);

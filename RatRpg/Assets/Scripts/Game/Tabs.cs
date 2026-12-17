@@ -429,7 +429,7 @@ namespace RatRpg.Unity
     public sealed class SettingsTab : ITab
     {
         private UiRoot _ui;
-        private Button _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart;
+        private Button _zoom, _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart;
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -463,6 +463,8 @@ namespace RatRpg.Unity
             Section(list, "set_sec_display");
             _lang = Option(list, () => _ui.Runner.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"));
             _scale = Option(list, () => _ui.UiScaleIndex = (_ui.UiScaleIndex + 1) % UiRoot.UiScales.Length);
+            _zoom = Option(list, () => BattleView.WorldZoom = BattleView.WorldZoom >= BattleView.MaxZoom ? BattleView.MinZoom : BattleView.WorldZoom + 1);
+            UiKit.Tooltip(_zoom, () => Loc.Get("set_worldzoom_hint"));
             Section(list, "set_sec_game");
             _keep = Option(list, () =>
             {
@@ -530,7 +532,9 @@ namespace RatRpg.Unity
             if (_autostart != null) UiKit.SetButton(_autostart, Loc.Get("settings_autostart") + ": " + OnOff(WindowTools.AutoStart), true);
             UiKit.SetButton(_size, Loc.F("set_size", size), true);
             UiKit.SetButton(_top, Loc.F("set_ontop", Loc.Get(_ui.Runner.AlwaysOnTop ? "on" : "off")), WindowTools.SupportsAlwaysOnTop);
-            UiKit.SetButton(_scale, Loc.F("set_uiscale", Mathf.RoundToInt(UiRoot.UiScales[_ui.UiScaleIndex] * 100)), true);
+            int uz = UiRoot.UiScales[_ui.UiScaleIndex];
+            UiKit.SetButton(_scale, Loc.F("set_uizoom", uz == 0 ? Loc.F("zoom_auto", _ui.UiZoom) : uz + "x"), true);
+            UiKit.SetButton(_zoom, Loc.F("set_worldzoom", BattleView.WorldZoom + "x"), true);
             UiKit.SetButton(_vol, Loc.F("set_volume", Mathf.RoundToInt(Sfx.Volume * 10)), true);
             UiKit.SetButton(_music, Loc.F("set_music", Mathf.RoundToInt(Music.Volume * 10)), true);
             UiKit.SetButton(_quiet, Loc.Get(UiRoot.QuietToasts ? "set_toasts_quiet" : "set_toasts_all"), true);

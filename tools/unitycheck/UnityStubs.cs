@@ -298,6 +298,7 @@ namespace UnityEngine.UI
         public enum ScreenMatchMode { MatchWidthOrHeight, Expand, Shrink }
         public ScaleMode uiScaleMode { get; set; } public Vector2 referenceResolution { get; set; }
         public ScreenMatchMode screenMatchMode { get; set; } public float matchWidthOrHeight { get; set; }
+        public float scaleFactor { get; set; }
     }
     public class GraphicRaycaster : UIBehaviour { }
     public class BaseMeshEffect : UIBehaviour { }
@@ -406,6 +407,10 @@ namespace UnityEngine.InputSystem
         public KeyControl digit2Key { get { return null; } }
         public KeyControl numpad1Key { get { return null; } }
         public KeyControl numpad2Key { get { return null; } }
+        public KeyControl upArrowKey { get { return null; } }
+        public KeyControl downArrowKey { get { return null; } }
+        public KeyControl equalsKey { get { return null; } }
+        public KeyControl minusKey { get { return null; } }
     }
 }
 namespace UnityEngine.InputSystem.UI

@@ -9,7 +9,7 @@
 ## 백로그 (위에서부터) — 재설계 3 "땅굴 디오라마 띠" (근거: notes/benchmark.md)
 옛 B5(낮은 띠)·12_large_window 교체는 아래로 흡수됨. 각 항목 PR에 **바탕화면 합성 전/후 샷** 첨부, 끝나면 "사용자 확인 대기"로 기록.
 1. ~~**R1 품질 측정부터**~~ → 완료(사용자 확인 대기) B#27: render.py에 바탕화면 합성 샷(`desk_light/dark_*.png`: 가짜 바탕화면+창 몇 개+작업표시줄 위에 투명 샷 합성, 폭 1920·2560·3440)과 자동 게이트 Q1~Q6(benchmark.md §5). 곁들여 CI 시드 16303에서 난 "18d_boss_greeting 적 겹침" 수정: 보스(x=530, 폭 ~96)가 서 있으면 졸개 칸을 420/510/600 대신 400/640(보스 양옆)으로. 처음엔 지금 화면이 **실패하는 게 정상** — 게이트는 경고로 시작, R3~R5가 들어가면 실패로 승격.
-2. **R2 정수 배율 픽셀 화면**: CanvasScaler 1280×300 Expand를 버리고 논리 픽셀 × 정수 줌(1x/2x/3x, 기본 2x). 줌 단축키(↑/↓)·설정. 글꼴은 C의 픽셀 글꼴이 오면 교체(그 전엔 현재 글꼴 정수 크기).
+2. ~~**R2 정수 배율 픽셀 화면**~~ → 완료(사용자 확인 대기) B#28 (CI 시드 8409: 작은 창+패널에서 3배 필드가 패널 밑으로 넘쳐 수레가 가려짐 → 비좁으면 2배까지 내려가고 Lv 글자는 줌과 무관하게 제 크기): CanvasScaler 1280×300 Expand를 버리고 논리 픽셀 × 정수 줌(1x/2x/3x, 기본 2x). 줌 단축키(↑/↓)·설정. 글꼴은 C의 픽셀 글꼴이 오면 교체(그 전엔 현재 글꼴 정수 크기).
 3. **R3 디오라마 세계**: 하늘 채움 완전 제거(불투명 폴백 모드에서도 땅 높이만). 기본 줌에서 캐릭터 화면 키 80~100px, 평소 그림 높이 ~150~180px(benchmark 7.2-4). 원경 2~3겹 패럴랙스(먼 실루엣 → 중간 지형 → 얇은 땅 줄) + 흙 단면, 1920 폭에 볼거리 ~15개(빈 200px 구간 ≤ 2), 세계 배치 왼→오: 캠프(마을 건물 그림) → 표지판 → 원정대 → 적 → 진행 깃발 → 다음 지역 입구. 넓은 화면 = 더 많이 보임(가운데 1280 상자 금지). 처음엔 C 소재 없이 자리만(임시 도형) 잡고 C가 오면 교체.
 4. **R4 건물형 독 + 큰 팝업**(benchmark 7.2): 오른쪽 40% 패널·세로 레일 제거. 땅 위 오른쪽 끝 **땅굴 입구·게시판 건물**(Tiny Pasture 노점처럼): 간판에 돈, 문·창·게시판이 버튼. 누르면 띠 위 허공 가운데 큰 팝업 하나(왼쪽 탭 + 오른쪽 카드 격자, 게임 색 테두리, 바깥 클릭/Esc 닫힘). 원정대 카드 재설계: 행마다 버튼 4개 → 초상화·레벨·[레벨업] 하나 + 꾹 누르기/우클릭으로 x10·최대, 자동은 카드 머리 토글 하나. 장비·마을·이주·기록·설정도 같은 팝업 틀.
 5. **R5 글자 걷어내기**: 지역 제목·목표 줄·진행 점 상시 표시 제거 → 표지판(호버 시 이름·목표), 땅 위 깃발. 기술 버튼 = 원정대 머리 위 작은 아이콘 + 쿨다운 원. 알림 사각 띠 → 원인 근처 말풍선/알약(곁눈질 신호 유지). Q3 통과.
@@ -18,9 +18,9 @@
 
 ## 요청 (다른 스트림 → B)
 - [사용자 정리→B] UI 미리보기 플레이크: `PREVIEW_SEED=16262`에서 `00f_close_confirm.json: low contrast 3.0:1 at Canvas/Root/Battle/Sub`(닫기 확인 팝업의 어두운 막 뒤에 있는 목표 줄). 모달 막 뒤 글자는 대비 검사에서 빼거나 막 색을 고려하도록 render.py 수정 필요. PR #80 CI에서 발생 (2026-12-17) → 완료 (R1: render.py가 나중에 그려지는 모달 막(`/Popup`, 알파 ≥ 0.4)에 완전히 덮이는 글자는 대비 검사에서 뺌)
+- [E→B] E-R1 들어감: 첫 실행 기본(기존 사용자도 한 번) = 화면 너비 × 320 투명 테두리 없음 띠 → **미리보기 기본 샷도 1920×320 투명**(가짜 런타임에선 투명이 '지원됨'). 줌(B-R2) 넣을 때: `WindowTools.StripHeight = () => 논리높이×줌(팝업 허공 포함)`, `WindowTools.OpaqueStripHeight = () => 땅높이×줌`, 줌 바뀌면 `GameRunner.ReapplyWindow()`. 최종 높이는 작업 영역의 60%로 잘림. 설정 시나리오의 투명 폴백 검사는 `WindowTools.SimulatedTransparencySupport=false`로 바꿔 둠 [cross:B] (2026-12-17) → 연결 (B#28: `StripHeight = 320×UiZoom`, `OpaqueStripHeight = 180×UiZoom`, UI 배율 바꾸면 `ReapplyWindow`; 세계 줌은 창 높이를 안 바꿈)
 - [E→B] E-R3 들어감(설정 카드에 붙일 것, 문자열 `Loc.Platform.cs`): 항상 위 `GameRunner.AlwaysOnTop`(기존 `win_pin`), 다른 모니터로 `GameRunner.NextMonitor()`(버튼), 띠 길이 — 띠 양 끝 손잡이에서 pointer-down `BeginStripResize(왼쪽?)`, 드래그 중 `StripResizeMargin()`(안내선 x, 화면 px, -1=모름), pointer-up `EndStripResize()` + 설정의 `ResetStripLength()`(전체 폭으로), 화면 공유 숨김 `GameRunner.HideFromCapture`(`WindowTools.SupportsCaptureHide`일 때만 표시) (2026-12-17)
 - [E→B] E-R2 들어감: `Game/HitMask.cs` — 투명 띠 클릭 판정을 실루엣으로. B-R3(디오라마)에서 `HitMask.Current = new HitMask()` 만들고 `SetGround(땅 윗선 높이 배열(화면px, 아래 원점), 열 묶음 폭)` (원경 산은 넣지 말 것 = 통과), 매 프레임 `ClearRects()` 후 캐릭터·적·수레·독 건물·버튼·팝업 카드마다 `AddRect(x,y,w,h)`, 모달 팝업이면 `SetModal(true)`. 채우는 순간부터 GameRunner가 `IsInteractiveAt` 대신 이걸 씀 (2026-12-17)
-- [E→B] E-R1 들어감: 첫 실행 기본(기존 사용자도 한 번) = 화면 너비 × 320 투명 테두리 없음 띠 → **미리보기 기본 샷도 1920×320 투명**(가짜 런타임에선 투명이 '지원됨'). 줌(B-R2) 넣을 때: `WindowTools.StripHeight = () => 논리높이×줌(팝업 허공 포함)`, `WindowTools.OpaqueStripHeight = () => 땅높이×줌`, 줌 바뀌면 `GameRunner.ReapplyWindow()`. 최종 높이는 작업 영역의 60%로 잘림. 설정 시나리오의 투명 폴백 검사는 `WindowTools.SimulatedTransparencySupport=false`로 바꿔 둠 [cross:B] (2026-12-17)
 - [E→B] "창" 설정 묶음에 붙일 토글(모두 준비됨, 문자열은 `Loc.Platform.cs`): 테두리 `!GameRunner.Borderless`(`settings_window_frame`), 투명 `GameRunner.Transparent`(B2 토글 자리 — 지원 안 되면 스스로 false로 돌아오니 Refresh 때 다시 읽기), 깜빡임 `GameRunner.FlashTaskbar`(`settings_flash`), 자동 실행 `WindowTools.AutoStart`(`settings_autostart`, `WindowTools.SupportsAutoStart`일 때만 표시). 각 `_hint`는 툴팁/설명 줄용 (2026-12-17) → 완료 (B#26)
 - [E→B] 참고: CI logic 잡에 `tools/unitycheck/check_project.py`가 생겨 **새 .cs·에셋엔 .meta가 같이 있어야** 초록(없으면 Unity가 사람마다 다른 GUID를 만듦). `MiniRail.cs.meta`가 빠져 main이 빨개졌던 것(B가 #45에서 추가함). 새 파일 만들 때 `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17) → B 반영(로컬 검사에 project check 추가, 새 파일마다 .meta)
 - [E→B] E1 테두리 없는 창 완료 — B1·B4에서 연결할 API: 헤더/빈 곳 드래그는 pointer-down `WindowTools.BeginDrag()`, 드래그 중 매 이벤트 `WindowTools.Drag()`(델타 무시, 화면 커서 기준), pointer-up `WindowTools.EndDrag()`(위치 저장은 GameRunner가 알아서). 설정 토글 `GameRunner.Borderless`(기본 true) — 라벨 `Loc.Get("settings_window_frame")`는 **테두리 보이기**라 `!Borderless`로 묶을 것, 도움말 `settings_window_frame_hint`. 테두리가 없으면 닫기 버튼이 없음(지금은 Alt+F4·작업표시줄 우클릭) → B1의 최소화·닫기 버튼 필요: 최소화는 Win32가 필요하니 E에 요청하면 `WindowTools.Minimize()` 추가 (2026-12-17)
@@ -246,4 +246,14 @@ Ratkin 2장(캐릭터 컨셉)은 C 몫(benchmark 7.3). B는 캐릭터 화면 키
 - 게이트 Q1~Q6(benchmark §5)을 투명 `desk_clear_*`에서 계산해 `[gate] pass/FAIL` 출력. 지금은 경고(`GATES_STRICT=1`이면 실패) — R7에서 승격. 땅 윗선은 땅 조각(`Ground/Tile/Edge/Soil`)만 따로 그린 실루엣으로 잼(타일 위쪽 투명 줄 때문에 rect로 재면 틀림). Q5는 "땅 위에 무언가 있는 열"만 셈(땅이 폭 전체라 그냥 세면 늘 통과).
 - 미리보기 `DeskShots()`: 미니 모드·조용한 순간, 투명/불투명 × 1920·2560·3440 폭 × 300 높이. JSON에 `scale`(화면 px / 논리 px).
 - 요청 처리: 모달 막 뒤 글자 대비 검사 제외, 아기 쥐 배율 = 영웅 배율.
+
+### B#28 R2 정수 배율 (2026-12-17) — 사용자 확인 대기
+- 캔버스: `ScaleWithScreenSize 1280×300 Expand` → `ConstantPixelSize`, `scaleFactor` = UI 배율 자동/1x/2x/3x(자동 = 모니터 높이 ≥ 2000이면 2). 예전 설정 100/115/130%(비정수)는 없앰. 창 높이 × 배율은 E 요청 칸에.
+- 세계 줌: 캐릭터·효과·투명 땅 컨테이너를 왼쪽 아래 피벗으로 `줌/3`배(그림 기본 배율이 3이라 그림 1픽셀 = 화면 줌 픽셀). 기본 4x(영웅 22px → 88px, 참고작 90~115px 대역), 3x~6x, ↑/↓(또는 +/−), 설정 "캐릭터 배율". 실제 쓰는 줌 = 설정과 "전장 폭에 들어가는 최대 정수" 중 작은 값 → 1280 창에서 패널을 펼치면 3x(예전 그대로), 미니 모드 1920이면 4x. 넓은 전장에선 장면을 가운데로(`DesignWidth × Zoom`).
+- 정수로 맞춘 것: 보스 5→6배(3의 배수), 졸개 0.8배(2.4) → 3배, 레일 금화 1.5→2배, 아기 쥐·말풍선·수레 위치에 줌 반영, 단색 땅 높이 × 줌.
+- 가짜 런타임: Unity처럼 부모 `localScale`이 자식 사각형을 피벗 기준으로 확대(배치 뒤 한 번 더 도는 패스, `rect`는 배율 전 지역 크기). 회귀: 배율 패스 전후 같은 시드 JSON 차이는 보스 강타 준비 찌그러짐 1장(이제 제대로 표현됨)뿐.
+- 소형 창 1000×280이 실제 1배가 되면서 영어 헤더 목표 줄이 기술 버튼에 닿음 → 전장 폭 700 미만이면 목표 줄 숨김(임시, R5에서 표지판으로).
+- 게이트(1920 투명): Q4 통과로 바뀜. Q1 13%(캐릭터가 커져서), Q2 통과, Q3 9, Q5 52%, Q6 300.
+- 미리보기: 미니 모드 영웅 1픽셀 = 화면 줌 픽셀 검증, ↑로 줌 +1 검증, `00g_mini_zoom_in`.
+- 참고작 대비 스스로 본 것: 캐릭터 크기는 Tiny Pasture 대역에 들어옴. 여전히 빈 띠·직선 땅·글자 9개·레일 기둥 → R3~R5.
 
