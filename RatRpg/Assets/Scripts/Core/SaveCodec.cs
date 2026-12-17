@@ -22,6 +22,7 @@ namespace RatRpg.Core
                 ["heroes"] = ToList(s.HeroLevels),
                 ["equipped"] = EquippedToList(s.Equipped),
                 ["inventory"] = ItemsToList(s.Inventory),
+                ["heirloomId"] = (double)s.HeirloomId, ["heirloomHero"] = s.HeirloomHero, ["heirloomPending"] = s.HeirloomPending == null ? null : ItemTo(s.HeirloomPending),
                 ["chestKeys"] = s.ChestKeys, ["chestOffer"] = ItemsToList(s.ChestOffer), ["chestsOpened"] = s.ChestsOpened,
                 ["chests"] = s.ChestZones.ConvertAll(z => (object)(double)z),
                 ["nextItem"] = (double)s.NextItemId,
@@ -69,6 +70,8 @@ namespace RatRpg.Core
                 foreach (var x in col) if (x != null && s.ChestOffer.Count < 6) s.ChestOffer.Add(ItemFrom((Dictionary<string, object>)x));
             if (o.TryGetValue("chests", out var ch) && ch is List<object> chl)
                 foreach (var x in chl) if (x is double z && s.ChestZones.Count < Balance.ChestMax) s.ChestZones.Add(Math.Max(1, (int)z));
+            s.HeirloomId = (long)D(o, "heirloomId"); s.HeirloomHero = I(o, "heirloomHero", -1);
+            if (o.TryGetValue("heirloomPending", out var hp) && hp is Dictionary<string, object> hpd) s.HeirloomPending = ItemFrom(hpd);
             s.ChestKeys = D(o, "chestKeys"); s.ChestsOpened = I(o, "chestsOpened", 0);
             s.NextItemId = (long)D(o, "nextItem", 1);
             FillInts(o, "buildings", s.Buildings);
@@ -144,6 +147,8 @@ namespace RatRpg.Core
                 ["id"] = (double)it.Id, ["slot"] = (int)it.Slot, ["r"] = (int)it.Rarity, ["z"] = it.Zone,
                 ["m"] = it.MainPct, ["a"] = aff, ["leg"] = (int)it.Legendary, ["n"] = it.NameSeed,
             };
+            if (it.Rerolls > 0) d["rr"] = it.Rerolls;
+            if (it.Heirloom) d["hl"] = true;
             if (it.Keywords.Count > 0) { var kw = new List<object>(); foreach (var k in it.Keywords) kw.Add((int)k); d["kw"] = kw; }
             return d;
         }
@@ -159,6 +164,7 @@ namespace RatRpg.Core
                 foreach (var x in al)
                     if (x is List<object> pair && pair.Count == 2)
                         it.Affixes.Add(new Affix((AffixType)(int)(double)pair[0], (double)pair[1]));
+            it.Rerolls = Math.Max(0, I(o, "rr", 0)); it.Heirloom = B(o, "hl");
             // v2+: keywords. Older saves have none; unknown numbers (a newer build's keyword) are dropped, not crashed on.
             if (o.TryGetValue("kw", out var kwo) && kwo is List<object> kl)
                 foreach (var x in kl)

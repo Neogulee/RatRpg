@@ -36,6 +36,9 @@ namespace RatRpg.Core
         public List<int> ChestZones = new List<int>();        // waiting chests, oldest first (their item level)
         public List<Item> ChestOffer = new List<Item>();      // an opened chest's cards (kept so reopening doesn't reroll)
         public int ChestsOpened;
+        public long HeirloomId;                               // L3: item marked to survive the next migration (0 = none)
+        public Item HeirloomPending;                          // L3: heirloom waiting for its hero's hire after a migration
+        public int HeirloomHero = -1;
         public long NextItemId = 1;
 
         // meta
