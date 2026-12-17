@@ -55,8 +55,14 @@ namespace RatRpg.Core
             var offer = new List<Item>(S.ChestOffer);
             S.ChestOffer.Clear();
             var pick = offer[index];
-            for (int i = 0; i < offer.Count; i++) if (i != index) Salvage(offer[i]);
+            for (int i = 0; i < offer.Count; i++) if (i != index && offer[i].Recruit == null) Salvage(offer[i]);
             S.ChestsOpened++;
+            if (pick.Recruit != null)
+            {
+                Join(pick.Recruit);
+                Emit(GameEventType.ChestOpened, index, auto ? 1 : 0, "-1");
+                return true;
+            }
             if (pick.Rarity == Rarity.Legendary) S.LegendariesFound++;
             if (equipOn.HasValue && S.IsHired(equipOn.Value)) Equip(equipOn.Value, pick);
             else if (!TryAutoEquip(pick))
@@ -64,7 +70,7 @@ namespace RatRpg.Core
                 if (S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(pick);
                 else Salvage(pick);
             }
-            Emit(GameEventType.ChestOpened, index, auto ? 1 : 0, ((int)KeywordDef.TagOf(pick.Keywords.Count > 0 ? pick.Keywords[0] : Keyword.None)).ToString());
+            Emit(GameEventType.ChestOpened, index, auto ? 1 : 0, pick.Keywords.Count > 0 ? ((int)KeywordDef.TagOf(pick.Keywords[0])).ToString() : "-1");
             return true;
         }
 
@@ -74,6 +80,7 @@ namespace RatRpg.Core
             int best = 0; double bestScore = double.MinValue;
             for (int i = 0; i < offer.Count; i++)
             {
+                if (offer[i].Recruit != null) continue; // the auto-open takes gear, never a rat (that is the player's call)
                 double s = 0;
                 for (int h = 0; h < HeroDef.Count; h++) if (S.IsHired((HeroClass)h)) s = Math.Max(s, offer[i].Score((HeroClass)h));
                 if (s > bestScore) { bestScore = s; best = i; }
@@ -106,6 +113,7 @@ namespace RatRpg.Core
             for (int i = 0; i < Balance.ChestOfferSize && i < tags.Length; i++)
                 offer.Add(ItemGen.GenerateKeyworded(_kwRng, _kwRng, S.NextItemId++, zone, Luck + Balance.ChestLuck, null, tags[i],
                     i == 0 && MainTag().HasValue ? Balance.ChestMainTagKeywords : 0)); // the "keep building" card: 2 of your tag
+            if (offer.Count >= 3) MaybeRatCard(offer, 2); // F2: the "any tag" card is sometimes a rat
             // shuffle so "the main tag" isn't always the left card
             for (int i = offer.Count - 1; i > 0; i--) { int j = _kwRng.Range(0, i + 1); var t = offer[i]; offer[i] = offer[j]; offer[j] = t; }
             return offer;

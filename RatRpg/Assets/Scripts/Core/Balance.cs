@@ -152,6 +152,22 @@ namespace RatRpg.Core
         public static double TraitGluttonHeal = 2.0, TraitCuriousDiscount = 0.15, TraitTimidCut = 0.10, TraitBraveDmg = 0.15, TraitBraveAt = 0.7;
         public static double TraitLuckyLuck = 0.10, TraitStubbornHp = 0.2, TraitNimbleSpeed = 0.10;
 
+        // ---- getting rats (F2)
+        public static int MemberCap = 24;                 // burrow size (release rats to make room)
+        public static double RecruitFullAcornShare = 0.03; // a newcomer that can't fit becomes this share of acorns
+        public static double RecruitTraitChance = 0.7, RecruitTagChance = 0.6;
+        public static double PupGrowSeconds = 2 * 3600;   // play time from rescue to a new member
+        public static int NurseryMax = 4;
+        public static double[] PupStarWeights = { 40, 35, 20, 5, 0 };
+        public static int RecruitUnlockPrestiges = 1;     // chest rat cards and the notice board open after the first migration
+        public static double ChestRatCardChance = 0.2;    // the "any tag" card is a rat instead
+        public static double[] ChestStarWeights = { 0, 30, 45, 20, 5 };
+        public static int BoardSize = 3;                  // distinct classes
+        public static double BoardRefreshSeconds = 6 * 3600;
+        public static double[] BoardStarWeights = { 30, 35, 25, 8, 2 };
+        public static double[] BoardAcornShare = { 0.02, 0.04, 0.08, 0.15, 0.25 }; // of held acorns, by stars
+        public static double BoardMinAcornBase = 10;
+
         // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
         // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
         public static int[] CampStageLevels = { 1, 5, 15 };

@@ -24,6 +24,7 @@ namespace RatRpg.Core
         public List<Keyword> Keywords = new List<Keyword>(); // trigger options with a tag (L1); empty on numeric gear
         public int Rerolls;        // L3: times an option was rerolled (raises the next cost)
         public bool Heirloom;      // L3: came across a migration (cheaper refits)
+        public Member Recruit;     // F2: a chest card that is a rat, not gear (picking it adds the rat; it is never equipped)
         public bool HasKeywords { get { return Keywords.Count > 0; } }
 
         public double AffixSum(AffixType t)
@@ -57,6 +58,7 @@ namespace RatRpg.Core
             }
             if (Legendary != LegendaryEffect.None) s += 40 + 8 * Zone;
             foreach (var k in Keywords) s += KeywordDef.ScoreOf(k, Zone);
+            if (Recruit != null) return 0; // rat cards are judged by people, not by gear score
             return s;
         }
 
@@ -65,6 +67,7 @@ namespace RatRpg.Core
             var c = (Item)MemberwiseClone();
             c.Affixes = new List<Affix>(Affixes);
             c.Keywords = new List<Keyword>(Keywords);
+            c.Recruit = Recruit == null ? null : Recruit.Clone();
             return c;
         }
     }
