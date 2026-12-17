@@ -22,6 +22,8 @@ namespace RatRpg.Core
                 ["heroes"] = ToList(s.HeroLevels),
                 ["equipped"] = EquippedToList(s.Equipped),
                 ["inventory"] = ItemsToList(s.Inventory),
+                ["chestKeys"] = s.ChestKeys, ["chestOffer"] = ItemsToList(s.ChestOffer), ["chestsOpened"] = s.ChestsOpened,
+                ["chests"] = s.ChestZones.ConvertAll(z => (object)(double)z),
                 ["nextItem"] = (double)s.NextItemId,
                 ["buildings"] = ToList(s.Buildings),
                 ["talents"] = ToList(s.Talents),
@@ -63,6 +65,11 @@ namespace RatRpg.Core
                 for (int i = 0; i < el.Count && i < s.Equipped.Length; i++) s.Equipped[i] = el[i] == null ? null : ItemFrom((Dictionary<string, object>)el[i]);
             if (o.TryGetValue("inventory", out var inv) && inv is List<object> il)
                 foreach (var x in il) if (x != null) s.Inventory.Add(ItemFrom((Dictionary<string, object>)x));
+            if (o.TryGetValue("chestOffer", out var co) && co is List<object> col)
+                foreach (var x in col) if (x != null && s.ChestOffer.Count < 6) s.ChestOffer.Add(ItemFrom((Dictionary<string, object>)x));
+            if (o.TryGetValue("chests", out var ch) && ch is List<object> chl)
+                foreach (var x in chl) if (x is double z && s.ChestZones.Count < Balance.ChestMax) s.ChestZones.Add(Math.Max(1, (int)z));
+            s.ChestKeys = D(o, "chestKeys"); s.ChestsOpened = I(o, "chestsOpened", 0);
             s.NextItemId = (long)D(o, "nextItem", 1);
             FillInts(o, "buildings", s.Buildings);
             FillInts(o, "talents", s.Talents);

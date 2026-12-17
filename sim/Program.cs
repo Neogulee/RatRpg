@@ -317,6 +317,30 @@ namespace RatRpg.Sim
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
                     return 0;
                 }
+                case "bosskills":
+                {
+                    // how often bosses fall (to size the chest economy): per hour, all / first-time-ever / new-best-this-run
+                    string who = args.Length > 1 ? args[1] : "active";
+                    int n = args.Length > 2 ? int.Parse(args[2]) : 6;
+                    double[] edges = { 0, 1, 2, 4, 6, 10, 20 };
+                    var all = new double[edges.Length - 1]; var first = new double[edges.Length - 1];
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var p = who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : Persona.Active();
+                        var r = Runner.Run(p, edges[edges.Length - 1], (ulong)(300 + i));
+                        lock (all)
+                            foreach (var b in r.BossKillTimes)
+                                for (int j = 0; j < edges.Length - 1; j++)
+                                    if (b.t >= edges[j] * 3600 && b.t < edges[j + 1] * 3600) { all[j]++; if (b.firstEver) first[j]++; }
+                    });
+                    Console.WriteLine($"{who}: boss kills per hour (mean of {n})");
+                    for (int j = 0; j < edges.Length - 1; j++)
+                    {
+                        double h = (edges[j + 1] - edges[j]) * n;
+                        Console.WriteLine($"  {edges[j],4}-{edges[j + 1],-4}h  all {all[j] / h,6:0.0}   first-ever {first[j] / h,5:0.0}");
+                    }
+                    return 0;
+                }
                 case "village":
                 {
                     // village building levels over play time (median over seeds), to pick the camp art stage thresholds

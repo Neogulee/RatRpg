@@ -32,6 +32,10 @@ namespace RatRpg.Core
         public int[] HeroLevels = new int[HeroDef.Count];
         public Item[] Equipped = new Item[HeroDef.Count * 3];
         public List<Item> Inventory = new List<Item>();
+        public double ChestKeys;                              // toward the next boss chest (L2)
+        public List<int> ChestZones = new List<int>();        // waiting chests, oldest first (their item level)
+        public List<Item> ChestOffer = new List<Item>();      // an opened chest's cards (kept so reopening doesn't reroll)
+        public int ChestsOpened;
         public long NextItemId = 1;
 
         // meta
@@ -107,6 +111,7 @@ namespace RatRpg.Core
         {
             Gold = Num(Gold); Ore = Num(Ore); Acorns = Num(Acorns); Relics = Math.Min(Num(Relics), 100000); TotalAcornsEarned = Num(TotalAcornsEarned);
             RunGoldEarned = Num(RunGoldEarned); LifetimeGold = Num(LifetimeGold);
+            ChestKeys = Math.Min(Num(ChestKeys), Balance.ChestKeysNeeded * 4); ChestsOpened = Math.Max(0, ChestsOpened);
             TotalKills = Num(TotalKills); BossKills = Num(BossKills); PlayTime = Num(PlayTime); RunTime = Num(RunTime);
             EndingPlayTime = Num(EndingPlayTime); FastestMigration = Num(FastestMigration); FastestEnding = Num(FastestEnding);
             if (EndingReached && FastestEnding <= 0) FastestEnding = EndingPlayTime; // saves from before the record existed

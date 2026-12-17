@@ -460,6 +460,7 @@ namespace RatRpg.Core
             {
                 S.BossKills++;
                 Emit(GameEventType.BossKilled, S.Stage, S.Stage >= S.BestStageEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
+                OnBossKilledForChest(S.Stage >= S.BestStageEver);
 
                 if (!S.EndingReached && S.Zone >= Balance.FinalZone)
                 {
