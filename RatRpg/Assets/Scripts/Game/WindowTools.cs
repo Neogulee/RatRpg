@@ -737,7 +737,29 @@ namespace RatRpg.Unity
             try { return SetWindowDisplayAffinity(Handle, on ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE); }
             catch (Exception e) { Debug.LogWarning("Capture hide failed: " + e.Message); return false; }
         }
+        private const uint WS_EX_TOPMOST = 0x00000008;
+
+        /// <summary>
+        /// Always-on-top guard (called about once a second): if our window lost TOPMOST, put it back — but only while
+        /// a normal app is in front. When the foreground is itself topmost (Start menu, tray flyouts, another pinned
+        /// tool) we leave the order alone so those stay above us. True if it re-applied.
+        /// </summary>
+        public static bool EnsureTopmost()
+        {
+            try
+            {
+                var h = Handle;
+                if (h == IntPtr.Zero || IsIconic(h)) return false;
+                if (((uint)GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64() & WS_EX_TOPMOST) != 0) return false;
+                var fg = GetForegroundWindow();
+                if (fg != IntPtr.Zero && fg != h && ((uint)GetWindowLongPtr(fg, GWL_EXSTYLE).ToInt64() & WS_EX_TOPMOST) != 0) return false;
+                SetAlwaysOnTop(true);
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
 #else
+        public static bool EnsureTopmost() { return false; }
         public static void PlaceStrip(int left, int right, WindowPlacement.DockEdge edge) { }
         public static bool TryStripState(out int left, out int right, out WindowPlacement.DockEdge edge, out bool widthStale)
         { left = right = 0; edge = WindowPlacement.DockEdge.Bottom; widthStale = false; return false; }
