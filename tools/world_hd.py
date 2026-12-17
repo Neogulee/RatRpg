@@ -452,7 +452,7 @@ def _area(x, y, w, h):
 BOARD, DOOR, MONEY = _area(1, 13, 28, 21), _area(49, 0, 12, 14), _area(38, 27, 34, 9)
 
 
-def dock():
+def dock(open_door=False):
     c = Canvas(DOCK_W, DOCK_H)
     wood, wood_d, wood_l = hx('b08858'), hx('7a5434'), hx('c8a070')
     bx0, by0, bx1, by1 = BOARD
@@ -479,9 +479,17 @@ def dock():
     dx0, dy0, dx1, dy1 = DOOR                                        # round door = "open the menu"
     cx = (dx0 + dx1) / 2 + .5
     c.ell(cx, DOCK_H, 13, 29, wood_d, clip=lambda x, y: y < DOCK_H)
-    c.ell(cx, DOCK_H, 11, 27, hx('8a5a34'), clip=lambda x, y: y < DOCK_H)
-    for x in range(dx0 + 3, dx1 - 1, 4): c.rect(x, dy0 + 4, x, DOCK_H - 1, hx('6e4428'))
-    c.ell(dx1 - 4, DOCK_H - 14, 1.6, 1.6, hx('ffd24a'))
+    if not open_door:
+        c.ell(cx, DOCK_H, 11, 27, hx('8a5a34'), clip=lambda x, y: y < DOCK_H)
+        for x in range(dx0 + 3, dx1 - 1, 4): c.rect(x, dy0 + 4, x, DOCK_H - 1, hx('6e4428'))
+        c.ell(dx1 - 4, DOCK_H - 14, 1.6, 1.6, hx('ffd24a'))
+    else:                                                            # pressed / menu open: door swung in, warm room
+        c.ell(cx, DOCK_H, 11, 27, hx('4a2e22'), clip=lambda x, y: y < DOCK_H)
+        c.ell(cx + 1, DOCK_H, 8, 18, hx('c07a3a'), clip=lambda x, y: y < DOCK_H)
+        c.ell(cx + 1, DOCK_H, 5, 11, hx('ffcf70'), clip=lambda x, y: y < DOCK_H)
+        c.ell(cx + 2, DOCK_H - 16, 1.6, 1.6, hx('fff2b0'))                  # a little lamp inside
+        c.ell(cx - 8, DOCK_H, 3.2, 26, hx('8a5a34'), clip=lambda x, y: y < DOCK_H)   # the door, edge-on at the hinge
+        c.rect(int(cx - 8), DOCK_H - 22, int(cx - 8), DOCK_H - 1, hx('6e4428'))
     c.rect(147, 12, 153, 40, hx('8a8a96')); c.rect(146, 10, 154, 13, hx('6a6a74')); c.put(150, 9, hx('ff9a40'))   # chimney
     for i, (sx, sy) in enumerate(((148, 4), (143, 1))): c.ell(sx, sy, 3, 2.4, hx('e8e8f0'))
     c.rect(66, 52, 67, DOCK_H - 1, hx('3a2a20')); c.ell(66.5, 49, 2.4, 3, hx('ffe08a'))   # lantern
@@ -582,7 +590,7 @@ def build_all():
         for st in (-1, 0, 1, 2): add('house_%d_%d' % (bi, st), house(bi, st))
     for d in DECOS: add('prop_deco_' + d, deco(d))
     add('sign', sign())
-    add('dock', dock())
+    add('dock', dock()); add('dock_open', dock(True))
     for f in range(3): add('fx_smoke%d' % f, smoke(f))
     for d in ('grass', 'flower', 'fern', 'clover'): add('prop_deco_' + d + '_b', deco_sway(d))
     for k in ('butterfly', 'bird', 'snail'):
