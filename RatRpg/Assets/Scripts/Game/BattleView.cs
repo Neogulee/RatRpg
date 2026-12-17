@@ -46,6 +46,9 @@ namespace RatRpg.Unity
             public float LastBlocked = -9f;
             public Sprite Idle, Attack;   // attack frame flashes when this enemy lands a hit
             public float Lunge;
+            public float Knock;           // pushed back a little when hit (game feel)
+            public float DriftX;          // dying: flies back and away instead of fading in place
+            public Unit U;                // the simulated enemy (to tell a kill from a clean-up when it leaves)
             public bool ShowingAttack;
             public bool Recolored;        // lap-colored sprite (C): no extra whole-sprite tint
         }
@@ -88,7 +91,6 @@ namespace RatRpg.Unity
         private float _walk;
         private float _uiTimer;
         private float _shake;
-        private Image _flash;
         private readonly HashSet<long> _seen = new HashSet<long>();
         private readonly List<long> _remove = new List<long>();
 
@@ -117,8 +119,6 @@ namespace RatRpg.Unity
             // the world zoom magnifies these from the bottom-left corner (the ground line stays put relative to the strip)
             _actors.pivot = _fx.pivot = _groundTiles.pivot = Vector2.zero;
             ApplyZoom();
-            _flash = UiKit.Image("Flash", _rt, new Color(1, 1, 1, 0));
-            UiKit.Place(_flash.rectTransform, 0, 0, 1, 1);
 
             for (int i = 0; i < Order.Length; i++) _heroes[(int)Order[i]] = MakeHero(Order[i], HeroX[i]);
             InitQuips();
@@ -420,17 +420,13 @@ namespace RatRpg.Unity
             }
             var s = G.S;
 
-            // boss-kill shake and flash
+            // boss-kill shake (no full-rect flash: in the transparent strip it lit up the window's rectangle — benchmark principle 1)
             if (_shake > 0)
             {
                 _shake -= dt;
                 float k = Mathf.Max(0, _shake) * 18f;
                 _actors.anchoredPosition = new Vector2(SceneOffset + Random.Range(-k, k), Random.Range(-k, k) * 0.5f);
                 if (_shake <= 0) _actors.anchoredPosition = new Vector2(SceneOffset, 0); // shake around the centred field
-            }
-            if (_flash.color.a > 0)
-            {
-                var fc = _flash.color; fc.a = Mathf.Max(0, fc.a - dt * 1.8f); _flash.color = fc;
             }
 
             // walking between stages
@@ -448,8 +444,10 @@ namespace RatRpg.Unity
                 if (!hired) continue;
                 hv.Lunge = Mathf.Max(0, hv.Lunge - dt);
                 hv.Hurt = Mathf.Max(0, hv.Hurt - dt);
-                float bob = walking ? Mathf.Abs(Mathf.Sin((_walk * 9f) + i)) * 5f : 0f;
-                float lunge = hv.Lunge > 0 ? 10f : 0f;
+                // walking: hop; standing: breathe (one art pixel up/down, each hero on its own beat — never frozen like a cutout)
+                float bob = walking ? Mathf.Abs(Mathf.Sin((_walk * 9f) + i)) * 5f
+                    : u.Alive && hv.Lunge <= 0 && Mathf.Repeat(Time.time * 0.8f + i * 0.29f, 1f) < 0.5f ? HeroScale : 0f;
+                float lunge = hv.Lunge > 0 ? Mathf.Round(10f * Mathf.Sqrt(hv.Lunge / 0.12f) / HeroScale) * HeroScale : 0f; // snap forward, ease back
                 bool atk = hv.Lunge > 0 && u.Alive;
                 if (atk != hv.ShowingAttack) { hv.ShowingAttack = atk; hv.Sprite.sprite = atk ? hv.Attack : hv.Idle; }
                 hv.Root.anchoredPosition = new Vector2(hv.BaseX + lunge, GroundY - 4 + bob);
@@ -483,13 +481,17 @@ namespace RatRpg.Unity
                     ev = MakeEnemy(u, i);
                     _enemies[u.SpawnId] = ev;
                 }
+                ev.U = u;
                 ev.Hurt = Mathf.Max(0, ev.Hurt - dt);
                 ev.Lunge = Mathf.Max(0, ev.Lunge - dt);
+                ev.Knock = Mathf.Max(0, ev.Knock - dt);
                 bool eatk = ev.Lunge > 0;
                 if (eatk != ev.ShowingAttack) { ev.ShowingAttack = eatk; ev.Sprite.sprite = eatk ? ev.Attack : ev.Idle; }
                 var p = ev.Root.anchoredPosition;
-                p.x = ev.X - (eatk ? (ev.Boss ? 12f : 8f) : 0f); // lean toward the party
-                p.y = Mathf.MoveTowards(p.y, GroundY - 4, 220 * dt); // hop down into place (never crosses a neighbour)
+                float knock = ev.Knock > 0 ? Mathf.Round((ev.Boss ? 2f : 4f) * ev.Knock / 0.12f) * EnemyScale : 0f; // shoved back by the hit, settles in 0.12s
+                float breathe = !eatk && ev.Knock <= 0 && Mathf.Repeat(Time.time * 0.7f + (ev.Id % 7) * 0.13f, 1f) < 0.5f ? EnemyScale : 0f;
+                p.x = ev.X - (eatk ? (ev.Boss ? 12f : 8f) : 0f) + knock; // lean toward the party
+                p.y = Mathf.MoveTowards(p.y, GroundY - 4 + breathe, 220 * dt); // hop down into place (never crosses a neighbour)
                 ev.Root.anchoredPosition = p;
                 Color tint = ev.Recolored ? Color.white : LapTint(BiomeDef.Lap(G.S.Zone));
                 if (u.Enraged) tint = Color.Lerp(Color.white, new Color(1f, 0.35f, 0.35f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 10f));
@@ -507,10 +509,22 @@ namespace RatRpg.Unity
             {
                 if (seen.Contains(kv.Key)) continue;
                 var ev = kv.Value;
+                bool killed = ev.U != null && !ev.U.Alive; // wipes, migrations and stage resets just fade out as before
+                if (killed && ev.DriftX == 0) { ev.DriftX = ev.Boss ? 40f : 90f; Poof(ev); } // first frame of death: puff + coin
                 ev.Dying += dt;
-                ev.Sprite.color = new Color(1, 1, 1, Mathf.Clamp01(1 - ev.Dying * 4));
-                ev.Root.anchoredPosition += new Vector2(0, 40 * dt);
-                if (ev.Dying > 0.25f) { Destroy(ev.Root.gameObject); remove.Add(kv.Key); }
+                if (ev.DriftX == 0)
+                {
+                    ev.Sprite.color = new Color(1, 1, 1, Mathf.Clamp01(1 - ev.Dying * 4));
+                    ev.Root.anchoredPosition += new Vector2(0, 40 * dt);
+                    if (ev.Dying > 0.25f) { Destroy(ev.Root.gameObject); remove.Add(kv.Key); }
+                    continue;
+                }
+                // knocked up and back, tipping over, then gone — a kill should read as a kill, not a fade
+                float d = ev.Dying;
+                ev.Sprite.color = new Color(1, 1, 1, Mathf.Clamp01(1f - d * 2.9f));
+                ev.Root.anchoredPosition += new Vector2(ev.DriftX * dt, (120f - 600f * d) * dt);
+                ev.Sprite.rectTransform.localEulerAngles = new Vector3(0, 0, -Mathf.Min(70f, d * 260f));
+                if (d > 0.35f) { Destroy(ev.Root.gameObject); remove.Add(kv.Key); }
             }
             foreach (var id in remove) _enemies.Remove(id);
 

@@ -22,6 +22,7 @@ namespace RatRpg.Unity
                     if (long.TryParse(e.S, out id) && _enemies.TryGetValue(id, out ev))
                     {
                         ev.Hurt = 0.1f;
+                        ev.Knock = 0.12f;
                         var cls = (HeroClass)e.A;
                         if (hv != null && (cls == HeroClass.Slinger || cls == HeroClass.EmberMage))
                             Shoot(cls == HeroClass.Slinger ? "prop_pebble" : "prop_fireball",
@@ -84,9 +85,17 @@ namespace RatRpg.Unity
                     }
                     break;
                 case GameEventType.BossKilled:
-                    _shake = 0.35f;
-                    _flash.color = new Color(1, 1, 0.85f, 0.45f);
+                {
+                    _shake = 0.45f;
+                    // a burst on the boss itself instead of lighting the whole window rectangle
+                    var at = new Vector2(BossX, GroundY + 40);
+                    for (int k = 0; k < 8; k++)
+                    {
+                        float ang = k * Mathf.PI / 4f;
+                        Shoot("prop_sparkle", at, at + new Vector2(Mathf.Cos(ang) * 60f, 20f + Mathf.Sin(ang) * 45f), 0.5f);
+                    }
                     break;
+                }
                 case GameEventType.HeroMilestone:
                 {
                     var hv = _heroes[e.A];
@@ -103,10 +112,19 @@ namespace RatRpg.Unity
             }
         }
 
-        private void Shoot(string sprite, Vector2 from, Vector2 to, float dur)
+        /// <summary>Death puff: a few sparkles where the enemy stood and a coin that hops to the dock's money sign.</summary>
+        private void Poof(EnemyView ev)
+        {
+            var at = new Vector2(ev.X, GroundY + (ev.Boss ? 30 : 16));
+            for (int k = 0; k < 3; k++)
+                Shoot("prop_sparkle", at, at + new Vector2(-18f + k * 18f, 18f + (k == 1 ? 10f : 0f)), 0.3f);
+            if (GoldAnchor != null && _projectiles.Count < 18) Shoot("icon_gold", at, ToFx(GoldAnchor()), 0.55f, HeroScale); // gold you can see arriving
+        }
+
+        private void Shoot(string sprite, Vector2 from, Vector2 to, float dur, float scale = 3f)
         {
             if (_projectiles.Count > 24) return;
-            var img = UiKit.Icon("Proj", _fx, sprite, 3);
+            var img = UiKit.Icon("Proj", _fx, sprite, scale);
             img.rectTransform.anchorMin = img.rectTransform.anchorMax = Vector2.zero;
             img.rectTransform.anchoredPosition = from;
             _projectiles.Add(new Projectile { Img = img, From = from, To = to, Dur = dur });

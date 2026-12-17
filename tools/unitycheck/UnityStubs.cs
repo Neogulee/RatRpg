@@ -119,6 +119,10 @@ namespace UnityEngine
         public static int Min(int a, int b) { return a; }
         public static float Abs(float a) { return a; }
         public static float Sin(float a) { return a; }
+        public static float Cos(float a) { return a; }
+        public static float Sqrt(float a) { return a; }
+        public static float Round(float a) { return a; }
+        public static float Repeat(float t, float length) { return t; }
         public static float Lerp(float a, float b, float t) { return a; }
         public static float MoveTowards(float a, float b, float d) { return a; }
         public static float Clamp(float v, float a, float b) { return v; }
