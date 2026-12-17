@@ -136,7 +136,7 @@ namespace RatRpg.Unity
             if (_bubbleTimer <= 0 || _bubbleHero < 0 || !G.Heroes[_bubbleHero].Alive) { HideBubble(); return; }
             var hv = _heroes[_bubbleHero];
             var p = hv.Root.anchoredPosition;
-            _bubble.anchoredPosition = new Vector2(Mathf.Max(half, p.x * Zoom + SceneOffset), (GroundY + 94) * Zoom);
+            _bubble.anchoredPosition = new Vector2(Mathf.Max(half, p.x * Zoom + SceneOffset), (GroundY + Hats.SpriteHeight * HeroScale + 8) * Zoom); // just above the hero's head
         }
 
         private void HideBubble()

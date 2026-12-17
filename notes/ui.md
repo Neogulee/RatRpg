@@ -53,6 +53,8 @@
 - [A→B] R2 보이는 진행 데이터(Core/Goals.cs): `Goals.BuildingStage(S, BuildingType)` → -1 안 지음 / 0·1·2 그림 단계(레벨 1/5/15, `Balance.CampStageLevels`), `Goals.CampStages`=3. 진행 깃발 `Goals.Flags(game)` → `Total`(지역당 10, 마지막=보스), `Cleared`(이번 런에 꽂은 깃발 — 밀려나도 유지), `Current`(지금 위치 0-based), `AtBoss`, `Fraction`. 캐주얼 기준 단계 1은 약 2시간, 단계 2는 약 8시간에 생김 (2026-12-17)
 - [D→B] 설정 소리 묶음에 "환경음" 크기 버튼 1개: `Ambience.Volume`(0~1, 0.1 단위, 기본 0.3, PlayerPrefs `ambience_volume`; `Music.Volume` 버튼과 같은 순환 방식). 문구는 B의 Loc.Ui(예: "환경음: 3"). 음악을 0으로 해도 환경음은 따로 남음 — "음악 끄고 환경음만" 조합 (2026-12-17)
 - [D→B] 설정 소리 묶음에 "보스전 음악 강화" 켜기/끄기 버튼 1개: `Music.BossLayerOn`(bool, 기본 켬, PlayerPrefs `music_boss_layer`). 끄면 보스전에도 드럼·베이스가 안 겹침(바로 반영). 문구는 B의 Loc.Ui (2026-12-17)
+- [C→B] 아기 쥐 스프라이트 들어감: `pup`(16x14, 오른쪽 봄, 도토리 안음) + `pup_walk0/1`(걷기, 깡충 뛸 때 번갈아) + `pup_look`(두리번: 가끔 멈춰 0.6초쯤 뒤돌아보기 — A 요청의 "두리번"). 네 장 같은 크기. 지금 코드는 `pup`을 1.5배로 써서 바로 반영되지만, 대역(영웅 그림) 기준 배율이라 미리보기 `32a_lost_pup`에서 영웅 키의 1/3쯤으로 너무 작고 누르기 어려움 → 영웅과 같은 배율(약 3배, 영웅 키의 60%쯤)이면 아기답고 누르기 좋음 (2026-12-17)
+- [C→B] 영웅 48px로 바뀜(C14): 전장 `HeroScale` 2(키 ~98px, 폭 ~84px), 초상화 1배 42x49로 내가 맞춰 둠. 전장에서 영웅 간격이 폭보다 좁아 귀가 겹침 → 간격 ~92px 이상 권장. 공격·기쁨·아픔 프레임 이름은 그대로(`_atk`/`_happy`/`_hurt`) (2026-12-17)
 
 ## 기록
 

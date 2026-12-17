@@ -176,17 +176,17 @@ namespace RatRpg.Unity
             {
                 var r = new Row { H = h };
                 var row = UiKit.Row("Hero", list, 54, UiKit.PanelLight);
-                r.Portrait = UiKit.Icon("Portrait", row, "hero_" + HeroDef.Get(h).Key, 2);
+                r.Portrait = UiKit.Icon("Portrait", row, "hero_" + HeroDef.Get(h).Key, 1); // 48px heroes: 1x keeps the old 2x footprint
                 r.Face = r.Portrait.sprite;
                 r.Happy = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_happy") ?? r.Face;
                 r.Hurt = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_hurt") ?? r.Face;
-                UiKit.PlaceAt(r.Portrait.rectTransform, 0, 0.5f, 26, -22, 40, 44, 0.5f, 0);
+                UiKit.PlaceAt(r.Portrait.rectTransform, 0, 0.5f, 26, -22, 42, 49, 0.5f, 0); // native size: pixels stay whole
                 r.Portrait.raycastTarget = true;
                 var hh0 = h;
                 var pb = r.Portrait.gameObject.AddComponent<Button>();
                 pb.targetGraphic = r.Portrait;
                 pb.onClick.AddListener(() => CycleHat(hh0));
-                r.Hat = HatOverlay(r.Portrait, 2);
+                r.Hat = HatOverlay(r.Portrait, 1);
                 r.Name = UiKit.Text("Name", row, "", 13, TextAnchor.UpperLeft);
                 UiKit.Place(r.Name.rectTransform, 0, 0, 1, 1, 50, 30, 172, 3);
                 r.Stats = UiKit.Text("Stats", row, "", 10, TextAnchor.LowerLeft, UiKit.TextDim);
@@ -245,8 +245,8 @@ namespace RatRpg.Unity
             rt.anchorMin = rt.anchorMax = Vector2.zero;
             rt.pivot = Vector2.zero;
             rt.sizeDelta = new Vector2(hw * scale, hh * scale);
-            // hat's bottom row sits on sprite row SpriteHeadRow (from the top) of a 22-row hero sprite
-            rt.anchoredPosition = new Vector2((Hats.SpriteHeadCol - hw / 2) * scale, (22 - Hats.SpriteHeadRow - 1) * scale);
+            // hat's bottom row sits on sprite row SpriteHeadRow (from the top) of the hero sprite
+            rt.anchoredPosition = new Vector2((Hats.SpriteHeadCol - hw / 2) * scale, (Hats.SpriteHeight - Hats.SpriteHeadRow - 1) * scale);
         }
 
         private void ToggleAuto(HeroClass h)
@@ -282,7 +282,7 @@ namespace RatRpg.Unity
                 int mood = L <= 0 || unit == null ? 0 : (!unit.Alive || unit.HpFrac < 0.3) ? 2 : Time.unscaledTime < r.HappyUntil ? 1 : 0;
                 if (mood != r.Mood) { r.Mood = mood; r.Portrait.sprite = mood == 2 ? r.Hurt : mood == 1 ? r.Happy : r.Face; }
                 int hatNow = g.S.HeroHats[(int)r.H];
-                if (hatNow != r.HatShown) { r.HatShown = hatNow; ShowHat(r.Hat, hatNow, 2); }
+                if (hatNow != r.HatShown) { r.HatShown = hatNow; ShowHat(r.Hat, hatNow, 1); }
 
                 double cost = g.CostOf(r.H, L);
                 string label = L == 0 ? Loc.F("hire", NumberFormat.Short(cost)) : Loc.F("levelup", 1, NumberFormat.Short(cost));
