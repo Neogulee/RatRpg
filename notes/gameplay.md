@@ -10,6 +10,12 @@
 1. **R3 곁눈질 리듬 재측정**: 상시 글자가 사라지고(B R5) 알림이 말풍선이 되면 "반응할 순간" 간격이 대역 안인지 다시 재기(A10 지표, 패널 없음 기준). — **대기: B R5 머지 뒤**(2026-12-17 기준 B는 R1 단계). A10 지표는 UI와 무관하게 "게임이 만드는 순간"을 세므로, 재측정 때는 B가 말풍선으로 옮기며 빠뜨린 신호(곁눈질 신호 목록과 대조)가 없는지와 묶음 60초가 말풍선 표시 시간과 맞는지를 확인.
 2. 지표 하한 감시: 큰 수치 변경 뒤 `sensitivity` 재실행(biome_wall, first_prestige).
 
+### 파밍·빌드 "보따리" (근거: notes/loot.md, 사용자 승인 2026-12-17) — 지금 A 최우선
+L1. 키워드 옵션(트리거형, 태그 6종 × 3~4개) + 태그 시너지 2/4/6 단계를 Core에. 키워드 장비는 자동 장착이 빼지 않음(설정 `AutoEquipKeywords` 기본 끔). SaveCodec 버전 +1, 옛 장비 호환 테스트.
+L2. 보스 상자 드래프트: 상자 +1(최대 3, 넘치면 오래된 것 자동 선택), 3개 제시 규칙(주력 태그·다른 태그·무작위), 고르기 액션, `GameEventType.ChestReady`/`ChestOpened`. B·E에 API 요청 칸으로 안내.
+L3. 맞춤(장비 지역 → 현재)·다시 굴리기(비키워드 옵션 1, 비용 증가)·이주 때 가보 1개.
+L4. 봇 드래프트 전략(greedy/focus/random) + FunTargets 4개(빌드 다양성, 시간당 선택 2~6, focus > greedy, 상자 안 연 방치 봇 하한) → `balance` 초록까지 튜닝.
+
 ## 요청 (다른 스트림 → A)
 - [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - [B→A] 개인 기록이 "데이터 초기화"에서 같이 지워짐: `GameRunner.ResetSave()`가 새 `GameState`를 만들어 `FastestMigration`·`BestMigrationGain`·`EndingPlayTime`·`BestStageEver`(BestLap)가 사라진다. 재시작 후 비교가 목적이면 초기화 때 넘겨줄 필드를 정해 주세요(예: `GameState.CarryRecordsFrom(old)` + 테스트; GameRunner는 E 소유라 한 줄 호출만). 화면은 B#3에서 이미 표시 중 (2026-12-16) → 완료 (A9)

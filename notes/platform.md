@@ -10,6 +10,9 @@
 옛 E8(창을 위로 키우기)은 **취소**: 큰 투명 창 + 클릭 통과가 더 단순하고 깜빡임 없음.
 1. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
 
+### 파밍·빌드 "보따리" (근거: notes/loot.md)
+L1. `UiRoot.AttentionWanted("chest")` 작업표시줄 깜빡임 규칙(상자 3개 찼을 때만 깜빡, "중요한 것만" 모드 포함). A L2 머지 뒤.
+
 ## 요청 (다른 스트림 → E)
 - [사용자 → E] "다른 창 열었다고 아래로 내려가는 게 정상이냐" → 조정 채팅이 `AlwaysOnTop` 기본값을 켬으로 바꿈(PR fix/ontop-default; 저장값이 없는 사람만 영향, 전체화면 앱 양보는 그대로). E 확인할 것: 탐색기·작업표시줄 클릭 뒤에도 맨 위가 유지되는지(필요하면 포커스 잃을 때 TOPMOST 재적용), 최대화된 창 아래쪽을 띠가 가리는 문제(빈 곳은 클릭 통과라 괜찮은지) 실기 체크리스트에 추가.
 - [사용자 실기 스샷 2026-12-17 → E] (1) 창 전체에 옅은 하늘색 막: 투명 모드에서 카메라 배경을 (하늘 RGB, 알파 0)으로 지워서 DWM 미리곱 합성에 RGB가 더해짐 → 조정 채팅이 `GameRunner.ApplyTransparentWindow`에서 (0,0,0,0)으로 바꿈(PR fix/transparent-clear-black). (2) 같은 이유로 **반투명 픽셀**(원경 옅은 실루엣, 글자 가장자리, 그림자)이 실제보다 밝게/뿌옇게 보일 것: uGUI 기본 셰이더는 알파 채널도 SrcAlpha로 섞어 저장 알파가 a²가 됨. 투명 모드용 UI 머티리얼(셰이더 사본, `Blend SrcAlpha OneMinusSrcAlpha, One OneMinusSrcAlpha`)을 Resources에 두고 UiKit이 만드는 Graphic에 적용하는 방안 검토(UiKit은 B 소유 → B와 나눠서). 실기 체크리스트에 "원경이 뿌옇지 않은지" 추가.
