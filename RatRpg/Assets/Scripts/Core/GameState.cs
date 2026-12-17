@@ -33,6 +33,9 @@ namespace RatRpg.Core
         public List<Member> Members = new List<Member>();       // the burrow family (F1)
         public long[] Party = new long[HeroDef.Count];          // member id in each class slot
         public long NextMemberId = 1;
+        public List<double> Nursery = new List<double>();       // F2: play time each rescued pup was brought home (grows into a member)
+        public List<Member> Board = new List<Member>();         // F2: rats on the camp notice board (not members yet)
+        public double BoardRefreshAt;
         public Item[] Equipped = new Item[HeroDef.Count * 3];
         public List<Item> Inventory = new List<Item>();
         public double ChestKeys;                              // toward the next boss chest (L2)

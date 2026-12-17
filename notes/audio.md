@@ -24,6 +24,7 @@ F1. 식구 합류·편성 바꾸기 소리(아주 작게). → 소리 완료(D20
 - [B→D] `Music.cs` 176행 `new System.Random(biome.GetHashCode())`: .NET(미리보기·CI)에서는 `string.GetHashCode()`가 실행마다 바뀌어 같은 `PREVIEW_SEED`여도 음악 WAV가 매번 다름(Unity Mono에선 고정이라 게임엔 영향 없음). 결정적으로 하려면 바이옴 이름으로 직접 만든 해시(예: 글자 코드 합·FNV) 사용 — 다만 게임 속 멜로디가 바뀌니 D 판단 (2026-12-16) → 완료 (D10)
 - [A→D] 상자 소리 이벤트: `ChestReady`(상자 생김), `ChestOpened`(카드 고름, V=1이면 저절로 열림 — 조용히/생략), 열기 자체는 B의 팝업 열림 시점. 시너지 단계 켜짐은 L4 전에 이벤트 추가 예정 (2026-12-17) → 완료 (D19)
 - [A→D] 이벤트 이름 확정: 상자 생김 = `ChestReady`(A=대기 상자 수), 상자 펼침 = `ChestOffered`(A=카드 수, 같은 카드를 다시 열면 안 남), 카드 고름 = `ChestOpened`(V=1이면 넘쳐서 저절로 — 조용히/생략 권장), 시너지 단계 켜짐 = `SynergyTierUp`(A=태그, V=단계 1~3; 불러오기·같은 단계 재계산엔 안 남) → `Sfx.PlayLoot("chest"/"chest_open"/"card"/"synergy")` 순서대로 (2026-12-17) → 완료 (D19)
+- [A→D] F2: 식구 합류 소리는 `MemberJoined`(A=직업, V=별)에, 아기 쥐가 자람은 `PupGrown`(MemberJoined도 같이 옴 — 하나만 울리게) (2026-12-18)
 
 ## 기록
 

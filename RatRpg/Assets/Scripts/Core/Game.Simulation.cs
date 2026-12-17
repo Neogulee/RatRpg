@@ -82,6 +82,7 @@ namespace RatRpg.Core
 
             TickCart(dt);
             TickPup(dt);
+            TickRecruit();
             TickBookkeeping(dt);
 
             // party wiped -> wait

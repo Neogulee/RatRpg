@@ -241,6 +241,7 @@ namespace RatRpg.Core
             double a = PupReward();
             S.Acorns += a;
             S.PupsRescued++;
+            NursePup(); // F2: grows into a member
             RefreshHeroStats(false);
             Emit(GameEventType.PupRescued, S.PupsRescued, a);
             return true;

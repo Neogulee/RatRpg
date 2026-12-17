@@ -24,11 +24,8 @@ namespace RatRpg.Core
                 ["equipped"] = EquippedToList(s.Equipped),
                 ["inventory"] = ItemsToList(s.Inventory),
                 ["heirloomId"] = (double)s.HeirloomId, ["heirloomHero"] = s.HeirloomHero, ["heirloomPending"] = s.HeirloomPending == null ? null : ItemTo(s.HeirloomPending),
-                ["members"] = s.Members.ConvertAll(m => (object)new Dictionary<string, object>
-                {
-                    ["id"] = (double)m.Id, ["c"] = (int)m.Class, ["n"] = m.NameIndex, ["st"] = m.Stars, ["tr"] = (int)m.Trait,
-                    ["tag"] = m.Tag.HasValue ? (int)m.Tag.Value : -1, ["lv"] = m.Level, ["look"] = m.Look,
-                }),
+                ["members"] = s.Members.ConvertAll(m => (object)MemberTo(m)),
+                ["nursery"] = s.Nursery.ConvertAll(t => (object)t), ["board"] = s.Board.ConvertAll(m => (object)MemberTo(m)), ["boardAt"] = s.BoardRefreshAt,
                 ["party"] = new List<object>(Array.ConvertAll(s.Party, id => (object)(double)id)),
                 ["nextMember"] = (double)s.NextMemberId,
                 ["chestKeys"] = s.ChestKeys, ["chestOffer"] = ItemsToList(s.ChestOffer), ["chestsOpened"] = s.ChestsOpened,
@@ -83,15 +80,12 @@ namespace RatRpg.Core
             // v3+: the burrow family. Older saves have none: EnsureFamily (in Sanitize) turns the four heroes into members.
             if (o.TryGetValue("members", out var mo) && mo is List<object> ml)
                 foreach (var x in ml)
-                    if (x is Dictionary<string, object> md && s.Members.Count < 500)
-                    {
-                        int tag = I(md, "tag", -1);
-                        s.Members.Add(new Member
-                        {
-                            Id = (long)D(md, "id"), Class = (HeroClass)I(md, "c", 0), NameIndex = I(md, "n", -1), Stars = I(md, "st", 3),
-                            Trait = (MemberTrait)I(md, "tr", 0), Tag = tag >= 0 ? (KeywordTag?)tag : null, Level = I(md, "lv", 0), Look = I(md, "look", 0),
-                        });
-                    }
+                    if (x is Dictionary<string, object> md && s.Members.Count < 500) s.Members.Add(MemberFrom(md));
+            if (o.TryGetValue("nursery", out var nu) && nu is List<object> nul)
+                foreach (var x in nul) if (x is double t && s.Nursery.Count < Balance.NurseryMax) s.Nursery.Add(t);
+            if (o.TryGetValue("board", out var brd) && brd is List<object> bol)
+                foreach (var x in bol) if (x is Dictionary<string, object> brdd && s.Board.Count < Balance.BoardSize) s.Board.Add(MemberFrom(brdd));
+            s.BoardRefreshAt = D(o, "boardAt");
             if (o.TryGetValue("party", out var po) && po is List<object> pl)
                 for (int i = 0; i < pl.Count && i < s.Party.Length; i++) if (pl[i] is double pid) s.Party[i] = (long)pid;
             s.NextMemberId = Math.Max(1, (long)D(o, "nextMember", 1));
@@ -171,6 +165,7 @@ namespace RatRpg.Core
                 ["m"] = it.MainPct, ["a"] = aff, ["leg"] = (int)it.Legendary, ["n"] = it.NameSeed,
             };
             if (it.Rerolls > 0) d["rr"] = it.Rerolls;
+            if (it.Recruit != null) d["rec"] = MemberTo(it.Recruit);
             if (it.Heirloom) d["hl"] = true;
             if (it.Keywords.Count > 0) { var kw = new List<object>(); foreach (var k in it.Keywords) kw.Add((int)k); d["kw"] = kw; }
             return d;
@@ -188,6 +183,7 @@ namespace RatRpg.Core
                     if (x is List<object> pair && pair.Count == 2)
                         it.Affixes.Add(new Affix((AffixType)(int)(double)pair[0], (double)pair[1]));
             it.Rerolls = Math.Max(0, I(o, "rr", 0)); it.Heirloom = B(o, "hl");
+            if (o.TryGetValue("rec", out var rec) && rec is Dictionary<string, object> recd) it.Recruit = MemberFrom(recd);
             // v2+: keywords. Older saves have none; unknown numbers (a newer build's keyword) are dropped, not crashed on.
             if (o.TryGetValue("kw", out var kwo) && kwo is List<object> kl)
                 foreach (var x in kl)
@@ -218,6 +214,25 @@ namespace RatRpg.Core
         {
             if (!o.TryGetValue(k, out var v) || !(v is List<object> l)) return;
             for (int i = 0; i < l.Count && i < target.Length; i++) target[i] = (int)(double)l[i];
+        }
+
+        private static Dictionary<string, object> MemberTo(Member m)
+        {
+            return new Dictionary<string, object>
+            {
+                ["id"] = (double)m.Id, ["c"] = (int)m.Class, ["n"] = m.NameIndex, ["st"] = m.Stars, ["tr"] = (int)m.Trait,
+                ["tag"] = m.Tag.HasValue ? (int)m.Tag.Value : -1, ["lv"] = m.Level, ["look"] = m.Look,
+            };
+        }
+
+        private static Member MemberFrom(Dictionary<string, object> md)
+        {
+            int tag = I(md, "tag", -1);
+            return new Member
+            {
+                Id = (long)D(md, "id"), Class = (HeroClass)I(md, "c", 0), NameIndex = I(md, "n", -1), Stars = I(md, "st", 3),
+                Trait = (MemberTrait)I(md, "tr", 0), Tag = tag >= 0 ? (KeywordTag?)tag : null, Level = I(md, "lv", 0), Look = I(md, "look", 0),
+            };
         }
 
         private static double D(Dictionary<string, object> o, string k, double def = 0)

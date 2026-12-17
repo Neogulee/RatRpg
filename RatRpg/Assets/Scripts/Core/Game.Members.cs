@@ -70,6 +70,7 @@ namespace RatRpg.Core
             int n = MemberDef.NameCount;
             var used = new HashSet<int>();
             foreach (var m in S.Members) used.Add(m.NameIndex);
+            foreach (var m in S.Board) used.Add(m.NameIndex); // board rats already wear their names
             var free = new List<int>();
             for (int i = 0; i < n; i++) if (!used.Contains(i)) free.Add(i);
             if (free.Count > 0) return free[_kwRng.Range(0, free.Count)];
