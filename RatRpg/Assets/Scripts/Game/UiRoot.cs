@@ -103,7 +103,7 @@ namespace RatRpg.Unity
             Runner = runner;
             Current = this;
             // the platform sizes the strip from these (E-R1): logical height (popup air included) x UI zoom
-            WindowTools.StripHeight = () => (int)(BattleH + MenuAir) * UiZoom; // the strip + transparent air for the menu window above it (R4)
+            WindowTools.StripHeight = () => int.MaxValue; // the whole work area (user): transparent air above the strip where the menu window floats anywhere
             WindowTools.OpaqueStripHeight = () => 180 * UiZoom;
             EnsureEventSystem();
             var go = new GameObject("Canvas", typeof(RectTransform));
@@ -244,9 +244,9 @@ namespace RatRpg.Unity
         }
 
         // ---- the menu window (R4): never pushes or shrinks the battle; floats in the air above the strip
-        /// <summary>Logical height of the battle strip; the window adds <see cref="MenuAir"/> of transparent air above it.</summary>
-        public const float BattleH = 300f, MenuAir = 330f;
-        public const float MenuW = 820f, MenuH = 322f, TitleH = 22f;
+        /// <summary>Logical height of the battle strip at the bottom; the rest of the (screen-tall) window is see-through air.</summary>
+        public const float BattleH = 300f;
+        public const float MenuW = 860f, MenuH = 450f, TitleH = 22f; // the references' popup size (Tiny Pasture 860x450)
         private static readonly Color MenuFrame = new Color(0.36f, 0.24f, 0.16f, 1f); // burrow wood, readable on light and dark desktops
         private RectTransform _battleRt, _menuRt;
         private Dock _dock;
@@ -293,7 +293,8 @@ namespace RatRpg.Unity
             if (H <= BattleH + 20) UiKit.Place(_battleRt, 0, 0, 1, 1);
             else UiKit.Place(_battleRt, 0, 0, 1, 0, 0, 0, 0, -BattleH);
             float w = Mathf.Min(MenuW, W - 16), h = Mathf.Min(MenuH, H - 8);
-            float x = (W - w) / 2, y = H - h - 4; // home: centred in the air at the top of the window
+            // home: centred, standing just above the battle strip (in a short window: at the top, over the battle)
+            float x = (W - w) / 2, y = H >= BattleH + h + 12 ? BattleH + 8 : H - h - 4;
             var off = MenuOffset;
             x = Mathf.Clamp(x + off.x, 4, Mathf.Max(4, W - w - 4));
             y = Mathf.Clamp(y + off.y, 4, Mathf.Max(4, H - h - 4));

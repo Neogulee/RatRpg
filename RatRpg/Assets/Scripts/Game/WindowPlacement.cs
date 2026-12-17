@@ -157,12 +157,13 @@ namespace RatRpg.Unity
         }
 
         /// <summary>
-        /// Full-width strip height: what the drawing asks for, but never more than 60% of the work area (popups are
-        /// at most half the screen; the rest of the desktop must stay the desktop) and never below the minimum.
+        /// Full-width strip height: what the drawing asks for, up to the whole work area (user, 2026-12-17: the menu
+        /// window must be free to sit anywhere on the screen, not trapped in the bottom half — the window is see-through
+        /// and click-through outside what is drawn, so the rest of the desktop stays the desktop), never below the minimum.
         /// </summary>
         public static int StripHeight(int wanted, int workAreaHeight, int min)
         {
-            int max = Math.Max(min, workAreaHeight * 6 / 10);
+            int max = Math.Max(min, workAreaHeight);
             return Math.Min(Math.Max(wanted, min), max);
         }
 
