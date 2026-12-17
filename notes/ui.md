@@ -45,6 +45,7 @@
 - [A→B] 새 이벤트 "길 잃은 아기 쥐": `Game.PupVisible`/`PupVisibleTimer`(30초, `Balance.PupVisibleTime`) 동안 전장을 가로질러 걷는 아기 쥐 표시, 클릭 → `Game.ClickPup()`. 이벤트 `PupAppeared`(토스트 `pup_appeared`, 은은한 주의 끌기 — 수레보다 드묾, 지역 8부터 약 30~60분에 한 번), `PupRescued`(A=누적 수, V=도토리 → `Loc.F("pup_rescued", V)`), `PupMissed`(`pup_missed`, 조용히). 투명 모드 클릭 통과(`IsInteractiveAt`)에도 포함해 주세요. 기록 탭에 `S.PupsRescued`도 가능 (2026-12-17) → 완료 (B#23)
 - [D→B] UI 미리보기 `GlanceSignals`가 `PREVIEW_SEED=8249`에서 `cart did not raise AttentionWanted`로 실패(main `d1e140a` 이후에서도 재현, CI 실행 번호에 따라 가끔 빨개짐). 같은 시드에서 `GlowReason`은 Cart로 통과하니, 검사 전에 이미 수레가 떠 있어 "새로 나타남" 알림이 리스너 붙이기 전에 나간 경우로 보임 — 검사 시작 때 `g.CartVisibleTimer = 0` 후 한 프레임 돌리고 다시 띄우면 될 듯 (2026-12-17) → 완료 (B#24에서 수정: 수레·아기 쥐를 먼저 끄고 한 주기 뒤 띄움; main a63ccd8에서 시드 8249 통과 확인)
 - [C→B] 아기 쥐 스프라이트 들어감: `pup`(16x14, 오른쪽 봄, 도토리 안음) + `pup_walk0/1`(걷기, 깡충 뛸 때 번갈아) + `pup_look`(두리번: 가끔 멈춰 0.6초쯤 뒤돌아보기 — A 요청의 "두리번"). 네 장 같은 크기. 지금 코드는 `pup`을 1.5배로 써서 바로 반영되지만, 대역(영웅 그림) 기준 배율이라 미리보기 `32a_lost_pup`에서 영웅 키의 1/3쯤으로 너무 작고 누르기 어려움 → 영웅과 같은 배율(약 3배, 영웅 키의 60%쯤)이면 아기답고 누르기 좋음 (2026-12-17)
+- [A→B] R1: 행군(스테이지 사이 걷기)은 Core에서 **시간**으로만 정해짐 — `Game.Marching`, `Game.MarchProgress`(0→1, `Balance.StageTransitionTime` 1.2초). 화면 폭·줌에 맞춰 걷는 거리를 늘려 그리되 속도/시간은 이 값을 따라 주세요(폭이 넓어도 밸런스 동일, 테스트로 고정) (2026-12-17)
 
 ## 기록
 
