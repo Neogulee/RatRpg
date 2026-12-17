@@ -636,7 +636,8 @@ namespace RatRpg.Unity
             }
             bool busy = Yielding;
             Application.targetFrameRate = WindowPlacement.FrameRate(_focused, mini, busy);
-            if (AlwaysOnTop && !busy && !_topmostLimit.IsBlocked(now) && WindowTools.EnsureTopmost())
+            // not before ApplyWindow has set it once (the focus event at startup ran this first: a false "re-applied", log 12-18)
+            if (AlwaysOnTop && !busy && _windowPlaced && !_topmostLimit.IsBlocked(now) && WindowTools.EnsureTopmost())
             {
                 if (_topmostLimit.Allow(now)) Debug.Log("[window] always-on-top re-applied");
                 else Debug.LogWarning("[window] always-on-top keeps getting lost: pausing the guard for 60 s");
