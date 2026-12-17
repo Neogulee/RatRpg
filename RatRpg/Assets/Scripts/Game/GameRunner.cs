@@ -80,7 +80,10 @@ namespace RatRpg.Unity
         }
 
         // cached so the per-frame click-through check allocates nothing
-        private static readonly Func<Vector2, bool> HitsGame = p => UiRoot.Current != null && UiRoot.Current.IsInteractiveAt(p);
+        // silhouette mask when the drawing publishes one (redesign R2), else UiRoot's rectangle test
+        private static readonly Func<Vector2, bool> HitsGame = p =>
+            HitMask.Current != null ? HitMask.Current.Hits((int)p.x, (int)p.y)
+                                    : UiRoot.Current != null && UiRoot.Current.IsInteractiveAt(p);
 
         private bool _transparentFailed;
 
