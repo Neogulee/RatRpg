@@ -8,8 +8,7 @@
 
 ## 백로그 (위에서부터) — 재설계 3 (근거: notes/benchmark.md)
 옛 E8(창을 위로 키우기)은 **취소**: 큰 투명 창 + 클릭 통과가 더 단순하고 깜빡임 없음.
-1. **R4 실기 체크리스트 재작성**: 새 화면 기준(투명 띠·독·카드·줌·Protect·모니터)으로 `real-unity-checklist.md` 갱신. 사용자 1회 실행이 여전히 최대 병목.
-2. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
+1. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
@@ -151,4 +150,8 @@
 - **화면 공유 숨김**: `GameRunner.HideFromCapture`(기본 꺼짐) → `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`. `RtlGetVersion` 빌드 19041(Win10 2004) 미만이면 그 플래그가 숨김 대신 검은 상자가 되므로 `WindowTools.SupportsCaptureHide`=false → B는 토글 자체를 숨김.
 - 항상 위는 기존 `AlwaysOnTop` 그대로. 문자열 6개(`settings_next_monitor`, `settings_strip_length`(+`_hint`), `settings_strip_reset`, `settings_hide_capture`(+`_hint`)).
 - 순수 계산 7케이스 추가(총 33) 통과. 설정 v3 이전 때 띠 키도 초기화.
+
+### R4 실기 체크리스트 재작성 (재설계 3, 2026-12-17)
+- `real-unity-checklist.md`를 새 기본 화면(작업표시줄 위 전체 폭 투명 띠) 기준으로: 3 첫 실행 = 투명 띠(검은 바탕이면 실패) → 4 클릭 통과·이동 → 5 곁에 있기 설정(항상 위·다른 모니터·띠 길이·화면 공유 숨김·투명 끄면 낮은 불투명 띠·테두리) → 6 재시작 → 7 다른 일 → 8 투명 안 되는 환경(폴백 로그) → 9 켜 두기 → **10 새 화면 디자인**(B R2~R5 뒤: 줌·하늘 없음·독·큰 팝업·실루엣 클릭·"작은 세계"로 보이는지).
+- 기존 42줄은 모두 새 단계로 옮김(D의 7.1b 포함), 45줄. 에디터 확인에 `[window] settings migrated to v3` 로그 추가.
 
