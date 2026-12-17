@@ -140,7 +140,8 @@ def sweat(c):
     c.ell(34, 17, 1.5, 2.2, hexc('8ac8f0')); c.put(34, 16, WHITE)
 
 
-def build(key, pose='idle', mood='open'):
+def build(key, pose='idle', mood='open', bare=False):
+    """bare: no job headwear (a cosmetic hat from tools/hats48.py is worn instead)."""
     hero = HEROES[key]
     c = Canvas()
     c.line(9, 41, 4, 38, TAIL, 2); c.line(4, 38, 3, 33, TAIL, 2)              # tail
@@ -160,7 +161,7 @@ def build(key, pose='idle', mood='open'):
     eyes(c, mood)
     c.rect(9, 26, 11, 26, CHEEK); c.rect(28, 26, 30, 26, CHEEK)
     mouth(c, mood)
-    hero['hat'](c)
+    if not bare: hero['hat'](c)
     if 'front' in hero: hero['front'](c)
     hero['weapon'](c, pose)
     if mood == 'hurt': sweat(c)
