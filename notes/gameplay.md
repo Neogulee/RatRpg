@@ -15,6 +15,13 @@ L2. 보스 상자 드래프트: 상자 +1(최대 3, 넘치면 오래된 것 자�
 L3. 맞춤(장비 지역 → 현재)·다시 굴리기(비키워드 옵션 1, 비용 증가)·이주 때 가보 1개. → **완료 (L3 기록)**
 L4. 봇 드래프트 전략(greedy/focus/random) + FunTargets 4개(빌드 다양성, 시간당 선택 2~6, focus > greedy, 상자 안 연 방치 봇 하한) → `balance` 초록까지 튜닝. → **완료 (L4 기록)**
 
+### 굴 식구 모으기 (근거: notes/roster.md, 사용자 승인 2026-12-18) — 보따리 L 다음
+조건: 띠에는 원정 파티만, 나머지 식구는 메뉴 안에서만.
+F1. 식구 개체(직업·이름·별·성격·태그, 레벨·각성은 개체에) + 기존 4영웅 → 식구 4명 세이브 변환·테스트.
+F2. 얻기: 아기 쥐 구출 → 성장 → 식구, 보스 상자 식구 카드, 캠프 게시판 모집(새로 고침). 새 식구 따라잡기 레벨.
+F3. 앞줄/뒷줄, 원정 칸 4→5·6(마을 건물), 캠프 일(광석·요리·정찰), 같은 직업 합치기(선택).
+F4. 봇 편성 전략 + 지표 3개(roster.md 검증) → balance 초록.
+
 ## 요청 (다른 스트림 → A)
 - [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - [B→A] 개인 기록이 "데이터 초기화"에서 같이 지워짐: `GameRunner.ResetSave()`가 새 `GameState`를 만들어 `FastestMigration`·`BestMigrationGain`·`EndingPlayTime`·`BestStageEver`(BestLap)가 사라진다. 재시작 후 비교가 목적이면 초기화 때 넘겨줄 필드를 정해 주세요(예: `GameState.CarryRecordsFrom(old)` + 테스트; GameRunner는 E 소유라 한 줄 호출만). 화면은 B#3에서 이미 표시 중 (2026-12-16) → 완료 (A9)
