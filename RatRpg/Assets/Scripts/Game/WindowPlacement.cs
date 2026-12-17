@@ -171,6 +171,51 @@ namespace RatRpg.Unity
 
         // ---- full-width strip with user margins (redesign R3: strip length + position) ------------------------------
 
+        // ---- "full canvas" (user 12-18: the menu must never be trapped by the window size): while the window is see-through
+        // it always covers the whole work area, and the strip is a world rectangle inside it, described like the old strip
+        // window by left/right margins + edge + height. Client coordinates, origin bottom-left (Unity screen space).
+
+        /// <summary>The world (battlefield strip) inside a full-canvas window of <paramref name="clientW"/> x <paramref name="clientH"/>.</summary>
+        public static WinRect WorldInClient(int clientW, int clientH, int left, int right, int height, DockEdge edge, int minWidth)
+        {
+            FitMargins(ref left, ref right, clientW, minWidth);
+            int w = Math.Max(1, clientW - left - right);
+            int h = Math.Max(1, Math.Min(height, clientH));
+            return new WinRect(left, edge == DockEdge.Top ? clientH - h : 0, w, h);
+        }
+
+        /// <summary>Margins that centre a world of <paramref name="width"/> in <paramref name="areaW"/> (bar/compact presets).</summary>
+        public static void CenterMargins(int areaW, int width, out int left, out int right)
+        {
+            int spare = Math.Max(0, areaW - width);
+            left = spare / 2;
+            right = spare - left;
+        }
+
+        /// <summary>Slide the world sideways by <paramref name="dx"/> keeping its width (stops at the ends).</summary>
+        public static void ShiftMargins(ref int left, ref int right, int dx)
+        {
+            dx = Math.Max(-left, Math.Min(right, dx));
+            left += dx;
+            right -= dx;
+        }
+
+        /// <summary>Which edge a world dragged to screen row <paramref name="cursorY"/> (top-left origin) belongs to.</summary>
+        public static DockEdge EdgeForCursor(int cursorY, WinRect area)
+        {
+            return cursorY < area.Y + area.H / 2 ? DockEdge.Top : DockEdge.Bottom;
+        }
+
+        /// <summary>
+        /// Opaque fallback: the window grows upward by <paramref name="extra"/> while the menu is open, bottom edge (and the
+        /// battlefield pixels) fixed; never above the work area's top.
+        /// </summary>
+        public static WinRect GrowUp(WinRect win, int extra, WinRect area)
+        {
+            int top = Math.Max(area.Y, win.Y - Math.Max(0, extra));
+            return new WinRect(win.X, top, win.W, win.Bottom - top);
+        }
+
         /// <summary>Margins that still leave at least <paramref name="minWidth"/> of strip (shrinks both evenly if not).</summary>
         public static void FitMargins(ref int left, ref int right, int areaWidth, int minWidth)
         {

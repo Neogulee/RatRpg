@@ -35,6 +35,7 @@ namespace RatRpg.Unity
             {
                 RememberWindow(); // each preset keeps its own spot
                 PlayerPrefs.SetInt("window_preset", (int)value);
+                if (FullCanvas) AdoptPresetWorld(value);
                 PlayerPrefs.Save();
                 StartCoroutine(ApplyWindow());
             }
@@ -147,6 +148,87 @@ namespace RatRpg.Unity
         public int StripMarginLeft { get { return PlayerPrefs.GetInt("strip_margin_l", 0); } }
         public int StripMarginRight { get { return PlayerPrefs.GetInt("strip_margin_r", 0); } }
 
+        // ---- full canvas (user 12-18: "the sub window gets trapped in the window") --------------------------------
+        /// <summary>
+        /// See-through and working: the window always covers the whole work area, so the menu can sit anywhere, and the
+        /// strip is <see cref="WorldRect"/> inside it — length/position/edge/preset size the world, not the window.
+        /// Opaque (fallback or off): the window is the strip, as before, and grows upward while the menu is open.
+        /// </summary>
+        public bool FullCanvas { get { return Transparent && !_transparentFailed; } }
+
+        /// <summary>Where B lays out the battlefield strip: client pixels, origin bottom-left. Whole client when opaque.</summary>
+        public WinRect WorldRect
+        {
+            get
+            {
+                if (!FullCanvas) return new WinRect(0, 0, Screen.width, Screen.height);
+                return WindowPlacement.WorldInClient(Screen.width, Screen.height, _dragL >= 0 ? _dragL : StripMarginLeft,
+                    _dragL >= 0 ? _dragR : StripMarginRight, WindowTools.WorldHeight(), _dragL >= 0 ? _dragEdge : StripEdge, WindowTools.MinWidth);
+            }
+        }
+
+        /// <summary>Raised the frame <see cref="WorldRect"/> changes (drag, length, preset, zoom, monitor, mode).</summary>
+        public event Action WorldRectChanged;
+
+        private WinRect _lastWorld;
+        private int _dragL = -1, _dragR = -1, _dragL0, _dragR0;
+        private WindowPlacement.DockEdge _dragEdge;
+
+        private void TickWorldRect()
+        {
+            var w = WorldRect;
+            if (w.X == _lastWorld.X && w.Y == _lastWorld.Y && w.W == _lastWorld.W && w.H == _lastWorld.H) return;
+            _lastWorld = w;
+            if (WorldRectChanged != null) WorldRectChanged();
+        }
+
+        /// <summary>WindowTools.ContentDrag: slide the world (dx since drag start) and pick the edge by cursor height.</summary>
+        private void OnContentDrag(int dx, int cursorScreenY)
+        {
+            if (_dragL < 0) { _dragL0 = StripMarginLeft; _dragR0 = StripMarginRight; _dragEdge = StripEdge; }
+            int l = _dragL0, r = _dragR0;
+            WindowPlacement.ShiftMargins(ref l, ref r, dx);
+            _dragL = l; _dragR = r;
+            WinRect area;
+            if (WindowTools.TryGetWindowRect(out area)) _dragEdge = WindowPlacement.EdgeForCursor(cursorScreenY, area);
+        }
+
+        private void EndContentDrag()
+        {
+            if (_dragL < 0) return;
+            PlayerPrefs.SetInt("strip_margin_l", _dragL);
+            PlayerPrefs.SetInt("strip_margin_r", _dragR);
+            PlayerPrefs.SetInt("strip_edge", (int)_dragEdge);
+            PlayerPrefs.Save();
+            _dragL = _dragR = -1;
+        }
+
+        /// <summary>Full canvas: a preset sizes the world — full width = no margins, bar/compact = centred.</summary>
+        private void AdoptPresetWorld(WindowTools.SizePreset preset)
+        {
+            int l = 0, r = 0;
+            if (preset != WindowTools.SizePreset.FullWidth)
+            {
+                WinRect area;
+                int areaW = WindowTools.TryGetWindowRect(out area) ? area.W : Screen.width;
+                WindowPlacement.CenterMargins(areaW, WindowTools.PresetWorldWidth(preset), out l, out r);
+            }
+            PlayerPrefs.SetInt("strip_margin_l", l);
+            PlayerPrefs.SetInt("strip_margin_r", r);
+        }
+
+        // opaque fallback: the window grows upward while the menu is open (bottom edge fixed)
+        private bool _menuGrown;
+
+        private void TickOpaqueMenuGrowth()
+        {
+            if (FullCanvas || !_windowPlaced) { _menuGrown = false; return; }
+            bool open = UiRoot.PanelOpen;
+            if (open == _menuGrown) return;
+            _menuGrown = open;
+            if (open) WindowTools.GrowUp(WindowTools.MenuHeight()); else WindowTools.UnGrow();
+        }
+
         /// <summary>Taskbar edge the strip sits on (bottom unless dragged to the top).</summary>
         public WindowPlacement.DockEdge StripEdge
         {
@@ -162,7 +244,7 @@ namespace RatRpg.Unity
             PlayerPrefs.SetInt("strip_margin_l", Math.Max(0, left));
             PlayerPrefs.SetInt("strip_margin_r", Math.Max(0, right));
             PlayerPrefs.Save();
-            ReapplyWindow();
+            if (!FullCanvas) RequestReapply("strip margins"); // full canvas: only the world moves (WorldRectChanged)
         }
 
         /// <summary>Full width again (settings "reset strip length").</summary>
@@ -194,7 +276,7 @@ namespace RatRpg.Unity
         public bool NextMonitor()
         {
             if (!WindowTools.MoveToNextMonitor()) return false;
-            if (WindowPreset == WindowTools.SizePreset.FullWidth) RequestReapply("next monitor"); // that monitor's width
+            if (FullCanvas || WindowPreset == WindowTools.SizePreset.FullWidth) RequestReapply("next monitor"); // that monitor's width
             else RememberWindow(true);
             return true;
         }
@@ -285,6 +367,8 @@ namespace RatRpg.Unity
             StartCoroutine(ApplyWindow());
             StartCoroutine(StartMusicAfterFirstFrame());
             UiRoot.AttentionWanted += OnAttention;
+            WindowTools.DragsContent = () => FullCanvas;
+            WindowTools.ContentDrag = OnContentDrag;
             WindowTools.RepairAutoStart(); // start-with-Windows entry follows the exe if the folder moved
         }
 
@@ -305,14 +389,18 @@ namespace RatRpg.Unity
         private IEnumerator ApplyWindow()
         {
             _windowPlaced = false;
+            WindowTools.UnGrow();
+            _menuGrown = false;
             var preset = WindowPreset;
-            WindowTools.ApplySize(preset, !Transparent || _transparentFailed, StripMarginLeft + StripMarginRight);
+            WindowTools.ApplySize(preset, !Transparent || _transparentFailed, StripMarginLeft + StripMarginRight, FullCanvas);
             yield return null;
             yield return null;
             // after the resize: Unity may rebuild the frame when it changes resolution, so (re)apply the style each time
             WindowTools.SetBorderless(Borderless || Transparent);
             if (Transparent && !_transparentFailed) ApplyTransparentWindow(true);
-            if (preset == WindowTools.SizePreset.FullWidth)
+            if (FullCanvas)
+                WindowTools.PlaceStrip(0, 0, WindowPlacement.DockEdge.Bottom); // the whole work area of today's monitor
+            else if (preset == WindowTools.SizePreset.FullWidth)
                 WindowTools.PlaceStrip(StripMarginLeft, StripMarginRight, StripEdge); // margins + edge of today's monitor
             // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
             else if (!WindowTools.RestorePosition(preset) && preset != WindowTools.SizePreset.Compact)
@@ -327,6 +415,13 @@ namespace RatRpg.Unity
         private void RememberWindow(bool moved = false)
         {
             if (!_windowPlaced) return;
+            if (FullCanvas)
+            {
+                // the window is the work area; what the user placed is the world (saved by EndContentDrag/SetStripMargins)
+                EndContentDrag();
+                return;
+            }
+            if (WindowTools.IsGrown) return; // opaque menu growth is temporary: never remember that size
             if (WindowPreset == WindowTools.SizePreset.FullWidth)
             {
                 // the strip is described by margins + edge, so it follows monitor and resolution changes
@@ -388,6 +483,8 @@ namespace RatRpg.Unity
             // window moves: Alt+drag fallback here, UI-forwarded drags end in WindowTools; remember where it landed
             if (WindowTools.TickAltDrag() || (_wasDragging && !WindowTools.IsDragging)) RememberWindow(true);
             _wasDragging = WindowTools.IsDragging;
+            TickOpaqueMenuGrowth();
+            TickWorldRect();
             _perfFrames++;
             _policyTimer += Time.unscaledDeltaTime;
             if (_policyTimer >= 1f) { _policyTimer = 0; ApplyFramePolicy(); }
@@ -399,7 +496,7 @@ namespace RatRpg.Unity
                 bool areaChanged = false;
                 if (_windowPlaced && WindowTools.KeepDocked(WindowPreset, out areaChanged)) RememberWindow();
                 // the full-width strip must also take the new width (taskbar moved to a side, other monitor...)
-                if (areaChanged && WindowPreset == WindowTools.SizePreset.FullWidth) RequestReapply("dock area changed");
+                if (areaChanged && (FullCanvas || WindowPreset == WindowTools.SizePreset.FullWidth)) RequestReapply("dock area changed");
             }
             float dt = Time.unscaledDeltaTime;
             if (dt > 10f)
