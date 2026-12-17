@@ -36,6 +36,8 @@ namespace RatRpg.Core
         public List<double> Nursery = new List<double>();       // F2: play time each rescued pup was brought home (grows into a member)
         public List<Member> Board = new List<Member>();         // F2: rats on the camp notice board (not members yet)
         public double BoardRefreshAt;
+        public bool[] BackRow = new bool[HeroDef.Count];        // F3: class slot in the back row
+        public double CampOreDug;                               // F3: lifetime ore from camp miners
         public Item[] Equipped = new Item[HeroDef.Count * 3];
         public List<Item> Inventory = new List<Item>();
         public double ChestKeys;                              // toward the next boss chest (L2)
@@ -201,6 +203,7 @@ namespace RatRpg.Core
         public void EnsureFamily()
         {
             if (Party == null || Party.Length != HeroDef.Count) Party = new long[HeroDef.Count];
+            if (BackRow == null || BackRow.Length != HeroDef.Count) BackRow = new bool[HeroDef.Count];
             Members.RemoveAll(m => m == null);
             var seen = new HashSet<long>();
             foreach (var m in Members)
@@ -213,6 +216,7 @@ namespace RatRpg.Core
                 if ((int)m.Class < 0 || (int)m.Class >= HeroDef.Count) m.Class = HeroClass.Digger;
                 if ((int)m.Trait < 0 || (int)m.Trait >= MemberDef.TraitCount) m.Trait = MemberTrait.None;
                 if (m.Tag.HasValue && ((int)m.Tag.Value < 0 || (int)m.Tag.Value >= KeywordDef.TagCount)) m.Tag = null;
+                if ((int)m.Job < 0 || (int)m.Job > 3) m.Job = CampJob.None;
             }
             for (int i = 0; i < HeroDef.Count; i++)
             {

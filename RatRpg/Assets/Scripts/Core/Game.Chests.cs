@@ -111,7 +111,7 @@ namespace RatRpg.Core
             var tags = new KeywordTag?[] { main, (KeywordTag)other, null };
             var offer = new List<Item>();
             for (int i = 0; i < Balance.ChestOfferSize && i < tags.Length; i++)
-                offer.Add(ItemGen.GenerateKeyworded(_kwRng, _kwRng, S.NextItemId++, zone, Luck + Balance.ChestLuck, null, tags[i],
+                offer.Add(ItemGen.GenerateKeyworded(_kwRng, _kwRng, S.NextItemId++, zone, Luck + Balance.ChestLuck + CampScoutLuck, null, tags[i],
                     i == 0 && MainTag().HasValue ? Balance.ChestMainTagKeywords : 0)); // the "keep building" card: 2 of your tag
             if (offer.Count >= 3) MaybeRatCard(offer, 2); // F2: the "any tag" card is sometimes a rat
             // shuffle so "the main tag" isn't always the left card

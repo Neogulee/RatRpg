@@ -26,6 +26,8 @@ namespace RatRpg.Core
         PupGrown,              // F2: a rescued pup grew into a member (A = class, V = stars, S = member id; MemberJoined also fires)
         BoardRefreshed,        // F2: new rats on the camp notice board (A = count)
         BurrowFull,            // F2: a newcomer couldn't fit — became acorns (V = acorns)
+        RowChanged,            // F3: a class slot moved row (A = class, V = 1 back / 0 front)
+        MembersMerged,         // F3: two rats became one (A = class, V = new stars, S = member id)
         MemberAssigned,        // F1: a member took a class slot on the expedition (A = slot, V = arrival level, S = member id)
         SynergyTierUp,         // a tag synergy reached a new tier (A = KeywordTag, V = tier 1..3)
         ChestOpened,           // a chest card was taken (A = card index, V = 1 if the chest opened itself, S = tag of its first keyword)
@@ -330,7 +332,7 @@ namespace RatRpg.Core
 
         public double HeroMaxHp(HeroClass h)
         {
-            double v = BaseHeroHp(h, S.HeroLevels[(int)h]) * GlobalHpMult * HerbAura * (1 + GearSum(h, AffixType.HpPct) / 100.0) * StarMult(h) * TraitHpMult(h);
+            double v = BaseHeroHp(h, S.HeroLevels[(int)h]) * GlobalHpMult * HerbAura * (1 + GearSum(h, AffixType.HpPct) / 100.0) * StarMult(h) * TraitHpMult(h) * (1 + CampCookHp);
             return double.IsNaN(v) ? 1 : Math.Min(v, NumberCeiling);
         }
 
