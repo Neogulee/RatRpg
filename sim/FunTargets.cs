@@ -37,6 +37,9 @@ namespace RatRpg.Sim
             new Target("strategy_gap",        "최적/무작위 진행 비율 (3~6h 평균)",                1.05, 2.5, "x"),
             new Target("idle_vs_active",      "방치형/적극형 진행 비율 @20h",              0.6, 1.0, "x"),
             new Target("pup_value",           "길 잃은 아기 쥐 구하기의 진행 이득 (3~6h)", 0, 6, "%") { Info = true }, // rare look-up reward: ignoring it must cost little (felt value is the +acorns toast)
+            new Target("build_diversity",     "빌드 다양성: 태그 몰기 6종 중 최고 빌드 이득의 50% 이상 (판당 막힌 스테이지, 2~6h)", 4, 6, "count"), // one build mustn't run away
+            new Target("focus_vs_greedy",     "몰아가기(주력 태그) / 점수만 보기 이득 배수 (판당 막힌 스테이지)", 1.0, 3, "x"),       // deck-building must pay
+            new Target("chest_picks_h",       "의미 있는 선택: 상자 고르기/시간 (적극형, 창 켜둔 동안 0.5~6h)", 2, 6, "count"),
             new Target("mini_vs_active",      "미니 모드(2시간마다 패널)/적극형 진행 비율 @20h", 0.5, 1.0, "x") { Info = true }, // hands-off cost; 5 seeds of chaos
             new Target("class_min_impact",    "영웅 1명 제외 시 최소 진행 감소 (3~6h)",        8, 80, "%"),
             new Target("gear_impact",         "장비 없이 플레이 시 진행 감소 (3~6h)",          15, 85, "%"),

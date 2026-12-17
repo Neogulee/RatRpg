@@ -205,7 +205,7 @@ namespace RatRpg.Sim
                 {
                     foreach (int pol in new[] { 0, 1, -2 })
                     {
-                        var r = Runner.Run(new Persona { Name = "t", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = pol }, 6, 42);
+                        var r = Runner.Run(new Persona { Name = "t", CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0.8, TraditionPolicy = pol }, 6, 42);
                         Console.WriteLine($"policy {pol}: stage@3h {r.BestStageAt(3)} @6h {r.BestStageAt(6)} prestiges {r.Prestiges} firstP {r.FirstPrestigeTime / 60:0}m P-times {string.Join(",", r.PrestigeTimes.Take(10).Select(t => (t / 60).ToString("0")))}");
                     }
                     return 0;
@@ -233,7 +233,7 @@ namespace RatRpg.Sim
                         var extra = new System.Collections.Generic.List<double>(); var wipes = new System.Collections.Generic.List<double>(); var bf = new System.Collections.Generic.List<double>();
                         System.Threading.Tasks.Parallel.For(0, n, i =>
                         {
-                            var p = new Persona { Name = "t", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = pol };
+                            var p = new Persona { Name = "t", CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0.8, TraditionPolicy = pol };
                             var r = Runner.Run(p, 6, (ulong)(500 + i));
                             lock (zs) { zs.Add(r.BestStageAt(6) / (double)Balance.StagesPerZone); extra.Add(r.Prestiges); wipes.Add(r.Wipes); bf.Add(r.BossFails); }
                         });
@@ -246,7 +246,7 @@ namespace RatRpg.Sim
                 case "runs":
                 {
                     // per-migration log for one seed: when, how deep, how many acorns
-                    var p = new Persona { Name = "t", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = args.Length > 1 ? int.Parse(args[1]) : -1 };
+                    var p = new Persona { Name = "t", CheckInterval = 60, Draft = AutoPlayer.DraftStrategy.Focus, CartClickProb = 0.8, TraditionPolicy = args.Length > 1 ? int.Parse(args[1]) : -1 };
                     var r = Runner.Run(p, 6, args.Length > 2 ? ulong.Parse(args[2]) : 500);
                     Console.WriteLine(string.Join(" | ", r.RunLog));
                     return 0;
@@ -315,6 +315,43 @@ namespace RatRpg.Sim
                     }
                     for (int m = 1; m < modes.Length; m++)
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
+                    return 0;
+                }
+                case "drafts":
+                {
+                    // chest draft strategies on an active player: progress 3~6h, first migration, picks/h, best tag tier
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 8;
+                    double hours = args.Length > 2 ? double.Parse(args[2]) : 6;
+                    var rows = new System.Collections.Generic.List<(string name, AutoPlayer.DraftStrategy s, KeywordTag? tag)>
+                    {
+                        ("none", AutoPlayer.DraftStrategy.None, null), ("greedy", AutoPlayer.DraftStrategy.Greedy, null),
+                        ("random", AutoPlayer.DraftStrategy.Random, null), ("focus*", AutoPlayer.DraftStrategy.Focus, null),
+                    };
+                    for (int t = 0; t < KeywordDef.TagCount; t++) rows.Add(("focus:" + (KeywordTag)t, AutoPlayer.DraftStrategy.Focus, (KeywordTag)t));
+                    double baseProg = 0, baseWall = 0;
+                    foreach (var row in rows)
+                    {
+                        var walls = new double[n];
+                        var prog = new double[n]; var fm = new double[n]; var picks = new double[n]; var tier = new double[n]; var cnt = new double[n];
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = Persona.Active(); p.Draft = row.s; p.FocusTag = row.tag;
+                            var r = Runner.Run(p, hours, (ulong)(1500 + i));
+                            prog[i] = (r.BestStageAt(3) + r.BestStageAt(4) + r.BestStageAt(5) + r.BestStageAt(6)) / 4;
+                            var w = r.RunWalls.Where(x => x.t >= 2 * 3600).ToList();
+                            walls[i] = w.Count > 0 ? w.Average(x => (double)x.stage) : 0;
+                            fm[i] = r.PrestigeTimes.Count > 0 ? r.PrestigeTimes[0] / 60 : 999;
+                            double on = r.OnlineWindows.Sum(w => Math.Min(w.end, hours * 3600) - Math.Min(w.start, hours * 3600)) / 3600;
+                            picks[i] = r.ChestPickTimes.Count / Math.Max(0.1, on);
+                            var late = r.TopTag.Where(x => x.t >= 3 * 3600).ToList();
+                            tier[i] = late.Count > 0 ? late.Average(x => x.tier) : 0;
+                            cnt[i] = late.Count > 0 ? late.Average(x => x.count) : 0;
+                        });
+                        Array.Sort(fm);
+                        double pr = prog.Average(), wl = walls.Average();
+                        if (row.name == "none") { baseProg = pr; baseWall = wl; }
+                        Console.WriteLine($"{row.name,-16} runWall {wl,6:0.0} ({(wl / baseWall - 1) * 100:+0.0;-0.0}%)  prog3-6h {pr,7:0.0} ({(pr / baseProg - 1) * 100:+0.0;-0.0}%)  firstMig {fm[n / 2],5:0.0}m  picks/h {picks.Average(),4:0.0}  topTag {cnt.Average(),4:0.0} (tier {tier.Average():0.00})");
+                    }
                     return 0;
                 }
                 case "bosskills":

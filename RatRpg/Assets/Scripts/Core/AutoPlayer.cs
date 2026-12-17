@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace RatRpg.Core
 {
@@ -128,6 +129,102 @@ namespace RatRpg.Core
         {
             var copy = g.S.Inventory.ToArray();
             foreach (var it in copy) g.TryAutoEquip(it);
+        }
+
+        // ---------------------------------------------------------------- chest drafting (L4 bots)
+
+        public enum DraftStrategy { None, Greedy, Focus, Random }
+
+        private static int TagHits(Item it, KeywordTag t)
+        {
+            int n = 0;
+            if (it != null) foreach (var k in it.Keywords) if (KeywordDef.TagOf(k) == t) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// Open every waiting chest and pick by <paramref name="s"/>. Greedy: best score, on the hero it upgrades most.
+        /// Focus: the card with most keywords of <paramref name="focus"/> (null = the party's main tag), on a hero whose
+        /// slot has fewer of that tag. Random: any card, any hero. Also keeps an heirloom marked and refits cheap keyword
+        /// gear (Greedy/Focus). Returns the number of picks.
+        /// </summary>
+        public static int DraftChests(Game g, DraftStrategy s, KeywordTag? focus, Rng rng)
+        {
+            if (s == DraftStrategy.None) return 0;
+            int picks = 0;
+            while (g.OpenChest() && picks < 10)
+            {
+                var offer = g.ChestOffer;
+                int card; HeroClass? hero;
+                if (s == DraftStrategy.Random)
+                {
+                    card = rng.Range(0, offer.Count);
+                    var hired = new List<HeroClass>();
+                    for (int i = 0; i < HeroDef.Count; i++) if (g.S.IsHired((HeroClass)i)) hired.Add((HeroClass)i);
+                    hero = hired.Count > 0 ? hired[rng.Range(0, hired.Count)] : (HeroClass?)null;
+                }
+                else if (s == DraftStrategy.Greedy) { card = g.BestCard(offer); hero = BestScoreHero(g, offer[card]); }
+                else
+                {
+                    var tag = focus ?? g.MainTag() ?? KeywordDef.TagOf(offer[g.BestCard(offer)].Keywords[0]);
+                    card = 0;
+                    for (int i = 1; i < offer.Count; i++)
+                    {
+                        int a = TagHits(offer[i], tag), b = TagHits(offer[card], tag);
+                        if (a > b || (a == b && offer[i].Score(HeroClass.Digger) > offer[card].Score(HeroClass.Digger))) card = i;
+                    }
+                    hero = TagHits(offer[card], tag) > 0 ? FocusHero(g, offer[card], tag) : BestScoreHero(g, offer[card]);
+                }
+                g.PickChest(card, hero);
+                picks++;
+            }
+            if (s == DraftStrategy.Greedy || s == DraftStrategy.Focus) KeepFavorites(g, s == DraftStrategy.Focus ? (focus ?? g.MainTag()) : null);
+            return picks;
+        }
+
+        private static HeroClass? BestScoreHero(Game g, Item it)
+        {
+            HeroClass? best = null; double bestGain = 0;
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var h = (HeroClass)i;
+                if (!g.S.IsHired(h)) continue;
+                var cur = g.S.GetEquipped(h, it.Slot);
+                double gain = it.Score(h) - (cur == null ? 0 : cur.Score(h));
+                if (gain > bestGain) { bestGain = gain; best = h; }
+            }
+            return best;
+        }
+
+        private static HeroClass? FocusHero(Game g, Item it, KeywordTag tag)
+        {
+            // where the tag count goes up, the hero who gains (or loses) least in raw score
+            HeroClass? best = null; double bestGain = double.MinValue;
+            int mine = TagHits(it, tag);
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var h = (HeroClass)i;
+                if (!g.S.IsHired(h)) continue;
+                var cur = g.S.GetEquipped(h, it.Slot);
+                if (TagHits(cur, tag) >= mine) continue;
+                double gain = it.Score(h) - (cur == null ? 0 : cur.Score(h));
+                if (gain > bestGain) { bestGain = gain; best = h; }
+            }
+            return best;
+        }
+
+        /// <summary>Mark the best keyword piece as heirloom and refit keyword gear that fell behind, if cheap.</summary>
+        public static void KeepFavorites(Game g, KeywordTag? tag)
+        {
+            Item fav = null; double favVal = -1;
+            foreach (var it in g.S.Equipped)
+            {
+                if (it == null || !it.HasKeywords) continue;
+                double v = (tag.HasValue ? TagHits(it, tag.Value) * 1000 : 0) + it.Keywords.Count * 100 + (int)it.Rarity;
+                if (v > favVal) { favVal = v; fav = it; }
+                if (it.Zone < g.S.Zone - 2 && g.RefitCost(it) <= g.S.Ore * 0.3) g.Refit(it);
+            }
+            if (fav != null) g.SetHeirloom(fav);
         }
 
         /// <summary>An attentive player: gold skill whenever it is up, Rally saved for boss attempts.</summary>

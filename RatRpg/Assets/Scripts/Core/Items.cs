@@ -126,12 +126,12 @@ namespace RatRpg.Core
         /// Gear with keywords (boss chests, L2). Same numbers as a normal drop of that rarity (at least rare), plus keywords
         /// rolled from <paramref name="kwRng"/> so the fight's dice don't move. <paramref name="tag"/> forces every keyword's tag.
         /// </summary>
-        public static Item GenerateKeyworded(Rng rng, Rng kwRng, long id, int zone, double luck, Rarity? forced = null, KeywordTag? tag = null)
+        public static Item GenerateKeyworded(Rng rng, Rng kwRng, long id, int zone, double luck, Rarity? forced = null, KeywordTag? tag = null, int minKeywords = 0)
         {
             var r = forced ?? RollRarity(rng, luck, true);
             if (r < Rarity.Rare) r = Rarity.Rare;
             var it = Generate(rng, id, zone, luck, true, r);
-            int n = KeywordDef.CountFor(it.Rarity, kwRng);
+            int n = Math.Max(KeywordDef.CountFor(it.Rarity, kwRng), minKeywords);
             for (int i = 0; i < n; i++)
             {
                 var pool = tag.HasValue ? KeywordDef.OfTag(tag.Value) : new List<Keyword>(KeywordDef.All);
