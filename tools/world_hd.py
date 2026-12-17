@@ -1,0 +1,365 @@
+"""World art for the diorama strip, style A "pastel strip" (chosen by the user 2026-12-17).
+
+Drawn at the heroes' pixel density (twice the detail of the battle view's world units): the view uses a sprite
+named "hd_<key>" in place of its own placeholder "<key>" and draws it at half the units per pixel.
+Keys follow Game/WorldArt.cs: far_/mid_/edge_<biome> (sideways tiles, 320 px period), tree_<biome><0|1>,
+bush_<biome>, gate_<biome>, house_<building>_<stage -1..2>, sign, flag_<0|1|2>[b].
+
+build_all() -> list of (name, rows, palette)
+"""
+import math
+import random
+
+OUT = (58, 36, 32)            # dark-brown outline shared with the heroes
+PERIOD, FAR_H, MID_H, EDGE_H = 320, 80, 48, 24
+
+
+def hx(h):
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+class Canvas:
+    def __init__(self, w, h):
+        self.w, self.h = w, h
+        self.g = [[None] * w for _ in range(h)]
+
+    def put(self, x, y, c):
+        if 0 <= x < self.w and 0 <= y < self.h: self.g[y][x] = c
+
+    def get(self, x, y):
+        return self.g[y][x] if 0 <= x < self.w and 0 <= y < self.h else None
+
+    def ell(self, cx, cy, rx, ry, c, clip=None, wrap=False):
+        for y in range(max(0, int(cy - ry - 1)), min(self.h, int(cy + ry + 2))):
+            for x in range(int(cx - rx - 1), int(cx + rx + 2)):
+                if ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2 <= 1 and (clip is None or clip(x, y)):
+                    self.put(x % self.w if wrap else x, y, c)
+
+    def rect(self, x0, y0, x1, y1, c):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1): self.put(x, y, c)
+
+    def tri(self, cx, base, half, height, c, wrap=False):   # a peak pointing up, base row at y=base
+        for j in range(height):
+            hw = int(round(half * (1 - j / height)))
+            for x in range(cx - hw, cx + hw + 1): self.put(x % self.w if wrap else x, base - j, c)
+
+    def outline(self, wrap=False):
+        g2 = [r[:] for r in self.g]
+        for y in range(self.h):
+            for x in range(self.w):
+                if self.g[y][x] is not None: continue
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    nx, ny = x + dx, y + dy
+                    if wrap: nx %= self.w
+                    n = self.get(nx, ny)
+                    if n is not None and n != OUT:
+                        g2[y][x] = OUT
+                        break
+        self.g = g2
+
+    def rows(self):
+        chars = 'kabcdefghijlmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+        pal, rev = {'.': None, 'k': '%02x%02x%02x' % OUT}, {OUT: 'k'}
+        out = []
+        for y in range(self.h):
+            r = []
+            for x in range(self.w):
+                c = self.g[y][x]
+                if c is None: r.append('.'); continue
+                if c not in rev:
+                    ch = next(ch for ch in chars if ch not in pal)
+                    rev[c] = ch; pal[ch] = '%02x%02x%02x' % c
+                r.append(rev[c])
+            out.append(''.join(r))
+        return out, pal
+
+
+def wave(x, cycles, phase):
+    return math.sin(2 * math.pi * cycles * x / PERIOD + phase)
+
+
+# ---------------------------------------------------------------- palettes (pastel; far/mid are drawn in colour and shown at ~50% by the view)
+BIOMES = {
+    'meadow':    {'cloud': 'f6d6c8', 'far': 'bfe0b8', 'far2': 'a8d4a4', 'mid': '9fd08a', 'mid2': '86c072',
+                  'grass': '8fd06a', 'grass2': '6aa84f', 'soil': 'a07a52', 'leaf': '6ab060', 'leaf2': '8ed07a', 'wood': '8a5a34', 'accent': 'f2a0b0'},
+    'mushroom':  {'cloud': 'f0d0e0', 'far': 'd4c4ec', 'far2': 'bca8e0', 'mid': '8ab070', 'mid2': '76a060',
+                  'grass': '8ab878', 'grass2': '668c50', 'soil': '6a5060', 'leaf': '5a8a48', 'leaf2': '7cab60', 'wood': 'e8d8b8', 'accent': 'd9475a'},
+    'sewer':     {'cloud': 'c8d8d4', 'far': 'b4ccc8', 'far2': '9cb8b4', 'mid': '7a9a90', 'mid2': '688a80',
+                  'grass': '8a9a94', 'grass2': '6a7a74', 'soil': '4a5a54', 'leaf': '5a7a60', 'leaf2': '7a9a7a', 'wood': '6aa0a0', 'accent': '5a8a8a'},
+    'catcastle': {'cloud': 'f0dce8', 'far': 'd8c8ec', 'far2': 'c4b0e0', 'mid': 'a0b880', 'mid2': '8aa86c',
+                  'grass': 'b0a090', 'grass2': '8a7a6a', 'soil': '6e6054', 'leaf': '6a9a50', 'leaf2': '86b468', 'wood': '6e4e32', 'accent': 'd9475a'},
+    'owltower':  {'cloud': 'd0d4f0', 'far': 'b8bce8', 'far2': 'a0a4d8', 'mid': '6a8a90', 'mid2': '587a80',
+                  'grass': '5a5a80', 'grass2': '3a3a58', 'soil': '2c2c44', 'leaf': '3e6a68', 'leaf2': '548a84', 'wood': '4a3428', 'accent': 'f2c040'},
+}
+
+
+def P(biome, k): return hx(BIOMES[biome][k])
+
+
+# ---------------------------------------------------------------- far: a puffy cloud band + the biome's far shapes (tile wraps sideways)
+def far(biome):
+    c = Canvas(PERIOD, FAR_H)
+    cloud, f1, f2 = P(biome, 'cloud'), P(biome, 'far'), P(biome, 'far2')
+    rnd = random.Random('far' + biome)
+    for i in range(10):                                   # cloud band, lower half
+        cx = i * 32 + rnd.randint(0, 12)
+        for j in range(3): c.ell(cx + j * 10 - 10, 52 - (j % 2) * 5, 12, 9, cloud, wrap=True)
+    if biome == 'meadow':
+        for x in range(PERIOD):
+            top = int(58 - 8 * wave(x, 2, .3) - 5 * wave(x, 5, 1.7))
+            back = int(52 - 9 * wave(x, 3, 2.1) - 3 * wave(x, 7, .4))     # a paler ridge behind
+            for y in range(back, FAR_H): c.put(x, y, f2)
+            for y in range(top, FAR_H): c.put(x, y, f1)
+    elif biome == 'mushroom':
+        for (x0, h, r) in ((30, 46, 18), (110, 34, 14), (190, 52, 22), (270, 40, 16)):
+            c.rect(x0 - 3, FAR_H - h, x0 + 3, FAR_H - 1, f2)
+            c.ell(x0, FAR_H - h, r, r * .55, f1, clip=lambda x, y, base=FAR_H - h: y <= base + 1, wrap=True)
+        for x in range(PERIOD):
+            for y in range(int(70 - 4 * wave(x, 3, 0)), FAR_H): c.put(x, y, f1)
+    elif biome == 'sewer':
+        for x0 in range(0, PERIOD, 80):                   # brick arches + pipes
+            c.rect(x0, 30, x0 + 79, FAR_H - 1, f1)
+            c.ell(x0 + 40, FAR_H - 2, 24, 32, None)
+            c.rect(x0 + 6, 20, x0 + 11, FAR_H - 1, f2); c.rect(x0 + 3, 18, x0 + 14, 21, f2)
+        for x0 in range(0, PERIOD, 80):
+            for y in range(int(FAR_H - 34), FAR_H):
+                for x in range(x0 + 16, x0 + 65):
+                    if ((x + .5 - (x0 + 40)) / 24) ** 2 + ((y + .5 - (FAR_H - 2)) / 32) ** 2 <= 1: c.put(x, y, None)
+    elif biome == 'catcastle':
+        for x in range(PERIOD):
+            for y in range(56, FAR_H): c.put(x, y, f1)   # wall
+            if x % 12 < 6: c.put(x, 55, f1); c.put(x, 54, f1)
+        for (x0, h) in ((40, 40), (150, 58), (250, 46)):
+            c.rect(x0 - 8, FAR_H - h, x0 + 8, FAR_H - 1, f2)
+            c.tri(x0, FAR_H - h - 1, 10, 14, f1)
+            c.rect(x0, FAR_H - h - 22, x0, FAR_H - h - 14, f2); c.rect(x0 + 1, FAR_H - h - 22, x0 + 6, FAR_H - h - 19, P(biome, 'accent'))
+            c.rect(x0 - 2, FAR_H - h + 10, x0 + 1, FAR_H - h + 15, cloud)
+    else:  # owltower: one tall tower, a moon, pine ridge
+        c.rect(150, 6, 170, FAR_H - 1, f2); c.tri(160, 6, 13, 12, f1); c.rect(157, 20, 162, 26, P(biome, 'accent'))
+        c.ell(60, 14, 7, 7, hx('f0ecd0')); c.ell(63, 12, 6, 6, None)
+        for x0 in range(0, PERIOD, 14):
+            c.tri(x0 + 7, FAR_H - 1, 7, 22 + (x0 * 7) % 13, f1, wrap=True)
+    return c
+
+
+# ---------------------------------------------------------------- mid: soft rolling bumps / hedges just behind the ground
+def mid(biome):
+    c = Canvas(PERIOD, MID_H)
+    m1, m2 = P(biome, 'mid'), P(biome, 'mid2')
+    for x in range(PERIOD):
+        top = int(MID_H - (16 + 6 * wave(x, 2, 0) + 4 * wave(x, 5, 1.3)))
+        if biome == 'sewer': top = MID_H - 12 - (x * 37 % 7) // 2
+        for y in range(top, MID_H): c.put(x, y, m1 if y > top + 1 else m2)
+    for (bx, r) in ((40, 12), (68, 8), (152, 14), (236, 10), (292, 8)):
+        base = int(MID_H - (16 + 6 * wave(bx, 2, 0) + 4 * wave(bx, 5, 1.3)))
+        if biome == 'owltower': c.tri(bx, base + 2, r, r * 2 + 6, m2, wrap=True)
+        elif biome != 'sewer': c.ell(bx, base + 2, r, r * .8, m2, wrap=True); c.ell(bx - 2, base, r * .6, r * .45, m1, wrap=True)
+    return c
+
+
+# ---------------------------------------------------------------- edge: the bumpy grass line on top of the ground tiles (tufts, petals, outline)
+def edge(biome):
+    c = Canvas(PERIOD, EDGE_H)
+    grass, grass2, soil = P(biome, 'grass'), P(biome, 'grass2'), P(biome, 'soil')
+    rnd = random.Random('edge' + biome)
+    for x in range(PERIOD):
+        b = int(round(5 + 4 * wave(x, 3, .4) + 2.5 * wave(x, 7, 2.1)))
+        b = max(1, min(EDGE_H - 8, b))
+        tuft = 2 if (biome in ('meadow', 'mushroom') and rnd.random() < .18) else 0
+        top = EDGE_H - 6 - b - tuft
+        for y in range(top, EDGE_H):
+            c.put(x, y, grass if y < top + 3 else grass2 if y < top + 6 else soil)
+    for x in range(3, PERIOD, 23):                        # petals / pebbles on the grass
+        col = P(biome, 'accent') if biome in ('meadow', 'mushroom', 'catcastle') else hx('c0c4c8')
+        for y in range(EDGE_H):
+            if c.get(x, y) is not None:
+                c.put(x, y - 1, col); c.put(x + 1, y - 2, hx('ffd860') if biome == 'meadow' else col)
+                break
+    c.outline(wrap=True)
+    return c
+
+
+# ---------------------------------------------------------------- trees, bushes, gates
+def tree(biome, v):
+    c = Canvas(52, 68)
+    L1, L2, wood = P(biome, 'leaf'), P(biome, 'leaf2'), P(biome, 'wood')
+    if biome == 'meadow':
+        c.rect(24, 40, 28, 67, wood); c.rect(27, 40, 28, 67, hx('6e4428'))
+        blossom = v == 1
+        a, b = (hx('f2b0c0'), hx('f8d0dc')) if blossom else (L1, L2)
+        for (dx, dy, r) in ((0, -16, 14), (-11, -8, 11), (11, -8, 11), (-5, -24, 10), (7, -24, 10)): c.ell(26 + dx, 46 + dy, r, r * .85, a)
+        for (dx, dy, r) in ((-4, -22, 7), (6, -18, 6), (-10, -10, 6)): c.ell(26 + dx, 46 + dy, r, r * .8, b)
+    elif biome == 'mushroom':
+        cap = P(biome, 'accent') if v == 0 else hx('9a6ad0')
+        h = 30 + v * 8
+        c.rect(22, 67 - h, 29, 67, hx('e8d8b8')); c.rect(27, 67 - h, 29, 67, hx('d0c0a0'))
+        c.ell(26, 67 - h, 23, 13, cap, clip=lambda x, y, top=67 - h: y <= top + 2)
+        for (sx, sy) in ((14, -4), (30, -8), (22, -1), (36, -2)): c.ell(26 + sx - 20, 67 - h + sy, 2.4, 1.8, hx('fff4e0'))
+    elif biome == 'sewer':
+        h = 36 + v * 12
+        c.rect(18, 67 - h, 33, 67, hx('6aa0a0')); c.rect(30, 67 - h, 33, 67, hx('5a8a8a'))
+        c.rect(14, 67 - h - 4, 37, 67 - h + 1, hx('7ab0b0'))
+        c.ell(26, 67 - h // 2, 4, 4, hx('c8a050')); c.rect(25, 67 - h // 2 - 6, 26, 67 - h // 2 + 6, hx('c8a050'))
+        if v: c.rect(18, 60, 33, 67, L1)
+    elif biome == 'catcastle':
+        c.rect(24, 50, 27, 67, wood); c.rect(14, 60, 37, 67, hx('b05a3a'))   # pot
+        c.ell(26, 40, 13, 12, L1); c.ell(23, 37, 7, 6, L2)
+        if v: c.ell(26, 20, 9, 9, L1); c.ell(24, 18, 5, 4, L2); c.rect(25, 28, 26, 30, wood)
+    else:
+        c.rect(24, 58, 27, 67, wood)
+        h = 44 + v * 12
+        for i in range(h):
+            w = (i * 17) // h + (2 if i % 9 > 6 else 0)
+            c.rect(26 - w, 60 - h + i, 26 + w, 60 - h + i, L1 if i % 9 < 6 else L2)
+    c.outline()
+    return c
+
+
+def bush(biome):
+    c = Canvas(36, 22)
+    L1, L2 = P(biome, 'leaf'), P(biome, 'leaf2')
+    c.ell(12, 14, 10, 8, L1); c.ell(23, 12, 12, 10, L1); c.ell(20, 9, 6, 4, L2); c.ell(10, 11, 4, 3, L2)
+    if biome == 'meadow': c.ell(26, 9, 1.6, 1.6, P(biome, 'accent')); c.ell(14, 12, 1.4, 1.4, hx('ffd860'))
+    if biome == 'mushroom': c.ell(28, 17, 3, 2, P(biome, 'accent')); c.rect(27, 18, 28, 21, hx('e8d8b8'))
+    c.rect(0, 21, 35, 21, None)
+    c.outline()
+    return c
+
+
+def gate(biome):
+    c = Canvas(64, 60)
+    L1, L2 = P(biome, 'leaf'), P(biome, 'leaf2')
+    dark = hx('3a2a30')
+    if biome == 'meadow':                                  # hedge arch
+        c.ell(32, 59, 30, 34, L1, clip=lambda x, y: y <= 59); c.ell(28, 40, 20, 14, L2, clip=lambda x, y: y <= 40)
+        c.ell(32, 59, 14, 20, dark, clip=lambda x, y: y <= 59)
+        for (x, y) in ((12, 30), (50, 34), (22, 22), (44, 20)): c.ell(x, y, 2, 2, P(biome, 'accent'))
+    elif biome == 'mushroom':                              # two mushrooms leaning into an arch
+        c.rect(10, 26, 16, 59, hx('e8d8b8')); c.rect(48, 26, 54, 59, hx('e8d8b8'))
+        c.ell(20, 22, 18, 9, P(biome, 'accent')); c.ell(44, 20, 18, 9, hx('9a6ad0'))
+        c.ell(32, 59, 13, 26, dark, clip=lambda x, y: y <= 59)
+    elif biome == 'sewer':                                 # big pipe mouth
+        c.ell(32, 34, 26, 26, hx('6aa0a0')); c.ell(32, 34, 20, 20, hx('5a8a8a')); c.ell(32, 36, 16, 16, dark)
+        c.rect(6, 52, 58, 59, hx('6a7a74'))
+        for x in range(14, 52, 6): c.put(x, 46, hx('8ac8f0')); c.put(x + 1, 47, hx('8ac8f0'))
+    elif biome == 'catcastle':                             # castle gate with a portcullis
+        c.rect(4, 10, 59, 59, hx('b0a090')); c.rect(4, 10, 8, 14, None); c.rect(18, 4, 26, 10, hx('b0a090')); c.rect(38, 4, 46, 10, hx('b0a090'))
+        for x in range(4, 60, 10): c.rect(x, 6, x + 4, 10, hx('b0a090'))
+        c.ell(32, 59, 14, 26, dark, clip=lambda x, y: y <= 59)
+        for x in range(22, 44, 4): c.rect(x, 36, x, 59, hx('8a8a96'))
+        c.rect(28, 14, 36, 22, P(biome, 'accent'))
+    else:                                                  # tower door with a lantern
+        c.rect(10, 4, 53, 59, hx('6a6a90')); c.tri(32, 4, 24, 4, hx('6a6a90'))
+        c.ell(32, 59, 12, 26, dark, clip=lambda x, y: y <= 59)
+        c.rect(48, 26, 50, 34, hx('3a2a20')); c.ell(49, 36, 2.4, 3, P(biome, 'accent'))
+        for y in range(10, 58, 8): c.rect(10, y, 53, y, hx('5a5a80'))
+    c.outline()
+    return c
+
+
+# ---------------------------------------------------------------- camp: grass-dome burrows that grow with the building's stage
+BUILDINGS = ['Forge', 'TrainingHall', 'Granary', 'Treasury']   # order of Core BuildingType
+
+
+def house(b, stage):
+    if stage < 0:                                          # empty lot: two stakes, a rope, a little "?" board
+        c = Canvas(40, 22)
+        for x in (8, 30): c.rect(x, 6, x + 2, 21, hx('8a6440'))
+        for x in range(10, 30): c.put(x, 9 + (1 if 14 < x < 26 else 0), hx('e8dcc0'))
+        c.rect(16, 12, 24, 18, hx('c89a6a')); c.rect(19, 13, 21, 14, OUT); c.rect(21, 15, 21, 15, OUT); c.rect(20, 17, 20, 17, OUT)
+        c.outline()
+        return c
+    widths = (48, 60, 68)
+    w, hgt = widths[stage], 40 + stage * 8
+    c = Canvas(w, hgt + 16)
+    H = hgt + 15                                          # ground row
+    grass, grass_l = hx('8fd06a'), hx('a8dc80')
+    rx, ry = w / 2 - 4, hgt * .62
+    c.ell(w / 2, H + 1, rx, ry, grass, clip=lambda x, y: y <= H)
+    c.ell(w / 2 - 3, H - 2, rx - 5, ry - 5, grass_l, clip=lambda x, y: y <= H - 3)
+    dw = 6 + stage * 2                                     # round wooden door
+    c.ell(w / 2, H + 1, dw, dw + 3, hx('8a5a34'), clip=lambda x, y: y <= H)
+    c.ell(w / 2, H + 1, dw - 2, dw + 1, hx('6e4428'), clip=lambda x, y: y <= H)
+    c.put(int(w / 2) + dw - 4, H - dw + 2, hx('ffd860'))
+    if stage >= 1:                                         # lit round windows
+        for wx in (w / 2 - rx * .55, w / 2 + rx * .55):
+            c.ell(wx, H - ry * .45, 3.2, 3.2, hx('6e4428')); c.ell(wx, H - ry * .45, 2.2, 2.2, hx('ffe08a'))
+    top = int(H - ry)
+    kind = BUILDINGS[b]
+    if kind == 'Forge':                                    # stone chimney, ember, smoke puffs
+        cx = int(w / 2 + rx * .45)
+        c.rect(cx - 3, top - 4 - stage * 2, cx + 3, top + 6, hx('8a8a96')); c.rect(cx - 3, top - 4 - stage * 2, cx + 3, top - 3 - stage * 2, hx('6a6a74'))
+        c.put(cx, top - 5 - stage * 2, hx('ff9a40'))
+        for i in range(1 + stage): c.ell(cx - 2 - i * 3, top - 9 - stage * 2 - i * 4, 2.6, 2.2, hx('e8e8f0'))
+    elif kind == 'TrainingHall':                           # pennant + a round target leaning on the side
+        cx = int(w / 2)
+        c.rect(cx, top - 12 - stage * 2, cx, top + 2, hx('6e4428'))
+        for y in range(5): c.rect(cx + 1, top - 12 - stage * 2 + y, cx + 8 - y, top - 12 - stage * 2 + y, hx('4a78b8'))
+        tx = int(w / 2 - rx * .7)
+        c.ell(tx, H - 6, 5, 5, hx('f4f0e8')); c.ell(tx, H - 6, 3.4, 3.4, hx('d9475a')); c.ell(tx, H - 6, 1.6, 1.6, hx('f4f0e8'))
+    elif kind == 'Granary':                                # wheat on the roof, acorn sacks by the door
+        for i in range(3 + stage):
+            x = int(w / 2 - 6 + i * 4)
+            c.rect(x, top - 6, x, top + 1, hx('c8a050')); c.ell(x, top - 7, 1.4, 2.4, hx('e8c860'))
+        for i in range(1 + stage):
+            sx = int(w / 2 + rx * .55) + i * 5
+            c.ell(sx, H - 3, 3, 3.6, hx('d8c090')); c.rect(sx - 1, H - 7, sx + 1, H - 6, hx('8a6a44'))
+    else:                                                  # Treasury: coin sign on a post, a little chest
+        cx = int(w / 2)
+        c.rect(cx, top - 10, cx, top + 2, hx('6e4428'))
+        c.ell(cx, top - 13, 4.4, 4.4, hx('f2c040')); c.ell(cx, top - 13, 2.4, 2.4, hx('ffe08a')); c.put(cx, top - 13, hx('c8962a'))
+        if stage >= 1:
+            ch = int(w / 2 + rx * .6)
+            c.rect(ch - 4, H - 6, ch + 4, H, hx('8a5a34')); c.rect(ch - 4, H - 6, ch + 4, H - 5, hx('6e4428')); c.put(ch, H - 3, hx('f2c040'))
+    if stage >= 2:                                         # lamp post at the front
+        lx = 2
+        c.rect(lx, H - 14, lx, H, hx('3a2a20')); c.ell(lx + 1, H - 16, 2, 2.4, hx('ffe08a'))
+    c.rect(0, H + 1, w - 1, hgt + 15, None)
+    c.outline()
+    return c
+
+
+def sign():
+    c = Canvas(34, 32)
+    wood, plank, light = hx('7a5434'), hx('c89a6a'), hx('dab88a')
+    c.rect(15, 14, 18, 31, wood)
+    c.rect(2, 4, 30, 16, plank); c.rect(3, 5, 29, 5, light)
+    c.tri(31, 10, 0, 0, plank)
+    for y in range(4, 17): c.put(31 + min(y - 4, 16 - y) // 2, y, plank) if min(y - 4, 16 - y) >= 0 else None
+    for x in range(6, 26, 4): c.rect(x, 10, x + 2, 10, hx('6e4428'))
+    c.outline()
+    return c
+
+
+def flag(state, boss):
+    c = Canvas(26, 44)
+    c.rect(3, 4, 4, 43, hx('8a5a34')); c.ell(4, 3, 2.2, 2.2, hx('f2c040') if state else hx('c8c0b8'))
+    cloth = {0: hx('e8e0d4'), 1: hx('f2c040'), 2: hx('e07a5a')}[state]
+    shade = {0: hx('c8c0b4'), 1: hx('c8962a'), 2: hx('b05a3a')}[state]
+    h = 14 if boss else 11
+    for y in range(h):                                     # swallow-tailed pennant
+        x1 = 5 + 18 - (abs(y - h // 2) * 6) // max(1, h // 2) if not boss else 5 + 18 - (4 if abs(y - h // 2) < 2 else 0)
+        c.rect(5, 5 + y, x1, 5 + y, cloth if y < h - 2 else shade)
+    if boss: c.ell(13, 5 + h // 2, 3, 3, hx('3a2430')); c.put(12, 4 + h // 2, hx('ffffff')); c.put(14, 4 + h // 2, hx('ffffff'))
+    if state == 1:
+        for (x, y) in ((22, 2), (24, 6), (20, 0)): c.put(x, y, hx('fff2b0'))
+    c.outline()
+    return c
+
+
+def build_all():
+    out = []
+    def add(key, cv):
+        rows, pal = cv.rows()
+        out.append(('hd_' + key, rows, pal))
+    for b in BIOMES:
+        add('far_' + b, far(b)); add('mid_' + b, mid(b)); add('edge_' + b, edge(b))
+        add('tree_' + b + '0', tree(b, 0)); add('tree_' + b + '1', tree(b, 1))
+        add('bush_' + b, bush(b)); add('gate_' + b, gate(b))
+    for bi in range(len(BUILDINGS)):
+        for st in (-1, 0, 1, 2): add('house_%d_%d' % (bi, st), house(bi, st))
+    add('sign', sign())
+    for st in (0, 1, 2):
+        add('flag_%d' % st, flag(st, False)); add('flag_%db' % st, flag(st, True))
+    return out

@@ -13,6 +13,12 @@ namespace RatRpg.Unity
     /// </summary>
     public static class WorldArt
     {
+        /// <summary>Layer units per art pixel relative to the placeholders: the content stream's "hd_" sprites have twice the pixels, so half. [cross:C]</summary>
+        public static float UnitScale(Sprite sp) { return sp != null && sp.name.StartsWith("hd_") ? 0.5f : 1f; }
+
+        /// <summary>True when the far/mid layer is the content stream's coloured art (show it untinted, half see-through). [cross:C]</summary>
+        public static bool Coloured(Sprite sp) { return sp != null && sp.name.StartsWith("hd_"); }
+
         /// <summary>Width in art pixels of one tile of a sideways-repeating layer.</summary>
         public const int Period = 160;
         public const int FarH = 40, MidH = 24, EdgeH = 12;
@@ -79,6 +85,8 @@ namespace RatRpg.Unity
         {
             Sprite s;
             if (Cache.TryGetValue(key, out s)) return s;
+            s = SpriteFactory.Get("hd_" + key); // the content stream's art (tools/world_hd.py), at the heroes' pixel density [cross:C]
+            if (s != null) { Cache[key] = s; return s; }
             s = draw().Done("world_" + key);
             Cache[key] = s;
             return s;

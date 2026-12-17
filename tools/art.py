@@ -840,6 +840,9 @@ for k in HEROES:
     for suffix, pose, mood in (('', 'idle', 'open'), ('_atk', 'atk', 'open'), ('_happy', 'idle', 'happy'), ('_hurt', 'idle', 'hurt')):
         rows, pal = heroes48.build(k, pose, mood).to_rows()
         sprites.append(('hero_' + k + suffix, rows, pal))
+# world art for the diorama strip (style A pastel, chosen by the user 2026-12-17), drawn in tools/world_hd.py
+import world_hd
+sprites.extend(world_hd.build_all())
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k, SHAPES[v[0]], enemy_pal(k)))
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k+'_atk', BOSS_ATK.get(k, SHAPES_ATK[v[0]]), enemy_pal(k)))
 for k, (rows, extra) in PROPS.items():
