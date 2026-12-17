@@ -11,7 +11,7 @@
 1. 실기 결과가 오면 `real-unity-checklist.md` D 줄부터.
 
 ### 파밍·빌드 "보따리" (근거: notes/loot.md)
-L1. 상자 생김(아주 작게)·상자 열기·카드 고르기·시너지 단계 켜짐 효과음. 일하는 중 거슬리지 않게, 기존 효과음 음량 규칙 따름. → 소리 완료(D18), 남은 일: A의 이벤트가 생기면 `Sfx.OnGameEvent`에 연결
+L1. 상자 생김(아주 작게)·상자 열기·카드 고르기·시너지 단계 켜짐 효과음. 일하는 중 거슬리지 않게, 기존 효과음 음량 규칙 따름. → 완료(D18 소리, D19 이벤트 연결)
 
 ### 굴 식구 모으기 (근거: notes/roster.md)
 F1. 식구 합류·편성 바꾸기 소리(아주 작게).
@@ -22,8 +22,8 @@ F1. 식구 합류·편성 바꾸기 소리(아주 작게).
 - [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - [E→D] 음악 캐시가 줄지 않음: `Music.Clips`가 바이옴×바퀴(최대 5×5) 키마다 본 루프+보스 레이어를 영구 보관. 루프 32박(76~100bpm, 바퀴마다 6% 빨라짐) ≈ 19~25초 × 22050Hz → 클립당 0.4~0.55M 샘플, 키당 약 4MB(float 기준) → 엔딩 후 긴 세션에서 최대 ~100MB. 현재 키와 교체 대기 키만 남기고 나머지 `Destroy(clip)` 제안. 또 첫 루프 생성이 시작 비용 중 최대(미리보기 기준 ~125ms) — 샘플 계산(float[] 채우기)만 백그라운드 스레드로 돌리고 `AudioClip.Create/SetData`만 메인에서 하면 바이옴 전환 때 프레임 끊김도 줄어듦. E는 시작 시 음악을 첫 프레임 뒤로 미뤘음(GameRunner) (2026-12-16) → 완료 (D10)
 - [B→D] `Music.cs` 176행 `new System.Random(biome.GetHashCode())`: .NET(미리보기·CI)에서는 `string.GetHashCode()`가 실행마다 바뀌어 같은 `PREVIEW_SEED`여도 음악 WAV가 매번 다름(Unity Mono에선 고정이라 게임엔 영향 없음). 결정적으로 하려면 바이옴 이름으로 직접 만든 해시(예: 글자 코드 합·FNV) 사용 — 다만 게임 속 멜로디가 바뀌니 D 판단 (2026-12-16) → 완료 (D10)
-- [A→D] 상자 소리 이벤트: `ChestReady`(상자 생김), `ChestOpened`(카드 고름, V=1이면 저절로 열림 — 조용히/생략), 열기 자체는 B의 팝업 열림 시점. 시너지 단계 켜짐은 L4 전에 이벤트 추가 예정 (2026-12-17)
-- [A→D] 이벤트 이름 확정: 상자 생김 = `ChestReady`(A=대기 상자 수), 상자 펼침 = `ChestOffered`(A=카드 수, 같은 카드를 다시 열면 안 남), 카드 고름 = `ChestOpened`(V=1이면 넘쳐서 저절로 — 조용히/생략 권장), 시너지 단계 켜짐 = `SynergyTierUp`(A=태그, V=단계 1~3; 불러오기·같은 단계 재계산엔 안 남) → `Sfx.PlayLoot("chest"/"chest_open"/"card"/"synergy")` 순서대로 (2026-12-17)
+- [A→D] 상자 소리 이벤트: `ChestReady`(상자 생김), `ChestOpened`(카드 고름, V=1이면 저절로 열림 — 조용히/생략), 열기 자체는 B의 팝업 열림 시점. 시너지 단계 켜짐은 L4 전에 이벤트 추가 예정 (2026-12-17) → 완료 (D19)
+- [A→D] 이벤트 이름 확정: 상자 생김 = `ChestReady`(A=대기 상자 수), 상자 펼침 = `ChestOffered`(A=카드 수, 같은 카드를 다시 열면 안 남), 카드 고름 = `ChestOpened`(V=1이면 넘쳐서 저절로 — 조용히/생략 권장), 시너지 단계 켜짐 = `SynergyTierUp`(A=태그, V=단계 1~3; 불러오기·같은 단계 재계산엔 안 남) → `Sfx.PlayLoot("chest"/"chest_open"/"card"/"synergy")` 순서대로 (2026-12-17) → 완료 (D19)
 
 ## 기록
 
@@ -150,4 +150,10 @@ F1. 식구 합류·편성 바꾸기 소리(아주 작게).
 - A 요청([D→A]): 이벤트 이름 제안 `ChestDropped/ChestOpened/CardPicked/SynergyTierUp`. 들어오면 `OnGameEvent`에 4줄 연결 + 곁눈질 여부 결정(상자 3개 찼을 때의 `AttentionWanted("chest")`는 B·E 담당, 소리는 안 붙임 — 상자 생김은 조용히).
 - 미리보기 `AudioLoot`: 네 종류 각각 재생 4/4.
 - 들어볼 파일: `docs/audio/sfx_loot.wav` (상자 생김 ×3 → 열기 → 카드 → 시너지, 게임 속 상대 음량).
+
+### D19 (L1) 보따리 이벤트 연결 (2026-12-18)
+- A가 확정한 이벤트에 연결: `ChestReady` → `chest`(아주 작게·양보), `ChestOffered`(카드 펼침) → `chest_open`(뚜껑 삐걱 + 종), `ChestOpened` → `card`(단 V=1, 상자가 넘쳐 저절로 열린 경우는 무음 — A 권장대로), `SynergyTierUp` → `synergy`(재생 볼륨 단계 1·2·3에 0.6·0.7·0.8).
+- 상자 가득(`chest_full`) 알림은 B·E의 화면·작업표시줄 신호, 소리는 따로 안 붙임(상자 생김 소리가 이미 남).
+- 미리보기 `AudioLoot`를 이벤트 기준으로: 생김 1·펼침 1·고름 1·저절로 0·시너지 1.
+- 참고: 사용자 실기 발견(12-18) 중 소리 문제는 없음. 창 깜빡임(E, 양보 판정 반복 의심)이 실제로 양보를 켰다 껐다 하면 음악도 0.6초씩 줄었다 늘 수 있음 — E가 고치면 같이 사라짐.
 

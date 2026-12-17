@@ -228,22 +228,23 @@ public static partial class PreviewProgram
         if (music < -36 || hit < -34 || amb < -42) throw new Exception("first-run audio practically inaudible");
     }
 
-    // [audio] loot bundle sounds (L1): each kind plays once when nothing else is going on
+    // [audio] loot bundle sounds (L1): A's events each play their sound once; a self-opening (overflow) chest stays quiet
     private static void AudioLoot()
     {
         bool wasRunning = Runner.enabled;
         Runner.enabled = false;
-        int played = 0;
-        foreach (var k in new[] { "chest", "chest_open", "card", "synergy" })
+        int Plays(GameEventType t, double v)
         {
             FakeRuntime.Run(0.5f);
             Sfx.ResetBusy();
             int before = AudioSource.Plays;
-            Sfx.PlayLoot(k);
-            played += AudioSource.Plays - before;
+            Sfx.OnGameEvent(new GameEvent { Type = t, A = 1, V = v, S = "0" });
+            return AudioSource.Plays - before;
         }
+        int ready = Plays(GameEventType.ChestReady, 0), offered = Plays(GameEventType.ChestOffered, 3), picked = Plays(GameEventType.ChestOpened, 0),
+            auto = Plays(GameEventType.ChestOpened, 1), tier = Plays(GameEventType.SynergyTierUp, 2);
         Runner.enabled = wasRunning;
-        Console.WriteLine($"[audio] loot sounds: {played}/4 played");
-        if (played != 4) throw new Exception("loot sounds missing");
+        Console.WriteLine($"[audio] loot events: ready {ready}, offered {offered}, picked {picked}, self-opened {auto}, synergy {tier}");
+        if (ready != 1 || offered != 1 || picked != 1 || auto != 0 || tier != 1) throw new Exception("loot event sounds wrong");
     }
 }
