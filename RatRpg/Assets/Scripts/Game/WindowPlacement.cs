@@ -146,13 +146,15 @@ namespace RatRpg.Unity
         /// <summary>
         /// Should a "worth a look" signal (UiRoot.AttentionWanted) blink the taskbar? Only when the player is not looking
         /// (window not focused), not while a fullscreen app is in front, not for the cheese cart (gone in 15 s, a blink
-        /// would arrive too late), and at most once per <see cref="FlashCooldown"/>; the ending always gets through.
+        /// would arrive too late) or a single new chest, and at most once per <see cref="FlashCooldown"/>; the ending always gets through.
         /// </summary>
         public static bool ShouldFlash(string what, bool enabled, bool focused, bool yielding, float sinceLastFlash)
         {
             if (!enabled || focused || yielding) return false;
             if (what == "ending") return true;
-            if (what != "migrate" && what != "wall") return false;
+            // "chest_full": all boss-chest slots are full (loot L1) — the next one would auto-pick for you. A single new
+            // chest ("chest") does not blink: chests wait, so it is not urgent.
+            if (what != "migrate" && what != "wall" && what != "chest_full") return false;
             return sinceLastFlash >= FlashCooldown;
         }
 
