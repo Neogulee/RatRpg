@@ -119,6 +119,7 @@ namespace RatRpg.Core
             TickRevive(dt);
             TickHeroes(dt);
             TickPoison(dt);
+            TickBurns(dt);
             TickEnemies(dt);
             CheckStageState();
         }
@@ -208,7 +209,7 @@ namespace RatRpg.Core
                 {
                     SpawnEnemy(true);
                     BossSpawned = true;
-                    BossTimer = Balance.BossTimeLimit;
+                    BossTimer = BossTimeLimitNow;
                 }
                 else
                 {
@@ -335,7 +336,8 @@ namespace RatRpg.Core
             int L = S.HeroLevels[(int)h];
             bool skill1 = L >= Balance.SkillUnlockLevel, skill2 = L >= Balance.Skill2UnlockLevel;
             double dmg = HeroDmg(h);
-            if (Rng.Chance(HeroCrit(h))) dmg *= CritMult;
+            _lastCrit = Rng.Chance(HeroCrit(h));
+            if (_lastCrit) dmg *= CritMult;
 
             switch (h)
             {
@@ -362,7 +364,7 @@ namespace RatRpg.Core
                     if (poisoned != null && (low == null || low.HpFrac >= threshold)) low = poisoned;
                     if (low != null && (low.HpFrac < threshold || low.PoisonTimer > 0))
                     {
-                        double heal = low.MaxHp * Math.Min(0.5, Balance.HealPctOfMaxHp + (skill1 ? 0.06 : 0) + (skill2 ? 0.06 : 0) + 0.02 * (L / Balance.MilestoneEvery));
+                        double heal = low.MaxHp * Math.Min(0.5, Balance.HealPctOfMaxHp + (skill1 ? 0.06 : 0) + (skill2 ? 0.06 : 0) + 0.02 * (L / Balance.MilestoneEvery)) * HealMult;
                         low.Hp = Math.Min(low.MaxHp, low.Hp + heal);
                         low.PoisonTimer = 0; low.PoisonDps = 0; // herbs cleanse poison
                         EmitCombat(GameEventType.HeroHealed, (int)low.Class, heal);
@@ -394,9 +396,12 @@ namespace RatRpg.Core
             }
         }
 
-        private void HitEnemy(Unit attacker, Unit target, double dmg, bool allowChain = true)
+        private bool _lastCrit; // the hero hit being resolved was a critical (for Ember "on crit")
+
+        private void HitEnemy(Unit attacker, Unit target, double dmg, bool allowChain = true, bool chained = false)
         {
             if (target == null || !target.Alive) return;
+            if (!chained) dmg *= KwDamageMult(attacker, target);
             if (target.Has(EnemyTrait.Armored) && attacker.Class != HeroClass.EmberMage && !S.HasTradition(1, 0)) dmg *= 1 - Balance.ArmorReduction;
             if (target.IsBoss && S.HasTradition(0, 0)) dmg *= Balance.TradBossHunter;
             if (target.Shield > 0)
@@ -407,6 +412,7 @@ namespace RatRpg.Core
             }
             target.Hp -= dmg;
             EmitCombat(GameEventType.HeroAttack, (int)attacker.Class, dmg, target.SpawnId.ToString());
+            if (!chained) KwAfterHit(attacker, target, dmg, _lastCrit && !_inFollowUp);
             var h = attacker.Class;
             double ls = GearSum(h, AffixType.LifeSteal);
             if (ls > 0 && attacker.Alive) attacker.Hp = Math.Min(attacker.MaxHp, attacker.Hp + attacker.MaxHp * ls / 100.0 * 0.3);
@@ -423,7 +429,7 @@ namespace RatRpg.Core
                 for (int i = 0; i < Enemies.Count; i++)
                 {
                     var e = Enemies[i];
-                    if (e != target && e.Alive) { HitEnemy(attacker, e, dmg * 0.6, false); break; }
+                    if (e != target && e.Alive) { HitEnemy(attacker, e, dmg * 0.6, false, true); break; }
                 }
             }
         }
@@ -439,13 +445,14 @@ namespace RatRpg.Core
             S.TotalKills++;
             double g = GoldPerKill(S.Stage) * (e.IsBoss ? Balance.BossGoldMult : 1) * GoldMult;
             if (killer != null && HasLegendary(killer.Class, LegendaryEffect.Midas)) g *= 2;
+            KwOnKill(e, killer, ref g);
             AddGold(g);
             EmitCombat(GameEventType.EnemyKilled, e.IsBoss ? 1 : 0, g, e.Key);
             if (Rng.Chance(Balance.OreChancePerKill * (1 + 0.1 * S.HeroLevels[0] / 25.0))) S.Ore += Math.Max(1, Math.Floor(S.Zone / 3.0));
 
             double drop = e.IsBoss ? Balance.BossItemDropChance : Balance.ItemDropChance;
             if (PartyHasLegendary(LegendaryEffect.Fortune)) drop *= 1.5;
-            drop *= 1 + Luck;
+            drop *= (1 + Luck) * TreasureDropMult;
             if (Rng.Chance(drop))
                 ReceiveItem(ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck, e.IsBoss));
 
@@ -487,7 +494,7 @@ namespace RatRpg.Core
                         EmitCombat(GameEventType.EnemyShielded, 0, ally.Shield, ally.SpawnId.ToString());
                     }
                 }
-                if (e.IsBoss && !e.Enraged && BossTimer < Balance.BossTimeLimit * Balance.EnrageAtFraction)
+                if (e.IsBoss && !e.Enraged && BossTimer < BossTimeLimitNow * Balance.EnrageAtFraction)
                 {
                     e.Enraged = true;
                     Emit(GameEventType.BossEnraged, 0, 0, e.Key);
@@ -516,7 +523,9 @@ namespace RatRpg.Core
                 if (target == null) return;
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
                 if (e.Has(EnemyTrait.BackRow) && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
+                dmg = KwHeroHurt(target, e, dmg);
                 target.Hp -= dmg;
+                KwAfterHurt(target);
                 EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg, e.SpawnId.ToString()); // S = attacker (for its attack frame)
                 if (e.Has(EnemyTrait.Poison) && target.Alive && !S.HasTradition(1, 1))
                 {
@@ -626,6 +635,7 @@ namespace RatRpg.Core
             if (!cleared) return;
 
             EmitCombat(GameEventType.StageCleared, S.Stage);
+            KwOnStageStart(true);
             // farming repeats the current stage until the retry timer runs out
             // with "advance" switched off the party keeps repeating the current stage
             int next = (boss || (!S.Farming && S.AutoPush)) ? S.Stage + 1 : S.Stage;
@@ -637,6 +647,7 @@ namespace RatRpg.Core
 
         private void GoToStage(int stage)
         {
+            KwOnStageStart(false);
             int prevZone = S.Zone;
             if (stage > WorldEndStage)
             {

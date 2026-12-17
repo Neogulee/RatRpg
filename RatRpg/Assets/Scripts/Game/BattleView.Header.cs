@@ -74,7 +74,7 @@ namespace RatRpg.Unity
             if (showBoss)
             {
                 UiKit.PlaceAt(_bossBar, 0, 0, SceneOffset + boss.X * k, (GroundY + 104) * k, 96 * k, 6, 0.5f, 0);
-                UiKit.SetFill(_bossFill, (float)(G.BossTimer / Balance.BossTimeLimit));
+                UiKit.SetFill(_bossFill, (float)(G.BossTimer / G.BossTimeLimitNow)); // hunt tier 2 lengthens it (A L1)
             }
 
             // skill and advance icons in a row over the party's heads

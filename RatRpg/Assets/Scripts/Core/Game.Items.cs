@@ -40,7 +40,7 @@ namespace RatRpg.Core
             }
             Emit(GameEventType.ItemDropped, (int)it.Rarity, newPower ? 2 : upgrade ? 1 : 0, heroGot + ":" + (int)it.Legendary);
             if (upgrade) return;
-            if ((int)it.Rarity >= S.KeepMinRarity && S.Inventory.Count < Balance.InventoryCap)
+            if ((it.HasKeywords || (int)it.Rarity >= S.KeepMinRarity) && S.Inventory.Count < Balance.InventoryCap)
             {
                 S.Inventory.Add(it);
                 return;
@@ -55,15 +55,21 @@ namespace RatRpg.Core
             EmitCombat(GameEventType.ItemSalvaged, (int)it.Rarity, ore);
         }
 
-        /// <summary>Equip on the hero that benefits most. Returns true if equipped.</summary>
+        /// <summary>
+        /// Equip on the hero that benefits most. Returns true if equipped.
+        /// Keyword gear is the player's build: unless <see cref="GameState.AutoEquipKeywords"/> is on, it is never put on
+        /// automatically and never taken off for a bigger number.
+        /// </summary>
         public bool TryAutoEquip(Item it)
         {
+            if (it.HasKeywords && !S.AutoEquipKeywords) return false;
             int best = -1; double bestGain = 0;
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 var h = (HeroClass)i;
                 if (!S.IsHired(h)) continue;
                 var cur = S.GetEquipped(h, it.Slot);
+                if (cur != null && cur.HasKeywords && !S.AutoEquipKeywords) continue; // keep the chosen keyword piece
                 double gain = it.Score(h) - (cur == null ? 0 : cur.Score(h));
                 if (gain > bestGain) { bestGain = gain; best = i; }
             }
@@ -83,7 +89,7 @@ namespace RatRpg.Core
                 // the old item may fit someone else
                 if (!TryAutoEquip(old))
                 {
-                    if ((int)old.Rarity >= S.KeepMinRarity && S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(old);
+                    if ((old.HasKeywords || (int)old.Rarity >= S.KeepMinRarity) && S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(old);
                     else Salvage(old);
                 }
             }

@@ -16,6 +16,7 @@ namespace RatRpg.Core
         TraditionAvailable, TraditionChosen, HatUnlocked, WallCloser, AutoMigrateUnlocked, RelicFound, WorldEnd,
         BossSlamWindup, BossSlam, SkillUsed, SkillReady,
         PupAppeared, PupRescued, PupMissed,
+        EnemyBurning,          // keyword burn lit (combat-only; V = burn dps, S = enemy SpawnId)
     }
 
     public struct GameEvent
@@ -59,6 +60,12 @@ namespace RatRpg.Core
         public double PoisonTimer;
         public int AttackCount;
         public long SpawnId;
+        // keywords (L1)
+        public double BurnDps, BurnTimer;  // enemies: keyword burn
+        public bool Kindled;               // enemies: already hit once (Kindling burns the first hit only)
+        public double TreasureCharge;      // heroes: next attack bonus from a kill
+        public int StoneScales;            // heroes: stacks this stage
+        public bool GuardUsed, StashUsed;  // heroes: once per stage
         public bool Alive { get { return Hp > 0; } }
         public double HpFrac { get { return MaxHp <= 0 ? 0 : Hp / MaxHp; } }
     }
@@ -90,7 +97,8 @@ namespace RatRpg.Core
         public double CartVisibleTimer;
         public double PupTimer;          // until a lost pup wanders by (online only)
         public double PupVisibleTimer;   // > 0 while it is on screen
-        private readonly Rng _pupRng;    // own stream: a pup never shifts the fight's dice
+        private readonly Rng _pupRng;
+        private readonly Rng _kwRng;     // keyword dice (follow-ups, ore) and chest keyword rolls: never shifts the fight's stream    // own stream: a pup never shifts the fight's dice
         public double FrenzyTimer;
         public double ReviveTimer;
         public double GoldPerSecEma;
@@ -132,6 +140,7 @@ namespace RatRpg.Core
             RefreshHeroStats(true);
             CartTimer = Rng.Range(Balance.CartIntervalMin, Balance.CartIntervalMax) * 0.5;
             _pupRng = new Rng((seed ?? state.RngState) ^ 0x9E3779B97F4A7C15UL);
+            _kwRng = new Rng((seed ?? state.RngState) ^ 0xC2B2AE3D27D4EB4FUL);
             PupTimer = _pupRng.Range(Balance.PupIntervalMin, Balance.PupIntervalMax);
         }
 
@@ -285,7 +294,8 @@ namespace RatRpg.Core
                      * (S.HasTradition(0, 1) ? Balance.TradHoarders : 1)
                      * RelicPower
                      * SkillMultNow(1)
-                     * (1 + gear / 100.0);
+                     * (1 + gear / 100.0)
+                     * TreasureGoldMult;
             }
         }
 
@@ -358,7 +368,7 @@ namespace RatRpg.Core
 
         public double HeroInterval(HeroClass h)
         {
-            return HeroDef.Get(h).AttackInterval / (1 + GearSum(h, AffixType.AtkSpeedPct) / 100.0) / HerbHaste;
+            return HeroDef.Get(h).AttackInterval / (1 + GearSum(h, AffixType.AtkSpeedPct) / 100.0) / HerbHaste / SwarmHaste;
         }
 
         public double HeroCrit(HeroClass h)
@@ -415,6 +425,7 @@ namespace RatRpg.Core
 
         public void RefreshHeroStats(bool fullHeal)
         {
+            RefreshKeywords();
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 var h = (HeroClass)i;

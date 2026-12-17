@@ -21,6 +21,8 @@ namespace RatRpg.Core
         public List<Affix> Affixes = new List<Affix>();
         public LegendaryEffect Legendary;
         public int NameSeed;       // picks a flavor name
+        public List<Keyword> Keywords = new List<Keyword>(); // trigger options with a tag (L1); empty on numeric gear
+        public bool HasKeywords { get { return Keywords.Count > 0; } }
 
         public double AffixSum(AffixType t)
         {
@@ -52,6 +54,7 @@ namespace RatRpg.Core
                 }
             }
             if (Legendary != LegendaryEffect.None) s += 40 + 8 * Zone;
+            foreach (var k in Keywords) s += KeywordDef.ScoreOf(k, Zone);
             return s;
         }
 
@@ -59,6 +62,7 @@ namespace RatRpg.Core
         {
             var c = (Item)MemberwiseClone();
             c.Affixes = new List<Affix>(Affixes);
+            c.Keywords = new List<Keyword>(Keywords);
             return c;
         }
     }
@@ -113,6 +117,26 @@ namespace RatRpg.Core
             }
             if (it.Rarity == Rarity.Legendary)
                 it.Legendary = (LegendaryEffect)rng.Range(1, 7);
+            return it;
+        }
+
+        /// <summary>
+        /// Gear with keywords (boss chests, L2). Same numbers as a normal drop of that rarity (at least rare), plus keywords
+        /// rolled from <paramref name="kwRng"/> so the fight's dice don't move. <paramref name="tag"/> forces every keyword's tag.
+        /// </summary>
+        public static Item GenerateKeyworded(Rng rng, Rng kwRng, long id, int zone, double luck, Rarity? forced = null, KeywordTag? tag = null)
+        {
+            var r = forced ?? RollRarity(rng, luck, true);
+            if (r < Rarity.Rare) r = Rarity.Rare;
+            var it = Generate(rng, id, zone, luck, true, r);
+            int n = KeywordDef.CountFor(it.Rarity, kwRng);
+            for (int i = 0; i < n; i++)
+            {
+                var pool = tag.HasValue ? KeywordDef.OfTag(tag.Value) : new List<Keyword>(KeywordDef.All);
+                pool.RemoveAll(k => it.Keywords.Contains(k));
+                if (pool.Count == 0) break;
+                it.Keywords.Add(pool[kwRng.Range(0, pool.Count)]);
+            }
             return it;
         }
 

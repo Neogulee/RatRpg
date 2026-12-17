@@ -90,6 +90,45 @@ namespace RatRpg.Core
         public static int InventoryCap = 24;
 
         // ---------- Village (ore) ----------
+        // ---- keywords & tag synergies (L1, notes/loot.md) ----
+        public static int[] SynergyThresholds = { 2, 4, 6 };     // party count of one tag -> tier 1/2/3
+        public static double[] SynergyTagMult = { 1.0, 1.5, 2.0, 2.6 }; // that tag's keyword effects x this per tier (0..3)
+        public static double EpicSecondKeywordChance = 0.35;
+        public static double KeywordScoreBase = 30, KeywordScorePerZone = 6; // auto-equip "value" of one keyword (only used when AutoEquipKeywords is on)
+        // ember
+        public static double BurnFraction = 0.6;     // of the hit that lit it, dealt over BurnDuration
+        public static double BurnDuration = 3.0;
+        public static double EmberSpreadFraction = 0.5;   // tier 2: a new burn also lights one other enemy at this strength
+        public static double EmberBlastPctMaxHp = 0.15;   // tier 3: a burning enemy that dies blasts the others for this share of its max HP
+        // cheese
+        public static double CheeseKillHealPct = 0.04;    // of the wounded ally's max HP
+        public static double CheeseClearHealPct = 0.08;   // party, on stage clear
+        public static double CheeseStashAt = 0.3, CheeseStashHealPct = 0.35;
+        public static double CheeseTierHealMult = 0.3;    // tier 1+: every heal (herbs too) +30% per tier above 0
+        public static double CheeseFeastPct = 0.02;       // tier 3: every kill heals the party
+        // stone
+        public static double StoneScalePct = 0.04;        // damage taken -4% per scale
+        public static int StoneScaleMax = 5;
+        public static double StoneSpikesPct = 0.3;        // of damage taken, reflected
+        public static double StoneWallPct = 0.10;         // tier 2: the whole party takes 10% less
+        public static double StoneMirrorPct = 0.2;        // tier 3: every hero reflects 20%
+        // swarm
+        public static double SwarmFollowChance = 0.2, SwarmFollowDmg = 0.5;
+        public static double SwarmPackPct = 0.08;         // +8% damage per other standing ally
+        public static double SwarmRallyCut = 0.3;         // of this hero's attack interval, on an ally's kill
+        public static double SwarmFollowBonusTier2 = 0.15;
+        public static double SwarmHasteTier3 = 0.15;      // whole party attack speed
+        // hunt
+        public static double HuntBossPct = 0.3, HuntElitePct = 0.4, HuntExecutePct = 0.35, HuntExecuteAt = 0.33;
+        public static double HuntTimerTier2 = 0.2;        // boss time limit +20%
+        public static double HuntBossTier3 = 0.3;         // party damage to bosses +30%
+        // treasure
+        public static double TreasureChargePct = 0.5;     // next attack after a kill
+        public static double TreasureGoldPct = 0.3;
+        public static double TreasureOreChance = 0.15;
+        public static double TreasureGoldTier2 = 0.25;    // party gold
+        public static double TreasureDropTier3 = 0.5;     // item drop chance
+
         // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
         // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
         public static int[] CampStageLevels = { 1, 5, 15 };

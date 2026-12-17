@@ -6,6 +6,49 @@ namespace RatRpg.Core
         static partial void AddGameplay()
         {
             // final lap: each biome echoes one earlier trick (key suffix = (int)BiomeDef.LapEchoTrait(zone))
+            // ---- keywords & tags (L1) — C may polish the wording
+            Add("kw_1", "세 번째 불씨", "Third Spark"); Add("kwd_1", "세 번째 공격마다 불을 붙여요", "Every 3rd attack sets the target burning");
+            Add("kw_2", "급소 불꽃", "Crit Flame"); Add("kwd_2", "치명타가 불을 붙여요", "Critical hits set the target burning");
+            Add("kw_3", "부싯돌", "Flint"); Add("kwd_3", "처음 때린 적에게 불을 붙여요", "The first hit on each enemy sets it burning");
+            Add("kw_4", "치즈 부스러기", "Cheese Crumbs"); Add("kwd_4", "처치하면 가장 다친 동료를 치즈로 치료해요", "Kills toss a crumb that heals the most wounded ally");
+            Add("kw_5", "승전 치즈", "Victory Cheese"); Add("kwd_5", "스테이지를 깨면 모두 회복해요", "Clearing a stage heals the whole party");
+            Add("kw_6", "비상 치즈", "Emergency Wedge"); Add("kwd_6", "스테이지마다 한 번, 위험하면 크게 회복해요", "Once per stage, falling low eats a big wedge");
+            Add("kw_7", "돌 비늘", "Stone Scales"); Add("kwd_7", "맞을수록 돌 비늘이 붙어 덜 아파요(스테이지마다 초기화)", "Each hit grows a scale: less damage taken (resets each stage)");
+            Add("kw_8", "가시 돌", "Spiked Stone"); Add("kwd_8", "맞으면 받은 피해 일부를 되돌려요", "Reflects part of the damage taken");
+            Add("kw_9", "돌 방패", "Stone Guard"); Add("kwd_9", "스테이지마다 첫 공격을 막아요", "Blocks the first hit each stage");
+            Add("kw_10", "떼 공격", "Pile On"); Add("kwd_10", "동료가 공격할 때 가끔 같이 때려요", "Sometimes strikes along when an ally attacks");
+            Add("kw_11", "우리 떼", "Pack"); Add("kwd_11", "서 있는 동료마다 피해가 늘어요", "More damage for every ally standing");
+            Add("kw_12", "함성", "Rally"); Add("kwd_12", "동료가 처치하면 다음 공격이 빨라져요", "An ally's kill speeds up this hero's next attack");
+            Add("kw_13", "보스 사냥꾼", "Boss Hunter"); Add("kwd_13", "보스에게 피해가 늘어요", "More damage to bosses");
+            Add("kw_14", "정예 사냥꾼", "Elite Hunter"); Add("kwd_14", "정예와 부하에게 피해가 늘어요", "More damage to elites and minions");
+            Add("kw_15", "마무리", "Finisher"); Add("kwd_15", "체력이 1/3 아래인 적에게 피해가 늘어요", "More damage to enemies below a third of their health");
+            Add("kw_16", "반짝 동전", "Shiny Coin"); Add("kwd_16", "처치해서 골드를 주우면 다음 공격이 세져요", "Gold from a kill powers up the next attack");
+            Add("kw_17", "황금 수염", "Golden Whisker"); Add("kwd_17", "이 영웅이 처치하면 골드가 늘어요", "Kills by this hero give more gold");
+            Add("kw_18", "광석 코", "Ore Nose"); Add("kwd_18", "이 영웅이 처치하면 가끔 광석이 나와요", "Kills by this hero sometimes give ore");
+            Add("tag_0", "불씨", "Ember");
+            Add("tag_0_1", "2: 불 피해 x1.5", "2: Burns x1.5");
+            Add("tag_0_2", "4: 불이 옆 적에게 번져요", "4: Burns spread to a neighbor");
+            Add("tag_0_3", "6: 불타던 적이 쓰러지면 터져요", "6: Burning foes explode on death");
+            Add("tag_1", "치즈", "Cheese");
+            Add("tag_1_1", "2: 모든 회복 +30%", "2: All healing +30%");
+            Add("tag_1_2", "4: 회복이 독도 씻어요", "4: Heals also cleanse poison");
+            Add("tag_1_3", "6: 처치할 때마다 모두 조금 회복", "6: Every kill heals the party a little");
+            Add("tag_2", "돌", "Stone");
+            Add("tag_2_1", "2: 돌 효과 x1.5", "2: Stone effects x1.5");
+            Add("tag_2_2", "4: 원정대 받는 피해 -10%", "4: Party takes 10% less damage");
+            Add("tag_2_3", "6: 모두 받은 피해를 되돌려요", "6: Everyone reflects damage");
+            Add("tag_3", "떼", "Swarm");
+            Add("tag_3_1", "2: 떼 효과 x1.5", "2: Swarm effects x1.5");
+            Add("tag_3_2", "4: 따라 때리기 더 자주", "4: Pile-ons happen more often");
+            Add("tag_3_3", "6: 원정대 공격 속도 +15%", "6: Party attack speed +15%");
+            Add("tag_4", "사냥", "Hunt");
+            Add("tag_4_1", "2: 사냥 효과 x1.5", "2: Hunt effects x1.5");
+            Add("tag_4_2", "4: 보스 제한 시간 +20%", "4: Boss time limit +20%");
+            Add("tag_4_3", "6: 보스에게 원정대 피해 +30%", "6: Party deals +30% to bosses");
+            Add("tag_5", "보물", "Treasure");
+            Add("tag_5_1", "2: 보물 효과 x1.5", "2: Treasure effects x1.5");
+            Add("tag_5_2", "4: 원정대 골드 +25%", "4: Party gold +25%");
+            Add("tag_5_3", "6: 장비가 더 자주 떨어져요", "6: Gear drops more often");
             Add("pup_appeared", "길 잃은 아기 쥐가 헤매고 있어요! 눌러서 데려다주기", "A lost pup is wandering by! Click to walk it home");
             Add("pup_rescued", "아기 쥐를 데려다줬어요! 고마움의 도토리 +{0}", "Pup walked home! Thank-you acorns +{0}");
             Add("pup_missed", "아기 쥐는 혼자 굴로 돌아갔어요", "The pup found its own way home");
