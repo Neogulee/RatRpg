@@ -39,6 +39,7 @@ namespace RatRpg.Unity
             _rt = (RectTransform)transform;
             _art = UiKit.Image("DockArt", _rt, Color.white, true); // the building takes clicks (not the empty air around it)
             _art.sprite = WorldArt.Dock(null);
+            _art.gameObject.AddComponent<WindowDragHandle>(); // frameless window: drag the strip by the building (the header is gone)
             UiKit.Place(_art.rectTransform, 0, 0, 1, 1);
 
             _coinRt = UiKit.Icon("Coin", _rt, "icon_gold", 1).rectTransform;
@@ -94,6 +95,15 @@ namespace RatRpg.Unity
             }
             Layout();
             Refresh();
+        }
+
+        /// <summary>Canvas point (in the battle rect) just over the money sign, where gold gains pop up.</summary>
+        public Vector2 GoldAnchor()
+        {
+            var r = (RectTransform)_battle.transform;
+            float k = K;
+            var sign = WorldArt.DockSign;
+            return new Vector2(r.rect.width - Margin - WorldArt.DockW * k + (sign.x + sign.width / 2f) * k, _battle.FeetY + (sign.y + sign.height) * k + 6);
         }
 
         private string GoldTip()

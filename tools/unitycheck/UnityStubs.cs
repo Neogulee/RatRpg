@@ -59,6 +59,7 @@ namespace UnityEngine
     }
     public sealed class RectTransform : Transform
     {
+        public void GetWorldCorners(Vector3[] fourCornersArray) { }
         public Vector2 anchorMin { get; set; }
         public Vector2 anchorMax { get; set; }
         public Vector2 offsetMin { get; set; }

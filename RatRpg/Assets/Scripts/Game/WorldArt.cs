@@ -367,6 +367,37 @@ namespace RatRpg.Unity
             });
         }
 
+        /// <summary>12x12 action icons for the row over the party: skill0 = rally horn, skill1 = cheese, push_on / push_off.</summary>
+        public static Sprite ActionIcon(string key)
+        {
+            return Cached("act_" + key, () =>
+            {
+                var c = new Px(12, 12);
+                switch (key)
+                {
+                    case "skill0": // a horn
+                        c.Box(1, 5, 3, 3, C("e8c860"));
+                        for (int x = 3; x < 10; x++) { int h = 1 + (x - 3) / 2; c.Box(x, 6 - h / 2 - (x > 7 ? 1 : 0), 1, h + (x > 7 ? 2 : 0), C("ffd24a")); }
+                        c.Box(10, 2, 1, 8, C("fff0a0"));
+                        break;
+                    case "skill1": // a wedge of cheese
+                        for (int y = 2; y < 9; y++) c.Box(1, y, 2 + (y - 2) * 9 / 7, 1, C("ffd24a"));
+                        c.Box(1, 1, 10, 1, C("e8b830"));
+                        c.Box(3, 4, 2, 1, C("e8b830")); c.Box(6, 3, 1, 1, C("e8b830")); c.Box(4, 7, 1, 1, C("e8b830"));
+                        break;
+                    case "push_off": // two pause bars
+                        c.Box(3, 2, 2, 8, C("f0f0f0")); c.Box(7, 2, 2, 8, C("f0f0f0"));
+                        break;
+                    default: // advance: an arrow pointing on
+                        c.Box(1, 5, 6, 2, C("f0f0f0"));
+                        for (int i = 0; i < 4; i++) c.Box(7 + i, 2 + i, 1, 8 - 2 * i, C("f0f0f0"));
+                        break;
+                }
+                c.Outline();
+                return c;
+            });
+        }
+
         /// <summary>The way into the next zone at the far right: a burrow mouth in the biome's stone.</summary>
         public static Sprite Gate(string biome)
         {

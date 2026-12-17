@@ -79,7 +79,7 @@ public static partial class PreviewProgram
         PartyTooltips();
         // the Rally skill unlocks at zone 5: click it like a player would
         if (!g.SkillReady(0)) throw new Exception("Rally should be ready by zone " + g.S.Zone);
-        FakeRuntime.Click(Loc.Get("skill_0") + "!");
+        FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Skill0" && b.gameObject.activeInHierarchy).onClick.Invoke(); // R5: an icon over the party
         FakeRuntime.Run(1f);
         if (g.S.SkillActive[0] <= 0) throw new Exception("Rally click did nothing");
         Shot("02b_skill_rally");

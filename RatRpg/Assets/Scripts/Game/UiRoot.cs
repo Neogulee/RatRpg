@@ -156,6 +156,7 @@ namespace RatRpg.Unity
             _dock = dockRt.gameObject.AddComponent<Dock>();
             _dock.Init(this, _battle);
             _battle.DockReserve = () => _dock.Width;
+            _battle.GoldAnchor = _dock.GoldAnchor;
 
             // the menu: a window of its own floating in the air above the strip (R4) — frame, title bar to drag, close ×
             _menuRt = UiKit.Rect("Menu", _root);
@@ -176,8 +177,8 @@ namespace RatRpg.Unity
             _panel.Init(this);
 
             _toastArea = UiKit.Rect("Toasts", battleRt);
-            // toasts live in the empty sky under the header, away from the fighters
-            UiKit.Place(_toastArea, 0, 1, 0.75f, 1, 8, -150, 8, 58);
+            // toasts: small pills over the camp at the left, just above head height (R5: no bands at the top of the sky)
+            UiKit.PlaceAt(_toastArea, 0, 0, 8, 150, 440, 110, 0, 0);
             var vl = _toastArea.gameObject.AddComponent<VerticalLayoutGroup>();
             vl.childAlignment = TextAnchor.UpperLeft;
             vl.childControlHeight = true; vl.childControlWidth = true;
@@ -191,9 +192,9 @@ namespace RatRpg.Unity
             _glow.Init(this);
 
             // hover help: one box in the battlefield's upper-right sky, right next to the panel's (or rail's) buttons
-            _tipBox = UiKit.Image("Tooltip", battleRt, UiKit.WithAlpha(UiKit.Panel, 0.96f));
-            _tipBox.rectTransform.anchorMin = _tipBox.rectTransform.anchorMax = new Vector2(1, 1);
-            _tipBox.rectTransform.pivot = new Vector2(1, 1);
+            _tipBox = UiKit.Image("Tooltip", _root, UiKit.WithAlpha(UiKit.Panel, 0.96f));
+            _tipBox.rectTransform.anchorMin = _tipBox.rectTransform.anchorMax = Vector2.zero;
+            _tipBox.rectTransform.pivot = new Vector2(0.5f, 0);
             _tipText = UiKit.Text("T", _tipBox.transform, "", 11, TextAnchor.UpperLeft);
             UiKit.Place(_tipText.rectTransform, 0, 0, 1, 1, 7, 4, 7, 4);
             _tipBox.gameObject.SetActive(false);
@@ -352,8 +353,17 @@ namespace RatRpg.Unity
             UiKit.SetText(_tipText, text);
             int lines = TipLines(text);
             float width = Math.Min(TipWidth, TipTextWidth(text) + 18); // a one-word tip gets a small box
-            _tipBox.rectTransform.sizeDelta = new Vector2(width, lines * 15 + 9);
-            _tipBox.rectTransform.anchoredPosition = new Vector2(-8, -62);
+            float h = lines * 15 + 9;
+            _tipBox.rectTransform.sizeDelta = new Vector2(width, h);
+            // next to what is hovered (R5: the battle has no corner any more): above it, or below if there is no room
+            var c = new Vector3[4];
+            ((RectTransform)_tipSource.transform).GetWorldCorners(c);
+            float k = Mathf.Max(1, UiZoom); // canvas units = screen px / UI zoom
+            float W = _root.rect.width, H = _root.rect.height;
+            float cx = (c[0].x + c[2].x) / 2 / k, top = c[2].y / k + 6, bottom = c[0].y / k - 6;
+            float x = Mathf.Clamp(cx, width / 2 + 4, Mathf.Max(width / 2 + 4, W - width / 2 - 4));
+            float y = top + h <= H - 2 ? top : Mathf.Max(2, bottom - h);
+            _tipBox.rectTransform.anchoredPosition = new Vector2(x, y);
             _tipBox.transform.SetAsLastSibling();
             _popupLayer.SetAsLastSibling(); // popups stay above the tip
             if (!_tipBox.gameObject.activeSelf) _tipBox.gameObject.SetActive(true);

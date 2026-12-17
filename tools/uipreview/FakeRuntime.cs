@@ -127,6 +127,7 @@ public static class FakeRuntime
             else _scale = (float)Math.Pow(2, lw + (lh - lw) * scaler.matchWidthOrHeight);
         }
         if (scaler != null && scaler.uiScaleMode == CanvasScaler.ScaleMode.ConstantPixelSize) _scale = scaler.scaleFactor > 0 ? scaler.scaleFactor : 1;
+        UnityEngine.PreviewScale.Value = _scale;
         var root = (RectTransform)_canvas.transform;
         root.WorldRect = new Rect(0, 0, Screen.width / _scale, Screen.height / _scale);
         for (int pass = 0; pass < 2; pass++) foreach (var ch in root.Children) LayoutNode(ch as RectTransform, root.WorldRect, false);

@@ -68,7 +68,8 @@ namespace RatRpg.Unity
         private RectTransform _rt;
         private Image _sky;
         // per-prop layout as fractions, so props cover any window width/height
-        private Text _header, _sub, _frenzy;
+        private Text _frenzy;
+        private RectTransform _actionRow;
         private Image _bossFill;
         private RectTransform _bossBar;
         private Button _push;
@@ -86,8 +87,6 @@ namespace RatRpg.Unity
         private float _walk;
         private float _uiTimer;
         private float _shake;
-        private readonly Image[] _pips = new Image[10];
-        private readonly Image[] _pipFill = new Image[10];
         private Image _flash;
         private readonly HashSet<long> _seen = new HashSet<long>();
         private readonly List<long> _remove = new List<long>();
@@ -123,41 +122,25 @@ namespace RatRpg.Unity
             for (int i = 0; i < Order.Length; i++) _heroes[(int)Order[i]] = MakeHero(Order[i], HeroX[i]);
             InitQuips();
 
-            var band = UiKit.Image("HeaderBand", _rt, new Color(0.08f, 0.06f, 0.1f, 0.45f));
-            UiKit.Place(band.rectTransform, 0, 1, 1, 1, 0, -54, 0, 0);
-            _headerBand = band.rectTransform;
-            band.raycastTarget = true; // the drag handle for a frameless window
-            band.gameObject.AddComponent<WindowDragHandle>();
-            _header = UiKit.Text("Header", _rt, "", 16, TextAnchor.UpperLeft);
-            UiKit.Place(_header.rectTransform, 0, 1, 1, 1, 10, -30, 180, 6);
-            _header.horizontalOverflow = HorizontalWrapMode.Overflow;
-            _sub = UiKit.Text("Sub", _rt, "", 12, TextAnchor.UpperLeft, UiKit.Hex("e8dcef"));
-            UiKit.Place(_sub.rectTransform, 0, 1, 1, 1, 10, -50, 180, 30);
-            // zone progress: one pip per stage, the current one fills as enemies fall
-            for (int i = 0; i < _pips.Length; i++)
-            {
-                _pips[i] = UiKit.Image("Pip", _rt, UiKit.WithAlpha(Color.black, 0.45f));
-                UiKit.PlaceAt(_pips[i].rectTransform, 0, 1, 320 + i * 17, -20, 14, 6, 0, 0.5f);
-                _pipFill[i] = UiKit.Image("Fill", _pips[i].transform, UiKit.Accent);
-                UiKit.Place(_pipFill[i].rectTransform, 0, 0, 1, 1);
-            }
-            _frenzy = UiKit.Text("Frenzy", _rt, "", 14, TextAnchor.UpperCenter, UiKit.Accent);
+            // R5: no header any more. The zone, goal and status live on the signpost's hover; progress is the flags;
+            // the skills and the advance switch are small icons over the party; the boss timer sits over the boss.
+            _frenzy = UiKit.Text("Frenzy", _rt, "", 12, TextAnchor.MiddleCenter, UiKit.Accent);
             _frenzy.gameObject.AddComponent<Outline>().effectColor = new Color(0.25f, 0.1f, 0, 0.9f);
-            UiKit.Place(_frenzy.rectTransform, 0, 1, 1, 1, 0, -80, 0, 56);
+            _frenzy.horizontalOverflow = HorizontalWrapMode.Overflow;
 
-            var bossBg = UiKit.Image("BossBar", _rt, UiKit.WithAlpha(Color.black, 0.5f));
+            var bossBg = UiKit.Image("BossBar", _rt, new Color(0.16f, 0.1f, 0.12f, 0.85f));
             _bossBar = bossBg.rectTransform;
-            UiKit.PlaceAt(_bossBar, 0.5f, 1, 40, -44, 220, 8);
-            _bossFill = UiKit.Image("Fill", _bossBar, UiKit.Bad);
-            UiKit.Place(_bossFill.rectTransform, 0, 0, 1, 1);
+            _bossFill = UiKit.Image("Fill", _bossBar, UiKit.Accent);
+            UiKit.Place(_bossFill.rectTransform, 0, 0, 1, 1, 1, 1, 1, 1);
+            UiKit.Tooltip(bossBg, () => Loc.Get("boss_timer_hint"));
+            bossBg.raycastTarget = true;
 
-            _push = UiKit.Button("Push", _rt, "", () => _ui.Runner.Act(() => G.SetPush(!G.S.AutoPush)), 12);
-            UiKit.PlaceAt(_push.GetComponent<RectTransform>(), 1, 1, -8, -8, 110, 24, 1, 1);
+            _actionRow = UiKit.Rect("Actions", _rt);
+            _push = ActionIcon("Push", -1, () => _ui.Runner.Act(() => G.SetPush(!G.S.AutoPush)));
             for (int i = 0; i < _skills.Length; i++)
             {
                 int k = i;
-                _skills[i] = UiKit.Button("Skill" + i, _rt, "", () => _ui.Runner.Act(() => G.UseSkill(k)), 12);
-                UiKit.PlaceAt(_skills[i].GetComponent<RectTransform>(), 1, 1, -124 - (_skills.Length - 1 - i) * 98, -8, 94, 24, 1, 1);
+                _skills[i] = ActionIcon("Skill" + i, i, () => _ui.Runner.Act(() => G.UseSkill(k)));
             }
 
             _cart = UiKit.Button("Cart", _rt, "", () => _ui.Runner.Act(() => G.ClickCart()), 1, Color.white);
@@ -297,7 +280,6 @@ namespace RatRpg.Unity
             return v;
         }
 
-        private RectTransform _headerBand;
         private RectTransform _groundTiles;
         private readonly List<Image> _tiles = new List<Image>();
         private float _tilesFor = -1;
@@ -333,13 +315,14 @@ namespace RatRpg.Unity
             _tilesFor = -1;
             LayoutGroundTiles();
             if (on) foreach (var hv in _heroes) if (hv != null && hv.Sprite.GetComponent<SpriteHalo>() == null) SpriteHalo.Attach(hv.Sprite, hv.Root);
-            _headerBand.GetComponent<Image>().color = on ? new Color(0, 0, 0, 0) : new Color(0.08f, 0.06f, 0.1f, 0.45f);
         }
 
         /// <summary>Is this screen point on something that should take the click (header, a fighter, the cart)?</summary>
         public bool HitsInteractive(Vector2 screenPos)
         {
-            if (RectTransformUtility.RectangleContainsScreenPoint(_headerBand, screenPos, null)) return true; // buttons, and the drag handle (E1)
+            if (RectTransformUtility.RectangleContainsScreenPoint(_actionRow, screenPos, null)) return true; // skill and advance icons
+            if (_bossBar.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_bossBar, screenPos, null)) return true;
+            if (SignHit(screenPos)) return true;
             if (_cart != null && _cart.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_cart.transform, screenPos, null)) return true; // Unity tests hidden rects too
             if (_pup != null && _pup.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_pup.transform, screenPos, null)) return true;
             foreach (var hv in _heroes) if (hv != null && RectTransformUtility.RectangleContainsScreenPoint(hv.Root, screenPos, null)) return true;
@@ -419,8 +402,6 @@ namespace RatRpg.Unity
             LayoutGroundTiles();
             SlideWorld(dt);
             if (kbZoom() || FittingZoom() != _zoomInUse) ApplyZoom(); // a key, or the field got wider/narrower
-            bool roomForGoal = _rt.rect.width >= 700; // stopgap until R5 moves the goal line onto a signpost
-            if (_sub.gameObject.activeSelf != roomForGoal) _sub.gameObject.SetActive(roomForGoal);
             float off = Mathf.Max(0f, (_rt.rect.width - DesignWidth * Zoom) / 2f);
             if (off != SceneOffset)
             {
@@ -532,9 +513,9 @@ namespace RatRpg.Unity
             {
                 var f = _floaters[i];
                 f.T += dt;
-                f.Text.rectTransform.anchoredPosition = f.Start + new Vector2(0, f.T * 40);
-                var c = f.Text.color; c.a = Mathf.Clamp01(1.2f - f.T * 1.4f); f.Text.color = c;
-                if (f.T > 0.85f)
+                f.Text.rectTransform.anchoredPosition = f.Start + new Vector2(0, f.T * 22); // a short hop, not a long climb
+                var c = f.Text.color; c.a = Mathf.Clamp01(1.4f - f.T * 2f); f.Text.color = c;
+                if (f.T > 0.7f)
                 {
                     f.Text.gameObject.SetActive(false);
                     _floaterPool.Push(f.Text);
@@ -561,7 +542,7 @@ namespace RatRpg.Unity
             {
                 float frac = (float)(G.CartVisibleTimer / Balance.CartVisibleTime);
                 var crt = _cart.GetComponent<RectTransform>();
-                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(100, DesignWidth - 40, frac) * Zoom, (GroundY + 72) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
+                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(100, DesignWidth - 40, frac) * Zoom, (GroundY + 108) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3); // over the skill icons
                 _cartArrow.rectTransform.anchoredPosition = new Vector2(0, 6 + Mathf.Abs(Mathf.Sin(Time.time * 5)) * 5);
             }
 
