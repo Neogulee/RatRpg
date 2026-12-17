@@ -182,4 +182,5 @@
 - 일반 안전장치 `Game/WindowGuards.cs`(UnityEngine 미참조): `Debounced`(값이 N초 유지돼야 바뀜), `RateLimit`(N회/창 시간 넘으면 쿨다운, 횟수 집계). 임시 콘솔 8케이스 통과(1초 핑퐁 20초 동안 0번 전환, 3초 유지 후 전환, 짧은 흔들림 무시, 3/30초 후 차단·해제, 간격 둔 동작은 항상 허용).
 - 자동 재적용 경로 3곳(도킹 영역 변화·다른 모니터·띠 모니터 밖) + API를 `RequestReapply(이유)` 하나로: 로그·4회/20초 제한. 자동저장마다 돌던 '모니터 밖' 검사는 드래그·모니터 이동 직후에만, 테두리 없을 때만.
 - `[perf]`(10분마다)에 `window: yield flips N, topmost re-applied N, re-applies N (+held back), click-through flips N` → 실기 로그로 남은 원인(클릭 통과 스타일 토글 등)을 숫자로 가림.
+- 곁가지: PR #133 CI에서 D의 미리보기 소리 검사가 시드 16451로 실패(main에서도 재현) — 검사용 소리가 같은 소리 쿨다운에 막혀 재생된 적이 없었음. 다른 바이옴 타격 소리 + 실제 재생 확인으로 고침 [cross:D], `notes/audio.md`에 알림.
 
