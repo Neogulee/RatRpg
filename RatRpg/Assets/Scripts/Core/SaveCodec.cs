@@ -12,6 +12,7 @@ namespace RatRpg.Core
 
         public static string Serialize(GameState s)
         {
+            s.EnsureFamily(); // party levels onto their members
             var o = new Dictionary<string, object>
             {
                 ["v"] = s.Version,
@@ -23,6 +24,13 @@ namespace RatRpg.Core
                 ["equipped"] = EquippedToList(s.Equipped),
                 ["inventory"] = ItemsToList(s.Inventory),
                 ["heirloomId"] = (double)s.HeirloomId, ["heirloomHero"] = s.HeirloomHero, ["heirloomPending"] = s.HeirloomPending == null ? null : ItemTo(s.HeirloomPending),
+                ["members"] = s.Members.ConvertAll(m => (object)new Dictionary<string, object>
+                {
+                    ["id"] = (double)m.Id, ["c"] = (int)m.Class, ["n"] = m.NameIndex, ["st"] = m.Stars, ["tr"] = (int)m.Trait,
+                    ["tag"] = m.Tag.HasValue ? (int)m.Tag.Value : -1, ["lv"] = m.Level, ["look"] = m.Look,
+                }),
+                ["party"] = new List<object>(Array.ConvertAll(s.Party, id => (object)(double)id)),
+                ["nextMember"] = (double)s.NextMemberId,
                 ["chestKeys"] = s.ChestKeys, ["chestOffer"] = ItemsToList(s.ChestOffer), ["chestsOpened"] = s.ChestsOpened,
                 ["chests"] = s.ChestZones.ConvertAll(z => (object)(double)z),
                 ["nextItem"] = (double)s.NextItemId,
@@ -72,6 +80,21 @@ namespace RatRpg.Core
                 foreach (var x in chl) if (x is double z && s.ChestZones.Count < Balance.ChestMax) s.ChestZones.Add(Math.Max(1, (int)z));
             s.HeirloomId = (long)D(o, "heirloomId"); s.HeirloomHero = I(o, "heirloomHero", -1);
             if (o.TryGetValue("heirloomPending", out var hp) && hp is Dictionary<string, object> hpd) s.HeirloomPending = ItemFrom(hpd);
+            // v3+: the burrow family. Older saves have none: EnsureFamily (in Sanitize) turns the four heroes into members.
+            if (o.TryGetValue("members", out var mo) && mo is List<object> ml)
+                foreach (var x in ml)
+                    if (x is Dictionary<string, object> md && s.Members.Count < 500)
+                    {
+                        int tag = I(md, "tag", -1);
+                        s.Members.Add(new Member
+                        {
+                            Id = (long)D(md, "id"), Class = (HeroClass)I(md, "c", 0), NameIndex = I(md, "n", -1), Stars = I(md, "st", 3),
+                            Trait = (MemberTrait)I(md, "tr", 0), Tag = tag >= 0 ? (KeywordTag?)tag : null, Level = I(md, "lv", 0), Look = I(md, "look", 0),
+                        });
+                    }
+            if (o.TryGetValue("party", out var po) && po is List<object> pl)
+                for (int i = 0; i < pl.Count && i < s.Party.Length; i++) if (pl[i] is double pid) s.Party[i] = (long)pid;
+            s.NextMemberId = Math.Max(1, (long)D(o, "nextMember", 1));
             s.ChestKeys = D(o, "chestKeys"); s.ChestsOpened = I(o, "chestsOpened", 0);
             s.NextItemId = (long)D(o, "nextItem", 1);
             FillInts(o, "buildings", s.Buildings);

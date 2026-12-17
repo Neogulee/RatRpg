@@ -6,7 +6,7 @@ namespace RatRpg.Core
     /// <summary>Everything that is saved. Runtime-only combat state lives in <see cref="Game"/>.</summary>
     public sealed class GameState
     {
-        public const int CurrentVersion = 2; // 2: item keywords (L1)
+        public const int CurrentVersion = 3; // 2: item keywords (L1), 3: burrow family members (F1)
         public int Version = CurrentVersion;
 
         // currencies
@@ -29,7 +29,10 @@ namespace RatRpg.Core
         public double WallBestHpFrac = 1;  // lowest boss/enemy hp fraction reached at that wall
 
         // party
-        public int[] HeroLevels = new int[HeroDef.Count];
+        public int[] HeroLevels = new int[HeroDef.Count];       // live level of whoever is in each class slot (F1)
+        public List<Member> Members = new List<Member>();       // the burrow family (F1)
+        public long[] Party = new long[HeroDef.Count];          // member id in each class slot
+        public long NextMemberId = 1;
         public Item[] Equipped = new Item[HeroDef.Count * 3];
         public List<Item> Inventory = new List<Item>();
         public double ChestKeys;                              // toward the next boss chest (L2)
@@ -126,6 +129,7 @@ namespace RatRpg.Core
             Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, 30);
             KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
             for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);
+            EnsureFamily();
             for (int i = 0; i < Buildings.Length; i++) Buildings[i] = Clamp(Buildings[i], 0, 10000);
             for (int i = 0; i < HeroHats.Length; i++) HeroHats[i] = Clamp(HeroHats[i], -1, Hats.Keys.Length - 1);
             for (int i = 0; i < Traditions.Length; i++) Traditions[i] = Clamp(Traditions[i], -1, 1);
@@ -180,6 +184,45 @@ namespace RatRpg.Core
         public void SetEquipped(HeroClass h, ItemSlot s, Item it) { Equipped[(int)h * 3 + (int)s] = it; }
         public bool HasTradition(int tier, int choice) { return Traditions[tier] == choice; }
         public bool IsHired(HeroClass h) { return HeroLevels[(int)h] > 0; }
+
+        public Member MemberById(long id)
+        {
+            foreach (var m in Members) if (m.Id == id) return m;
+            return null;
+        }
+
+        /// <summary>
+        /// Every class slot holds a member of that class; saves from before the family (v&lt;3) become the founding four
+        /// (3 stars, no quirk, no tag, their levels). Also writes the live levels back onto the party members.
+        /// </summary>
+        public void EnsureFamily()
+        {
+            if (Party == null || Party.Length != HeroDef.Count) Party = new long[HeroDef.Count];
+            Members.RemoveAll(m => m == null);
+            var seen = new HashSet<long>();
+            foreach (var m in Members)
+            {
+                if (m.Id <= 0 || seen.Contains(m.Id)) m.Id = NextMemberId++;
+                seen.Add(m.Id);
+                if (m.Id >= NextMemberId) NextMemberId = m.Id + 1;
+                m.Stars = Clamp(m.Stars, 1, MemberDef.MaxStars);
+                m.Level = Clamp(m.Level, 0, MaxHeroLevel);
+                if ((int)m.Class < 0 || (int)m.Class >= HeroDef.Count) m.Class = HeroClass.Digger;
+                if ((int)m.Trait < 0 || (int)m.Trait >= MemberDef.TraitCount) m.Trait = MemberTrait.None;
+                if (m.Tag.HasValue && ((int)m.Tag.Value < 0 || (int)m.Tag.Value >= KeywordDef.TagCount)) m.Tag = null;
+            }
+            for (int i = 0; i < HeroDef.Count; i++)
+            {
+                var m = MemberById(Party[i]);
+                if (m == null || (int)m.Class != i)
+                {
+                    m = Members.Find(x => (int)x.Class == i && x.NameIndex == -1) ?? Members.Find(x => (int)x.Class == i);
+                    if (m == null) { m = new Member { Id = NextMemberId++, Class = (HeroClass)i, Stars = 3, NameIndex = -1, Level = HeroLevels[i] }; Members.Add(m); }
+                    Party[i] = m.Id;
+                }
+                m.Level = HeroLevels[i];
+            }
+        }
         public int Zone { get { return (Stage - 1) / Balance.StagesPerZone + 1; } }
         public int MaxZone { get { return (MaxStage - 1) / Balance.StagesPerZone + 1; } }
     }

@@ -6,6 +6,37 @@ namespace RatRpg.Core
         static partial void AddGameplay()
         {
             // final lap: each biome echoes one earlier trick (key suffix = (int)BiomeDef.LapEchoTrait(zone))
+            // ---- burrow family (F1) — C may grow the name list (rat_name_N) and polish
+            Add("member_name_fmt", "{0} {1}", "{1} the {0}");
+            Add("class_0", "굴착병", "Digger");
+            Add("class_1", "투석꾼", "Slinger");
+            Add("class_2", "약초사", "Herbalist");
+            Add("class_3", "불씨술사", "Ember Mage");
+            Add("rat_name_0", "찍찍이", "Squeaks");
+            Add("rat_name_1", "콩알", "Bean");
+            Add("rat_name_2", "호두", "Walnut");
+            Add("rat_name_3", "보리", "Barley");
+            Add("rat_name_4", "깨순", "Sesame");
+            Add("rat_name_5", "밤톨", "Chestnut");
+            Add("rat_name_6", "수수", "Millet");
+            Add("rat_name_7", "버섯", "Shroom");
+            Add("rat_name_8", "털뭉치", "Fluff");
+            Add("rat_name_9", "꼬리", "Tails");
+            Add("rat_name_10", "송송", "Pip");
+            Add("rat_name_11", "도랑", "Ditch");
+            Add("rat_name_12", "치치", "Chichi");
+            Add("rat_name_13", "누룽지", "Crust");
+            Add("rat_name_14", "방울", "Bell");
+            Add("rat_name_15", "잣", "Pine");
+            Add("trait_0", "평범", "Plain"); Add("traitd_0", "특별한 버릇 없음", "No quirk");
+            Add("trait_1", "먹보", "Glutton"); Add("traitd_1", "받는 회복 2배", "Healing received x2");
+            Add("trait_2", "호기심", "Curious"); Add("traitd_2", "훈련 비용 -15%", "Training costs 15% less");
+            Add("trait_3", "부지런", "Diligent"); Add("traitd_3", "캠프 일 +50%", "Camp jobs +50%");
+            Add("trait_4", "겁쟁이", "Timid"); Add("traitd_4", "받는 피해 -10% (뒷줄이면 -25%)", "Takes 10% less damage (25% in the back row)");
+            Add("trait_5", "용감", "Brave"); Add("traitd_5", "체력이 넉넉하면 피해 +15%", "+15% damage while healthy");
+            Add("trait_6", "행운", "Lucky"); Add("traitd_6", "파티에 있으면 장비 운 +", "Better gear luck while in the party");
+            Add("trait_7", "고집쟁이", "Stubborn"); Add("traitd_7", "최대 체력 +20%", "+20% max HP");
+            Add("trait_8", "날쌘", "Nimble"); Add("traitd_8", "공격 속도 +10%", "+10% attack speed");
             // ---- keywords & tags (L1) — C may polish the wording
             Add("kw_1", "세 번째 불씨", "Third Spark"); Add("kwd_1", "세 번째 공격마다 불을 붙여요", "Every 3rd attack sets the target burning");
             Add("kw_2", "급소 불꽃", "Crit Flame"); Add("kwd_2", "치명타가 불을 붙여요", "Critical hits set the target burning");

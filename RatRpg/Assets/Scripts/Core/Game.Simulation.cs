@@ -364,7 +364,7 @@ namespace RatRpg.Core
                     if (poisoned != null && (low == null || low.HpFrac >= threshold)) low = poisoned;
                     if (low != null && (low.HpFrac < threshold || low.PoisonTimer > 0))
                     {
-                        double heal = low.MaxHp * Math.Min(0.5, Balance.HealPctOfMaxHp + (skill1 ? 0.06 : 0) + (skill2 ? 0.06 : 0) + 0.02 * (L / Balance.MilestoneEvery)) * HealMult;
+                        double heal = low.MaxHp * Math.Min(0.5, Balance.HealPctOfMaxHp + (skill1 ? 0.06 : 0) + (skill2 ? 0.06 : 0) + 0.02 * (L / Balance.MilestoneEvery)) * HealMult * TraitHealMult(low);
                         low.Hp = Math.Min(low.MaxHp, low.Hp + heal);
                         low.PoisonTimer = 0; low.PoisonDps = 0; // herbs cleanse poison
                         EmitCombat(GameEventType.HeroHealed, (int)low.Class, heal);
@@ -401,7 +401,7 @@ namespace RatRpg.Core
         private void HitEnemy(Unit attacker, Unit target, double dmg, bool allowChain = true, bool chained = false)
         {
             if (target == null || !target.Alive) return;
-            if (!chained) dmg *= KwDamageMult(attacker, target);
+            if (!chained) dmg *= KwDamageMult(attacker, target) * TraitDmgMult(attacker);
             if (target.Has(EnemyTrait.Armored) && attacker.Class != HeroClass.EmberMage && !S.HasTradition(1, 0)) dmg *= 1 - Balance.ArmorReduction;
             if (target.IsBoss && S.HasTradition(0, 0)) dmg *= Balance.TradBossHunter;
             if (target.Shield > 0)
@@ -524,7 +524,7 @@ namespace RatRpg.Core
                 if (target == null) return;
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
                 if (e.Has(EnemyTrait.BackRow) && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
-                dmg = KwHeroHurt(target, e, dmg);
+                dmg = KwHeroHurt(target, e, dmg * TraitHurtMult(target));
                 target.Hp -= dmg;
                 KwAfterHurt(target);
                 EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg, e.SpawnId.ToString()); // S = attacker (for its attack frame)
