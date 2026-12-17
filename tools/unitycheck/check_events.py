@@ -31,6 +31,8 @@ KNOWN = {
     "PupGrown": "B F2: small toast (pup became a member); D",
     "BoardRefreshed": "B F2: notice board twinkle",
     "BurrowFull": "B F2: full-burrow hint; D",
+    "RowChanged": "B F1: front/back row shown in the roster menu; D",
+    "MembersMerged": "B F1: merge puff on the roster card; D",
     "ItemRefit": "B L2",
     "ItemRerolled": "B L2",
     "HeirloomReturned": "B L3",
