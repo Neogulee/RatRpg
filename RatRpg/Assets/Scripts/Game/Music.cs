@@ -18,6 +18,8 @@ namespace RatRpg.Unity
         private static readonly Dictionary<string, AudioClip> Clips = new Dictionary<string, AudioClip>();
         private static string _current;
         private static Game _game;
+        /// <summary>The game as last seen through an event (footsteps read its march state).</summary>
+        internal static Game CurrentGame { get { return _game; } }
         private static float _bossMix;      // 0..1 current boss layer level
         private const float BossFadeIn = 1.2f, BossFadeOut = 2.5f;
         private static float _switchMix = 1f;      // 0..1: dips to 0 while one biome's loop hands over to the next
@@ -667,7 +669,7 @@ namespace RatRpg.Unity
     /// <summary>Drives the music's per-frame fades (added by <see cref="Music.Init"/>).</summary>
     public sealed class MusicDriver : MonoBehaviour
     {
-        private void Update() { Music.Tick(Time.unscaledDeltaTime); }
+        private void Update() { Music.Tick(Time.unscaledDeltaTime); Sfx.Tick(Time.unscaledDeltaTime, Music.CurrentGame); }
         private void OnApplicationFocus(bool focus) { Music.SetFocused(focus); }
     }
 }

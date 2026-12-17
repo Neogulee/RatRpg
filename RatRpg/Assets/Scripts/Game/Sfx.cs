@@ -14,7 +14,7 @@ namespace RatRpg.Unity
 
         public static float Volume
         {
-            get { return PlayerPrefs.GetInt("sfx_volume", 3) / 10f; }
+            get { return PlayerPrefs.GetInt("sfx_volume", 2) / 10f; }   // first run: 2 (was 3) — R2, quieter by default
             set { PlayerPrefs.SetInt("sfx_volume", Mathf.Clamp((int)Math.Round(value * 10), 0, 10)); PlayerPrefs.Save(); }
         }
 
@@ -81,6 +81,61 @@ namespace RatRpg.Unity
             Clips["pup"] = Norm(Make("pup", 0.45f, t => Squeak(t, 0f, 2100f, 0.09f) + Squeak(t, 0.16f, 2300f, 0.11f)), SqueakPeak, SqueakRms);
             Clips["rescue"] = Norm(Make("rescue", 0.55f, t => Squeak(t, 0f, 1900f, 0.07f) + Squeak(t, 0.1f, 2300f, 0.07f) + Squeak(t, 0.2f, 2800f, 0.14f)
                 + Bell(t, 0.22f, 2093f, 0.3f) * 0.5f), SqueakPeak, SqueakRms);
+
+            // marching footsteps: a soft low "tup", two slightly different so a walk does not sound like a metronome
+            Clips["step"] = Norm(Make("step", 0.08f, t => (Noise(t) * Env(t, 0.025f) * 0.4f + Sine(t, 115 - t * 500) * Env(t, 0.07f)) * 0.6f), 0.2f, 1f);
+            Clips["step2"] = Norm(Make("step2", 0.08f, t => (Noise(t) * Env(t, 0.025f) * 0.4f + Sine(t, 100 - t * 450) * Env(t, 0.07f)) * 0.6f), 0.2f, 1f);
+            foreach (var k in new[] { "step", "step2" }) Soften(Clips[k], 1200f);
+
+            // R2 "doesn't grate while you work": take the fizz off the noisy sounds. Hits and the boss slam
+            // (heard most often) get a darker filter; bells and squeaks keep their tone on purpose.
+            Soften(Clips["hit"], 2600f);
+            Norm(Clips["hit"], HitPeak, HitRms);                       // hits stay loudness-matched across biomes
+            Soften(Clips["hit:catcastle"], 4500f);
+            Norm(Clips["hit:catcastle"], HitPeak, HitRms);
+            Soften(Clips["slam"], 2200f);
+            foreach (var k in new[] { "coin", "cart", "level", "milestone", "legend", "migrate", "boss", "ending" }) Soften(Clips[k], 5000f);
+        }
+
+        /// <summary>Two-pole low-pass in place (zero-phase is not needed for one-shots).</summary>
+        private static void Soften(AudioClip clip, float hz)
+        {
+            float[] d = Raw[clip];
+            float a = 1f - (float)Math.Exp(-2 * Math.PI * hz / Rate), y1 = 0f, y2 = 0f;
+            for (int i = 0; i < d.Length; i++) { y1 += a * (d[i] - y1); y2 += a * (y1 - y2); d[i] = y2; }
+            clip.SetData(d, 0);
+        }
+
+        // ------------------------------------------------------------ marching footsteps (B's R6 walk between stages)
+        private static float _stepTimer;
+        private static bool _stepAlt;
+        /// <summary>Footsteps started so far (for checks).</summary>
+        public static int StepsPlayed;
+        private const float StepEvery = 0.3f, StepVolume = 0.12f;
+
+        /// <summary>Per frame (from MusicDriver): a quiet step every 0.3 s while the party walks to the next stage.</summary>
+        internal static void Tick(float dt, Game g)
+        {
+            if (g == null || !g.Marching) { _stepTimer = 0.05f; return; }
+            _stepTimer -= dt;
+            if (_stepTimer > 0f) return;
+            _stepTimer += StepEvery;
+            _stepAlt = !_stepAlt;
+            if (PlayQuiet(_stepAlt ? "step" : "step2", StepVolume)) StepsPlayed++;
+        }
+
+        /// <summary>Lowest priority: skipped when anything else is busy, and does not count toward "busy" itself.</summary>
+        private static bool PlayQuiet(string key, float vol)
+        {
+            if (_src == null || Volume <= 0f || Yielding) return false;
+            AudioClip c;
+            if (!Clips.TryGetValue(key, out c)) return false;
+            float now = Time.unscaledTime;
+            for (int i = 0; i < Recent.Length; i++) if (now - Recent[i] < BusyWindow) return false;
+            float bg = Focused ? 1f : BackgroundMode == 2 ? 0f : BackgroundFactor(BackgroundMode);
+            if (bg <= 0f) return false;
+            _src.PlayOneShot(c, vol * Volume * bg);
+            return true;
         }
 
         private static readonly Dictionary<string, float> LastPlayed = new Dictionary<string, float>();
