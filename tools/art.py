@@ -1,3 +1,4 @@
+import os
 import random
 # Generates RatRpg/Assets/Scripts/Core/PixelArt.cs and a preview PNG.
 import sys
@@ -831,10 +832,14 @@ def lap_tint(col, lap, pull_scale=1.0):
 LAP_COLORS = {k: [(lap_tint(a, n), lap_tint(A, n), z) for n in (1, 2, 3, 4)] for k, (shape, a, A, z) in ENEMIES.items()}
 
 sprites = []
-for k in HEROES: sprites.append(('hero_'+k, hero_grid(k), hero_pal(k)))
-for k in HEROES: sprites.append(('hero_'+k+'_atk', hero_grid_atk(k), hero_pal(k)))
+# heroes: 48px rat-folk redesign (direction B chosen by the user 2026-12-17), drawn in tools/heroes48.py.
+# The old 22px grids above (HERO_BASE/FACES) are kept only for reference and the pup's proportions.
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import heroes48
 for k in HEROES:
-    for face in FACES: sprites.append(('hero_'+k+'_'+face, hero_grid_face(k, face), hero_pal(k)))
+    for suffix, pose, mood in (('', 'idle', 'open'), ('_atk', 'atk', 'open'), ('_happy', 'idle', 'happy'), ('_hurt', 'idle', 'hurt')):
+        rows, pal = heroes48.build(k, pose, mood).to_rows()
+        sprites.append(('hero_' + k + suffix, rows, pal))
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k, SHAPES[v[0]], enemy_pal(k)))
 for k, v in ENEMIES.items(): sprites.append(('enemy_'+k+'_atk', BOSS_ATK.get(k, SHAPES_ATK[v[0]]), enemy_pal(k)))
 for k, (rows, extra) in PROPS.items():
@@ -1037,9 +1042,9 @@ out.append('''        // enemy key -> per lap (1..4): body, body dark, detail
 open(sys.argv[1], 'w', encoding='utf-8').write('\n'.join(out) + '\n')
 
 # ---- preview
-scale = 6
-cols = 8
-cell = 26 * scale
+scale = 4
+cols = 10
+cell = (max(max(len(r[0]), len(r)) for _, r, _ in sprites) + 2) * scale   # fits the biggest sprite (48px heroes)
 n = len(sprites)
 rowsN = (n + cols - 1) // cols
 img = Image.new('RGBA', (cols * cell, rowsN * cell), (70, 90, 80, 255))
@@ -1050,8 +1055,6 @@ for i, (name, rows, pal) in enumerate(sprites):
             c = pal[ch]
             if c is None: continue
             rgb = tuple(int(c[j:j+2], 16) for j in (0, 2, 4))
-            for dy in range(scale):
-                for dx in range(scale):
-                    img.putpixel((ox + x*scale + dx, oy + y*scale + dy), rgb + (255,))
+            img.paste(rgb + (255,), (ox + x*scale, oy + y*scale, ox + (x+1)*scale, oy + (y+1)*scale))
 img.save(sys.argv[2])
 print(len(sprites), 'sprites')

@@ -10,7 +10,7 @@ namespace RatRpg.Unity
     public sealed partial class BattleView : MonoBehaviour
     {
         private const float GroundY = 36f; // feet line in 3x units: 48px above the strip's bottom at 4x (Tiny Pasture-like thin ground)
-        private const float HeroScale = 3f;
+        private const float HeroScale = 1.5f; // 48px heroes: 1.5 units/px -> whole screen pixels at even zooms (4x: 2px per art px, ~98px tall)
         private const float EnemyScale = 3f;
         private const float BossScale = 6f; // multiples of 3: the world zoom scales by WorldZoom/3, so art pixels stay whole
 
@@ -348,7 +348,7 @@ namespace RatRpg.Unity
         }
 
         // ---- world zoom (R2): characters at whole-pixel sizes, 3x = the old size, 4x (default) ≈ 90px heroes
-        public const int MinZoom = 3, MaxZoom = 6, DefaultZoom = 5, FloorZoom = 2; // 5x: heroes ~90px like the references
+        public const int MinZoom = 3, MaxZoom = 6, DefaultZoom = 4, FloorZoom = 2; // 4x: 48px heroes ~98px like the references (was 5x for the 22px heroes) [cross:C]
         public static event System.Action ZoomChanged;
         public static int WorldZoom
         {
