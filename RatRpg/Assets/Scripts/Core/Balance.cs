@@ -90,6 +90,9 @@ namespace RatRpg.Core
         public static int InventoryCap = 24;
 
         // ---------- Village (ore) ----------
+        // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
+        // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
+        public static int[] CampStageLevels = { 1, 5, 15 };
         public static double BuildingCostBase = 8;
         public static double BuildingCostGrowth = 1.6;
         public static double ForgePerLevel = 0.10;       // +gear effect

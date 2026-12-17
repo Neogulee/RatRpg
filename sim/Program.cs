@@ -317,6 +317,32 @@ namespace RatRpg.Sim
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
                     return 0;
                 }
+                case "village":
+                {
+                    // village building levels over play time (median over seeds), to pick the camp art stage thresholds
+                    string who = args.Length > 1 ? args[1] : "casual";
+                    int n = args.Length > 2 ? int.Parse(args[2]) : 8;
+                    double[] hs = { 0.5, 1, 2, 4, 8, 16, 40, 100 };
+                    var lv = new int[Enums.BuildingCount, hs.Length, n];
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var p = who == "active" ? Persona.Active() : who == "idle" ? Persona.Idle() : who == "mini" ? Persona.Mini() : Persona.Casual();
+                        var r = Runner.Run(p, hs[hs.Length - 1], (ulong)(600 + i), 0.25, 600);
+                        for (int j = 0; j < hs.Length; j++)
+                        {
+                            var smp = r.BuildingSamples.LastOrDefault(x => x.t <= hs[j] * 3600);
+                            for (int b = 0; b < Enums.BuildingCount; b++) lv[b, j, i] = smp.b == null ? 0 : smp.b[b];
+                        }
+                    });
+                    Console.WriteLine($"{who}: building level (median of {n})   " + string.Join("", hs.Select(h => $"{h + "h",6}")));
+                    for (int b = 0; b < Enums.BuildingCount; b++)
+                    {
+                        var row = new System.Text.StringBuilder($"{(BuildingType)b,-14}");
+                        for (int j = 0; j < hs.Length; j++) { var c = new int[n]; for (int i = 0; i < n; i++) c[i] = lv[b, j, i]; Array.Sort(c); row.Append($"{c[n / 2],6}"); }
+                        Console.WriteLine(row);
+                    }
+                    return 0;
+                }
                 case "pupvalue":
                 {
                     // lost pup: progress gain from rescuing (paired seeds), pups per online hour, acorns per rescue

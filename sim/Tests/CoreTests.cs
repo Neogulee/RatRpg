@@ -347,6 +347,29 @@ namespace RatRpg.Sim
             }
         }
 
+        [Test] public static void VisibleProgress_CampStages_AndZoneFlags()
+        {
+            var s = new GameState();
+            A.Eq(-1, Goals.BuildingStage(s, BuildingType.Forge));
+            s.Buildings[(int)BuildingType.Forge] = 1; A.Eq(0, Goals.BuildingStage(s, BuildingType.Forge));
+            s.Buildings[(int)BuildingType.Forge] = Balance.CampStageLevels[1] - 1; A.Eq(0, Goals.BuildingStage(s, BuildingType.Forge));
+            s.Buildings[(int)BuildingType.Forge] = Balance.CampStageLevels[1]; A.Eq(1, Goals.BuildingStage(s, BuildingType.Forge));
+            s.Buildings[(int)BuildingType.Forge] = 500; A.Eq(Goals.CampStages - 1, Goals.BuildingStage(s, BuildingType.Forge));
+            A.Eq(3, Goals.CampStages);
+
+            var g = Game.NewGame(9);
+            int per = Balance.StagesPerZone;
+            g.S.Stage = g.S.MaxStage = 3 * per + 4; // zone 4, 4th stage
+            var f = Goals.Flags(g);
+            A.Eq(per, f.Total); A.Eq(3, f.Cleared); A.Eq(3, f.Current); A.True(!f.AtBoss);
+            g.S.MaxStage = 3 * per + 8; // fell back after a failure: flags reached stay planted
+            A.Eq(7, Goals.Flags(g).Cleared);
+            g.S.Stage = 4 * per; g.S.MaxStage = 6 * per; // at the boss, best is two zones further
+            f = Goals.Flags(g);
+            A.True(f.AtBoss); A.Eq(per - 1, f.Current); A.Eq(per, f.Cleared);
+            A.Near(1.0, f.Fraction, 1e-9);
+        }
+
         [Test] public static void March_IsTimedNotDrawn()
         {
             var g = Game.NewGame(8);

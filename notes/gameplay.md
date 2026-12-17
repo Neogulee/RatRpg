@@ -7,9 +7,8 @@
 단위 테스트 + `balance`(23개 게이트) 필수. 수치를 바꿨으면 `endings`, `tradvalue`, `lapablate`, `story` 중 관련 도구로 근거를 남긴다. Core는 UnityEngine 금지·C# 9.
 
 ## 백로그 (위에서부터) — 재설계 3 (근거: notes/benchmark.md)
-1. **R2 보이는 진행 데이터**: 캠프 그림 단계(C R4)와 땅굴 방에 쓸 "마을 건물 → 시각 단계(0~2)" 매핑, 진행 깃발용 지역 내 진행률을 Core에서 한 곳에(`Goals`/`Defs`) 제공. B·C가 그대로 읽게.
-2. **R3 곁눈질 리듬 재측정**: 상시 글자가 사라지고(B R5) 알림이 말풍선이 되면 "반응할 순간" 간격이 대역 안인지 다시 재기(A10 지표, 패널 없음 기준).
-3. 지표 하한 감시: 큰 수치 변경 뒤 `sensitivity` 재실행(biome_wall, first_prestige).
+1. **R3 곁눈질 리듬 재측정**: 상시 글자가 사라지고(B R5) 알림이 말풍선이 되면 "반응할 순간" 간격이 대역 안인지 다시 재기(A10 지표, 패널 없음 기준).
+2. 지표 하한 감시: 큰 수치 변경 뒤 `sensitivity` 재실행(biome_wall, first_prestige).
 
 ## 요청 (다른 스트림 → A)
 - [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
@@ -176,3 +175,16 @@
 - 확인: Core 규칙 파일엔 화면 기하가 없음. 시간은 GameRunner의 고정 0.05초 스텝(실시간 누적, 프레임당 최대 400스텝)으로만 흐르고, 행군은 `TransitionTimer`(초)뿐.
 - 고정한 테스트 3개(79개): `Rules_IndependentOfFrameRate_ForTheSameSeed`(같은 시드 30분을 프레임 0.05/0.5/2/7.5초로 돌려 최고 스테이지·처치·골드 동일 — 넓은 화면·전체화면 양보 2fps·백그라운드 스로틀 대비), `Rules_HaveNoScreenGeometry`(규칙 파일에 Screen/Width/Height/Pixel/Zoom/Camera 식별자 금지, 주석 제외), `March_IsTimedNotDrawn`.
 - B용 `Game.Marching`·`Game.MarchProgress`(0→1) 추가. 폭 1280/3440은 Core가 폭을 아예 모르므로 "폭 인자 두 개로 같은 결과" 대신 위 두 테스트로 같은 보장을 함. 로직 무변경(리포트 생성 시각 외 동일).
+
+### R2 보이는 진행 데이터 (2026-12-17)
+- 새 도구 `village <persona> N`: 마을 건물 레벨 중앙값(시드 6개).
+
+| 레벨(대장간) | 0.5h | 1h | 2h | 4h | 8h | 16h | 40h | 100h |
+|---|---|---|---|---|---|---|---|---|
+| 캐주얼 | 2 | 4 | 5 | 12 | 16 | 19 | 22 | 26 |
+| 방치 | 1 | 1 | 4 | 7 | 14 | 18 | 22 | 26 |
+| 적극 | 2 | 4 | 9 | 14 | 17 | 20 | 23 | 27 |
+
+  (건물 4종 비슷, 곡물창고만 1~2 낮음. 이주해도 유지.)
+- 그림 단계 기준 `Balance.CampStageLevels = {1, 5, 15}`: 짓자마자 단계 0, 첫날 두 번 커짐(캐주얼 ~2h·~8h, 방치 2~4h·~8h, 적극 2h·6h). 이후는 레벨만 오르니 더 단계를 늘리려면 40h(22)·100h(26) 근처가 후보.
+- `Goals.BuildingStage`, `Goals.CampStages`, `Goals.Flags`(깃발: 지역당 10개, 이번 런에 도달한 곳까지 꽂힘, 실패로 밀려나도 유지, 이 지역 보스를 넘었으면 전부). 테스트 `VisibleProgress_CampStages_AndZoneFlags`(80개). 로직 무변경. B·C에 요청.
