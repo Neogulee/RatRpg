@@ -395,11 +395,11 @@ namespace RatRpg.Unity
             int n = 0;
             foreach (var def in BiomeDef.AllEnemies())
             {
-                if (n % 10 == 0) strip = UiKit.Row("Bestiary", _list, 40, UiKit.Panel);
+                if (n % 10 == 0) strip = UiKit.Row("Bestiary", _list, 52, UiKit.Panel); // 36px enemies need the room [cross:C]
                 double kills;
                 bool known = s.Bestiary.TryGetValue(def.Key, out kills);
-                var ic = UiKit.Icon("E", strip, "enemy_" + def.SpriteKey, 2);
-                UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, 24 + (n % 10) * 46, -16, 32, 32, 0.5f, 0);
+                var ic = UiKit.Icon("E", strip, "enemy_" + def.SpriteKey, 1); // 36px enemies: 1x keeps the old 2x footprint [cross:C]
+                UiKit.PlaceAt(ic.rectTransform, 0, 0, 24 + (n % 10) * 46, 12, 42, 37, 0.5f, 0); // native size, above the count
                 ic.color = known ? Color.white : new Color(0, 0, 0, 0.55f);
                 if (known)
                 {

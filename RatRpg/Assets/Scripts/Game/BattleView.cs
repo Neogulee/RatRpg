@@ -11,8 +11,9 @@ namespace RatRpg.Unity
     {
         private const float GroundY = 36f; // feet line in 3x units: 48px above the strip's bottom at 4x (Tiny Pasture-like thin ground)
         private const float HeroScale = 1.5f; // 48px heroes: 1.5 units/px -> whole screen pixels at even zooms (4x: 2px per art px, ~98px tall)
-        private const float EnemyScale = 3f;
-        private const float BossScale = 6f; // multiples of 3: the world zoom scales by WorldZoom/3, so art pixels stay whole
+        private const float EnemyScale = 1.5f; // 36px enemies (+1px outline margin): 1.5 units/px like the heroes [cross:C]
+        private const float EnemyArtH = 37f;   // enemy sprite height in art pixels
+        private const float BossScale = 3f; // twice a minion; multiples of 1.5 keep art pixels whole at even zooms [cross:C]
 
         private sealed class HeroView
         {
@@ -241,7 +242,7 @@ namespace RatRpg.Unity
             v.X = u.IsBoss ? BossX : SlotX(v.Slot);
             v.Root = UiKit.Rect("Enemy", _actors);
             float scale = u.IsBoss ? BossScale : EnemyScale; // minions were 0.8x (blurry); same pixel size now
-            UiKit.PlaceAt(v.Root, 0, 0, v.X, GroundY + 36, 16 * scale, 16 * scale + 20, 0.5f, 0);
+            UiKit.PlaceAt(v.Root, 0, 0, v.X, GroundY + 36, EnemyArtH * scale, EnemyArtH * scale + 20, 0.5f, 0);
             // post-ending laps: body recolored per lap by PixelArt ("@lap<n>"); falls back to the plain sprite + tint
             int lap = BiomeDef.Lap(G.S.Zone);
             string suffix = lap > 0 ? "@lap" + lap : "";
@@ -261,7 +262,7 @@ namespace RatRpg.Unity
                 var crown = UiKit.Icon("Crown", v.Root, "prop_crown", 3); // 3 units per art pixel like everything zoomed
                 crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(0.5f, 0);
                 crown.rectTransform.pivot = new Vector2(0.5f, 0);
-                crown.rectTransform.anchoredPosition = new Vector2(0, 16 * scale - 6);
+                crown.rectTransform.anchoredPosition = new Vector2(0, EnemyArtH * scale - 6);
             }
             var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
             UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, u.IsBoss ? 90 : 44, 6);

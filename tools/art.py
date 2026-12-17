@@ -843,8 +843,18 @@ for k in HEROES:
 # world art for the diorama strip (style A pastel, chosen by the user 2026-12-17), drawn in tools/world_hd.py
 import world_hd
 sprites.extend(world_hd.build_all())
-for k, v in ENEMIES.items(): sprites.append(('enemy_'+k, SHAPES[v[0]], enemy_pal(k)))
-for k, v in ENEMIES.items(): sprites.append(('enemy_'+k+'_atk', BOSS_ATK.get(k, SHAPES_ATK[v[0]]), enemy_pal(k)))
+# enemies: 36px "cute creature" redesign (chosen by the user 2026-12-17), drawn in tools/enemies36.py.
+# Body letters a/A/z keep the species colours (and the @lap re-tint); the old 16px SHAPES above are reference only.
+import enemies36
+def _enemy(k, pose):
+    shape = ENEMIES[k][0]
+    rows, fixed = enemies36.boss_rows(k, shape) if (pose == 'atk' and k in BOSS_ATK) else enemies36.shape_rows(shape, pose)
+    pal = dict(fixed); pal.update({kk: vv for kk, vv in enemy_pal(k).items() if kk in ('a', 'A', 'z', '.')})
+    return rows, pal
+for k in ENEMIES:
+    rows, pal = _enemy(k, 'idle'); sprites.append(('enemy_' + k, rows, pal))
+for k in ENEMIES:
+    rows, pal = _enemy(k, 'atk'); sprites.append(('enemy_' + k + '_atk', rows, pal))
 for k, (rows, extra) in PROPS.items():
     p = dict(PAL_COMMON); p.update(extra); sprites.append(('prop_'+k, rows, p))
 
