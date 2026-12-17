@@ -297,6 +297,69 @@ namespace RatRpg.Sim
             A.Eq(0, back.BestLap);
         }
 
+        // R1: a wide screen shows more of the world but must not change the game. Rules run on a fixed
+        // 0.05 s step fed by real time (GameRunner), so frame rate (60 fps, 2 fps when yielding to a fullscreen app,
+        // seconds-apart throttled frames) and screen width/zoom have no way in.
+        [Test] public static void Rules_IndependentOfFrameRate_ForTheSameSeed()
+        {
+            GameState Run(double frame)
+            {
+                var g = Game.NewGame(77);
+                double acc = 0, t = 0, step = 0.05;
+                while (t < 1800)
+                {
+                    acc += frame; t += frame;
+                    int n = 0;
+                    while (acc >= step - 1e-9 && n < 400) { g.Tick(step); acc -= step; n++; AutoPlayer.SpendGold(g); g.Events.Clear(); }
+                }
+                return g.S;
+            }
+            var fast = Run(1.0 / 60 * 3); // 0.05 s frames, exact
+            foreach (var frame in new[] { 0.5, 2.0, 7.5 })
+            {
+                var slow = Run(frame);
+                A.Eq(fast.BestStageEver, slow.BestStageEver, "best stage at frame " + frame);
+                A.Eq(fast.TotalKills, slow.TotalKills, "kills at frame " + frame);
+                A.Near(fast.LifetimeGold, slow.LifetimeGold, fast.LifetimeGold * 1e-9, "gold at frame " + frame);
+            }
+        }
+
+        [Test] public static void Rules_HaveNoScreenGeometry()
+        {
+            // rule files are timed in seconds; the view owns pixels, width and zoom
+            var dir = new System.IO.DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !System.IO.Directory.Exists(System.IO.Path.Combine(dir.FullName, "RatRpg", "Assets", "Scripts", "Core"))) dir = dir.Parent;
+            A.True(dir != null, "repo root");
+            var core = System.IO.Path.Combine(dir.FullName, "RatRpg", "Assets", "Scripts", "Core");
+            var bad = new System.Text.RegularExpressions.Regex(@"\b(Screen|ScreenWidth|Width|Height|Pixels?|Zoom|Ppu|Camera)\b");
+            foreach (var f in System.IO.Directory.GetFiles(core, "*.cs"))
+            {
+                string name = System.IO.Path.GetFileName(f);
+                if (!(name.StartsWith("Game") || name == "Balance.cs" || name == "AutoPlayer.cs" || name == "GameState.cs" || name == "Items.cs" || name == "Goals.cs")) continue;
+                int ln = 0;
+                foreach (var line in System.IO.File.ReadAllLines(f))
+                {
+                    ln++;
+                    string code = line; int c = code.IndexOf("//"); if (c >= 0) code = code.Substring(0, c);
+                    if (code.TrimStart().StartsWith("///")) continue;
+                    A.True(!bad.IsMatch(code), name + ":" + ln + " mentions screen geometry: " + line.Trim());
+                }
+            }
+        }
+
+        [Test] public static void March_IsTimedNotDrawn()
+        {
+            var g = Game.NewGame(8);
+            A.True(!g.Marching); A.Eq(0.0, g.MarchProgress);
+            for (int i = 0; i < 4000 && !g.Marching; i++) g.Tick(0.05);
+            A.True(g.Marching, "walks to the next stage after a clear");
+            double p0 = g.MarchProgress;
+            g.Tick(Balance.StageTransitionTime / 2);
+            A.True(g.MarchProgress > p0 && g.MarchProgress <= 1);
+            g.Tick(Balance.StageTransitionTime);
+            A.True(!g.Marching && g.MarchProgress == 0, "arrived");
+        }
+
         [Test] public static void LostPup_AppearsRarely_RescueGivesAcorns_IgnoringIsHarmless()
         {
             var g = Play(4, 3600 * 1.5);

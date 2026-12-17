@@ -217,6 +217,14 @@ namespace RatRpg.Core
         public bool CartVisible { get { return CartVisibleTimer > 0; } }
         public bool PupVisible { get { return PupVisibleTimer > 0; } }
 
+        /// <summary>
+        /// The brigade is walking to the next stage. Rules are timed in seconds (<see cref="Balance.StageTransitionTime"/>),
+        /// never in pixels: the view stretches the walk over whatever width/zoom it has, and balance stays the same.
+        /// </summary>
+        public bool Marching { get { return TransitionTimer > 0; } }
+        /// <summary>0 at the start of the walk, 1 on arrival (0 when not marching).</summary>
+        public double MarchProgress { get { return TransitionTimer > 0 ? Math.Min(1, Math.Max(0, 1 - TransitionTimer / Balance.StageTransitionTime)) : 0; } }
+
         /// <summary>Acorns a rescued pup brings: a share of what you hold or would get by migrating now.</summary>
         public double PupReward() { return Math.Max(Balance.PupMinAcorns, Math.Ceiling(Balance.PupAcornShare * Math.Max(S.Acorns, PendingAcorns()))); }
 
