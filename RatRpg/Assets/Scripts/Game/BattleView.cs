@@ -197,7 +197,8 @@ namespace RatRpg.Unity
             var pupImg = _pup.GetComponent<Image>();
             pupImg.sprite = SpriteFactory.Get("pup") ?? SpriteFactory.Get("hero_" + HeroDef.Get((HeroClass)0).Key);
             UiKit.Label(_pup).text = "";
-            float pw = pupImg.sprite != null ? pupImg.sprite.rect.width * 1.5f : 24f, ph = pupImg.sprite != null ? pupImg.sprite.rect.height * 1.5f : 24f;
+            // same pixel scale as the heroes (C): a baby next to them, and big enough to click
+            float pw = pupImg.sprite != null ? pupImg.sprite.rect.width * HeroScale : 24f, ph = pupImg.sprite != null ? pupImg.sprite.rect.height * HeroScale : 24f;
             UiKit.PlaceAt(_pup.GetComponent<RectTransform>(), 0, 0, 0, GroundY, pw, ph, 0.5f, 0);
             _pup.gameObject.SetActive(false);
 
@@ -258,10 +259,15 @@ namespace RatRpg.Unity
             return 0;
         }
 
-        private static float SlotX(int slot)
+        private static readonly float[] BesideBossX = { 400, 640 }; // a boss stands at 530 and is ~96px wide: minions flank it
+
+        private float SlotX(int slot)
         {
-            if (slot < EnemyX.Length) return EnemyX[slot];
-            return EnemyX[EnemyX.Length - 1] + 70 + 60 * (slot - EnemyX.Length); // extras queue up behind
+            bool boss = false;
+            foreach (var kv in _enemies) if (kv.Value.Boss && kv.Value.Dying <= 0) { boss = true; break; }
+            var xs = boss ? BesideBossX : EnemyX;
+            if (slot < xs.Length) return xs[slot];
+            return xs[xs.Length - 1] + 70 + 60 * (slot - xs.Length); // extras queue up behind
         }
 
         private EnemyView MakeEnemy(Unit u, int slotHint)

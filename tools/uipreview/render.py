@@ -74,6 +74,127 @@ def backdrop(kind, W, H):
             if (xx // 12 + yy // 12) % 2: dr.rectangle([xx, yy, xx + 11, yy + 11], fill=(120, 120, 120, 255))
     return im
 
+# ---- desktop composite (R1): how the strip looks on someone's screen, and the quality gates Q1~Q6 ----------
+TASKBAR = 48
+
+def fake_desktop(kind, W, H):
+    """A plain desktop: wallpaper, two app windows, a few icons, the taskbar. Ours sits on the taskbar."""
+    im = Image.new("RGBA", (W, H))
+    dr = ImageDraw.Draw(im)
+    top, bot = ((126, 186, 236), (226, 240, 252)) if kind == "light" else ((22, 26, 40), (48, 44, 70))
+    for y in range(H):
+        t = y / max(1, H - 1)
+        dr.line([(0, y), (W, y)], fill=tuple(int(top[i] + (bot[i] - top[i]) * t) for i in range(3)) + (255,))
+    win_bg, win_bar, win_line = ((250, 250, 250), (232, 234, 238), (215, 218, 224)) if kind == "light" else ((36, 38, 44), (28, 30, 36), (58, 62, 70))
+    for (x0, y0, w, h) in ((int(W * 0.18), int(H * 0.10), int(W * 0.34), int(H * 0.46)), (int(W * 0.56), int(H * 0.18), int(W * 0.28), int(H * 0.36))):
+        sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).rectangle([x0 + 6, y0 + 8, x0 + w + 6, y0 + h + 8], fill=(0, 0, 0, 45))
+        im.alpha_composite(sh)
+        dr = ImageDraw.Draw(im)
+        dr.rectangle([x0, y0, x0 + w, y0 + h], fill=win_bg + (255,))
+        dr.rectangle([x0, y0, x0 + w, y0 + 30], fill=win_bar + (255,))
+        for k in range(6): dr.rectangle([x0 + 20, y0 + 50 + k * 26, x0 + 20 + int(w * (0.4 + 0.08 * (k % 4))), y0 + 60 + k * 26], fill=win_line + (255,))
+    for k in range(4): dr.rectangle([18, 20 + k * 84, 66, 68 + k * 84], fill=((240, 200, 90) if k % 2 else (120, 170, 230)) + (255,))
+    tb = (238, 241, 246, 255) if kind == "light" else (24, 24, 28, 255)
+    dr.rectangle([0, H - TASKBAR, W, H], fill=tb)
+    for k in range(7): dr.rectangle([W // 2 - 200 + k * 58, H - 38, W // 2 - 172 + k * 58, H - 10], fill=(80, 140, 220, 255) if k == 0 else (150, 150, 160, 255))
+    return im
+
+GROUND_NAMES = ("Ground", "Tile", "Edge", "Soil", "GroundEdge", "GroundSoil")  # the ground strip's pieces (last name segment)
+
+def desk_height(W):
+    return 1440 if W >= 2560 else 1080
+
+def gates(d, path, game):
+    """Q1~Q6 (benchmark.md 5): warnings for now; R7 turns them into failures."""
+    name = os.path.basename(path)
+    W, H = game.size
+    k = d.get("scale", 1.0) or 1.0
+    a = game.getchannel("A")
+    px = a.load()
+    out = []
+    # the ground's real silhouette: draw only the ground ops (tiles have see-through rows on top)
+    gd = dict(d)
+    gd["ops"] = [o for o in d["ops"] if o["t"] == "img" and o["name"].split("/")[-1] in GROUND_NAMES]
+    gpx = render_one(gd, path, [], Image.new("RGBA", (W, H), (0, 0, 0, 0)), check=False).getchannel("A").load() if gd["ops"] else None
+    gtop = [H] * W
+    if gpx:
+        for xx in range(W):
+            for yy in range(H):
+                if gpx[xx, yy] > 128: gtop[xx] = yy; break
+    ground_line = min(gtop)
+    rgb = game.load()
+    # Q1: no fill above the ground (and no flat band of one colour across the width)
+    above = [(xx, yy) for yy in range(0, ground_line, 2) for xx in range(0, W, 4)]
+    opaque = sum(1 for (xx, yy) in above if px[xx, yy] > 128)
+    frac = opaque / max(1, len(above))
+    band = 0
+    for yy in range(0, ground_line, 3):
+        cs = [rgb[xx, yy] for xx in range(0, W, 8) if px[xx, yy] > 200]
+        if len(cs) >= 0.9 * (W / 8):
+            m = [sum(c[i] for c in cs) / len(cs) for i in range(3)]
+            if all(abs(c[i] - m[i]) < 12 for c in cs for i in range(3)): band += 1
+    out.append(("Q1 fill above ground <=12%", frac <= 0.12 and band == 0, f"{frac * 100:.0f}% opaque, {band} flat rows"))
+    # Q2: jagged top edge (std of the ground's top, logical px)
+    cols = [g for g in gtop if g < H]
+    if cols:
+        m = sum(cols) / len(cols)
+        sd = (sum((c - m) ** 2 for c in cols) / len(cols)) ** 0.5 / k
+    else:
+        sd = 0
+    out.append(("Q2 ground edge std >=2", sd >= 2, f"std {sd:.1f} logical px"))
+    # Q3: words always on screen (no popup)
+    popup = any(o["name"].endswith("/Popup") for o in d["ops"])
+    texts = [o for o in d["ops"] if o["t"] == "txt" and o["s"].strip() and o["c"][3] > 0.05 and o["clip"][2] > 0 and o["clip"][3] > 0
+             and "/Popups/" not in o["name"] and "Float" not in o["name"] and "/Lv" not in o["name"]]
+    if not popup: out.append(("Q3 words on screen <=3", len(texts) <= 3, f"{len(texts)} text blocks"))
+    # Q4: integer pixel scale for sprites
+    sprites = d["sprites"]
+    bad = []
+    for o in d["ops"]:
+        if o["t"] == "img" and o.get("s") in sprites and o["c"][3] > 0.05:
+            sw, sh = sprites[o["s"]]["w"], sprites[o["s"]]["h"]
+            fx, fy = abs(o["r"][2]) / sw, abs(o["r"][3]) / sh
+            if fx < 0.99 or abs(fx - round(fx)) > 0.02 or abs(fy - round(fy)) > 0.02: bad.append(f"{o['s']}x{fx:.2f}")
+    out.append(("Q4 integer sprite scale", not bad, f"{len(bad)} off-grid" + (f" (e.g. {', '.join(sorted(set(bad))[:3])})" if bad else "")))
+    # Q5: the world spreads over the width
+    filled = [any(px[xx, yy] > 40 for yy in range(0, min(gtop[xx], H) - 2, 3)) for xx in range(W)]  # something standing on the ground
+    spread = sum(filled) / W
+    gaps, run = 0, 0
+    for f_ in filled + [True]:
+        if not f_: run += 1
+        else:
+            if run * 1.0 >= 200: gaps += 1
+            run = 0
+    out.append(("Q5 things over >=70% of the width, gaps(200px) <=2", spread >= 0.7 and gaps <= 2, f"{spread * 100:.0f}% columns, {gaps} gaps"))
+    # Q6: height budget
+    top = next((yy for yy in range(H) if any(px[xx, yy] > 128 for xx in range(0, W, 3))), H)
+    tall = (H - top) / k
+    if not popup: out.append(("Q6 drawing height <=160", tall <= 160, f"{tall:.0f} logical px"))
+    for (q, ok, why) in out:
+        print(f"[gate] {name}: {'pass' if ok else 'FAIL'} {q} — {why}")
+    if os.environ.get("GATES_STRICT") == "1":
+        return [f"{name}: gate {q} failed ({why})" for (q, ok, why) in out if not ok]
+    return []
+
+def desk(d, path, issues):
+    """desk_*: render on a transparent canvas, check the gates, paste on light and dark fake desktops."""
+    clear = d.get("bg") == "clear"
+    base = Image.new("RGBA", (d["w"], d["h"]), (0, 0, 0, 0) if clear else (0, 0, 0, 255))
+    game = render_one(d, path, issues, base, check=True)
+    if clear: issues.extend(gates(d, path, game))
+    W = d["w"]; H = desk_height(W)
+    stem = os.path.basename(path)[5:-5]
+    outs = []
+    for kind in ("light", "dark"):
+        im = fake_desktop(kind, W, H)
+        im.alpha_composite(game, (0, H - TASKBAR - d["h"]))
+        dst = os.path.join(os.path.dirname(path), f"desk_{kind}_{stem}.png")
+        im.convert("RGB").save(dst)
+        outs.append(dst)
+    game.save(path[:-5] + ".png")
+    return outs[0]
+
 def render(path, issues):
     d = json.load(open(path, encoding="utf-8"))
     if d.get("bg") == "clear":
@@ -82,13 +203,17 @@ def render(path, issues):
             if op["t"] == "txt" and op["s"].strip() and op["c"][3] > 0.05 and not op.get("ol") and op["clip"][2] > 0:
                 if "/Battle/" in op["name"] and "/Toasts/" not in op["name"] and "Bubble" not in op["name"] and "/Cart" not in op["name"] and "/Push" not in op["name"] and "/Skill" not in op["name"]:
                     issues.append(f"{os.path.basename(path)}: label without outline in transparent mode at {op['name']}: {op['s'][:30]!r}")
-        bands = [render_one(d, path, issues, backdrop(k, d["w"], d["h"]), check=(k == "checker")) for k in ("checker", "light", "dark")]
+        if os.path.basename(path).startswith("desk_"):
+            return desk(d, path, issues)
+        bands = [render_one(d, path, issues, backdrop(k, d["w"], d["h"]), check=(k == "checker")).convert("RGB") for k in ("checker", "light", "dark")]
         out = Image.new("RGB", (d["w"], d["h"] * 3))
         for i, b in enumerate(bands): out.paste(b, (0, d["h"] * i))
         dst = path[:-5] + ".png"
         out.save(dst)
         return dst
-    img = render_one(d, path, issues, Image.new("RGBA", (d["w"], d["h"]), (0, 0, 0, 255)), check=True)
+    if os.path.basename(path).startswith("desk_"):
+        return desk(d, path, issues)
+    img = render_one(d, path, issues, Image.new("RGBA", (d["w"], d["h"]), (0, 0, 0, 255)), check=True).convert("RGB")
     dst = path[:-5] + ".png"
     img.save(dst)
     return dst
@@ -104,7 +229,17 @@ def render_one(d, path, issues, img, check):
         px = bytes.fromhex(s["px"])
         im.frombytes(px)
         sprites[k] = im.transpose(Image.FLIP_TOP_BOTTOM)  # texture rows are bottom-up
-    for op in d["ops"]:
+    # text that a modal veil (popup shade) covers later is not read: skip its contrast check
+    veiled = set()
+    for j, op in enumerate(d["ops"]):
+        if op["t"] == "img" and op["name"].endswith("/Popup") and op["c"][3] >= 0.4:
+            vx, vy, vw, vh = op["r"]
+            for i in range(j):
+                o = d["ops"][i]
+                if o["t"] == "txt":
+                    x0, y0, w0, h0 = o["r"]
+                    if x0 >= vx and y0 >= vy and x0 + w0 <= vx + vw and y0 + h0 <= vy + vh: veiled.add(i)
+    for idx, op in enumerate(d["ops"]):
         x, y, w, h = op["r"]
         cx, cy, cw, ch = op["clip"]
         if w < 1 or h < 1: continue
@@ -125,7 +260,7 @@ def render_one(d, path, issues, img, check):
                 ImageDraw.Draw(layer).rectangle([x, y, x + w - 1, y + h - 1], fill=col)
         else:
             # contrast: text color vs the average of what is already drawn behind it
-            if op["c"][3] > 0.9 and not op.get("ol") and w > 4 and h > 4 and "Float" not in op["name"]:
+            if op["c"][3] > 0.9 and not op.get("ol") and w > 4 and h > 4 and "Float" not in op["name"] and idx not in veiled:
                 bx0, by0 = max(0, int(x)), max(0, int(y))
                 bx1, by1 = min(W, int(x + w)), min(H, int(y + h))
                 if bx1 > bx0 and by1 > by0:
@@ -192,7 +327,7 @@ def render_one(d, path, issues, img, check):
             iy = max(0, min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]))
             if ix * iy > 0.6 * min(a[2] * a[3], b[2] * b[3]):
                 issues.append(f"{os.path.basename(path)}: two enemies overlap at {[round(v) for v in a[:2]]}")
-    return img.convert("RGB")
+    return img
 
 if __name__ == "__main__":
     d = sys.argv[1]

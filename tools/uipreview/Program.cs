@@ -73,6 +73,8 @@ public static partial class PreviewProgram
         LostPup();
         // frameless window (B1 step 2): corner pin/minimize/close, header drag handle, window switches in Settings
         WindowChrome();
+        // desktop composites (R1): the strip on fake light/dark desktops at 1920/2560/3440, measured by render.py's gates
+        DeskShots();
         // hover help on the party buttons: next level, the distance to the awakening, what "max" buys
         PartyTooltips();
         // the Rally skill unlocks at zone 5: click it like a player would
