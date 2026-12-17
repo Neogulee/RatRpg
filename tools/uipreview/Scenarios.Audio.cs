@@ -82,7 +82,24 @@ public static partial class PreviewProgram
     private static void AudioBackgroundPolicy()
     {
         int sm = Sfx.BackgroundMode, mm = Music.BackgroundMode;
-        float Hit() { FakeRuntime.Run(0.5f); Sfx.Play(Sfx.HitKey(), 0.8f); return Sfx.LastVolume; }
+        // Our own hit must really play: battle keeps playing the biome hit, so Sfx's "same sound within 0.25 s" rule
+        // swallowed this call and the check read the volume of whatever battle hit came last (seed-dependent pass/fail,
+        // e.g. seed 16451). Use another biome's hit clip (also a combat sound) and retry past the busy-moment rule.
+        float Hit()
+        {
+            for (int k = 0; k < 12; k++)
+            {
+                FakeRuntime.Run(0.3f);
+                int plays = AudioSource.Plays;
+                // a hit clip battle is NOT playing right now (battle uses the current biome's), still a combat sound
+                string key = "hit";
+                foreach (var cand in new[] { "hit:sewer", "hit:mushroom", "hit:owltower", "hit:catcastle", "hit" })
+                    if (cand != Sfx.HitKey()) { key = cand; break; }
+                Sfx.Play(key, 0.8f);
+                if (AudioSource.Plays > plays) return Sfx.LastVolume;
+            }
+            throw new Exception("the test hit sound never played (throttled or busy for 3.6 s)");
+        }
         float focused = Hit();
         // defaults: both "quieter"
         Music.SetFocused(false);

@@ -1,7 +1,7 @@
 # 스트림 E — 플랫폼·빌드·CI
 
 ## 소유
-`Game/GameRunner.cs`, `Game/WindowTools.cs`, `Game/WindowPlacement.cs`, `Game/SaveFiles.cs`, `Game/HitMask.cs`, `Game/TransparentUi.cs`, `Resources/Platform/**`, `Game/SaveSystem.cs`, `Assets/Editor/**`, `Assets/Scenes/**`(BuildScript가 만드는 빈 씬 — 화면은 전부 코드에서 생성), `RatRpg/ProjectSettings/**`, `RatRpg/Packages/**`, `.github/**`, `tools/unitycheck/**`, `Core/Loc.Platform.cs`, `CLAUDE.md`.
+`Game/GameRunner.cs`, `Game/WindowTools.cs`, `Game/WindowPlacement.cs`, `Game/SaveFiles.cs`, `Game/HitMask.cs`, `Game/TransparentUi.cs`, `Game/WindowGuards.cs`, `Resources/Platform/**`, `Game/SaveSystem.cs`, `Assets/Editor/**`, `Assets/Scenes/**`(BuildScript가 만드는 빈 씬 — 화면은 전부 코드에서 생성), `RatRpg/ProjectSettings/**`, `RatRpg/Packages/**`, `.github/**`, `tools/unitycheck/**`, `Core/Loc.Platform.cs`, `CLAUDE.md`.
 
 ## 검사
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
@@ -15,7 +15,7 @@
 
 ## 요청 (다른 스트림 → E)
 - [사용자 실기 2026-12-18 05:07 → E, 최우선]
-  1. **"창 계속 재조절하는지 깜빡거림"**: 원인 미확정. 사용자에게 `Player.log`(%USERPROFILE%\AppData\LocalLow\Neogulee\Burrow Brigade\Player.log)를 받아 `[window]` 줄이 반복되는지 확인할 것. 코드로 본 의심 순서: ① 띠 창이 이제 **작업 영역 높이 전체**(UiRoot `StripHeight = int.MaxValue`) + 항상 위 → Windows가 우리 창을 "전체화면 앱"으로 보고 `SHQueryUserNotificationState`가 BUSY → 바탕화면(전면 창, 모니터 전체 크기)을 전체화면 앱으로 오인 → `Yielding` 켜짐 → 항상 위 해제 → BUSY 풀림 → 다시 항상 위…(1초 주기 반복). 확인: 로그의 "fullscreen app in front: yielding / gone" 반복. 대책: 전면 창이 바탕화면(Progman/WorkerW 클래스)·작업표시줄(Shell_TrayWnd)이면 무시, 상태 바뀜에 3초 히스테리시스. ② `KeepDocked`의 작업 영역 비교가 매 2초 바뀌어 `ApplyWindow`(SetResolution) 반복 — 로그에 크기 변경 반복 여부. ③ `TickClickThrough`의 확장 스타일 토글이 투명 창 다시 그리기를 일으키는지(커서 움직일 때만 깜빡이면 이것).
+  1. **"창 계속 재조절하는지 깜빡거림"**: 원인 미확정. 사용자에게 `Player.log`(%USERPROFILE%\AppData\LocalLow\Neogulee\Burrow Brigade\Player.log)를 받아 `[window]` 줄이 반복되는지 확인할 것. 코드로 본 의심 순서: ① 띠 창이 이제 **작업 영역 높이 전체**(UiRoot `StripHeight = int.MaxValue`) + 항상 위 → Windows가 우리 창을 "전체화면 앱"으로 보고 `SHQueryUserNotificationState`가 BUSY → 바탕화면(전면 창, 모니터 전체 크기)을 전체화면 앱으로 오인 → `Yielding` 켜짐 → 항상 위 해제 → BUSY 풀림 → 다시 항상 위…(1초 주기 반복). 확인: 로그의 "fullscreen app in front: yielding / gone" 반복. 대책: 전면 창이 바탕화면(Progman/WorkerW 클래스)·작업표시줄(Shell_TrayWnd)이면 무시, 상태 바뀜에 3초 히스테리시스. ② `KeepDocked`의 작업 영역 비교가 매 2초 바뀌어 `ApplyWindow`(SetResolution) 반복 — 로그에 크기 변경 반복 여부. ③ `TickClickThrough`의 확장 스타일 토글이 투명 창 다시 그리기를 일으키는지(커서 움직일 때만 깜빡이면 이것). → **처리(E12)**: ① 확정 대책 — 전경이 바탕화면·작업표시줄(`Progman`/`WorkerW`/`Shell_TrayWnd`/`Shell_SecondaryTrayWnd`)이거나 우리 프로세스 창이면 전체화면 앱으로 안 봄 + 양보 상태는 3초 유지돼야 바뀜(1초 핑퐁 불가). ② 자동 재적용은 모두 이유를 로그(`[window] re-apply: <이유>`)하고 20초에 4번 넘으면 60초 멈춤 + 경고. 테두리 보일 때 자동저장(20초)마다 '띠가 모니터 밖으로 삐져나옴'으로 재적용하던 느린 고리도 막음(드래그 직후에만 검사). ③ 항상 위 재적용도 30초 3번 제한. `[perf]` 줄에 창 동작 횟수(양보 전환·항상 위 재적용·재적용·클릭 통과 전환). 다음 Player.log로 원인 확정
   2. **"창 크기 바꾸면 서브 윈도우도 거기 갇혀버림"**: 메뉴 창은 게임 창 안에 그려지므로 사용자가 창을 줄이면(작은 프리셋·불투명 폴백) 메뉴가 잘림. 원칙: 메뉴는 **언제나 모니터 작업 영역 안 어디든** 떠야 함. 안: 투명이 되는 한 창은 항상 작업 영역 전체(띠의 위치·길이 설정은 그림 쪽 배치로 처리 — 띠 길이·여백을 창 크기 대신 B의 세계 영역 사각형으로), 창 크기 프리셋은 "띠 길이/높이" 의미로 바꿈. 불투명 폴백일 때만 메뉴가 열리는 동안 창을 위로 키움(아래 가장자리·전장 픽셀 고정). B와 나눌 경계: E = 창 크기·위치, B = 그 안 세계 사각형·메뉴 위치 고정(창 밖으로 안 나가게 클램프).
 - [B→E] (2026-12-17, 사용자 지시로 B가 직접 고침 [cross:E] B#32) 띠 창 높이 상한 60% → **작업 영역 전체**(`WindowPlacement.StripHeight`), B는 `StripHeight = int.MaxValue`. 사용자: "창을 전체로 키워, 서브 윈도우가 화면 절반에 갇힌다". 이제 창 = 작업표시줄 위 화면 전체, 그림 없는 곳은 투명·클릭 통과가 전제. E 확인 부탁: ① 실기에서 전체 높이 투명 창의 클릭 통과(빈 하늘·바탕화면 아이콘 클릭·드래그) ② 성능(합성 비용) ③ 항상 위 + 전체 화면 창이 다른 앱 포커스·Alt+Tab에 주는 영향. 문제가 있으면 메뉴가 열릴 때만 키우는 방식(UiRoot.PanelOpen 보고)도 B는 대응 가능. → E 확인(E#11, 2026-12-17): 코드상 문제 없음 — 띠 배치(`StripRect`)가 높이를 작업 영역으로 자르고, 클릭 통과는 실루엣/사각형 판정 그대로. 실기 항목 4.7(전체 높이 빈 곳·바탕화면 아이콘 클릭·드래그), 9.1(GPU, 활성/비활성), 4.8(Alt+Tab·포커스) 추가. 문제가 보이면 메뉴 열 때만 키우는 방식으로 전환
 - [사용자 → E] "다른 창 열었다고 아래로 내려가는 게 정상이냐" → 조정 채팅이 `AlwaysOnTop` 기본값을 켬으로 바꿈(PR fix/ontop-default; 저장값이 없는 사람만 영향, 전체화면 앱 양보는 그대로). E 확인할 것: 탐색기·작업표시줄 클릭 뒤에도 맨 위가 유지되는지(필요하면 포커스 잃을 때 TOPMOST 재적용), 최대화된 창 아래쪽을 띠가 가리는 문제(빈 곳은 클릭 통과라 괜찮은지) 실기 체크리스트에 추가. → 완료(E#11): 1초마다 `WindowTools.EnsureTopmost` — TOPMOST가 빠졌으면 다시 켜되, 전경이 자체로 TOPMOST(시작 메뉴·트레이 플라이아웃·다른 고정 앱)일 땐 건드리지 않음. 전체화면 양보 중엔 안 함. 실기 5.1·5.1b 추가
@@ -176,4 +176,11 @@
 - `WindowPlacement.ShouldFlash`에 `"chest_full"`: 보스 상자 칸이 **가득 찼을 때만**(다음 상자는 오래된 것을 자동 선택하므로 지금 봐야 함) 깜빡, 이주·막힘과 같은 90초 제한·비활성 창·전체화면 양보 조건. 상자 하나 생긴 `"chest"`는 안 깜빡(기다려 주는 것이라 급하지 않음). "중요한 것만" 모드는 깜빡임 대상이 원래 중요한 것뿐이라 추가 조건 없음. 판단 함수 3케이스 추가 통과.
 - A의 L2(`GameEventType.ChestReady`, 최대 3)는 아직 main에 없음 → B에 "가득 찼을 때 `AttentionWanted(\"chest_full\")`" 요청. 실기 7.2b 추가.
 - 참고: B#32가 `StripHeight` 상한을 작업 영역 전체로 바꿈(R1 기록의 60%는 옛 값) — 내 임시 시험 기대값도 맞춤.
+
+### E12 창 깜빡임 대책 (사용자 실기 12-18, 최우선)
+- 가장 유력한 고리: 바탕화면을 누르면 전경 = 모니터 크기의 `WorkerW/Progman` → 셸이 BUSY를 주는 순간 "전체화면 앱"으로 오인 → 양보(항상 위 해제) → 다음 초에 풀림 → 다시 항상 위… 1초 주기. → 셸 창·자기 프로세스 창 제외 + `Debounced(3초)`.
+- 일반 안전장치 `Game/WindowGuards.cs`(UnityEngine 미참조): `Debounced`(값이 N초 유지돼야 바뀜), `RateLimit`(N회/창 시간 넘으면 쿨다운, 횟수 집계). 임시 콘솔 8케이스 통과(1초 핑퐁 20초 동안 0번 전환, 3초 유지 후 전환, 짧은 흔들림 무시, 3/30초 후 차단·해제, 간격 둔 동작은 항상 허용).
+- 자동 재적용 경로 3곳(도킹 영역 변화·다른 모니터·띠 모니터 밖) + API를 `RequestReapply(이유)` 하나로: 로그·4회/20초 제한. 자동저장마다 돌던 '모니터 밖' 검사는 드래그·모니터 이동 직후에만, 테두리 없을 때만.
+- `[perf]`(10분마다)에 `window: yield flips N, topmost re-applied N, re-applies N (+held back), click-through flips N` → 실기 로그로 남은 원인(클릭 통과 스타일 토글 등)을 숫자로 가림.
+- 곁가지: PR #133 CI에서 D의 미리보기 소리 검사가 시드 16451로 실패(main에서도 재현) — 검사용 소리가 같은 소리 쿨다운에 막혀 재생된 적이 없었음. 다른 바이옴 타격 소리 + 실제 재생 확인으로 고침 [cross:D], `notes/audio.md`에 알림.
 
