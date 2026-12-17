@@ -82,14 +82,23 @@ namespace RatRpg.Unity
         // cached so the per-frame click-through check allocates nothing
         private static readonly Func<Vector2, bool> HitsGame = p => UiRoot.Current != null && UiRoot.Current.IsInteractiveAt(p);
 
+        private bool _transparentFailed;
+
         private void ApplyTransparentWindow(bool on)
         {
             bool ok = WindowTools.SetTransparentWindow(on);
             if (on && !ok)
             {
-                Debug.LogWarning("Transparent window not supported here; staying opaque");
+                Debug.LogWarning("Transparent window not supported here; falling back to the low opaque strip");
                 if (UiRoot.Current != null) UiRoot.Current.SetTransparent(false);
                 on = false;
+                // the tall transparent strip has air for popups; opaque, that air would be a big dark box: shrink it
+                if (!_transparentFailed && WindowPreset == WindowTools.SizePreset.FullWidth)
+                {
+                    _transparentFailed = true;
+                    StartCoroutine(ApplyWindow());
+                }
+                _transparentFailed = true;
             }
             var cam = Camera.main;
             if (cam != null)
@@ -123,8 +132,34 @@ namespace RatRpg.Unity
 
         private static string ManagedMb() { return (GC.GetTotalMemory(false) / (1024.0 * 1024.0)).ToString("0.0") + "MB"; }
 
+        // ---- window settings version (redesign 3): migrate everyone once to the "diorama strip" defaults ----------
+        private const int WindowSettingsVersion = 3;
+
+        /// <summary>
+        /// Before v3 the default was a 1280x300 opaque box. v3 default = full-width, transparent, borderless strip
+        /// docked on the taskbar. Applied once per machine (fresh installs and old ones alike); later choices stick.
+        /// Runs before the UI is built because the UI reads "transparent_bg" when it builds.
+        /// </summary>
+        private static void MigrateWindowSettings()
+        {
+            if (PlayerPrefs.GetInt("window_settings_version", 0) >= WindowSettingsVersion) return;
+            PlayerPrefs.SetInt("window_preset", (int)WindowTools.SizePreset.FullWidth);
+            PlayerPrefs.SetInt("window_borderless", 1);
+            PlayerPrefs.SetInt("transparent_bg", 1); // UiRoot.Transparent's key (B)
+            // the strip's height now follows the drawing, and its spot is the taskbar edge: forget old ones
+            foreach (var k in new[] { "w", "h", "ok" }) PlayerPrefs.DeleteKey("window_size_" + (int)WindowTools.SizePreset.FullWidth + "_" + k);
+            foreach (var k in new[] { "x", "y", "ok", "edge" }) PlayerPrefs.DeleteKey("window_pos_" + (int)WindowTools.SizePreset.FullWidth + "_" + k);
+            PlayerPrefs.SetInt("window_settings_version", WindowSettingsVersion);
+            PlayerPrefs.Save();
+            Debug.Log("[window] settings migrated to v" + WindowSettingsVersion + " (full-width transparent strip)");
+        }
+
+        /// <summary>Re-size and re-place the window, e.g. after B changes the zoom (strip height).</summary>
+        public void ReapplyWindow() { StartCoroutine(ApplyWindow()); }
+
         private void Awake()
         {
+            MigrateWindowSettings();
             Application.runInBackground = true;
             Application.targetFrameRate = 30;
             try { _perfCpu0 = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime; } catch (Exception) { }
@@ -176,12 +211,12 @@ namespace RatRpg.Unity
         {
             _windowPlaced = false;
             var preset = WindowPreset;
-            WindowTools.ApplySize(preset);
+            WindowTools.ApplySize(preset, !Transparent || _transparentFailed);
             yield return null;
             yield return null;
             // after the resize: Unity may rebuild the frame when it changes resolution, so (re)apply the style each time
             WindowTools.SetBorderless(Borderless || Transparent);
-            if (Transparent) ApplyTransparentWindow(true);
+            if (Transparent && !_transparentFailed) ApplyTransparentWindow(true);
             // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
             if (!WindowTools.RestorePosition(preset) && preset != WindowTools.SizePreset.Compact)
                 WindowTools.DockBottom(Screen.width, Screen.height);

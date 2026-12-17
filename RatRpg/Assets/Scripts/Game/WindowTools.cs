@@ -20,7 +20,17 @@ namespace RatRpg.Unity
         public const int MinWidth = 640, MinHeight = 200;
 
         /// <summary>Apply the preset's size, or the size the user last dragged this preset to (resizable build).</summary>
-        public static void ApplySize(SizePreset preset)
+        /// <summary>
+        /// Height of the full-width strip in screen pixels. The drawing side (B) knows it: logical height x zoom, with
+        /// room above the ground for popups when transparent. B sets these; until then 320 (transparent: ground +
+        /// air for popups) and 180 (opaque fallback: ground only, no sky).
+        /// </summary>
+        public static Func<int> StripHeight = () => 320;
+        public static Func<int> OpaqueStripHeight = () => 180;
+
+        /// <summary>Apply the preset's size, or the size the user last dragged this preset to (resizable build).
+        /// <paramref name="opaqueStrip"/>: transparency is off or failed, so the full-width strip uses the low height.</summary>
+        public static void ApplySize(SizePreset preset, bool opaqueStrip)
         {
 #if !UNITY_EDITOR
             int sw = Screen.currentResolution.width, sh = Screen.currentResolution.height;
@@ -28,14 +38,18 @@ namespace RatRpg.Unity
             switch (preset)
             {
                 case SizePreset.Compact: w = 1000; h = 280; break;
-                case SizePreset.FullWidth: w = DockAreaWidth(sw); h = 300; break;
+                case SizePreset.FullWidth:
+                    // width follows the monitor and height follows the drawing: never the user's drag
+                    w = DockAreaWidth(sw);
+                    h = WindowPlacement.StripHeight(opaqueStrip ? OpaqueStripHeight() : StripHeight(), DockAreaHeight(sh - 80), MinHeight);
+                    Screen.SetResolution(w, h, FullScreenMode.Windowed);
+                    return;
                 default: w = 1280; h = 300; break;
             }
             string k = SizeKey(preset);
             if (PlayerPrefs.GetInt(k + "ok", 0) == 1)
             {
-                // full width always follows the monitor; only its height is the user's
-                if (preset != SizePreset.FullWidth) w = PlayerPrefs.GetInt(k + "w", w);
+                w = PlayerPrefs.GetInt(k + "w", w);
                 h = PlayerPrefs.GetInt(k + "h", h);
             }
             // a smaller monitor than last time: shrink to fit (the title bar and taskbar need ~80 px)
@@ -52,6 +66,7 @@ namespace RatRpg.Unity
             if (w < MinWidth / 2 || h < MinHeight / 2) return; // minimized or mid-change
             var res = Screen.currentResolution;
             if (w >= res.width && h >= res.height) return; // Alt+Enter fullscreen: not a window size
+            if (preset == SizePreset.FullWidth) return;    // sized by the monitor and the drawing, not by the user
             string k = SizeKey(preset);
             PlayerPrefs.SetInt(k + "w", w);
             PlayerPrefs.SetInt(k + "h", h);
@@ -301,6 +316,17 @@ namespace RatRpg.Unity
             {
                 WinRect win, area;
                 if (TryGetWindowRect(out win) && TryDockArea(win, out area)) return area.W;
+            }
+            catch (Exception) { }
+            return fallback;
+        }
+
+        private static int DockAreaHeight(int fallback)
+        {
+            try
+            {
+                WinRect win, area;
+                if (TryGetWindowRect(out win) && TryDockArea(win, out area)) return area.H;
             }
             catch (Exception) { }
             return fallback;
@@ -602,7 +628,10 @@ namespace RatRpg.Unity
         public static void FlashTaskbar() { }
         public static bool OtherAppFullscreen() { return false; }
         public static bool IsMinimized() { return false; }
-        public static bool SetTransparentWindow(bool on) { return !on; }
+        /// <summary>Not a Windows player (editor, fake preview runtime): nothing to do at window level, so it "works" —
+        /// the drawing decides what shows (shipping is Windows-only). Tests set this false to exercise the fallback.</summary>
+        public static bool SimulatedTransparencySupport = true;
+        public static bool SetTransparentWindow(bool on) { return !on || SimulatedTransparencySupport; }
         public static void TickClickThrough(Func<Vector2, bool> isInteractive) { }
         public static void SetBorderless(bool on) { }
         public static void BeginDrag() { }
@@ -612,6 +641,7 @@ namespace RatRpg.Unity
         public static bool TickAltDrag() { return false; }
         public static bool KeepDocked(SizePreset preset, out bool areaChanged) { areaChanged = false; return false; }
         private static int DockAreaWidth(int fallback) { return fallback; }
+        private static int DockAreaHeight(int fallback) { return fallback; }
         public static void Minimize() { }
         public static void SetAlwaysOnTop(bool on) { }
         public static void DockBottom(int w, int h) { }

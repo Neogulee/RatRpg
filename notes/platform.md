@@ -8,11 +8,10 @@
 
 ## 백로그 (위에서부터) — 재설계 3 (근거: notes/benchmark.md)
 옛 E8(창을 위로 키우기)은 **취소**: 큰 투명 창 + 클릭 통과가 더 단순하고 깜빡임 없음.
-1. **R1 기본 창 = 화면 너비 × ~320 투명 띠**: 첫 실행 기본을 FullWidth + Transparent + Borderless로. 투명 미지원 감지 시 폴백(높이를 땅 높이로 줄인 불투명 띠). 높이는 B의 줌에 따라(논리 높이 × 줌). 기존 세이브는 한 번만 새 기본으로 옮김(설정 버전 필드).
-2. **R2 클릭 판정 정밀화**: `IsInteractiveAt`이 사각형 대신 B가 넘기는 실루엣(땅 윗선 높이 배열 + 스프라이트 사각형)으로. 허공·산 실루엣은 통과.
-3. **R3 곁에 있기 설정**(Rusty 기준): 항상 위 토글, 모니터 바꾸기, 띠 길이(좌우 여백, Tiny Pasture처럼 양끝 드래그) + 위치, **화면 공유 숨김**(`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, Win10 2004+; 미지원이면 숨김). 문자열 `Loc.Platform.cs`, 토글 자리는 B 카드.
-4. **R4 실기 체크리스트 재작성**: 새 화면 기준(투명 띠·독·카드·줌·Protect·모니터)으로 `real-unity-checklist.md` 갱신. 사용자 1회 실행이 여전히 최대 병목.
-5. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
+1. **R2 클릭 판정 정밀화**: `IsInteractiveAt`이 사각형 대신 B가 넘기는 실루엣(땅 윗선 높이 배열 + 스프라이트 사각형)으로. 허공·산 실루엣은 통과.
+2. **R3 곁에 있기 설정**(Rusty 기준): 항상 위 토글, 모니터 바꾸기, 띠 길이(좌우 여백, Tiny Pasture처럼 양끝 드래그) + 위치, **화면 공유 숨김**(`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, Win10 2004+; 미지원이면 숨김). 문자열 `Loc.Platform.cs`, 토글 자리는 B 카드.
+3. **R4 실기 체크리스트 재작성**: 새 화면 기준(투명 띠·독·카드·줌·Protect·모니터)으로 `real-unity-checklist.md` 갱신. 사용자 1회 실행이 여전히 최대 병목.
+4. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
@@ -133,4 +132,11 @@
 - 버그: 모든 창 기능이 `GetActiveWindow()`로 창을 찾았는데, 이건 **게임이 포커스를 가졌을 때만** 핸들을 줌. "Windows 시작 시 실행"(E6)으로 로그인 때 포커스 없이 켜지거나 스플래시 중 다른 창을 누르면 테두리 제거·도킹·위치 복구가 조용히 전부 무시됨.
 - 수정: 활성 창이 우리 프로세스 것이면 그것, 아니면 `FindWindowExW`로 최상위 `UnityWndClass` 창을 훑어 `GetWindowThreadProcessId == 현재 PID`인 것(콜백 없는 방식이라 Mono/IL2CPP 무관, 게임을 여러 개 띄워도 자기 창). 못 찾으면 0을 캐시하지 않고 다음 호출에 다시 찾고, 캐시한 핸들은 `IsWindow`로 확인.
 - 실기 확인은 체크리스트 6.3(자동 실행 후 작업표시줄 위에 붙는지)이 그대로 덮음.
+
+### R1 기본 창 = 화면 너비 투명 띠 (재설계 3, 2026-12-17)
+- 설정 버전 `window_settings_version` = 3: 한 번만(새 설치·기존 둘 다) 크기 FullWidth + `transparent_bg=1`(B의 키) + 테두리 없음으로 옮기고, FullWidth의 옛 저장 크기·위치는 지움(높이는 그림이, 자리는 작업표시줄 가장자리가 정함). UI가 만들어지기 전(Awake 맨 앞)에 실행. 이후 사용자가 바꾼 건 유지. 로그 `[window] settings migrated to v3`.
+- 띠 높이 훅: `WindowTools.StripHeight`(투명, 기본 320) / `OpaqueStripHeight`(폴백, 기본 180) = `Func<int>`. **B가 줌 넣을 때 "논리 높이 × 줌(+팝업 허공)"으로 바꿔 끼우고 `GameRunner.ReapplyWindow()` 호출.** 실제 높이 = `WindowPlacement.StripHeight`: 최소 200, 작업 영역 높이의 60% 이하(임시 콘솔 5케이스). FullWidth는 사용자 드래그 크기를 저장·복구하지 않음(폭=모니터, 높이=그림).
+- 폴백: 투명 창이 실패하면(D3D11 아님·DWM 실패) B 그리기를 불투명으로, FullWidth면 낮은 높이로 다시 적용(한 번만). B의 `SetTransparent(false)`가 키를 저장하므로 다음 실행부터는 바로 불투명 띠.
+- Windows 플레이어가 아닐 때(에디터·가짜 미리보기) 투명은 "된다"로 처리(창 쪽엔 할 일이 없고 그리기가 결정) → 에디터·미리보기도 새 기본(투명 띠)으로 보임. 폴백 시험용 `WindowTools.SimulatedTransparencySupport`. B의 설정 시나리오가 "미리보기 = 투명 불가"를 가정하고 있어 그 스위치로 바꿈 [cross:B], `PlayerPrefs.DeleteKey`를 가짜 런타임·스텁에 추가 [cross:B].
+- 미리보기 기본 샷이 이제 1920×320 투명 띠(옛 상자 배치 그대로) — B R1 게이트가 잴 출발점.
 

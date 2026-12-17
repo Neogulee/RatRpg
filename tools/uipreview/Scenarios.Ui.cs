@@ -666,8 +666,12 @@ public static partial class PreviewProgram
         FakeRuntime.Click(Loc.Get("settings_window_frame"));
         FakeRuntime.Run(0.3f);
         if (!Runner.Borderless || !bar.gameObject.activeInHierarchy) throw new Exception("frameless again should bring the corner buttons back");
+        // a PC that cannot do it (E: WindowTools reports failure): see-through must fall back to off
+        WindowTools.SimulatedTransparencySupport = false;
+        if (RatRpg.Unity.UiRoot.Transparent) { FakeRuntime.Click(Prefix("set_transparent")); FakeRuntime.Run(0.3f); } // v3 default is on
         FakeRuntime.Click(Prefix("set_transparent"));
         FakeRuntime.Run(0.5f);
+        WindowTools.SimulatedTransparencySupport = true;
         if (RatRpg.Unity.UiRoot.Transparent) throw new Exception("see-through should fall back to off where the window cannot do it");
         ExpectText(Loc.F("set_transparent", Loc.Get("off")), "see-through label reread after fallback");
         var preset = Runner.WindowPreset;

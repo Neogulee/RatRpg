@@ -141,6 +141,7 @@ namespace UnityEngine
         public static int GetInt(string k, int d) { return d; }
         public static void SetInt(string k, int v) { }
         public static void Save() { }
+        public static void DeleteKey(string k) { }
     }
     public enum FullScreenMode { ExclusiveFullScreen, FullScreenWindow, MaximizedWindow, Windowed }
     public struct Resolution { public int width, height; }
