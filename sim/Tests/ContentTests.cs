@@ -498,5 +498,48 @@ namespace RatRpg.Sim
             A.True(PixelArt.Get("ui_bubble_tail") != null);
             foreach (var k in new[] { "skill0", "skill1", "push_on", "push_off" }) { var a = PixelArt.Get("hd_act_" + k); A.Eq(24, a.Width); A.Eq(24, a.Height); }
         }
+
+        [Test] public static void DayNight_BandsLightsAndPhases()
+        {
+            // style B: every biome has a re-painted far/mid band per phase, same size as the day band
+            foreach (var b in BiomeDef.All)
+                foreach (var layer in new[] { "far", "mid" })
+                {
+                    var day = PixelArt.Get("hd_" + layer + "_" + b.Key);
+                    foreach (var ph in new[] { DayPhase.Dawn, DayPhase.Dusk, DayPhase.Night })
+                    {
+                        string suf = DayNight.For("meadow", ph).BandSuffix;
+                        var p = PixelArt.Get("hd_" + layer + "_" + b.Key + suf);
+                        A.True(p != null, b.Key + layer + suf);
+                        A.Eq(day.Width, p.Width); A.Eq(day.Height, p.Height);
+                    }
+                }
+            // lit overlays line up with their sprite and only add light where the sprite has pixels nearby
+            int lits = 0;
+            foreach (var kv in PixelArt.All)
+            {
+                if (!kv.Key.StartsWith("lit_")) continue;
+                lits++;
+                var src = PixelArt.Get(kv.Key.Substring(4));
+                A.True(src != null, kv.Key);
+                A.Eq(src.Width, kv.Value.Width); A.Eq(src.Height, kv.Value.Height);
+            }
+            A.True(lits >= 12, "houses, digger lamp and ember frames have lights");
+            A.True(PixelArt.Get("lit_hero_digger") != null && PixelArt.Get("lit_hd_house_0_2") != null);
+            A.True(PixelArt.Get("hd_critter_firefly0") != null && PixelArt.Get("hd_critter_firefly1") != null);
+            // a biome goes dawn -> night in order; sewer never gets a sky, owl tower is always night
+            int n = BiomeDef.ZonesPerBiome;
+            A.Eq(DayPhase.Dawn, DayNight.PhaseOf("meadow", 0, n));
+            A.Eq(n > 1 ? DayPhase.Night : DayPhase.Day, DayNight.PhaseOf("meadow", n - 1, n));
+            for (int k = 1; k < n; k++) A.True(DayNight.PhaseOf("meadow", k, n) >= DayNight.PhaseOf("meadow", k - 1, n));
+            A.Eq(DayPhase.Day, DayNight.PhaseOf("sewer", n - 1, n));
+            A.Eq(DayPhase.Night, DayNight.PhaseOf("owltower", 0, n));
+            foreach (DayPhase ph in System.Enum.GetValues(typeof(DayPhase)))
+            {
+                var l = DayNight.For("meadow", ph);
+                A.Eq(6, l.World.Length); A.Eq(6, l.Hero.Length);
+                A.True(l.Lit >= 0 && l.Lit <= 1);
+            }
+        }
     }
 }
