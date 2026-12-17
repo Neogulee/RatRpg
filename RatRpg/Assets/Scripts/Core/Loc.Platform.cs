@@ -14,6 +14,13 @@ namespace RatRpg.Core
             // settings toggle for WindowTools.AutoStart (show only if WindowTools.SupportsAutoStart)
             Add("settings_autostart", "Windows 시작 시 실행", "Start with Windows");
             Add("settings_autostart_hint", "로그인하면 자동으로 켜져 작업표시줄 위에 자리 잡음", "Opens by itself when you sign in and settles above the taskbar");
+            // redesign R3 "staying nearby" (B places them on the settings card)
+            Add("settings_next_monitor", "다른 모니터로", "Next monitor");
+            Add("settings_strip_length", "띠 길이", "Strip length");
+            Add("settings_strip_length_hint", "띠 양 끝을 끌어 길이를, 띠를 옆으로 끌어 위치를 바꿈", "Drag an end to change the length, drag the strip sideways to move it");
+            Add("settings_strip_reset", "전체 폭으로", "Full width");
+            Add("settings_hide_capture", "화면 공유에서 숨기기", "Hide from screen sharing");
+            Add("settings_hide_capture_hint", "스크린샷·녹화·화면 공유에 안 보임(내 화면엔 그대로)", "Not in screenshots, recordings or screen shares (still on your screen)");
             // shown at startup when save.json was missing or broken and a rotating backup was loaded instead
             Add("save_recovered_title", "세이브 복구", "Save recovered");
             Add("save_recovered_body", "저장 파일이 손상되어 {0} 전 백업에서 불러왔어요.\n그동안의 시간은 오프라인 진행으로 채웠어요.", "The save file was damaged, so the backup from {0} ago was loaded.\nThe time since then counted as offline progress.");

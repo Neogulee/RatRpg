@@ -135,6 +135,78 @@ namespace RatRpg.Unity
 
         private static string ManagedMb() { return (GC.GetTotalMemory(false) / (1024.0 * 1024.0)).ToString("0.0") + "MB"; }
 
+        // ---- staying nearby (redesign R3): strip length/position, monitor, capture hide ---------------------------
+
+        /// <summary>Gap between the monitor's left/right end and the full-width strip, in screen px (default 0 =
+        /// whole width). Set by dragging a strip end (Begin/EndStripResize) or by dragging the strip sideways.</summary>
+        public int StripMarginLeft { get { return PlayerPrefs.GetInt("strip_margin_l", 0); } }
+        public int StripMarginRight { get { return PlayerPrefs.GetInt("strip_margin_r", 0); } }
+
+        /// <summary>Taskbar edge the strip sits on (bottom unless dragged to the top).</summary>
+        public WindowPlacement.DockEdge StripEdge
+        {
+            get
+            {
+                var e = (WindowPlacement.DockEdge)PlayerPrefs.GetInt("strip_edge", (int)WindowPlacement.DockEdge.Bottom);
+                return e == WindowPlacement.DockEdge.None ? WindowPlacement.DockEdge.Bottom : e;
+            }
+        }
+
+        public void SetStripMargins(int left, int right)
+        {
+            PlayerPrefs.SetInt("strip_margin_l", Math.Max(0, left));
+            PlayerPrefs.SetInt("strip_margin_r", Math.Max(0, right));
+            PlayerPrefs.Save();
+            ReapplyWindow();
+        }
+
+        /// <summary>Full width again (settings "reset strip length").</summary>
+        public void ResetStripLength() { SetStripMargins(0, 0); }
+
+        private bool _resizingLeft, _resizing;
+
+        /// <summary>Pointer-down on a strip end (B's grip): start changing the strip length from that end.</summary>
+        public void BeginStripResize(bool leftEnd) { _resizing = true; _resizingLeft = leftEnd; }
+
+        /// <summary>While dragging: the margin that end would get now (draw a guide there), or -1 if unknown.</summary>
+        public int StripResizeMargin()
+        {
+            int m;
+            if (!_resizing) return -1;
+            return WindowTools.TryMarginAtCursor(_resizingLeft, _resizingLeft ? StripMarginRight : StripMarginLeft, out m) ? m : -1;
+        }
+
+        /// <summary>Pointer-up: apply the new length (one resize, no flicker while dragging).</summary>
+        public void EndStripResize()
+        {
+            int m = StripResizeMargin();
+            _resizing = false;
+            if (m < 0) return;
+            if (_resizingLeft) SetStripMargins(m, StripMarginRight); else SetStripMargins(StripMarginLeft, m);
+        }
+
+        /// <summary>Send the strip to the next monitor (right, below, then wrap). False with one monitor.</summary>
+        public bool NextMonitor()
+        {
+            if (!WindowTools.MoveToNextMonitor()) return false;
+            if (WindowPreset == WindowTools.SizePreset.FullWidth) ReapplyWindow(); // that monitor's width
+            else RememberWindow();
+            return true;
+        }
+
+        /// <summary>Hide the game from screenshots, recordings and screen sharing (Windows 10 2004+; see
+        /// WindowTools.SupportsCaptureHide — show the toggle only then). Default off.</summary>
+        public bool HideFromCapture
+        {
+            get { return PlayerPrefs.GetInt("hide_capture", 0) == 1 && WindowTools.SupportsCaptureHide; }
+            set
+            {
+                PlayerPrefs.SetInt("hide_capture", value ? 1 : 0);
+                PlayerPrefs.Save();
+                WindowTools.SetHideFromCapture(value);
+            }
+        }
+
         // ---- window settings version (redesign 3): migrate everyone once to the "diorama strip" defaults ----------
         private const int WindowSettingsVersion = 3;
 
@@ -152,6 +224,7 @@ namespace RatRpg.Unity
             // the strip's height now follows the drawing, and its spot is the taskbar edge: forget old ones
             foreach (var k in new[] { "w", "h", "ok" }) PlayerPrefs.DeleteKey("window_size_" + (int)WindowTools.SizePreset.FullWidth + "_" + k);
             foreach (var k in new[] { "x", "y", "ok", "edge" }) PlayerPrefs.DeleteKey("window_pos_" + (int)WindowTools.SizePreset.FullWidth + "_" + k);
+            foreach (var k in new[] { "strip_margin_l", "strip_margin_r", "strip_edge" }) PlayerPrefs.DeleteKey(k);
             PlayerPrefs.SetInt("window_settings_version", WindowSettingsVersion);
             PlayerPrefs.Save();
             Debug.Log("[window] settings migrated to v" + WindowSettingsVersion + " (full-width transparent strip)");
@@ -214,22 +287,39 @@ namespace RatRpg.Unity
         {
             _windowPlaced = false;
             var preset = WindowPreset;
-            WindowTools.ApplySize(preset, !Transparent || _transparentFailed);
+            WindowTools.ApplySize(preset, !Transparent || _transparentFailed, StripMarginLeft + StripMarginRight);
             yield return null;
             yield return null;
             // after the resize: Unity may rebuild the frame when it changes resolution, so (re)apply the style each time
             WindowTools.SetBorderless(Borderless || Transparent);
             if (Transparent && !_transparentFailed) ApplyTransparentWindow(true);
+            if (preset == WindowTools.SizePreset.FullWidth)
+                WindowTools.PlaceStrip(StripMarginLeft, StripMarginRight, StripEdge); // margins + edge of today's monitor
             // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
-            if (!WindowTools.RestorePosition(preset) && preset != WindowTools.SizePreset.Compact)
+            else if (!WindowTools.RestorePosition(preset) && preset != WindowTools.SizePreset.Compact)
                 WindowTools.DockBottom(Screen.width, Screen.height);
             if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(true);
+            if (HideFromCapture) WindowTools.SetHideFromCapture(true);
             _windowPlaced = true;
         }
 
         private void RememberWindow()
         {
             if (!_windowPlaced) return;
+            if (WindowPreset == WindowTools.SizePreset.FullWidth)
+            {
+                // the strip is described by margins + edge, so it follows monitor and resolution changes
+                int l, r;
+                WindowPlacement.DockEdge edge;
+                bool stale;
+                if (WindowTools.TryStripState(out l, out r, out edge, out stale))
+                {
+                    PlayerPrefs.SetInt("strip_margin_l", l);
+                    PlayerPrefs.SetInt("strip_margin_r", r);
+                    PlayerPrefs.SetInt("strip_edge", (int)edge);
+                    if (stale) ReapplyWindow(); // dragged onto another monitor: take its width
+                }
+            }
             WindowTools.RememberSize(WindowPreset);
             WindowTools.RememberPosition(WindowPreset);
             PlayerPrefs.Save();
