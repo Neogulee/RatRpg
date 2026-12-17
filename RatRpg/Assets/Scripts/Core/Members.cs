@@ -31,6 +31,7 @@ namespace RatRpg.Core
         public KeywordTag? Tag;          // counts +1 toward that tag's synergy while in the party
         public int Level;                // this run's training (0 = not hired)
         public int Look;                 // appearance seed for C's combinations (head/hair/clothes palette)
+        public CampJob Job;              // F3: work while not on the expedition
 
         public Member Clone() { return (Member)MemberwiseClone(); }
     }

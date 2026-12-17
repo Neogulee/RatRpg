@@ -168,6 +168,16 @@ namespace RatRpg.Core
         public static double[] BoardAcornShare = { 0.02, 0.04, 0.08, 0.15, 0.25 }; // of held acorns, by stars
         public static double BoardMinAcornBase = 10;
 
+        // ---- rows, camp jobs, merging (F3)
+        public static double BackRowHurtCut = 0.2;      // back row takes 20% less (when something reaches it)
+        public static double BackRowMeleeCut = 0.2;     // a digger in the back row hits 20% softer (and doesn't taunt)
+        public static double TraitTimidBackCut = 0.25;  // timid in the back row: 25% less instead of 10%
+        public static double TraitDiligentJob = 0.5;
+        public static int CampJobMax = 2;               // workers per job
+        public static double CampOrePerHour = 6;        // per 3-star miner at zone 1 (x1.15/zone like salvage)
+        public static double CampCookHpPct = 0.04, CampCookHpCap = 0.2;
+        public static double CampScoutLuck = 0.25;
+
         // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
         // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
         public static int[] CampStageLevels = { 1, 5, 15 };

@@ -28,6 +28,7 @@ namespace RatRpg.Core
                 ["nursery"] = s.Nursery.ConvertAll(t => (object)t), ["board"] = s.Board.ConvertAll(m => (object)MemberTo(m)), ["boardAt"] = s.BoardRefreshAt,
                 ["party"] = new List<object>(Array.ConvertAll(s.Party, id => (object)(double)id)),
                 ["nextMember"] = (double)s.NextMemberId,
+                ["backRow"] = new List<object>(Array.ConvertAll(s.BackRow, b => (object)b)), ["campOre"] = s.CampOreDug,
                 ["chestKeys"] = s.ChestKeys, ["chestOffer"] = ItemsToList(s.ChestOffer), ["chestsOpened"] = s.ChestsOpened,
                 ["chests"] = s.ChestZones.ConvertAll(z => (object)(double)z),
                 ["nextItem"] = (double)s.NextItemId,
@@ -89,6 +90,9 @@ namespace RatRpg.Core
             if (o.TryGetValue("party", out var po) && po is List<object> pl)
                 for (int i = 0; i < pl.Count && i < s.Party.Length; i++) if (pl[i] is double pid) s.Party[i] = (long)pid;
             s.NextMemberId = Math.Max(1, (long)D(o, "nextMember", 1));
+            if (o.TryGetValue("backRow", out var br) && br is List<object> brl)
+                for (int i = 0; i < brl.Count && i < s.BackRow.Length; i++) if (brl[i] is bool bb) s.BackRow[i] = bb;
+            s.CampOreDug = D(o, "campOre");
             s.ChestKeys = D(o, "chestKeys"); s.ChestsOpened = I(o, "chestsOpened", 0);
             s.NextItemId = (long)D(o, "nextItem", 1);
             FillInts(o, "buildings", s.Buildings);
@@ -221,7 +225,7 @@ namespace RatRpg.Core
             return new Dictionary<string, object>
             {
                 ["id"] = (double)m.Id, ["c"] = (int)m.Class, ["n"] = m.NameIndex, ["st"] = m.Stars, ["tr"] = (int)m.Trait,
-                ["tag"] = m.Tag.HasValue ? (int)m.Tag.Value : -1, ["lv"] = m.Level, ["look"] = m.Look,
+                ["tag"] = m.Tag.HasValue ? (int)m.Tag.Value : -1, ["lv"] = m.Level, ["look"] = m.Look, ["job"] = (int)m.Job,
             };
         }
 
@@ -231,7 +235,7 @@ namespace RatRpg.Core
             return new Member
             {
                 Id = (long)D(md, "id"), Class = (HeroClass)I(md, "c", 0), NameIndex = I(md, "n", -1), Stars = I(md, "st", 3),
-                Trait = (MemberTrait)I(md, "tr", 0), Tag = tag >= 0 ? (KeywordTag?)tag : null, Level = I(md, "lv", 0), Look = I(md, "look", 0),
+                Trait = (MemberTrait)I(md, "tr", 0), Tag = tag >= 0 ? (KeywordTag?)tag : null, Level = I(md, "lv", 0), Look = I(md, "look", 0), Job = (CampJob)I(md, "job", 0),
             };
         }
 

@@ -46,6 +46,7 @@ namespace RatRpg.Core
             if (cur != null) cur.Level = S.HeroLevels[slot];
             int lv = ArrivalLevel(m);
             S.Party[slot] = m.Id;
+            m.Job = CampJob.None; // off to the expedition
             S.HeroLevels[slot] = lv;
             m.Level = lv;
             RefreshHeroStats(false);

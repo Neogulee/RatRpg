@@ -83,6 +83,7 @@ namespace RatRpg.Core
             TickCart(dt);
             TickPup(dt);
             TickRecruit();
+            TickCamp(dt);
             TickBookkeeping(dt);
 
             // party wiped -> wait
@@ -402,7 +403,7 @@ namespace RatRpg.Core
         private void HitEnemy(Unit attacker, Unit target, double dmg, bool allowChain = true, bool chained = false)
         {
             if (target == null || !target.Alive) return;
-            if (!chained) dmg *= KwDamageMult(attacker, target) * TraitDmgMult(attacker);
+            if (!chained) dmg *= KwDamageMult(attacker, target) * TraitDmgMult(attacker) * RowDmgMult(attacker);
             if (target.Has(EnemyTrait.Armored) && attacker.Class != HeroClass.EmberMage && !S.HasTradition(1, 0)) dmg *= 1 - Balance.ArmorReduction;
             if (target.IsBoss && S.HasTradition(0, 0)) dmg *= Balance.TradBossHunter;
             if (target.Shield > 0)
@@ -521,11 +522,11 @@ namespace RatRpg.Core
                 e.Cooldown -= dt;
                 if (e.Cooldown > 0) continue;
                 e.Cooldown += e.Interval;
-                var target = e.Has(EnemyTrait.BackRow) ? MostWoundedHero() : EnemyTarget();
+                var target = e.Has(EnemyTrait.BackRow) ? MostWoundedHero() : RowTarget();
                 if (target == null) return;
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
                 if (e.Has(EnemyTrait.BackRow) && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
-                dmg = KwHeroHurt(target, e, dmg * TraitHurtMult(target));
+                dmg = KwHeroHurt(target, e, dmg * TraitHurtMult(target) * RowHurtMult(target));
                 target.Hp -= dmg;
                 KwAfterHurt(target);
                 EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg, e.SpawnId.ToString()); // S = attacker (for its attack frame)
@@ -612,20 +613,6 @@ namespace RatRpg.Core
                     u.PoisonTimer = 0; u.PoisonDps = 0;
                 }
             }
-        }
-
-        private Unit EnemyTarget()
-        {
-            // the digger taunts; otherwise random living hero weighted toward the front
-            var d = Heroes[0];
-            if (S.IsHired(HeroClass.Digger) && d.Alive) return d;
-            Unit pick = null;
-            for (int i = 0; i < HeroDef.Count; i++)
-            {
-                var u = Heroes[i];
-                if (S.IsHired(u.Class) && u.Alive) { pick = u; break; }
-            }
-            return pick;
         }
 
         private void CheckStageState()
