@@ -21,6 +21,11 @@ namespace RatRpg.Unity
 
         private const float U = 3f; // layer units per art pixel
 
+        /// <summary>Canvas units the dock building takes at the right end (UiRoot hands it in); the world stays left of it.</summary>
+        public System.Func<float> DockReserve;
+        /// <summary>The feet line in canvas units above the strip's bottom (where things on the ground stand).</summary>
+        public float FeetY { get { return (GroundY - U) * Zoom; } }
+
         /// <summary>Builds the layer containers in drawing order: far, mid, edge (behind the ground tiles), then props.</summary>
         private void InitWorldBack()
         {
@@ -94,10 +99,11 @@ namespace RatRpg.Unity
             if (_far == null || string.IsNullOrEmpty(_biomeKey)) return;
             var g = G;
             float wUnits = _rt.rect.width / Zoom; // the strip's width in layer units
+            float dockU = DockReserve != null ? DockReserve() / Zoom : 0f;
             var flags = Goals.Flags(g);
             var camp = new int[4];
             for (int i = 0; i < camp.Length; i++) camp[i] = Goals.BuildingStage(g.S, (BuildingType)i);
-            string key = _biomeKey + "|" + Mathf.RoundToInt(wUnits) + "|" + _zoomInUse + "|" + Mathf.RoundToInt(SceneOffset) + "|" + camp[0] + camp[1] + camp[2] + camp[3] + "|" + flags.Cleared + "/" + flags.Current;
+            string key = _biomeKey + "|" + Mathf.RoundToInt(wUnits) + "|" + _zoomInUse + "|" + Mathf.RoundToInt(SceneOffset) + "|" + camp[0] + camp[1] + camp[2] + camp[3] + "|" + flags.Cleared + "/" + flags.Current + "|" + Mathf.RoundToInt(dockU);
             if (key == _worldKey) return;
             _worldKey = key;
 
@@ -134,7 +140,7 @@ namespace RatRpg.Unity
             }
 
             // zone flags past the enemies, then the next zone's entrance at the far right
-            float right = wUnits;
+            float right = wUnits - dockU; // the gate and flags stay left of the dock building
             var gate = WorldArt.Gate(_biomeKey);
             float gateW = gate.rect.width * U * WorldArt.UnitScale(gate);
             bool roomRight = right - fieldR > gateW + 40;
@@ -160,7 +166,7 @@ namespace RatRpg.Unity
 
             // fill what is left with trees and bushes so the whole width has something standing on it
             var rng = new System.Random(_biomeKey.GetHashCode() & 0xffff);
-            for (float fx = 30; fx < wUnits - 20; fx += 70 + (float)rng.NextDouble() * 50)
+            for (float fx = 30; fx < wUnits - dockU - 20; fx += 70 + (float)rng.NextDouble() * 50)
             {
                 bool inField = fx > fieldL + 40 && fx < fieldR - 20;
                 bool tree = rng.NextDouble() < 0.55;

@@ -222,7 +222,7 @@ namespace UnityEngine.EventSystems
     public class BaseInputModule : UIBehaviour { }
     public class StandaloneInputModule : BaseInputModule { }
     public class BaseEventData { public BaseEventData(EventSystem eventSystem) { } }
-    public class PointerEventData : BaseEventData { public PointerEventData(EventSystem eventSystem) : base(eventSystem) { } }
+    public class PointerEventData : BaseEventData { public PointerEventData(EventSystem eventSystem) : base(eventSystem) { } public Vector2 delta; }
     public interface IEventSystemHandler { }
     public interface IPointerEnterHandler : IEventSystemHandler { void OnPointerEnter(PointerEventData eventData); }
     public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData eventData); }
@@ -411,6 +411,7 @@ namespace UnityEngine.InputSystem
         public KeyControl downArrowKey { get { return null; } }
         public KeyControl equalsKey { get { return null; } }
         public KeyControl minusKey { get { return null; } }
+        public KeyControl escapeKey { get { return null; } }
     }
 }
 namespace UnityEngine.InputSystem.UI

@@ -327,11 +327,18 @@ public static class FakeRuntime
                     && cx >= o.clip.x && cx <= o.clip.x + o.clip.width && cy >= o.clip.y && cy <= o.clip.y + o.clip.height;
                 if (!inside) continue;
                 if (IsDescendant(o.g.transform, b.transform)) break; // own label etc.
+                if (UnderNamed(o.g.transform, "Menu") && !UnderNamed(b.transform, "Menu")) break; // the menu window is meant to sit on top (R4: a short window has no air above the strip)
                 blocked.Add(Path(b.transform) + " covered by " + Path(o.g.transform));
                 break;
             }
         }
         return blocked;
+    }
+
+    private static bool UnderNamed(Transform t, string name)
+    {
+        for (; t != null; t = t.parent) if (t.gameObject.name == name) return true;
+        return false;
     }
 
     private static bool IsDescendant(Transform t, Transform ancestor)
