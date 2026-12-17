@@ -18,6 +18,14 @@
 7. **R7 정리**: 옛 미리보기 시나리오(패널·레일 기준) 교체, Q1~Q6 실패 승격, 실기 체크리스트 B 줄 갱신(E와).
 
 ## 요청 (다른 스트림 → B)
+- [사용자 실기 스샷 2026-12-17 14:50 → B, 최우선] 실제 Unity 화면(2560 폭, 투명 띠) 점검 결과:
+  1. **메뉴는 "창 하나 더" 처럼** (사용자 요구): 패널을 열 때 전투 화면을 밀거나 줄이지 말 것. 전장 폭·줌·위치는 메뉴와 무관하게 고정. 메뉴는 띠 위 투명 허공에 떠 있는 별도 창 모양 팝업(자체 테두리·제목줄·닫기 X, 제목줄 드래그로 옮기기, 위치 기억). 지금 오른쪽 패널/레일 방식은 R4에서 완전히 제거. 창 높이가 모자라면 E 요청(아래 platform.md) 사용.
+  2. 옛 HUD가 그대로 남음: 왼쪽 위 "지역 12-9 햇살 들판 / 훈련 중(재도전 4m08s)", 위쪽 진행 점선, 오른쪽 위 "돌격 나팔!/치즈 냄새!/전진: 검" 버튼이 땅에서 ~200px 위 허공에 뜸 → R5 앞당김(표지판·깃발·머리 위 기술 아이콘).
+  3. 획득 숫자(+164M G, 12.4B, 4.48B)가 하늘 한가운데 흐리게 떠 있음 → 원인(캐릭터·수레) 바로 위에서 짧게, 작게.
+  4. 오른쪽 어두운 세로 레일(창 버튼·돈·아이콘 6·펼치기) = 일반 게임 HUD → R4 건물형 독. 창 버튼(최소화·닫기)은 독 건물 안 작은 아이콘이나 우클릭 메뉴로.
+  5. 진행 깃발 9개가 똑같은 모양으로 600px에 일렬 → 단조로움. 지난 구역은 작은 깃발, 현재 구역만 큰 깃발 등 크기·간격 변화. 원정대(~x1200)와 깃발(~x1640) 사이 빈 구간.
+  6. 원정대 4명이 정렬해서 가만히 서 있음(훈련 중) → R6(숨쉬기·두리번·앉기 등 대기 행동).
+  7. 글꼴이 아직 갈무리 아님(C15 완료, 교체 대기).
 - [사용자 정리→B] UI 미리보기 플레이크: `PREVIEW_SEED=16262`에서 `00f_close_confirm.json: low contrast 3.0:1 at Canvas/Root/Battle/Sub`(닫기 확인 팝업의 어두운 막 뒤에 있는 목표 줄). 모달 막 뒤 글자는 대비 검사에서 빼거나 막 색을 고려하도록 render.py 수정 필요. PR #80 CI에서 발생 (2026-12-17) → 완료 (R1: render.py가 나중에 그려지는 모달 막(`/Popup`, 알파 ≥ 0.4)에 완전히 덮이는 글자는 대비 검사에서 뺌)
 - [E→B] E-R1 들어감: 첫 실행 기본(기존 사용자도 한 번) = 화면 너비 × 320 투명 테두리 없음 띠 → **미리보기 기본 샷도 1920×320 투명**(가짜 런타임에선 투명이 '지원됨'). 줌(B-R2) 넣을 때: `WindowTools.StripHeight = () => 논리높이×줌(팝업 허공 포함)`, `WindowTools.OpaqueStripHeight = () => 땅높이×줌`, 줌 바뀌면 `GameRunner.ReapplyWindow()`. 최종 높이는 작업 영역의 60%로 잘림. 설정 시나리오의 투명 폴백 검사는 `WindowTools.SimulatedTransparencySupport=false`로 바꿔 둠 [cross:B] (2026-12-17) → 연결 (B#28: `StripHeight = 320×UiZoom`, `OpaqueStripHeight = 180×UiZoom`, UI 배율 바꾸면 `ReapplyWindow`; 세계 줌은 창 높이를 안 바꿈)
 - [E→B] E-R3 들어감(설정 카드에 붙일 것, 문자열 `Loc.Platform.cs`): 항상 위 `GameRunner.AlwaysOnTop`(기존 `win_pin`), 다른 모니터로 `GameRunner.NextMonitor()`(버튼), 띠 길이 — 띠 양 끝 손잡이에서 pointer-down `BeginStripResize(왼쪽?)`, 드래그 중 `StripResizeMargin()`(안내선 x, 화면 px, -1=모름), pointer-up `EndStripResize()` + 설정의 `ResetStripLength()`(전체 폭으로), 화면 공유 숨김 `GameRunner.HideFromCapture`(`WindowTools.SupportsCaptureHide`일 때만 표시) (2026-12-17)

@@ -106,12 +106,16 @@ namespace RatRpg.Unity
             var cam = Camera.main;
             if (cam != null)
             {
-                var c = cam.backgroundColor;
+                // DWM composites the swap chain as premultiplied alpha: a clear colour of (sky rgb, a=0) is still ADDED
+                // over the desktop (real-Unity screenshot 2026-12-17: a pale blue veil over the whole strip). See-through
+                // must clear to transparent black; the opaque colour is kept to restore when transparency goes off.
+                if (cam.backgroundColor.a > 0.5f) _opaqueClear = cam.backgroundColor;
                 cam.clearFlags = CameraClearFlags.SolidColor;
-                cam.backgroundColor = new Color(c.r, c.g, c.b, on ? 0f : 1f);
+                cam.backgroundColor = on ? new Color(0f, 0f, 0f, 0f) : _opaqueClear;
             }
         }
 
+        private Color _opaqueClear = new Color(0.12f, 0.12f, 0.14f, 1f);
         private bool _wasDragging;
         private float _dockTimer;
         private float _acc;
