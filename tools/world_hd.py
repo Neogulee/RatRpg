@@ -348,6 +348,98 @@ def flag(state, boss):
     return c
 
 
+# ---------------------------------------------------------------- ground tile under the grass line: soil cross-section, 32x48, wraps sideways
+# (replaces the 16x24 "ground_<biome>"; the view stretches it to the same 48x72 units, surface on row 8)
+SOIL = {
+    'meadow':    ('a07a52', 'b08a60', '8a6440', 'c8b8a0', 'c8a070'),
+    'mushroom':  ('6a5060', '7a6070', '584250', 'b0a0c0', 'd0b0d0'),
+    'sewer':     ('4a5a54', '5a6a64', '3a4844', '8a9a94', '5a8a8a'),
+    'catcastle': ('6e6054', '7e7064', '5a4e44', 'b0a090', 'c8a850'),
+    'owltower':  ('2c2c44', '3a3a58', '22223a', '6a6a90', '8a8ab0'),
+}
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+
+
+def ground(biome):
+    c = Canvas(32, 48)
+    base, light, dark, pebble, root = (hx(v) for v in SOIL[biome])
+    grass, grass2 = P(biome, 'grass'), P(biome, 'grass2')
+    rnd = random.Random('ground' + biome)
+    for x in range(32):
+        for y in range(6, 48):
+            c.put(x, y, grass if y < 9 else grass2 if y < 12 else base)
+    for y in (18, 27, 36):                               # soft strata, wavy
+        for x in range(32):
+            yy = y + int(round(1.2 * math.sin(2 * math.pi * x / 32 + y)))
+            c.put(x, yy, light); c.put(x, yy + 1, dark if (x + y) % 5 == 0 else light)
+    if biome in ('sewer', 'catcastle', 'owltower'):      # masonry joints
+        for row, y in enumerate(range(14, 40, 7)):
+            for x in range(32): c.put(x, y, dark)
+            for x in range((row % 2) * 8, 32, 16): c.rect(x, y, x, y + 6, dark)
+    for _ in range(7):                                   # pebbles
+        x, y = rnd.randrange(32), rnd.randrange(14, 38)
+        c.rect(x, y, x + 1, y, pebble); c.put(x, y + 1, dark); c.put((x + 2) % 32, y, dark)
+    if biome in ('meadow', 'mushroom'):                  # a root curling down
+        x = rnd.randrange(4, 28)
+        for y in range(12, 24):
+            c.put(x, y, root); x += rnd.choice((0, 0, 1, -1))
+    for i, y in enumerate(range(36, 48)):                # ordered dither fade to nothing
+        keep = 1 - (i + 1) / 13
+        for x in range(32):
+            if BAYER[y % 4][x % 4] / 16 >= keep: c.put(x, y, None)
+    return c
+
+
+# ---------------------------------------------------------------- little things in the grass (hd versions of prop_deco_*)
+def deco(name):
+    k = hx('3a2a30')
+    if name == 'flower':
+        c = Canvas(12, 14); c.rect(5, 6, 6, 13, hx('5aa048')); c.ell(3.5, 10, 2.4, 1.4, hx('6ab060'))
+        for (dx, dy) in ((0, -3), (-3, 0), (3, 0), (0, 3)): c.ell(6 + dx, 5 + dy, 2, 2, hx('f2a0b0'))
+        c.ell(6, 5, 1.4, 1.4, hx('ffd860'))
+    elif name == 'grass':
+        c = Canvas(14, 12)
+        for (x, h) in ((2, 6), (5, 10), (8, 8), (11, 6)): c.rect(x, 12 - h, x, 11, hx('6ab060')); c.put(x + 1, 13 - h, hx('8ed07a'))
+    elif name == 'rock':
+        c = Canvas(14, 10); c.ell(7, 7, 6, 4, hx('a8a0a0')); c.ell(6, 6, 3.6, 2.4, hx('c8c0c0')); c.put(10, 8, hx('8a8282'))
+    elif name == 'clover':
+        c = Canvas(12, 12); c.rect(6, 7, 6, 11, hx('4e8a3c'))
+        for (dx, dy) in ((-2, -1), (2, -1), (0, -4)): c.ell(6 + dx, 6 + dy, 2.4, 2.2, hx('6ab060'))
+        c.put(5, 4, hx('a8dc80'))
+    elif name == 'mushroom':
+        c = Canvas(12, 14); c.rect(5, 7, 7, 13, hx('f0e4cc')); c.ell(6, 7, 5.5, 3.6, hx('d9475a'), clip=lambda x, y: y <= 8)
+        c.put(4, 5, hx('fff4e0')); c.put(8, 6, hx('fff4e0'))
+    elif name == 'fern':
+        c = Canvas(16, 14)
+        for i in range(6):
+            c.put(8, 13 - i * 2, hx('4e8a3c')); c.put(8, 12 - i * 2, hx('4e8a3c'))
+            w = 5 - i * 4 // 6
+            c.rect(8 - w, 12 - i * 2, 7, 12 - i * 2, hx('6ab060')); c.rect(9, 12 - i * 2, 8 + w, 12 - i * 2, hx('6ab060'))
+    elif name == 'puddle':
+        c = Canvas(18, 6); c.ell(9, 3, 8, 2.4, hx('6a9aa0')); c.rect(5, 2, 8, 2, hx('b8dce0')); c.put(12, 3, hx('b8dce0'))
+    elif name == 'grate':
+        c = Canvas(14, 10); c.rect(1, 1, 12, 8, hx('5a5a64'))
+        for x in range(3, 12, 3): c.rect(x, 2, x, 7, k)
+    elif name == 'brick':
+        c = Canvas(14, 8); c.rect(1, 1, 12, 6, hx('b05a3a')); c.rect(1, 3, 12, 3, hx('8a4430')); c.rect(6, 1, 6, 2, hx('8a4430')); c.rect(3, 4, 3, 6, hx('8a4430'))
+    elif name == 'yarn':
+        c = Canvas(14, 12); c.ell(6, 6, 5, 5, hx('d9475a')); c.ell(5, 5, 2.6, 2.6, hx('f07a84'))
+        for i in range(4): c.put(2 + i * 2, 3 + i, hx('a8303e'))
+        c.rect(10, 10, 13, 10, hx('d9475a'))
+    elif name == 'books':
+        c = Canvas(16, 12); c.rect(1, 8, 14, 11, hx('4a78b8')); c.rect(3, 4, 13, 7, hx('d9475a')); c.rect(2, 1, 11, 3, hx('6ab060'))
+        c.rect(2, 9, 13, 9, hx('f4f0e8')); c.rect(4, 5, 12, 5, hx('f4f0e8'))
+    else:  # feather
+        c = Canvas(12, 14)
+        for i in range(10): c.put(2 + i // 1 - i // 2, 12 - i, hx('e8e8f0'))
+        c.ell(6, 6, 2.6, 5, hx('e8e8f0')); c.rect(6, 2, 6, 12, hx('b8b8c8'))
+    c.outline()
+    return c
+
+
+DECOS = ['flower', 'grass', 'rock', 'clover', 'mushroom', 'fern', 'puddle', 'grate', 'brick', 'yarn', 'books', 'feather']
+
+
 def build_all():
     out = []
     def add(key, cv):
@@ -359,7 +451,11 @@ def build_all():
         add('bush_' + b, bush(b)); add('gate_' + b, gate(b))
     for bi in range(len(BUILDINGS)):
         for st in (-1, 0, 1, 2): add('house_%d_%d' % (bi, st), house(bi, st))
+    for d in DECOS: add('prop_deco_' + d, deco(d))
     add('sign', sign())
     for st in (0, 1, 2):
         add('flag_%d' % st, flag(st, False)); add('flag_%db' % st, flag(st, True))
+    for b in BIOMES:
+        rows, pal = ground(b).rows()
+        out.append(('ground_' + b, rows, pal))   # replaces art.py's 16x24 tile (same 48x72 units in the view)
     return out

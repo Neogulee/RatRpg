@@ -177,7 +177,7 @@ namespace RatRpg.Unity
             string[] deco = GroundDeco();
             for (float fx = 16, k = 0; fx < wUnits - 10; fx += 44 + (float)rng.NextDouble() * 40, k++)
             {
-                var sp = SpriteFactory.Get("prop_" + deco[(int)k % deco.Length]);
+                var sp = SpriteFactory.Get("hd_prop_" + deco[(int)k % deco.Length]) ?? SpriteFactory.Get("prop_" + deco[(int)k % deco.Length]); // hd = content art [cross:C]
                 if (sp != null) Prop(sp, fx, feet - U).gameObject.name = "Prop";
             }
             for (int i = _propsUsed; i < _propImgs.Count; i++) _propImgs[i].gameObject.SetActive(false);
