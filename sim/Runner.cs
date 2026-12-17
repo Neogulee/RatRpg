@@ -49,6 +49,7 @@ namespace RatRpg.Sim
         public List<Sample> Samples = new List<Sample>();
         public List<double> MeaningfulTimes = new List<double>();   // only while online
         public int PupsSeen, PupsRescued;
+        public List<(double t, int[] b)> BuildingSamples = new List<(double, int[])>(); // village levels over time (one per sample)
         public List<double> PrestigeCountTimes = new List<double>(); // time of the n-th migration (index n-1)
         public List<(double t, string kind)> GlanceTimes = new List<(double, string)>(); // online moments worth looking up for (see GlanceKind)
         public List<(double start, double end)> OnlineWindows = new List<(double, double)>();
@@ -223,6 +224,7 @@ namespace RatRpg.Sim
                 {
                     nextSample += sampleEvery;
                     for (int h = 0; h < HeroDef.Count; h++) if (g.S.IsHired((HeroClass)h)) res.SameBiomeMax.Add(SameBiomeMax(g, (HeroClass)h));
+                    res.BuildingSamples.Add((g.S.PlayTime, (int[])g.S.Buildings.Clone()));
                     res.Samples.Add(new Sample
                     {
                         Time = g.S.PlayTime, Stage = g.S.Stage, MaxStage = g.S.MaxStage, BestStage = g.S.BestStageEver,
