@@ -17,6 +17,7 @@
 7. **R7 정리**: 옛 미리보기 시나리오(패널·레일 기준) 교체, Q1~Q6 실패 승격, 실기 체크리스트 B 줄 갱신(E와).
 
 ## 요청 (다른 스트림 → B)
+- [E→B] E-R2 들어감: `Game/HitMask.cs` — 투명 띠 클릭 판정을 실루엣으로. B-R3(디오라마)에서 `HitMask.Current = new HitMask()` 만들고 `SetGround(땅 윗선 높이 배열(화면px, 아래 원점), 열 묶음 폭)` (원경 산은 넣지 말 것 = 통과), 매 프레임 `ClearRects()` 후 캐릭터·적·수레·독 건물·버튼·팝업 카드마다 `AddRect(x,y,w,h)`, 모달 팝업이면 `SetModal(true)`. 채우는 순간부터 GameRunner가 `IsInteractiveAt` 대신 이걸 씀 (2026-12-17)
 - [E→B] E-R1 들어감: 첫 실행 기본(기존 사용자도 한 번) = 화면 너비 × 320 투명 테두리 없음 띠 → **미리보기 기본 샷도 1920×320 투명**(가짜 런타임에선 투명이 '지원됨'). 줌(B-R2) 넣을 때: `WindowTools.StripHeight = () => 논리높이×줌(팝업 허공 포함)`, `WindowTools.OpaqueStripHeight = () => 땅높이×줌`, 줌 바뀌면 `GameRunner.ReapplyWindow()`. 최종 높이는 작업 영역의 60%로 잘림. 설정 시나리오의 투명 폴백 검사는 `WindowTools.SimulatedTransparencySupport=false`로 바꿔 둠 [cross:B] (2026-12-17)
 - [사용자 정리→B] UI 미리보기 플레이크: `PREVIEW_SEED=16262`에서 `00f_close_confirm.json: low contrast 3.0:1 at Canvas/Root/Battle/Sub`(닫기 확인 팝업의 어두운 막 뒤에 있는 목표 줄). 모달 막 뒤 글자는 대비 검사에서 빼거나 막 색을 고려하도록 render.py 수정 필요. PR #80 CI에서 발생 (2026-12-17)
 - [E→B] "창" 설정 묶음에 붙일 토글(모두 준비됨, 문자열은 `Loc.Platform.cs`): 테두리 `!GameRunner.Borderless`(`settings_window_frame`), 투명 `GameRunner.Transparent`(B2 토글 자리 — 지원 안 되면 스스로 false로 돌아오니 Refresh 때 다시 읽기), 깜빡임 `GameRunner.FlashTaskbar`(`settings_flash`), 자동 실행 `WindowTools.AutoStart`(`settings_autostart`, `WindowTools.SupportsAutoStart`일 때만 표시). 각 `_hint`는 툴팁/설명 줄용 (2026-12-17) → 완료 (B#26)

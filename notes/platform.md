@@ -1,17 +1,16 @@
 # 스트림 E — 플랫폼·빌드·CI
 
 ## 소유
-`Game/GameRunner.cs`, `Game/WindowTools.cs`, `Game/WindowPlacement.cs`, `Game/SaveFiles.cs`, `Game/SaveSystem.cs`, `Assets/Editor/**`, `Assets/Scenes/**`(BuildScript가 만드는 빈 씬 — 화면은 전부 코드에서 생성), `RatRpg/ProjectSettings/**`, `RatRpg/Packages/**`, `.github/**`, `tools/unitycheck/**`, `Core/Loc.Platform.cs`, `CLAUDE.md`.
+`Game/GameRunner.cs`, `Game/WindowTools.cs`, `Game/WindowPlacement.cs`, `Game/SaveFiles.cs`, `Game/HitMask.cs`, `Game/SaveSystem.cs`, `Assets/Editor/**`, `Assets/Scenes/**`(BuildScript가 만드는 빈 씬 — 화면은 전부 코드에서 생성), `RatRpg/ProjectSettings/**`, `RatRpg/Packages/**`, `.github/**`, `tools/unitycheck/**`, `Core/Loc.Platform.cs`, `CLAUDE.md`.
 
 ## 검사
 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터) — 재설계 3 (근거: notes/benchmark.md)
 옛 E8(창을 위로 키우기)은 **취소**: 큰 투명 창 + 클릭 통과가 더 단순하고 깜빡임 없음.
-1. **R2 클릭 판정 정밀화**: `IsInteractiveAt`이 사각형 대신 B가 넘기는 실루엣(땅 윗선 높이 배열 + 스프라이트 사각형)으로. 허공·산 실루엣은 통과.
-2. **R3 곁에 있기 설정**(Rusty 기준): 항상 위 토글, 모니터 바꾸기, 띠 길이(좌우 여백, Tiny Pasture처럼 양끝 드래그) + 위치, **화면 공유 숨김**(`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, Win10 2004+; 미지원이면 숨김). 문자열 `Loc.Platform.cs`, 토글 자리는 B 카드.
-3. **R4 실기 체크리스트 재작성**: 새 화면 기준(투명 띠·독·카드·줌·Protect·모니터)으로 `real-unity-checklist.md` 갱신. 사용자 1회 실행이 여전히 최대 병목.
-4. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
+1. **R3 곁에 있기 설정**(Rusty 기준): 항상 위 토글, 모니터 바꾸기, 띠 길이(좌우 여백, Tiny Pasture처럼 양끝 드래그) + 위치, **화면 공유 숨김**(`SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)`, Win10 2004+; 미지원이면 숨김). 문자열 `Loc.Platform.cs`, 토글 자리는 B 카드.
+2. **R4 실기 체크리스트 재작성**: 새 화면 기준(투명 띠·독·카드·줌·Protect·모니터)으로 `real-unity-checklist.md` 갱신. 사용자 1회 실행이 여전히 최대 병목.
+3. CI Windows 빌드: 라이선스 시크릿이 들어오면 exe 산출물 확인.
 
 ## 요청 (다른 스트림 → E)
 - [B→E] E5 작업표시줄 깜빡임용 이벤트(B3): `UiRoot.AttentionWanted += what => ...` (static event, string). 켜지는 순간 한 번씩: `"migrate"`(이주 적기 — 자동 이주 꺼짐 + 도토리 +1 이상 + 이주 탭 조언과 같은 `AutoPlayer.ShouldPrestige`), `"cart"`(치즈 수레 등장, "알림: 중요한 것만"이면 안 옴), `"wall"`(벽에 막혀 힌트가 나감), `"ending"`. 제안: 창이 비활성일 때 migrate·wall·ending만 깜빡(cart는 15초면 사라져 늦음) — 판단은 E (2026-12-17) → 완료 (E5): 제안대로 + 90초 간격 제한(엔딩은 예외), 전체화면 앱 양보 중엔 안 깜빡임. 설정 토글 `GameRunner.FlashTaskbar`, 문자열 `settings_flash`/`_hint`
@@ -139,4 +138,10 @@
 - 폴백: 투명 창이 실패하면(D3D11 아님·DWM 실패) B 그리기를 불투명으로, FullWidth면 낮은 높이로 다시 적용(한 번만). B의 `SetTransparent(false)`가 키를 저장하므로 다음 실행부터는 바로 불투명 띠.
 - Windows 플레이어가 아닐 때(에디터·가짜 미리보기) 투명은 "된다"로 처리(창 쪽엔 할 일이 없고 그리기가 결정) → 에디터·미리보기도 새 기본(투명 띠)으로 보임. 폴백 시험용 `WindowTools.SimulatedTransparencySupport`. B의 설정 시나리오가 "미리보기 = 투명 불가"를 가정하고 있어 그 스위치로 바꿈 [cross:B], `PlayerPrefs.DeleteKey`를 가짜 런타임·스텁에 추가 [cross:B].
 - 미리보기 기본 샷이 이제 1920×320 투명 띠(옛 상자 배치 그대로) — B R1 게이트가 잴 출발점.
+
+### R2 클릭 판정 = 실루엣 (재설계 3, 2026-12-17)
+- `Game/HitMask.cs`(UnityEngine 미참조): 땅 윗선(열 묶음마다 높이 1개, `SetGround(tops, band)`) + 서 있는/떠 있는 것들의 상자(`ClearRects`/`AddRect`, 배열 재사용으로 프레임당 할당 0) + 모달(`SetModal`). `Hits(x,y)`: 모달 → 전부, 땅 윗선 아래(이웃 열 포함 ±3px 여유), 상자 ±3px. 나머지(허공·산 실루엣 뒤)는 통과. 좌표는 Unity 화면(왼쪽 아래 원점).
+- GameRunner 클릭 통과는 `HitMask.Current`가 있으면 그것, 없으면 지금처럼 `UiRoot.IsInteractiveAt`(사각형) → B가 마스크를 채우기 전까지 동작 그대로.
+- 임시 콘솔 15케이스 통과(빈 마스크, 땅 안·위 여유·허공, 돌출부와 옆, 마스크 밖, 스프라이트·가장자리·위, 32개 넘게 늘어남, 지우기, 모달).
+- [E→B] 요청: 땅·원경 그릴 때 `HitMask.Current`를 만들어 땅 윗선(원경 실루엣은 넣지 않음 = 통과), 매 프레임(또는 바뀔 때) 캐릭터·적·수레·독 건물·팝업 상자를 채워 달라.
 
