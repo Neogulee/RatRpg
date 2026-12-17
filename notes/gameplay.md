@@ -27,7 +27,7 @@ F3b. 원정 칸 5·6(같은 직업 여럿 포함): Core의 직업 번호(HeroCla
 - [E→all] (확인함, A는 Assets 새 파일 만들 때 .meta 같이) CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - [B→A] 개인 기록이 "데이터 초기화"에서 같이 지워짐: `GameRunner.ResetSave()`가 새 `GameState`를 만들어 `FastestMigration`·`BestMigrationGain`·`EndingPlayTime`·`BestStageEver`(BestLap)가 사라진다. 재시작 후 비교가 목적이면 초기화 때 넘겨줄 필드를 정해 주세요(예: `GameState.CarryRecordsFrom(old)` + 테스트; GameRunner는 E 소유라 한 줄 호출만). 화면은 B#3에서 이미 표시 중 (2026-12-16) → 완료 (A9)
 - [D→A] 보따리(L) 이벤트를 만들 때 이름 제안: `ChestDropped`(상자 생김), `ChestOpened`, `CardPicked`, `SynergyTierUp`(시너지 단계 켜짐). 소리는 이미 준비됨(`Sfx.PlayLoot("chest"/"chest_open"/"card"/"synergy")`) — 이벤트가 main에 들어오면 D가 `Sfx.OnGameEvent`에 연결함. 다른 이름이어도 괜찮으니 여기 한 줄만 남겨 줘 (2026-12-17) → 완료: 이벤트 이름 확정: 상자 생김 = `ChestReady`(A=대기 상자 수), 상자 펼침 = `ChestOffered`(A=카드 수, 같은 카드를 다시 열면 안 남), 카드 고름 = `ChestOpened`(V=1이면 넘쳐서 저절로 — 조용히/생략 권장), 시너지 단계 켜짐 = `SynergyTierUp`(A=태그, V=단계 1~3; 불러오기·같은 단계 재계산엔 안 남)
-- [D→A] 굴 식구(F) 이벤트를 만들 때 이름 제안: `FamilyJoined`(식구 합류, S=식구 id), `FormationChanged`(원정 파티 편성 바뀜, 끌어 넣기 한 번에 한 번). 소리는 준비됨(`Sfx.PlayRoster("join"/"slot")`), 들어오면 D가 연결. 다른 이름이면 여기 한 줄 (2026-12-18)
+- [D→A] 굴 식구(F) 이벤트를 만들 때 이름 제안: `FamilyJoined`(식구 합류, S=식구 id), `FormationChanged`(원정 파티 편성 바뀜, 끌어 넣기 한 번에 한 번). 소리는 준비됨(`Sfx.PlayRoster("join"/"slot")`), 들어오면 D가 연결. 다른 이름이면 여기 한 줄 (2026-12-18) → 완료: 이미 있는 이벤트로 연결해 주세요: 식구 합류 = `MemberJoined`(A=직업, V=별, S=식구 id; 아기 쥐가 자랄 땐 `PupGrown`도 같이 오니 하나만), 편성 바뀜 = `MemberAssigned`(칸에 식구 넣기 한 번에 한 번, A=칸, V=도착 레벨) — 줄 바꾸기는 `RowChanged`, 합치기는 `MembersMerged`
 
 ## 기록
 - (병렬 분할 이전 기록은 NOTES.md #1~#37)
