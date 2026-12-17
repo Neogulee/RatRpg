@@ -440,5 +440,26 @@ namespace RatRpg.Sim
             A.True(d.Palette[d.Rows[d.Height - 1 - 4][(49 + 6) * 2]] != null, "door is drawn");
             A.True(d.Palette[d.Rows[d.Height - 1 - (13 + 10) * 2][(1 + 14) * 2]] != null, "board is drawn");
         }
+
+        [Test] public static void Motion_FramesSwapInPlace()
+        {
+            // R5: every animation frame has the size of the frame it alternates with
+            foreach (var h in HeroDef.All)
+                foreach (var tail in new[] { "", "_bare" })
+                {
+                    var idle = PixelArt.Get("hero_" + h.Key + tail);
+                    foreach (var f in new[] { "_breathe", "_walk0", "_walk1", "_walk2", "_walk3" })
+                    {
+                        var p = PixelArt.Get("hero_" + h.Key + f + tail);
+                        A.True(p != null, h.Key + f + tail);
+                        A.Eq(idle.Width, p.Width); A.Eq(idle.Height, p.Height);
+                    }
+                }
+            for (int i = 1; i < 3; i++) A.Eq(PixelArt.Get("hd_fx_smoke0").Width, PixelArt.Get("hd_fx_smoke" + i).Width);
+            foreach (var d in new[] { "grass", "flower", "fern", "clover" })
+                A.Eq(PixelArt.Get("hd_prop_deco_" + d).Width, PixelArt.Get("hd_prop_deco_" + d + "_b").Width);
+            foreach (var k in new[] { "butterfly", "bird", "snail" })
+                A.Eq(PixelArt.Get("hd_critter_" + k + "0").Height, PixelArt.Get("hd_critter_" + k + "1").Height);
+        }
     }
 }

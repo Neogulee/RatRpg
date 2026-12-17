@@ -842,6 +842,11 @@ for k in HEROES:
         sprites.append(('hero_' + k + suffix, rows, pal))
         rows, pal = heroes48.build(k, pose, mood, bare=True).to_rows()   # job headwear off: a cosmetic hat is worn instead
         sprites.append(('hero_' + k + suffix + '_bare', rows, pal))
+    for bare in (False, True):                                          # R5: breathing (2nd idle frame) and a 4-frame walk
+        tail = '_bare' if bare else ''
+        rows, pal = heroes48.build(k, 'breathe', 'open', bare=bare).to_rows(); sprites.append(('hero_' + k + '_breathe' + tail, rows, pal))
+        for st in range(4):
+            rows, pal = heroes48.build(k, 'idle', 'open', bare=bare, step=st).to_rows(); sprites.append(('hero_' + k + '_walk%d' % st + tail, rows, pal))
 # world art for the diorama strip (style A pastel, chosen by the user 2026-12-17), drawn in tools/world_hd.py
 import world_hd
 sprites.extend(world_hd.build_all())

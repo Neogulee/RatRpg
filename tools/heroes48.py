@@ -140,8 +140,9 @@ def sweat(c):
     c.ell(34, 17, 1.5, 2.2, hexc('8ac8f0')); c.put(34, 16, WHITE)
 
 
-def build(key, pose='idle', mood='open', bare=False):
-    """bare: no job headwear (a cosmetic hat from tools/hats48.py is worn instead)."""
+def build(key, pose='idle', mood='open', bare=False, step=None):
+    """bare: no job headwear (a cosmetic hat from tools/hats48.py is worn instead).
+    step: walk frame 0-3 (feet apart / passing / apart the other way / passing, body up 1px when passing)."""
     hero = HEROES[key]
     c = Canvas()
     c.line(9, 41, 4, 38, TAIL, 2); c.line(4, 38, 3, 33, TAIL, 2)              # tail
@@ -153,7 +154,8 @@ def build(key, pose='idle', mood='open', bare=False):
     coat, coat_s = hero['coat']
     c.poly([(13, 30), (27, 30), (30, 44), (10, 44)], coat_s)
     c.poly([(13, 30), (25, 30), (27, 44), (10, 44)], coat)
-    c.rect(12, 44, 18, 46, hero['boots']); c.rect(22, 44, 28, 46, hero['boots'])
+    fl, fr = {None: (0, 0), 0: (-2, 2), 1: (0, 0), 2: (2, -2), 3: (0, 0)}[step]
+    c.rect(12 + fl, 44, 18 + fl, 46, hero['boots']); c.rect(22 + fr, 44, 28 + fr, 46, hero['boots'])
     hero['clothes'](c)
     c.ell(20, 20.5, 12.6, 11.2, SKIN_S)                                        # head
     c.ell(19.4, 19.8, 12.0, 10.6, SKIN)
@@ -165,8 +167,22 @@ def build(key, pose='idle', mood='open', bare=False):
     if 'front' in hero: hero['front'](c)
     hero['weapon'](c, pose)
     if mood == 'hurt': sweat(c)
+    if step in (1, 3): shift_upper(c, -1, 43)                  # passing frame: body rises a pixel
+    if pose == 'breathe': shift_upper(c, 1, 43)                # breathing out: body settles a pixel
     c.outline()
     return c
+
+
+def shift_upper(c, dy, keep_from):
+    """Move everything above row keep_from up (dy<0) or down (dy>0) by |dy|, leaving the feet where they are."""
+    old = [r[:] for r in c.g]
+    for y in range(keep_from):
+        for x in range(W): c.g[y][x] = None
+    for y in range(keep_from):
+        ny = y + dy
+        if 0 <= ny < keep_from + (1 if dy > 0 else 0):
+            for x in range(W):
+                if old[y][x] is not None: c.g[ny][x] = old[y][x]
 
 
 # ---------------------------------------------------------------- digger (Doto): yellow hard hat + lamp, grey braids, brown overalls
