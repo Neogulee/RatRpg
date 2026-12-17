@@ -221,7 +221,15 @@ namespace UnityEngine
 
         /// <summary>Rect in canvas space (x, y = bottom-left).</summary>
         internal Rect WorldRect;
-        public Rect rect { get { return new Rect(-WorldRect.width * pivot.x, -WorldRect.height * pivot.y, WorldRect.width, WorldRect.height); } }
+        internal float LocalW = -1, LocalH = -1; // size before parent/own scale (Unity's rect is local)
+        public Rect rect
+        {
+            get
+            {
+                float w = LocalW >= 0 ? LocalW : WorldRect.width, h = LocalH >= 0 ? LocalH : WorldRect.height;
+                return new Rect(-w * pivot.x, -h * pivot.y, w, h);
+            }
+        }
 
         internal void Resolve(Rect parentRect)
         {
@@ -565,6 +573,7 @@ namespace UnityEngine.UI
         public enum ScreenMatchMode { MatchWidthOrHeight, Expand, Shrink }
         public ScaleMode uiScaleMode { get; set; } public Vector2 referenceResolution { get; set; } = new Vector2(800, 600);
         public ScreenMatchMode screenMatchMode { get; set; } public float matchWidthOrHeight { get; set; }
+        public float scaleFactor { get; set; } = 1;
     }
 
     public class GraphicRaycaster : UIBehaviour { }
@@ -598,6 +607,10 @@ namespace UnityEngine.InputSystem
         public KeyControl digit2Key { get; } = new KeyControl { Name = "digit2" };
         public KeyControl numpad1Key { get; } = new KeyControl { Name = "numpad1" };
         public KeyControl numpad2Key { get; } = new KeyControl { Name = "numpad2" };
+        public KeyControl upArrowKey { get; } = new KeyControl { Name = "up" };
+        public KeyControl downArrowKey { get; } = new KeyControl { Name = "down" };
+        public KeyControl equalsKey { get; } = new KeyControl { Name = "equals" };
+        public KeyControl minusKey { get; } = new KeyControl { Name = "minus" };
     }
 }
 namespace UnityEngine.InputSystem.UI

@@ -12,7 +12,7 @@ namespace RatRpg.Unity
         private const float GroundY = 74f;
         private const float HeroScale = 3f;
         private const float EnemyScale = 3f;
-        private const float BossScale = 5f;
+        private const float BossScale = 6f; // multiples of 3: the world zoom scales by WorldZoom/3, so art pixels stay whole
 
         private sealed class HeroView
         {
@@ -79,6 +79,7 @@ namespace RatRpg.Unity
         private readonly Button[] _skills = new Button[GameState.SkillCount];
         private Button _cart, _pup;
         private Image _cartArrow;
+        private float _pupW, _pupH;
         private readonly HeroView[] _heroes = new HeroView[HeroDef.Count];
         private readonly Dictionary<long, EnemyView> _enemies = new Dictionary<long, EnemyView>();
         private readonly List<Floater> _floaters = new List<Floater>();
@@ -139,6 +140,9 @@ namespace RatRpg.Unity
             UiKit.Place(_actors, 0, 0, 1, 1);
             _fx = UiKit.Rect("Fx", _rt);
             UiKit.Place(_fx, 0, 0, 1, 1);
+            // the world zoom magnifies these from the bottom-left corner (the ground line stays put relative to the strip)
+            _actors.pivot = _fx.pivot = _groundTiles.pivot = Vector2.zero;
+            ApplyZoom();
             _flash = UiKit.Image("Flash", _rt, new Color(1, 1, 1, 0));
             UiKit.Place(_flash.rectTransform, 0, 0, 1, 1);
 
@@ -199,6 +203,7 @@ namespace RatRpg.Unity
             UiKit.Label(_pup).text = "";
             // same pixel scale as the heroes (C): a baby next to them, and big enough to click
             float pw = pupImg.sprite != null ? pupImg.sprite.rect.width * HeroScale : 24f, ph = pupImg.sprite != null ? pupImg.sprite.rect.height * HeroScale : 24f;
+            _pupW = pw; _pupH = ph;
             UiKit.PlaceAt(_pup.GetComponent<RectTransform>(), 0, 0, 0, GroundY, pw, ph, 0.5f, 0);
             _pup.gameObject.SetActive(false);
 
@@ -244,6 +249,7 @@ namespace RatRpg.Unity
             v.Level = UiKit.Text("Lv", v.Root, "", 11, TextAnchor.UpperCenter, UiKit.TextColor);
             UiKit.PlaceAt(v.Level.rectTransform, 0.5f, 0, 0, -16, 80, 16, 0.5f, 1);
             v.Level.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.75f);
+            KeepLabelSize(v);
             return v;
         }
 
@@ -276,7 +282,7 @@ namespace RatRpg.Unity
             v.Slot = u.IsBoss ? -1 : FreeSlot();
             v.X = u.IsBoss ? 530 : SlotX(v.Slot);
             v.Root = UiKit.Rect("Enemy", _actors);
-            float scale = u.IsBoss ? BossScale : u.IsMinion ? EnemyScale * 0.8f : EnemyScale;
+            float scale = u.IsBoss ? BossScale : EnemyScale; // minions were 0.8x (blurry); same pixel size now
             UiKit.PlaceAt(v.Root, 0, 0, v.X, GroundY + 36, 16 * scale, 16 * scale + 20, 0.5f, 0);
             // post-ending laps: body recolored per lap by PixelArt ("@lap<n>"); falls back to the plain sprite + tint
             int lap = BiomeDef.Lap(G.S.Zone);
@@ -330,7 +336,7 @@ namespace RatRpg.Unity
             float w = _rt.rect.width;
             if (w == _tilesFor) return;
             _tilesFor = w;
-            int need = (int)System.Math.Ceiling(w / TileW) + 1;
+            int need = (int)System.Math.Ceiling(w / (TileW * Zoom)) + 1; // the tiles' container is zoomed
             while (_tiles.Count < need) _tiles.Add(UiKit.Image("Tile", _groundTiles, Color.white));
             var sp = SpriteFactory.Get("ground_" + _biomeKey);
             for (int i = 0; i < _tiles.Count; i++)
@@ -371,16 +377,80 @@ namespace RatRpg.Unity
             return false;
         }
 
+        // ---- world zoom (R2): characters at whole-pixel sizes, 3x = the old size, 4x (default) ≈ 90px heroes
+        public const int MinZoom = 3, MaxZoom = 6, DefaultZoom = 4, FloorZoom = 2;
+        public static event System.Action ZoomChanged;
+        public static int WorldZoom
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt("world_zoom", DefaultZoom), MinZoom, MaxZoom); }
+            set
+            {
+                int z = Mathf.Clamp(value, MinZoom, MaxZoom);
+                PlayerPrefs.SetInt("world_zoom", z); PlayerPrefs.Save();
+                if (ZoomChanged != null) ZoomChanged();
+            }
+        }
+        /// <summary>The containers' magnification: art drawn at 3 units per pixel becomes WorldZoom screen px per pixel.</summary>
+        public float Zoom { get; private set; } = 1f;
+        /// <summary>Whole-number zoom being drawn (setting limited by the field's width).</summary>
+        public int ZoomInUse { get { return _zoomInUse; } }
+
+        /// <summary>The zoom in use: the setting, but never wider than the field (a narrow strip beside the open panel drops to 3x, a cramped one to 2x).</summary>
+        private int FittingZoom()
+        {
+            float w = _rt.rect.width;
+            int fit = w > 0 ? (int)System.Math.Floor(3f * w / DesignWidth) : MinZoom;
+            return Mathf.Clamp(Mathf.Min(WorldZoom, fit), FloorZoom, MaxZoom); // a cramped field (compact window + panel) drops to 2x rather than spill under the panel
+        }
+
+        private int _zoomInUse;
+
+        private void ApplyZoom()
+        {
+            _zoomInUse = FittingZoom();
+            Zoom = _zoomInUse / 3f;
+            var v = new Vector3(Zoom, Zoom, 1);
+            _actors.localScale = v; _fx.localScale = v; _groundTiles.localScale = v;
+            foreach (var hv in _heroes) if (hv != null) KeepLabelSize(hv);
+            UiKit.Place(_ground.rectTransform, 0, 0, 1, 0, 0, 0, 0, -GroundY * Zoom);
+            _tilesFor = -1;
+            SceneOffset = -1; // re-centre next frame
+        }
+
+        /// <summary>The level label stays at its font size whatever the zoom (2x would shrink it to 7px).</summary>
+        private void KeepLabelSize(HeroView hv)
+        {
+            float k = 1f / Zoom;
+            hv.Level.rectTransform.localScale = new Vector3(k, k, 1);
+        }
+
+        private void OnEnable() { ZoomChanged += ApplyZoomIfReady; }
+        private void OnDisable() { ZoomChanged -= ApplyZoomIfReady; }
+        private void ApplyZoomIfReady() { if (_actors != null) ApplyZoom(); }
+
         /// <summary>Width the fighters' slots were laid out for (the battle area beside an open panel at 1280).</summary>
         public const float DesignWidth = 742f;
         /// <summary>How far the fighters are moved right so they stand in the middle of a wider field (mini mode).</summary>
         public float SceneOffset { get; private set; }
 
+        /// <summary>↑/↓ or +/− steps the world zoom.</summary>
+        private static bool kbZoom()
+        {
+            var kb = Keyboard.current;
+            if (kb == null || kb.upArrowKey == null) return false;
+            if (kb.upArrowKey.wasPressedThisFrame || kb.equalsKey.wasPressedThisFrame) { WorldZoom = WorldZoom + 1; return true; }
+            if (kb.downArrowKey.wasPressedThisFrame || kb.minusKey.wasPressedThisFrame) { WorldZoom = WorldZoom - 1; return true; }
+            return false;
+        }
+
         private void Update()
         {
             float dt = Time.unscaledDeltaTime;
             LayoutGroundTiles();
-            float off = Mathf.Max(0f, (_rt.rect.width - DesignWidth) / 2f);
+            if (kbZoom() || FittingZoom() != _zoomInUse) ApplyZoom(); // a key, or the field got wider/narrower
+            bool roomForGoal = _rt.rect.width >= 700; // stopgap until R5 moves the goal line onto a signpost
+            if (_sub.gameObject.activeSelf != roomForGoal) _sub.gameObject.SetActive(roomForGoal);
+            float off = Mathf.Max(0f, (_rt.rect.width - DesignWidth * Zoom) / 2f);
             if (off != SceneOffset)
             {
                 SceneOffset = off;
@@ -541,7 +611,7 @@ namespace RatRpg.Unity
             {
                 float frac = (float)(G.CartVisibleTimer / Balance.CartVisibleTime);
                 var crt = _cart.GetComponent<RectTransform>();
-                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(120, 700, frac), GroundY + 60 + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
+                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(120, 700, frac) * Zoom, (GroundY + 60) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3);
                 _cartArrow.rectTransform.anchoredPosition = new Vector2(0, 6 + Mathf.Abs(Mathf.Sin(Time.time * 5)) * 5);
             }
 
@@ -551,7 +621,9 @@ namespace RatRpg.Unity
             if (pup)
             {
                 float k = 1f - (float)(G.PupVisibleTimer / Balance.PupVisibleTime);
-                _pup.GetComponent<RectTransform>().anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(30, DesignWidth - 30, k), GroundY - 6 + Mathf.Abs(Mathf.Sin(Time.time * 9)) * 4);
+                var prt = _pup.GetComponent<RectTransform>();
+                prt.sizeDelta = new Vector2(_pupW * Zoom, _pupH * Zoom);
+                prt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(30, DesignWidth - 30, k) * Zoom, (GroundY - 6) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 9)) * 4);
             }
 
             _uiTimer -= dt;

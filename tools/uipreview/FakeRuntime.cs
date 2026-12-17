@@ -126,9 +126,49 @@ public static class FakeRuntime
             else if (scaler.screenMatchMode == CanvasScaler.ScreenMatchMode.Shrink) _scale = (float)Math.Max(Screen.width / scaler.referenceResolution.x, Screen.height / scaler.referenceResolution.y);
             else _scale = (float)Math.Pow(2, lw + (lh - lw) * scaler.matchWidthOrHeight);
         }
+        if (scaler != null && scaler.uiScaleMode == CanvasScaler.ScaleMode.ConstantPixelSize) _scale = scaler.scaleFactor > 0 ? scaler.scaleFactor : 1;
         var root = (RectTransform)_canvas.transform;
         root.WorldRect = new Rect(0, 0, Screen.width / _scale, Screen.height / _scale);
         for (int pass = 0; pass < 2; pass++) foreach (var ch in root.Children) LayoutNode(ch as RectTransform, root.WorldRect, false);
+        RecordLocal(root);
+        ApplyScales(root);
+    }
+
+    private static void RecordLocal(RectTransform rt)
+    {
+        if (rt == null) return;
+        rt.LocalW = rt.WorldRect.width; rt.LocalH = rt.WorldRect.height;
+        foreach (var ch in rt.Children) RecordLocal(ch as RectTransform);
+    }
+
+    /// <summary>
+    /// Unity draws a scaled RectTransform (and everything under it) magnified around its pivot. The layout above works in
+    /// unscaled space; this pass maps each scaled subtree, parents first so nested scales multiply. Sign (flips) is the
+    /// renderer's business ("flip"), only the magnitude moves rects.
+    /// </summary>
+    private static void ApplyScales(RectTransform rt)
+    {
+        if (rt == null) return;
+        float sx = Math.Abs(rt.localScale.x), sy = Math.Abs(rt.localScale.y);
+        if ((Math.Abs(sx - 1) > 1e-4f || Math.Abs(sy - 1) > 1e-4f) && sx > 0 && sy > 0)
+        {
+            var r = rt.WorldRect;
+            float px = r.x + r.width * rt.pivot.x, py = r.y + r.height * rt.pivot.y;
+            ScaleSubtree(rt, px, py, sx, sy);
+        }
+        foreach (var ch in rt.Children) ApplyScales(ch as RectTransform);
+    }
+
+    private static void ScaleSubtree(RectTransform rt, float px, float py, float sx, float sy)
+    {
+        var r = rt.WorldRect;
+        rt.WorldRect = new Rect(px + (r.x - px) * sx, py + (r.y - py) * sy, r.width * sx, r.height * sy);
+        foreach (var ch in rt.Children)
+        {
+            var c = ch as RectTransform;
+            if (c == null) continue;
+            ScaleSubtree(c, px, py, sx, sy);
+        }
     }
 
     private static readonly HashSet<RectTransform> Controlled = new HashSet<RectTransform>();

@@ -27,12 +27,12 @@ namespace RatRpg.Unity
             UiKit.Image("Bg", rt, UiKit.Panel).rectTransform.SetAsFirstSibling();
             UiKit.Place((RectTransform)rt.GetChild(0), 0, 0, 1, 1);
 
-            var coin = UiKit.Icon("Coin", rt, "icon_gold", 1.5f);
-            UiKit.PlaceAt(coin.rectTransform, 0, 1, 8, -14, 18, 18);
+            var coin = UiKit.Icon("Coin", rt, "icon_gold", 2); // whole pixels (Q4)
+            UiKit.PlaceAt(coin.rectTransform, 0, 1, 6, -16, 24, 24);
             _gold = UiKit.Text("Gold", rt, "", 13, TextAnchor.MiddleLeft);
-            UiKit.Place(_gold.rectTransform, 0, 1, 1, 1, 28, -24, 4, 4);
+            UiKit.Place(_gold.rectTransform, 0, 1, 1, 1, 32, -24, 4, 4);
             _rate = UiKit.Text("Rate", rt, "", 10, TextAnchor.MiddleLeft, UiKit.TextDim);
-            UiKit.Place(_rate.rectTransform, 0, 1, 1, 1, 28, -40, 4, 24);
+            UiKit.Place(_rate.rectTransform, 0, 1, 1, 1, 32, -40, 4, 24);
             var ore = UiKit.Icon("Ore", rt, "icon_ore", 1);
             UiKit.PlaceAt(ore.rectTransform, 0, 1, 8, -52, 12, 12);
             _ore = UiKit.Text("OreV", rt, "", 11, TextAnchor.MiddleLeft);

@@ -447,8 +447,21 @@ public static partial class PreviewProgram
         if (FakeRuntime.All<RatRpg.Unity.PanelView>().Any(p => p.gameObject.activeInHierarchy)) throw new Exception("panel still visible in mini mode");
         // the fighters stand in the middle of the wider field
         float w = ((RectTransform)battle.transform).rect.width;
-        if (Math.Abs(battle.SceneOffset - (w - RatRpg.Unity.BattleView.DesignWidth) / 2) > 0.5f) throw new Exception("scene not centred in mini mode: offset " + battle.SceneOffset + " width " + w);
+        if (Math.Abs(battle.SceneOffset - (w - RatRpg.Unity.BattleView.DesignWidth * battle.Zoom) / 2) > 0.5f) throw new Exception("scene not centred in mini mode: offset " + battle.SceneOffset + " width " + w);
         ExpectText(NumberFormat.Short(g.S.Gold).Substring(0, 2), "gold on the rail");
+        // world zoom (R2): whole-pixel characters; ↑ zooms in, the field's width caps it
+        int zIn = battle.ZoomInUse;
+        var heroImg = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.sprite != null && im.gameObject.name == "Sprite" && im.sprite == SpriteFactory.Get("hero_" + HeroDef.Get((HeroClass)0).Key));
+        float px = ((RectTransform)heroImg.transform).WorldRect.width * FakeRuntime.CanvasScale / heroImg.sprite.rect.width;
+        if (Math.Abs(px - zIn) > 0.01f) throw new Exception("hero not drawn at whole pixels: " + px + " screen px per art px, zoom " + zIn);
+        UnityEngine.InputSystem.Keyboard.Pressed.Add("up");
+        FakeRuntime.Run(0.05f);
+        UnityEngine.InputSystem.Keyboard.Pressed.Clear();
+        FakeRuntime.Run(0.3f);
+        if (RatRpg.Unity.BattleView.WorldZoom != Math.Min(RatRpg.Unity.BattleView.MaxZoom, RatRpg.Unity.BattleView.DefaultZoom + 1)) throw new Exception("↑ did not step the zoom: " + RatRpg.Unity.BattleView.WorldZoom);
+        Shot("00g_mini_zoom_in");
+        RatRpg.Unity.BattleView.WorldZoom = RatRpg.Unity.BattleView.DefaultZoom;
+        FakeRuntime.Run(0.3f);
         ExpectText(Loc.Get("mini_expand"), "expand button");
         Shot("00a_mini");
         Screen.width = 1000; Screen.height = 280;
@@ -469,7 +482,7 @@ public static partial class PreviewProgram
         var panel = FakeRuntime.All<RatRpg.Unity.PanelView>().First();
         if (!RatRpg.Unity.UiRoot.PanelOpen || panel.CurrentTab != 2) throw new Exception("rail tab did not open the village tab (open " + RatRpg.Unity.UiRoot.PanelOpen + ", tab " + panel.CurrentTab + ")");
         float wOpen = ((RectTransform)battle.transform).rect.width; // beside the open panel (wider than 742 only in windows over 1280)
-        if (Math.Abs(battle.SceneOffset - Math.Max(0, (wOpen - RatRpg.Unity.BattleView.DesignWidth) / 2)) > 0.5f) throw new Exception("scene offset wrong with the panel open: " + battle.SceneOffset);
+        if (Math.Abs(battle.SceneOffset - Math.Max(0, (wOpen - RatRpg.Unity.BattleView.DesignWidth * battle.Zoom) / 2)) > 0.5f) throw new Exception("scene offset wrong with the panel open: " + battle.SceneOffset);
         // English rail, then back to the open party tab for the rest of the tour
         FakeRuntime.Click(Loc.Get("mini_fold"));
         Runner.SetLanguage("en");

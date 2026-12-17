@@ -64,6 +64,10 @@ namespace RatRpg.Core
             Add("win_close_title", "게임을 닫을까요?", "Close the game?");
             Add("win_close_body", "진행은 저장돼요. 다음에 켜면 그동안의 시간이 오프라인 진행으로 채워져요.", "Progress is saved. Next time, the time away is filled in as offline progress.");
             Add("win_close_yes", "닫기", "Close");
+            Add("set_uizoom", "글자·UI 배율: {0}", "Text & UI zoom: {0}");
+            Add("zoom_auto", "자동({0}x)", "auto ({0}x)");
+            Add("set_worldzoom", "캐릭터 배율: {0}", "Character zoom: {0}");
+            Add("set_worldzoom_hint", "↑/↓ 키(또는 +/−)로도 바꿀 수 있어요. 픽셀이 흐려지지 않게 정수 배율만", "Also ↑/↓ (or +/−). Whole numbers only, so pixels stay crisp");
             Add("set_version", "버전 {0}", "Version {0}");
             Add("cur_gold", "골드", "gold");
             Add("tip_eta", "(지금 수입으로 약 {0})", "(~{0} at current income)");
