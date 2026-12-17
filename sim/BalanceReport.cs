@@ -39,6 +39,16 @@ namespace RatRpg.Sim
             }
             // first-hour gates (first migration, early dead air) sit near their caps: judge them on many short runs, not 5 seeds
             for (int i = 0; i < (quick ? 4 : 24); i++) jobs.Add(("early", Persona.Active(), 1.5, (ulong)(5000 + i)));
+            // burrow family (F4): roster strategies on an active player, 16h (rats take hours to gather)
+            for (int i = 0; i < (quick ? 3 : 24); i++)
+            {
+                ulong sd = (ulong)(2500 + i);
+                foreach (var st in new[] { AutoPlayer.RosterStrategy.None, AutoPlayer.RosterStrategy.BestStars, AutoPlayer.RosterStrategy.TagMatch })
+                {
+                    var p = Persona.Active(); p.Roster = st; p.Name = "roster" + st;
+                    jobs.Add(("roster" + st, p, 16, sd));
+                }
+            }
             // chest drafting (L4): run walls of build strategies on an active player, paired seeds
             for (int i = 0; i < (quick ? 4 : 24); i++)
             {
@@ -119,6 +129,10 @@ namespace RatRpg.Sim
                     hrs += r.OnlineWindows.Sum(w => Math.Max(0, Math.Min(w.end, 6 * 3600) - Math.Max(w.start, 0.5 * 3600))) / 3600;
                 }
                 values["chest_picks_h"] = hrs > 0 ? picks / hrs : 0;
+                double rBase = Wall("rosterNone"), rStars = Wall("rosterBestStars") - rBase, rTag = Wall("rosterTagMatch") - rBase;
+                values["roster_tag_vs_stars"] = rStars <= 0 ? (rTag >= rStars ? 9 : 0) : rTag / rStars;
+                var swaps = by["rosterBestStars"].Concat(by["rosterTagMatch"]).SelectMany(r => r.SwapDpsRatio).OrderBy(x => x).ToList();
+                values["swap_dps_p10"] = swaps.Count == 0 ? 1 : swaps[swaps.Count / 10];
             }
             values["first_prestige_min"] = Med(by["early"].Select(r => r.FirstPrestigeTime < 0 ? double.PositiveInfinity : r.FirstPrestigeTime / 60));
             values["ending_active_h"] = Med(by["active"].Select(EndH));

@@ -67,7 +67,11 @@ namespace RatRpg.Core
         {
             if (!_anyKeyword || u == null || !u.IsHero) return 0;
             int n = _kw[(int)u.Class, (int)k];
-            return n == 0 ? 0 : n * Balance.SynergyTagMult[TagTier(KeywordDef.TagOf(k))];
+            if (n == 0) return 0;
+            var tag = KeywordDef.TagOf(k);
+            var m = PartyMember(u.Class);
+            double specialist = m != null && m.Tag == tag ? Balance.MemberTagSpecialist : 1; // F4: a rat of that tag wields it better
+            return n * Balance.SynergyTagMult[TagTier(tag)] * specialist;
         }
 
         private double KwHeroCount(Keyword k)

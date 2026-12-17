@@ -317,6 +317,35 @@ namespace RatRpg.Sim
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
                     return 0;
                 }
+                case "roster":
+                {
+                    // burrow family bots (F4): run walls 2h+, 3~6h progress, members, swap DPS drop
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 12;
+                    double hours = args.Length > 2 ? double.Parse(args[2]) : 8;
+                    var rows = new[] { AutoPlayer.RosterStrategy.None, AutoPlayer.RosterStrategy.BestStars, AutoPlayer.RosterStrategy.TagMatch, AutoPlayer.RosterStrategy.Random };
+                    double baseWall = 0;
+                    foreach (var st in rows)
+                    {
+                        var walls = new double[n]; var prog = new double[n]; var mem = new double[n];
+                        var ratios = new System.Collections.Generic.List<double>();
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = Persona.Active(); p.Roster = st;
+                            var r = Runner.Run(p, hours, (ulong)(2500 + i));
+                            var w = r.RunWalls.Where(x => x.t >= 2 * 3600).ToList();
+                            walls[i] = w.Count > 0 ? w.Average(x => (double)x.stage) : 0;
+                            prog[i] = (r.BestStageAt(hours / 2) + r.BestStageAt(hours)) / 2;
+                            mem[i] = r.MembersAtEnd;
+                            lock (ratios) ratios.AddRange(r.SwapDpsRatio);
+                        });
+                        ratios.Sort();
+                        double wl = walls.Average();
+                        if (st == AutoPlayer.RosterStrategy.None) baseWall = wl;
+                        string drop = ratios.Count == 0 ? "-" : $"median {ratios[ratios.Count / 2]:0.00} p10 {ratios[ratios.Count / 10]:0.00} worst {ratios[0]:0.00} (n {ratios.Count})";
+                        Console.WriteLine($"{st,-10} runWall {wl,6:0.0} ({wl - baseWall:+0.0;-0.0})  prog {prog.Average(),6:0.0}  members {mem.Average(),4:0.0}  swap DPS after/before {drop}");
+                    }
+                    return 0;
+                }
                 case "drafts":
                 {
                     // chest draft strategies on an active player: progress 3~6h, first migration, picks/h, best tag tier

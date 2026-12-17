@@ -27,13 +27,14 @@ namespace RatRpg.Core
         /// <summary>A member's training: live for the party, stored for the bench.</summary>
         public int LevelOf(Member m) { return InParty(m) ? S.HeroLevels[(int)m.Class] : m.Level; }
 
-        /// <summary>Level a member arrives at: their own, or a share of the party's average if that is higher (catch-up).</summary>
+        /// <summary>
+        /// Level a member arrives at: their own, or most of the slot's current level if that is higher (catch-up), so a
+        /// swap never throws the run back (F4: party DPS right after a swap stays within ~20%).
+        /// </summary>
         public int ArrivalLevel(Member m)
         {
             if (!S.IsHired(m.Class)) return 0; // an empty slot is still hired with gold
-            int sum = 0, n = 0;
-            for (int i = 0; i < HeroDef.Count; i++) if (S.HeroLevels[i] > 0) { sum += S.HeroLevels[i]; n++; }
-            int catchUp = n == 0 ? 1 : (int)Math.Floor(sum / (double)n * Balance.MemberCatchUpFrac);
+            int catchUp = (int)Math.Floor(S.HeroLevels[(int)m.Class] * Balance.MemberCatchUpFrac);
             return Math.Max(1, Math.Max(m.Level, catchUp));
         }
 

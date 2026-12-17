@@ -7,6 +7,7 @@ namespace RatRpg.Core
         {
             // final lap: each biome echoes one earlier trick (key suffix = (int)BiomeDef.LapEchoTrait(zone))
             // ---- burrow family (F1) — C may grow the name list (rat_name_N) and polish
+            Add("member_tag_hint", "이 태그 키워드 장비를 끼면 효과 x2, 파티 태그 수 +1", "Its own keywords of this tag work x2; counts +1 toward the tag");
             Add("member_name_fmt", "{0} {1}", "{1} the {0}");
             Add("class_0", "굴착병", "Digger");
             Add("class_1", "투석꾼", "Slinger");
