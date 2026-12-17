@@ -19,20 +19,46 @@ namespace RatRpg.Unity
         private Item _selected;
         private bool _selectedInStash;
 
+        private RectTransform _area, _scroll, _detailBg;
+        private bool _side;
+        private readonly List<RectTransform> _actionRts = new List<RectTransform>();
+        private float _laidW = -1;
+        private const float SideW = 250f;
+
         public void Build(UiRoot ui, RectTransform area)
         {
             _ui = ui;
+            _area = area;
             ScrollRect sr;
             _list = UiKit.ScrollList("List", area, out sr, 2);
-            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1, 0, 98, 0, 0);
+            _scroll = (RectTransform)sr.transform;
             var detailBg = UiKit.Image("Detail", area, UiKit.PanelLight);
-            UiKit.Place(detailBg.rectTransform, 0, 0, 1, 0, 0, 0, 0, -94);
+            _detailBg = detailBg.rectTransform;
             _detail = UiKit.Text("Text", detailBg.transform, "", 11, TextAnchor.UpperLeft);
             UiKit.Place(_detail.rectTransform, 0, 0, 1, 1, 6, 28, 6, 4);
             _actions = UiKit.Rect("Actions", detailBg.transform);
             UiKit.Place(_actions, 0, 0, 1, 0, 4, 3, 4, -25);
-            var hl = _actions.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hl.spacing = 3; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true;
+            Layout();
+        }
+
+        /// <summary>A wide menu (R4b) puts the item details in a column on the right, full height; a narrow one under the list.</summary>
+        private void Layout()
+        {
+            float w = _area.rect.width;
+            _laidW = w;
+            _side = w >= 600;
+            if (_side)
+            {
+                UiKit.Place(_scroll, 0, 0, 1, 1, 0, 0, SideW + 6, 0);
+                UiKit.Place(_detailBg, 1, 0, 1, 1, -SideW, 0, 0, 0);
+                _detail.fontSize = 12;
+            }
+            else
+            {
+                UiKit.Place(_scroll, 0, 0, 1, 1, 0, 98, 0, 0);
+                UiKit.Place(_detailBg, 0, 0, 1, 0, 0, 0, 0, -94);
+                _detail.fontSize = 11;
+            }
         }
 
         private string Signature()
@@ -47,6 +73,7 @@ namespace RatRpg.Unity
 
         public void Refresh()
         {
+            if (Mathf.Abs(_area.rect.width - _laidW) > 0.5f) { Layout(); ArrangeActions(); }
             var sig = Signature();
             if (sig != _signature)
             {
@@ -103,6 +130,7 @@ namespace RatRpg.Unity
         {
             var g = _ui.Game;
             UiKit.Clear(_actions);
+            _actionRts.Clear();
             if (_selected == null || (_selectedInStash && !g.S.Inventory.Contains(_selected)))
             {
                 _selected = null;
@@ -122,9 +150,37 @@ namespace RatRpg.Unity
                 double delta = it.Score(h) - (cur == null ? 0 : cur.Score(h));
                 string arrow = delta >= 0 ? UiKit.Rich("▲", UiKit.Good) : UiKit.Rich("▼", UiKit.BadText);
                 string shortName = Loc.HeroName(h).Split(' ')[Loc.HeroName(h).Split(' ').Length - 1];
-                UiKit.Button("Equip", _actions, arrow + shortName, () => { _ui.Runner.Act(() => g.Equip(h, it)); _selected = null; }, 10);
+                _actionRts.Add(UiKit.Button("Equip", _actions, arrow + shortName, () => { _ui.Runner.Act(() => g.Equip(h, it)); _selected = null; }, 10).GetComponent<RectTransform>());
             }
-            UiKit.Button("Salvage", _actions, Loc.F("salvage", ItemGen.SalvageValue(it)), () => { _ui.Runner.Act(() => g.SalvageFromInventory(it)); _selected = null; }, 10, UiKit.Hex("7a4a4a"));
+            _actionRts.Add(UiKit.Button("Salvage", _actions, Loc.F("salvage", ItemGen.SalvageValue(it)), () => { _ui.Runner.Act(() => g.SalvageFromInventory(it)); _selected = null; }, 10, UiKit.Hex("7a4a4a")).GetComponent<RectTransform>());
+            ArrangeActions();
+        }
+
+        /// <summary>Side column: equip buttons two to a row, salvage across the bottom; under the list: one row.</summary>
+        private void ArrangeActions()
+        {
+            int n = _actionRts.Count;
+            if (!_side || n == 0)
+            {
+                UiKit.Place(_actions, 0, 0, 1, 0, 4, 3, 4, -25);
+                UiKit.Place(_detail.rectTransform, 0, 0, 1, 1, 6, 28, 6, 4);
+                for (int i = 0; i < n; i++) UiKit.Place(_actionRts[i], i / (float)n, 0, (i + 1) / (float)n, 1, i == 0 ? 0 : 1.5f, 0, i == n - 1 ? 0 : 1.5f, 0); // one row
+                return;
+            }
+            int equips = n - 1, rows = (equips + 1) / 2 + 1;
+            float rh = 26;
+            UiKit.Place(_actions, 0, 0, 1, 0, 4, 4, 4, -(rows * rh));
+            UiKit.Place(_detail.rectTransform, 0, 0, 1, 1, 6, rows * rh + 8, 6, 4);
+            for (int i = 0; i < n; i++)
+            {
+                var rt = _actionRts[i];
+                if (i == n - 1) UiKit.Place(rt, 0, 0, 1, 0, 0, 0, 0, -(rh - 3));
+                else
+                {
+                    int r = rows - 1 - i / 2, c = i % 2;
+                    UiKit.Place(rt, c * 0.5f, 0, c * 0.5f + 0.5f, 0, c == 0 ? 0 : 1.5f, r * rh, c == 0 ? 1.5f : 0, -(r * rh + rh - 3));
+                }
+            }
         }
 
         /// <summary>Stat totals by <see cref="AffixType"/>, as the description shows them (forge applied, main stat folded into damage/HP).</summary>
