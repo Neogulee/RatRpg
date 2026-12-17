@@ -162,7 +162,9 @@ namespace UnityEngine
     {
         public static Font CreateDynamicFontFromOSFont(string[] names, int size) { return null; }
     }
-    public static class Resources { public static T GetBuiltinResource<T>(string path) where T : Object { return null; } }
+    public static class Resources { public static T GetBuiltinResource<T>(string path) where T : Object { return null; } public static T Load<T>(string path) where T : Object { return null; } }
+    public class Shader : Object { public bool isSupported { get { return true; } } }
+    public class Material : Object { public Material(Shader s) { } }
     public enum TextureFormat { RGBA32 }
     public enum FilterMode { Point, Bilinear }
     public enum TextureWrapMode { Repeat, Clamp }
@@ -242,6 +244,8 @@ namespace UnityEngine.UI
         public Color color { get; set; }
         public bool raycastTarget { get; set; }
         public RectTransform rectTransform { get { return null; } }
+        public virtual Material material { get; set; }
+        public virtual Material defaultMaterial { get { return null; } }
     }
     public class MaskableGraphic : Graphic { }
     public class Image : MaskableGraphic

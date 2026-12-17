@@ -113,6 +113,7 @@ namespace RatRpg.Unity
                 cam.clearFlags = CameraClearFlags.SolidColor;
                 cam.backgroundColor = on ? new Color(0f, 0f, 0f, 0f) : _opaqueClear;
             }
+            TransparentUi.Apply(on); // alpha-correct UI material while DWM composes the window
         }
 
         private Color _opaqueClear = new Color(0.12f, 0.12f, 0.14f, 1f);
@@ -510,6 +511,8 @@ namespace RatRpg.Unity
                 Debug.Log(busy ? "[window] fullscreen app in front: yielding" : "[window] fullscreen app gone");
             }
             Application.targetFrameRate = WindowPlacement.FrameRate(_focused, mini, busy);
+            if (AlwaysOnTop && !busy && WindowTools.EnsureTopmost()) Debug.Log("[window] always-on-top re-applied");
+            if (Transparent && !_transparentFailed && _windowPlaced) TransparentUi.Apply(true); // UI built since the last pass
             if (busy) _perfYield += 1f; else if (mini) _perfMini += 1f;
         }
 
