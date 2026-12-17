@@ -412,5 +412,14 @@ namespace RatRpg.Sim
                 A.Eq(idle.Width, f.Width); A.Eq(idle.Height, f.Height);
             }
         }
+
+        [Test] public static void PixelFont_ShipsWithItsLicense()
+        {
+            // Galmuri (OFL-1.1): the licence must travel with the font files
+            string dir = System.IO.Path.Combine("..", "RatRpg", "Assets", "Resources", "Fonts");
+            foreach (var f in new[] { "Galmuri11.ttf", "Galmuri9.ttf", "Galmuri-OFL.txt" })
+                A.True(System.IO.File.Exists(System.IO.Path.Combine(dir, f)), f);
+            A.True(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "Galmuri-OFL.txt")).Contains("SIL Open Font License"), "OFL text");
+        }
     }
 }
