@@ -461,5 +461,27 @@ namespace RatRpg.Sim
             foreach (var k in new[] { "butterfly", "bird", "snail" })
                 A.Eq(PixelArt.Get("hd_critter_" + k + "0").Height, PixelArt.Get("hd_critter_" + k + "1").Height);
         }
+
+        [Test] public static void LootArt_AndKeywordText_Fit()
+        {
+            // L1/L2 art: a badge per tag (12 and 24), a wooden chest per grade, slot icons, rarity frames
+            foreach (KeywordTag t in Enum.GetValues(typeof(KeywordTag)))
+            {
+                string k = t.ToString().ToLowerInvariant();
+                A.Eq(12, PixelArt.Get("icon_tag_" + k).Width); A.Eq(24, PixelArt.Get("icon_tag_" + k + "_24").Width);
+                A.True(Loc.Has("tag_" + (int)t), "tag name " + k);
+            }
+            for (int g = 0; g < 3; g++) { A.True(PixelArt.Get("chest_" + g + "_closed") != null && PixelArt.Get("chest_" + g + "_open") != null, "chest " + g); }
+            foreach (ItemSlot sl in Enum.GetValues(typeof(ItemSlot))) A.True(PixelArt.Get("icon_slot_" + sl.ToString().ToLowerInvariant()) != null, "slot " + sl);
+            foreach (Rarity r in Enum.GetValues(typeof(Rarity))) A.True(PixelArt.Get("frame_item_" + (int)r) != null, "frame " + r);
+            A.True(PixelArt.Get("frame_item_keyword") != null);
+            // L3: keyword names <= 12 Korean chars, one-line descriptions
+            foreach (var kv in Loc.Entries)
+            {
+                if (kv.Key.StartsWith("kw_")) A.True(kv.Value[0].Length <= 12, kv.Key + " name too long");
+                if (kv.Key.StartsWith("kwd_") || (kv.Key.StartsWith("tag_") && kv.Key.Count(ch => ch == '_') == 2))
+                    A.True(kv.Value[0].Length <= 36 && kv.Value[1].Length <= 72, kv.Key + " line too long: " + kv.Value[0]);
+            }
+        }
     }
 }

@@ -850,6 +850,9 @@ for k in HEROES:
 # world art for the diorama strip (style A pastel, chosen by the user 2026-12-17), drawn in tools/world_hd.py
 import world_hd
 sprites.extend(world_hd.build_all())
+# loot art (notes/loot.md; tag badges + wooden chests chosen by the user 2026-12-17), drawn in tools/loot_art.py
+import loot_art
+sprites.extend(loot_art.build_all())
 # enemies: 36px "cute creature" redesign (chosen by the user 2026-12-17), drawn in tools/enemies36.py.
 # Body letters a/A/z keep the species colours (and the @lap re-tint); the old 16px SHAPES above are reference only.
 import enemies36
