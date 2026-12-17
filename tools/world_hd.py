@@ -541,6 +541,34 @@ def critter(kind, f):
     return c
 
 
+# ---------------------------------------------------------------- day/night (style B, chosen by the user 2026-12-18):
+# far/mid bands re-painted per phase by a gradient map over the same rows (only the palette changes), a quarter of
+# the biome's own colour kept so meadow and mushroom nights still differ. Ground/props/heroes are tinted by the view
+# (Core/DayNight.cs); light pixels come back through the lit_ overlays art.py makes.
+PHASE_RAMP = {'dawn': ('caa6c4', 'fde4cc'), 'dusk': ('8a5a8c', 'f6b48e'), 'night': ('1e2650', '56609c')}
+
+
+def phase_pal(pal, phase):
+    lo, hi = hx(PHASE_RAMP[phase][0]), hx(PHASE_RAMP[phase][1])
+    out = {}
+    for ch, h in pal.items():
+        if h is None or ch == 'k': out[ch] = h; continue
+        r, g, b = hx(h)
+        l = min(1, max(0, ((.3 * r + .59 * g + .11 * b) / 255 - .45) / .5))
+        m = [lo[i] + (hi[i] - lo[i]) * l for i in range(3)]
+        out[ch] = '%02x%02x%02x' % tuple(int(round(m[i] * .75 + (r, g, b)[i] * .25)) for i in range(3))
+    return out
+
+
+def firefly(f):
+    c = Canvas(5, 5)
+    glow, core = hx('c8e890'), hx('f4ffb0')
+    if f == 0:
+        for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)): c.put(2 + dx, 2 + dy, glow)
+    c.put(2, 2, core)
+    return c                                               # no outline: it is a light
+
+
 def build_all():
     out = []
     def add(key, cv):
@@ -561,6 +589,11 @@ def build_all():
         for f in range(2): add('critter_%s%d' % (k, f), critter(k, f))
     for st in (0, 1, 2):
         add('flag_%d' % st, flag(st, False)); add('flag_%db' % st, flag(st, True))
+    for b in BIOMES:                                       # day/night bands (same rows, re-painted palette)
+        for layer, cv in (('far', far(b)), ('mid', mid(b))):
+            rows, pal = cv.rows()
+            for ph in PHASE_RAMP: out.append(('hd_%s_%s_%s' % (layer, b, ph), rows, phase_pal(pal, ph)))
+    for f in range(2): add('critter_firefly%d' % f, firefly(f))
     for b in BIOMES:
         rows, pal = ground(b).rows()
         out.append(('ground_' + b, rows, pal))   # replaces art.py's 16x24 tile (same 48x72 units in the view)
