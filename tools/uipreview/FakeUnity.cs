@@ -417,7 +417,7 @@ namespace UnityEngine
 
     public sealed class CanvasGroup : Component { public float alpha { get; set; } = 1; public bool blocksRaycasts { get; set; } = true; }
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
-    public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } }
+    public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } public int sortingOrder { get; set; } }
     public enum CameraClearFlags { Skybox, SolidColor }
     public static class RectTransformUtility
     {

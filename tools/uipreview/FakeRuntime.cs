@@ -112,27 +112,53 @@ public static class FakeRuntime
     /// <summary>Set by the preview while the game draws in transparent mode.</summary>
     public static bool ClearBackground;
     private static Canvas _canvas;
+    /// <summary>Root canvases in drawing order (the game's main one first, then e.g. the menu canvas with its own scale),
+    /// each mapped into the main canvas's units after layout; the value is its scale over the main one (text sizes).</summary>
+    private static readonly List<KeyValuePair<Canvas, float>> _roots = new List<KeyValuePair<Canvas, float>>();
+    private static float _textMul = 1;
 
-    private static void Layout()
+    private static float ScaleOf(Canvas c)
     {
-        _canvas = UnityEngine.Object.FindAnyObjectByType<Canvas>();
-        if (_canvas == null) return;
-        var scaler = _canvas.GetComponent<CanvasScaler>();
-        _scale = 1;
+        var scaler = c.GetComponent<CanvasScaler>();
+        float s = 1;
         if (scaler != null && scaler.uiScaleMode == CanvasScaler.ScaleMode.ScaleWithScreenSize)
         {
             double lw = Math.Log(Screen.width / scaler.referenceResolution.x, 2), lh = Math.Log(Screen.height / scaler.referenceResolution.y, 2);
-            if (scaler.screenMatchMode == CanvasScaler.ScreenMatchMode.Expand) _scale = (float)Math.Min(Screen.width / scaler.referenceResolution.x, Screen.height / scaler.referenceResolution.y);
-            else if (scaler.screenMatchMode == CanvasScaler.ScreenMatchMode.Shrink) _scale = (float)Math.Max(Screen.width / scaler.referenceResolution.x, Screen.height / scaler.referenceResolution.y);
-            else _scale = (float)Math.Pow(2, lw + (lh - lw) * scaler.matchWidthOrHeight);
+            if (scaler.screenMatchMode == CanvasScaler.ScreenMatchMode.Expand) s = (float)Math.Min(Screen.width / scaler.referenceResolution.x, Screen.height / scaler.referenceResolution.y);
+            else if (scaler.screenMatchMode == CanvasScaler.ScreenMatchMode.Shrink) s = (float)Math.Max(Screen.width / scaler.referenceResolution.x, Screen.height / scaler.referenceResolution.y);
+            else s = (float)Math.Pow(2, lw + (lh - lw) * scaler.matchWidthOrHeight);
         }
-        if (scaler != null && scaler.uiScaleMode == CanvasScaler.ScaleMode.ConstantPixelSize) _scale = scaler.scaleFactor > 0 ? scaler.scaleFactor : 1;
+        if (scaler != null && scaler.uiScaleMode == CanvasScaler.ScaleMode.ConstantPixelSize) s = scaler.scaleFactor > 0 ? scaler.scaleFactor : 1;
+        return s;
+    }
+
+    private static bool IsRootCanvas(Canvas c)
+    {
+        for (var t = c.transform.parent; t != null; t = t.parent) if (t.GetComponent<Canvas>() != null) return false;
+        return true;
+    }
+
+    private static void Layout()
+    {
+        _roots.Clear();
+        var all = UnityEngine.Object.AllObjects.ToList().Where(go => !go._destroyed && go.activeInHierarchy)
+            .SelectMany(go => go.Components.OfType<Canvas>()).Where(c => !c._destroyed && IsRootCanvas(c)).OrderBy(c => c.sortingOrder).ToList();
+        _canvas = all.FirstOrDefault();
+        if (_canvas == null) return;
+        _scale = ScaleOf(_canvas);
         UnityEngine.PreviewScale.Value = _scale;
-        var root = (RectTransform)_canvas.transform;
-        root.WorldRect = new Rect(0, 0, Screen.width / _scale, Screen.height / _scale);
-        for (int pass = 0; pass < 2; pass++) foreach (var ch in root.Children) LayoutNode(ch as RectTransform, root.WorldRect, false);
-        RecordLocal(root);
-        ApplyScales(root);
+        foreach (var c in all)
+        {
+            float s = ScaleOf(c);
+            var root = (RectTransform)c.transform;
+            root.WorldRect = new Rect(0, 0, Screen.width / s, Screen.height / s);
+            for (int pass = 0; pass < 2; pass++) foreach (var ch in root.Children) LayoutNode(ch as RectTransform, root.WorldRect, false);
+            RecordLocal(root);
+            ApplyScales(root);
+            float k = s / _scale;
+            if (Math.Abs(k - 1) > 1e-4f) ScaleSubtree(root, 0, 0, k, k); // into the main canvas's units
+            _roots.Add(new KeyValuePair<Canvas, float>(c, k));
+        }
     }
 
     private static void RecordLocal(RectTransform rt)
@@ -310,7 +336,7 @@ public static class FakeRuntime
     {
         var order = new List<(Graphic g, Rect clip)>();
         if (_canvas == null) return new List<string>();
-        CollectRaycastables((RectTransform)_canvas.transform, ((RectTransform)_canvas.transform).WorldRect, order, true);
+        foreach (var kv in _roots) CollectRaycastables((RectTransform)kv.Key.transform, ((RectTransform)kv.Key.transform).WorldRect, order, true);
         var blocked = new List<string>();
         for (int i = 0; i < order.Count; i++)
         {
@@ -370,7 +396,12 @@ public static class FakeRuntime
         sb.Append(",\"scale\":").Append(_scale.ToString(System.Globalization.CultureInfo.InvariantCulture)); // screen px per logical (canvas) px, for the quality gates
         sb.Append(",\"ops\":[");
         bool first = true;
-        if (_canvas != null) Walk((RectTransform)_canvas.transform, 1f, ((RectTransform)_canvas.transform).WorldRect, sb, ref first, sprites);
+        foreach (var kv in _roots)
+        {
+            _textMul = kv.Value;
+            Walk((RectTransform)kv.Key.transform, 1f, ((RectTransform)kv.Key.transform).WorldRect, sb, ref first, sprites);
+        }
+        _textMul = 1;
         sb.Append("],\"sprites\":{");
         bool f2 = true;
         foreach (var kv in sprites)
@@ -422,7 +453,7 @@ public static class FakeRuntime
             if (!first) sb.Append(',');
             first = false;
             sb.Append("{\"t\":\"txt\",\"r\":").Append(rect).Append(",\"c\":").Append(Col(txt.color, alpha)).Append(",\"clip\":").Append(clipS)
-              .Append(",\"size\":").Append(F(txt.fontSize * _scale)).Append(",\"al\":\"").Append(txt.alignment).Append("\",\"wrap\":")
+              .Append(",\"size\":").Append(F(txt.fontSize * _scale * _textMul)).Append(",\"al\":\"").Append(txt.alignment).Append("\",\"wrap\":")
               .Append(txt.horizontalOverflow == HorizontalWrapMode.Wrap ? "true" : "false").Append(",\"ol\":").Append(rt.GetComponent<Shadow>() != null ? "true" : "false").Append(",\"s\":\"").Append(Esc(txt.text))
               .Append("\",\"name\":\"").Append(Esc(Path(rt))).Append("\"}");
         }

@@ -47,6 +47,12 @@ namespace RatRpg.Core
             Add("menu_title", "땅굴 본부", "Burrow HQ");
             Add("dock_door", "본부 들어가기 (메뉴)", "Enter the HQ (menu)");
             Add("menu_close_hint", "닫기 (Esc)", "Close (Esc)");
+            Add("set_textsize", "글자 크기: {0}", "Text size: {0}");
+            Add("set_textsize_hint", "메뉴 창·툴팁·알림 창의 글자 크기 (창도 같이 커져요, 화면 밖으로는 안 나가요)", "Text size in the menu window, tooltips and pop-ups (the window grows with it, never off the screen)");
+            Add("textsize_0", "작게", "small");
+            Add("textsize_1", "보통", "normal");
+            Add("textsize_2", "크게", "large");
+            Add("textsize_3", "아주 크게", "extra large");
             Add("levelup_more_hint", "꾹 누르면 계속 · 우클릭은 최대({0})", "Hold to keep going · right-click for max ({0})");
             Add("hat_click_hint", "초상화를 누르면 모자 바꾸기", "Click the portrait to change hats");
             Add("auto_hint", "자동 레벨업: 이 영웅에게도 골드를 쓸지", "Auto level-up: spend gold on this hero too");

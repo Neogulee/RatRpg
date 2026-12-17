@@ -21,6 +21,8 @@ namespace RatRpg.Unity
         private RectTransform[] _tabRts;
         private Image[] _badges;
         private Image _migrateArrow;
+        /// <summary>The migrate tab's spot on the board (the glance twinkle goes over it).</summary>
+        public RectTransform MigrateRect { get { return _tabRts != null ? _tabRts[MigrateTab] : null; } }
         private const int MigrateTab = 3;
         private float _refresh, _laidK = -1;
         private bool _laidWin, _pinShown;

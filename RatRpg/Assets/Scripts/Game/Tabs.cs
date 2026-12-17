@@ -485,7 +485,7 @@ namespace RatRpg.Unity
     public sealed class SettingsTab : ITab
     {
         private UiRoot _ui;
-        private Button _zoom, _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart;
+        private Button _text, _zoom, _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart;
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -517,6 +517,8 @@ namespace RatRpg.Unity
             _vol = Option(list, () => { Sfx.Volume = Sfx.Volume >= 0.95f ? 0f : Sfx.Volume + 0.1f; Sfx.Play("coin"); });
             _music = Option(list, () => Music.Volume = Music.Volume >= 0.95f ? 0f : Music.Volume + 0.1f);
             Section(list, "set_sec_display");
+            _text = Option(list, () => _ui.TextSizeIndex = (_ui.TextSizeIndex + 1) % UiRoot.TextScales.Length); // user 12-18: first in "display"
+            UiKit.Tooltip(_text, () => Loc.Get("set_textsize_hint"));
             _lang = Option(list, () => _ui.Runner.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"));
             _scale = Option(list, () => _ui.UiScaleIndex = (_ui.UiScaleIndex + 1) % UiRoot.UiScales.Length);
             _zoom = Option(list, () => BattleView.WorldZoom = BattleView.WorldZoom >= BattleView.MaxZoom ? BattleView.MinZoom : BattleView.WorldZoom + 1);
@@ -588,6 +590,7 @@ namespace RatRpg.Unity
             if (_autostart != null) UiKit.SetButton(_autostart, Loc.Get("settings_autostart") + ": " + OnOff(WindowTools.AutoStart), true);
             UiKit.SetButton(_size, Loc.F("set_size", size), true);
             UiKit.SetButton(_top, Loc.F("set_ontop", Loc.Get(_ui.Runner.AlwaysOnTop ? "on" : "off")), WindowTools.SupportsAlwaysOnTop);
+            UiKit.SetButton(_text, Loc.F("set_textsize", Loc.Get("textsize_" + _ui.TextSizeIndex)), true);
             int uz = UiRoot.UiScales[_ui.UiScaleIndex];
             UiKit.SetButton(_scale, Loc.F("set_uizoom", uz == 0 ? Loc.F("zoom_auto", _ui.UiZoom) : uz + "x"), true);
             UiKit.SetButton(_zoom, Loc.F("set_worldzoom", BattleView.WorldZoom + "x"), true);
