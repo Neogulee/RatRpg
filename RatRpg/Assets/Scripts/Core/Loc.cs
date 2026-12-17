@@ -364,12 +364,16 @@ namespace RatRpg.Core
         {
             AddGameplay();
             AddUi();
+            AddUiMenu();
+            AddUiRoster();
             AddContent();
             AddPlatform();
         }
 
         static partial void AddGameplay();
         static partial void AddUi();
+        static partial void AddUiMenu();   // B2 menu & loot screens (Loc.UiMenu.cs)
+        static partial void AddUiRoster(); // B3 roster screens (Loc.UiRoster.cs)
         static partial void AddContent();
         static partial void AddPlatform();
 

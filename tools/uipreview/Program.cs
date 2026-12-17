@@ -334,6 +334,8 @@ public static partial class PreviewProgram
         AudioBurst();
         AudioBackgroundPolicy();
         AudioGlance();
+        MenuScenarios();   // stream B2 (Scenarios.Menu.cs)
+        RosterScenarios(); // stream B3 (Scenarios.Roster.cs)
         AudioYield();
         AudioAmbience();
         AudioSteps();

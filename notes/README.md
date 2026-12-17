@@ -41,15 +41,20 @@
 | 스트림 | 파일 | 한 줄 요약 |
 |---|---|---|
 | A 게임플레이·밸런스 | [gameplay.md](gameplay.md) | Core 규칙, Balance.cs, 시뮬레이터·지표 |
-| B 화면·UX | [ui.md](ui.md) | 전투 화면·패널·알림, UI 미리보기 도구 |
+| B1 화면: 띠·세계·셸 | [ui.md](ui.md) | 전장 띠·디오라마·독·손맛·엔딩·알림, 메뉴 창 틀·글자 크기 캔버스·툴팁, UI 미리보기 도구 |
+| B2 화면: 메뉴·보따리 | [ui-menu.md](ui-menu.md) | 메뉴 탭 안쪽(장비·마을·이주·기록·설정), 보스 상자 팝업·키워드·시너지·맞춤 |
+| B3 화면: 굴 식구 | [ui-roster.md](ui-roster.md) | 원정대 탭·식구 목록·편성·앞줄/뒷줄·아기 쥐·원정 칸 |
 | C 콘텐츠·아트·텍스트 | [content.md](content.md) | 대사, 업적·모자·적 정의, 픽셀아트 |
 | D 오디오 | [audio.md](audio.md) | 효과음·음악 생성 |
 | E 플랫폼·빌드·CI | [platform.md](platform.md) | 창·세이브·에디터 스크립트·CI·배포 |
 
+B에게 요청할 때는 주제에 맞는 파일의 `## 요청` 칸에: 띠·세계·알림·메뉴 틀 → ui.md, 상자·장비·설정 탭 → ui-menu.md, 식구 → ui-roster.md (모르겠으면 ui.md, B1이 옮김).
+
 ## 파일 소유 (충돌 방지 규칙)
 
 - **자기 소유 파일만 자유롭게 수정.** 남의 파일이 꼭 필요하면 아주 작게(몇 줄) 고치고 커밋 메시지에 `[cross:B]`처럼 표시. 큰 변경은 상대 스트림 파일의 `## 요청` 칸에 적어 넘긴다.
-- **문자열**: 기존 키는 `Core/Loc.cs`(공용, 되도록 수정 금지). 새 키는 자기 스트림의 `Core/Loc.<Gameplay|Ui|Content|Platform>.cs`에 `Add(...)`로만. 오디오는 문자열이 거의 없으니 필요하면 Platform 파일.
+- **문자열**: 기존 키는 `Core/Loc.cs`(공용, 되도록 수정 금지). 새 키는 자기 스트림의 `Core/Loc.<Gameplay|Ui|UiMenu|UiRoster|Content|Platform>.cs`에 `Add(...)`로만. 오디오는 문자열이 거의 없으니 필요하면 Platform 파일.
+- **B 분할(2026-12-18)**: B1 = `UiRoot.cs`·`UiKit.cs`·`BattleView*.cs`·`WorldArt.cs`·`Dock.cs`·`EdgeGlow.cs`·`tools/uipreview/*`(단 `Scenarios.Menu.cs`·`Scenarios.Roster.cs` 제외)·`Loc.Ui.cs`·`docs/preview`. B2 = `PanelView.cs`·`Tabs.cs`·새 `Loot*.cs`/`Menu*.cs`·`Scenarios.Menu.cs`·`Loc.UiMenu.cs`. B3 = `PartyTab.cs`·새 `Roster*.cs`·`Scenarios.Roster.cs`·`Loc.UiRoster.cs`. B끼리도 남의 파일은 몇 줄 `[cross:B1]` 식.
 - **`Balance.cs`는 A만 수정.** 다른 스트림이 수치가 필요하면 A에 요청.
 - **`GameEventType` enum(`Core/Game.cs`)은 누구나 맨 끝에 추가만** 가능(rebase 충돌은 줄 단위로 쉽게 풀림).
 - **생성물**: `reports/*`는 A만 커밋, `docs/preview/*.png`는 B만 커밋, `docs/audio/*`는 D만 커밋. 다른 스트림은 검사 후 `git checkout reports docs` 로 되돌리고 커밋.
@@ -62,7 +67,9 @@
 | 스트림 | 브랜치 |
 |---|---|
 | A | `stream/gameplay` |
-| B | `stream/ui` |
+| B1 | `stream/ui` |
+| B2 | `stream/ui-menu` |
+| B3 | `stream/ui-roster` |
 | C | `stream/content` |
 | D | `stream/audio` |
 | E | `stream/platform` |

@@ -94,6 +94,11 @@ namespace RatRpg.Unity
         // UI zoom x text size, so their words render at the bigger size (sharp) instead of being stretched, and the
         // menu window grows with them (clamped to the screen). The strip and its world keep whole-pixel zooms.
         public static readonly float[] TextScales = { 1f, 1.5f, 2f, 2.5f }; // small, normal, large, extra large (2x art icons stay whole pixels)
+        /// <summary>The text-size canvas root (menu window, tooltips, pop-ups) and its pop-up layer, for screens of the
+        /// menu (B2) and roster (B3) streams that open windows of their own. Its units: screen px / <see cref="OverScale"/>.</summary>
+        public RectTransform OverRoot { get { return _overRoot; } }
+        public RectTransform PopupLayer { get { return _popupLayer; } }
+
         public int TextSizeIndex
         {
             get { return Mathf.Clamp(PlayerPrefs.GetInt("text_size", 1), 0, TextScales.Length - 1); }
