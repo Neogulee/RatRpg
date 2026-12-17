@@ -342,6 +342,7 @@ namespace UnityEngine
         private static readonly Dictionary<string, int> Ints = new Dictionary<string, int>();
         public static int GetInt(string k, int d) { int v; return Ints.TryGetValue(k, out v) ? v : d; }
         public static void SetInt(string k, int v) { Ints[k] = v; }
+        public static void DeleteKey(string k) { Ints.Remove(k); }
         public static void Save() { }
     }
 

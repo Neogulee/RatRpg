@@ -156,6 +156,16 @@ namespace RatRpg.Unity
             return sinceLastFlash >= FlashCooldown;
         }
 
+        /// <summary>
+        /// Full-width strip height: what the drawing asks for, but never more than 60% of the work area (popups are
+        /// at most half the screen; the rest of the desktop must stay the desktop) and never below the minimum.
+        /// </summary>
+        public static int StripHeight(int wanted, int workAreaHeight, int min)
+        {
+            int max = Math.Max(min, workAreaHeight * 6 / 10);
+            return Math.Min(Math.Max(wanted, min), max);
+        }
+
         /// <summary>Clamp a window size into [min, max] per axis; max wins if the screen is smaller than min.</summary>
         public static void ClampSize(ref int w, ref int h, int maxW, int maxH, int minW, int minH)
         {
