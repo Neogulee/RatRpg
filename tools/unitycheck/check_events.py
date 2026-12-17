@@ -26,6 +26,8 @@ KNOWN = {
     "EnemyShielded": "drawn from state (shield bar), event unused",
     "HeroPoisoned": "drawn from state (poison tint), event unused",
     "EnemyBurning": "B G2 + C G1: burn flicker on the enemy",
+    "MemberJoined": "D: Sfx.PlayRoster(join) ready, wire it; B F2: small toast",
+    "MemberAssigned": "D: Sfx.PlayRoster(slot) ready, wire it; B F1: roster menu",
     "ItemRefit": "B L2",
     "ItemRerolled": "B L2",
     "HeirloomReturned": "B L3",
