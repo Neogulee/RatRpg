@@ -26,13 +26,9 @@ KNOWN = {
     "EnemyShielded": "drawn from state (shield bar), event unused",
     "HeroPoisoned": "drawn from state (poison tint), event unused",
     "EnemyBurning": "B G2 + C G1: burn flicker on the enemy",
-    "ChestReady": "B L1/L3 + D: chest on the ground, sound",
     "ItemRefit": "B L2",
     "ItemRerolled": "B L2",
     "HeirloomReturned": "B L3",
-    "ChestOffered": "B L1: chest popup",
-    "SynergyTierUp": "B L2 + D: synergy line, sound",
-    "ChestOpened": "B L1 + D",
 }
 
 

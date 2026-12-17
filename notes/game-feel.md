@@ -17,8 +17,8 @@
   실제 게임에서는 상자가 3개 쌓였다가 4번째에 **저절로 열려 점수 높은 카드가 들어간다**(`Game.Chests.AutoOpenOldest`). 키워드 장비는 자동 장착이 안 끼우니(`AutoEquipKeywords` 기본 끔) 가방에 쌓이다 분해된다.
   지표 "의미 있는 선택: 상자 고르기 4/시간 ✅"는 **봇만 할 수 있는 선택**을 센 것.
 - 다음 차례인 굴 식구(F)도 같은 순서(Core 먼저 → 화면 나중)라 같은 함정에 빠질 위험.
-- 이벤트 59종 중 15종은 화면·소리 어디에서도 반응하지 않는다(새 검사 `tools/unitycheck/check_events.py`가 목록을 출력).
-  예: `FrenzyStarted`(치즈 수레 광폭화 — 클릭 보상인데 화면 변화 없음), `EnemyBurning`(키워드 화상), `StageCleared`, `ChestReady`.
+- 이벤트 59종 중 15종이 화면·소리 어디에서도 반응하지 않았다(검토 직후 D가 상자 4종에 소리를 붙여 지금 11종)(새 검사 `tools/unitycheck/check_events.py`가 목록을 출력).
+  예: `FrenzyStarted`(치즈 수레 광폭화 — 클릭 보상인데 화면 변화 없음), `EnemyBurning`(키워드 화상), `StageCleared`, `ItemRefit`.
 
 ### 1-2. 손맛(타격감)이 약하다
 - 맞을 때: 0.1초 분홍 틴트 + 영웅 10px 순간이동. 처치: 0.25초 제자리 페이드. 숫자: 전부 11px 흰색이라 1짜리와 1조짜리가 같아 보임.
@@ -48,7 +48,7 @@
 | 적이 맞으면 **뒤로 밀렸다 돌아옴**(0.12초, 아트 픽셀 단위로 스냅) | 〃 |
 | 처치되면 **뒤로 튕겨 날아가며 쓰러지고**(0.35초) 연기 반짝이 3개 + **동전이 독의 돈 간판으로 날아감**. 전멸·이주·스테이지 정리로 사라지는 적은 예전처럼 조용히 페이드 | 〃 |
 | 서 있을 때 **숨쉬기**(영웅·적 모두 1아트픽셀 오르내림, 박자 제각각), 영웅 공격 돌진은 튀어나갔다 부드럽게 복귀 | `BattleView.cs` |
-| CI 검사 추가: **새 이벤트가 화면·소리 반응 없이 들어오면 실패**, 기존 15개는 담당 백로그와 함께 목록화 | `tools/unitycheck/check_events.py`, `ci.yml` [cross:E] |
+| CI 검사 추가: **새 이벤트가 화면·소리 반응 없이 들어오면 실패**, 기존 11개는 담당 백로그와 함께 목록화 | `tools/unitycheck/check_events.py`, `ci.yml` [cross:E] |
 | 스텁에 `Mathf.Cos/Sqrt/Round/Repeat` 추가 | `tools/unitycheck/UnityStubs.cs`, `tools/uipreview/FakeUnity.cs` |
 
 검사: 테스트 107/107, 스텁 타입체크·project check, UI 미리보기 시드 77·8041·16303에서 예외 0·레이아웃 문제 0(Q 게이트는 전과 같은 경고 수준).

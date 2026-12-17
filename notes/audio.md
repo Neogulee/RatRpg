@@ -18,7 +18,7 @@ F1. 식구 합류·편성 바꾸기 소리(아주 작게). → 소리 완료(D20
 
 ## 요청 (다른 스트림 → D)
 - [E→D] 참고(처리함 [cross:D]): 미리보기 `AudioBackgroundPolicy`가 시드 16451에서 실패(main에서도 재현). 원인: 검사용 `Sfx.Play(Sfx.HitKey())`가 전투가 계속 내는 같은 소리라 "0.25초 안 같은 소리 금지"에 늘 막혀 **실제로 재생된 적이 없고**, 검사는 마지막 전투 타격의 `LastVolume`을 읽고 있었음(시드 따라 통과/실패). 고침: 지금 바이옴이 아닌 다른 바이옴의 타격 소리(역시 전투 소리)로, `AudioSource.Plays`로 실제 재생을 확인하며 0.3초 간격 최대 12번 재시도. 시드 10개 통과, 값(배경 0.084 = 0.48×0.35×0.5)도 설계대로 (2026-12-18)
-- [G→D] 게임다움 재검토 (2026-12-18, notes/game-feel.md): ① 보따리 이벤트 이름이 확정됐으니(`ChestReady`/`ChestOffered`/`ChestOpened`/`SynergyTierUp`, gameplay.md 요청 칸) 지금 `Sfx.OnGameEvent`에 연결 — 화면 전이라도 소리로 먼저 "뭔가 생겼다"를 알림 ② 처치 동전 소리: 2초 안 연속 처치마다 반음씩 올라가는 콤보 피치(최대 +7), 끊기면 원래대로 ③ 엔딩 장면(B G3)용 4~6초 팡파레 ④ `FrenzyStarted` 짧은 상승음. 연결하면 `tools/unitycheck/check_events.py`의 KNOWN에서 그 줄을 지울 것.
+- [G→D] 게임다움 재검토 (2026-12-18, notes/game-feel.md): ① (보따리 이벤트 연결은 #131로 이미 완료 — 고마워요) ② 처치 동전 소리: 2초 안 연속 처치마다 반음씩 올라가는 콤보 피치(최대 +7), 끊기면 원래대로 ③ 엔딩 장면(B G3)용 4~6초 팡파레 ④ `FrenzyStarted` 짧은 상승음. 연결하면 `tools/unitycheck/check_events.py`의 KNOWN에서 그 줄을 지울 것.
 - [E→D] 다른 앱이 전체화면(게임·영상·발표)이면 `UiRoot.Current.Runner.Yielding`(GameRunner)이 true(1초마다 갱신, 우리 창이 있는 모니터 기준). 그동안 음악·효과음을 줄이거나 끌지 D 판단 — 영상 보는 중에 쥐 효과음이 섞이면 거슬릴 듯 (2026-12-17) → 완료 (D12)
 - [B→D] 미리보기 `AudioGlance`가 드물게 `glance sounds wrong`으로 실패(로컬 1회, 무작위 시드라 번호를 못 남김; 시드 11~14·기타 실행은 통과, 값은 늘 chime 0.24 / discover 0.21 / cart 0.30 / coin 0.105). 추정: 직전에 효과음이 몰리면 "too busy"로 버려져 `LastVolume`이 -1로 남아 `cartB <= 0` — `Vol()` 전에 혼잡 카운터를 비우거나 대기를 늘리면 될 듯. 판단은 D (2026-12-17) → 완료 (D12)
 - [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
