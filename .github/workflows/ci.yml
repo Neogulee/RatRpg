@@ -23,6 +23,8 @@ jobs:
         run: dotnet build sim -c Release
       - name: Project structure (build scene, asset/meta pairs)
         run: python3 tools/unitycheck/check_project.py
+      - name: Every game event is seen or heard (notes/game-feel.md G0)
+        run: python3 tools/unitycheck/check_events.py
       - name: Unity scripts type-check (API stubs, no Unity install)
         run: dotnet build tools/unitycheck -c Release
       - name: Unit tests

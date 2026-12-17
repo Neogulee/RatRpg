@@ -326,6 +326,10 @@ namespace UnityEngine
         public static int Min(int a, int b) { return Math.Min(a, b); }
         public static float Abs(float a) { return Math.Abs(a); }
         public static float Sin(float a) { return (float)Math.Sin(a); }
+        public static float Cos(float a) { return (float)Math.Cos(a); }
+        public static float Sqrt(float a) { return (float)Math.Sqrt(a); }
+        public static float Round(float a) { return (float)Math.Round(a, MidpointRounding.ToEven); }
+        public static float Repeat(float t, float length) { return Clamp(t - (float)Math.Floor(t / length) * length, 0f, length); }
         public static float Lerp(float a, float b, float t) { return a + (b - a) * Clamp01(t); }
         public static float MoveTowards(float a, float b, float d) { return Math.Abs(b - a) <= d ? b : a + Math.Sign(b - a) * d; }
         public static int RoundToInt(float v) { return (int)Math.Round(v); }
