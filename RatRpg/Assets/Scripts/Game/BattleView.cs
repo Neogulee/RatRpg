@@ -9,7 +9,7 @@ namespace RatRpg.Unity
     /// <summary>The side-scrolling battlefield strip: party on the left, enemies on the right.</summary>
     public sealed partial class BattleView : MonoBehaviour
     {
-        private const float GroundY = 74f;
+        private const float GroundY = 36f; // feet line in 3x units: 48px above the strip's bottom at 4x (Tiny Pasture-like thin ground)
         private const float HeroScale = 3f;
         private const float EnemyScale = 3f;
         private const float BossScale = 6f; // multiples of 3: the world zoom scales by WorldZoom/3, so art pixels stay whole
@@ -66,12 +66,8 @@ namespace RatRpg.Unity
         private UiRoot _ui;
         private Game G { get { return _ui.Game; } }
         private RectTransform _rt;
-        private Image _sky, _ground;
-        private readonly List<RectTransform> _decor = new List<RectTransform>();
+        private Image _sky;
         // per-prop layout as fractions, so props cover any window width/height
-        private readonly List<float> _decorFx = new List<float>(), _decorFy = new List<float>();
-        private readonly List<RectTransform> _hills = new List<RectTransform>();
-        private Vector2 _laidOutFor;
         private Text _header, _sub, _frenzy;
         private Image _bossFill;
         private RectTransform _bossBar;
@@ -108,33 +104,11 @@ namespace RatRpg.Unity
 
             _sky = UiKit.Image("Sky", _rt, Color.gray);
             UiKit.Place(_sky.rectTransform, 0, 0, 1, 1);
-            _ground = UiKit.Image("Ground", _rt, Color.green);
-            UiKit.Place(_ground.rectTransform, 0, 0, 1, 0, 0, 0, 0, -GroundY);
-            // transparent mode's ground: the biome's tile repeated (C); its 5th row is where feet stand
+            InitWorldBack();
+            // the ground: the biome's tile repeated (C); its 5th row is where feet stand. Both modes (no flat fill any more)
             _groundTiles = UiKit.Rect("GroundTiles", _rt);
             UiKit.Place(_groundTiles, 0, 0, 1, 1);
-            _groundTiles.gameObject.SetActive(false);
-            // distant hills sit on the horizon, behind everything else
-            for (int i = 0; i < 5; i++)
-            {
-                var h = UiKit.Image("Hill", _rt, Color.white).rectTransform;
-                h.anchorMin = h.anchorMax = new Vector2(i / 4.5f - 0.05f, 0);
-                h.pivot = new Vector2(0.5f, 0);
-                h.anchoredPosition = new Vector2(0, GroundY);
-                _hills.Add(h);
-            }
-            var rng = new System.Random(5);
-            for (int i = 0; i < 16; i++)
-            {
-                var d = UiKit.Image("Decor", _rt, Color.white).rectTransform;
-                // first half on the ground strip, second half in the sky (stars/banners/drips)
-                bool sky = i >= 10;
-                // ground props stay below the actors' feet and HP bars; sky props stay above their heads
-                UiKit.PlaceAt(d, 0, 0, 0, 0, 16, 16, 0, 0);
-                _decor.Add(d);
-                _decorFx.Add((float)rng.NextDouble());
-                _decorFy.Add(sky ? (float)rng.NextDouble() : rng.Next(0, 12));
-            }
+            InitWorldFront();
 
             _actors = UiKit.Rect("Actors", _rt);
             UiKit.Place(_actors, 0, 0, 1, 1);
@@ -300,7 +274,7 @@ namespace RatRpg.Unity
             if (_transparent) SpriteHalo.Attach(v.Sprite, v.Root);
             if (u.IsBoss)
             {
-                var crown = UiKit.Icon("Crown", v.Root, "prop_crown", 4);
+                var crown = UiKit.Icon("Crown", v.Root, "prop_crown", 3); // 3 units per art pixel like everything zoomed
                 crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(0.5f, 0);
                 crown.rectTransform.pivot = new Vector2(0.5f, 0);
                 crown.rectTransform.anchoredPosition = new Vector2(0, 16 * scale - 6);
@@ -332,7 +306,6 @@ namespace RatRpg.Unity
         /// <summary>Enough tiles to cover the strip, re-laid out when it gets wider (mini mode, window presets).</summary>
         private void LayoutGroundTiles()
         {
-            if (!_transparent) return;
             float w = _rt.rect.width;
             if (w == _tilesFor) return;
             _tilesFor = w;
@@ -355,11 +328,7 @@ namespace RatRpg.Unity
         public void ApplyTransparent(bool on)
         {
             _transparent = on;
-            _sky.gameObject.SetActive(!on);
-            foreach (var h in _hills) h.gameObject.SetActive(!on);
-            foreach (var d in _decor) d.gameObject.SetActive(!on); // ground props would hang under the tiles' fade
-            _ground.gameObject.SetActive(!on);
-            _groundTiles.gameObject.SetActive(on);
+            _sky.gameObject.SetActive(!on); // the opaque fallback keeps a sky behind the same world
             _tilesFor = -1;
             LayoutGroundTiles();
             if (on) foreach (var hv in _heroes) if (hv != null && hv.Sprite.GetComponent<SpriteHalo>() == null) SpriteHalo.Attach(hv.Sprite, hv.Root);
@@ -412,7 +381,7 @@ namespace RatRpg.Unity
             var v = new Vector3(Zoom, Zoom, 1);
             _actors.localScale = v; _fx.localScale = v; _groundTiles.localScale = v;
             foreach (var hv in _heroes) if (hv != null) KeepLabelSize(hv);
-            UiKit.Place(_ground.rectTransform, 0, 0, 1, 0, 0, 0, 0, -GroundY * Zoom);
+            ZoomWorld(v);
             _tilesFor = -1;
             SceneOffset = -1; // re-centre next frame
         }
@@ -447,6 +416,7 @@ namespace RatRpg.Unity
         {
             float dt = Time.unscaledDeltaTime;
             LayoutGroundTiles();
+            SlideWorld(dt);
             if (kbZoom() || FittingZoom() != _zoomInUse) ApplyZoom(); // a key, or the field got wider/narrower
             bool roomForGoal = _rt.rect.width >= 700; // stopgap until R5 moves the goal line onto a signpost
             if (_sub.gameObject.activeSelf != roomForGoal) _sub.gameObject.SetActive(roomForGoal);
@@ -472,39 +442,18 @@ namespace RatRpg.Unity
             {
                 _shake -= dt;
                 float k = Mathf.Max(0, _shake) * 18f;
-                _actors.anchoredPosition = new Vector2(Random.Range(-k, k), Random.Range(-k, k) * 0.5f);
-                if (_shake <= 0) _actors.anchoredPosition = Vector2.zero;
+                _actors.anchoredPosition = new Vector2(SceneOffset + Random.Range(-k, k), Random.Range(-k, k) * 0.5f);
+                if (_shake <= 0) _actors.anchoredPosition = new Vector2(SceneOffset, 0); // shake around the centred field
             }
             if (_flash.color.a > 0)
             {
                 var fc = _flash.color; fc.a = Mathf.Max(0, fc.a - dt * 1.8f); _flash.color = fc;
             }
 
-            // walking between stages: scroll the ground decor
+            // walking between stages
             bool walking = G.TransitionTimer > 0;
-            if (walking)
-            {
-                _walk += dt;
-                float w = Mathf.Max(200f, _rt.rect.width);
-                for (int i = 0; i < _decorFx.Count; i++)
-                {
-                    _decorFx[i] -= 140 * dt / w;
-                    if (_decorFx[i] < -0.04f) _decorFx[i] += 1.08f;
-                }
-                _laidOutFor = Vector2.zero; // re-place
-            }
-            // clouds drift on their own (sky props move slowly even when standing still)
-            if (_biomeKey == "meadow")
-            {
-                float w = Mathf.Max(200f, _rt.rect.width);
-                for (int i = 10; i < _decorFx.Count; i++)
-                {
-                    _decorFx[i] -= 6 * dt / w;
-                    if (_decorFx[i] < -0.08f) _decorFx[i] += 1.16f;
-                }
-                _laidOutFor = Vector2.zero;
-            }
-            LayoutDecor();
+            if (walking) _walk += dt;
+            LayoutWorld();
 
             // heroes
             for (int i = 0; i < HeroDef.Count; i++)

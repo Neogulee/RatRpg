@@ -719,12 +719,61 @@ public static partial class PreviewProgram
                 Shot("desk_" + (clear ? "clear_" : "opaque_") + w);
             }
         }
+        DioramaWorld();
         Screen.width = 1600; Screen.height = 300;
         FakeRuntime.ClearBackground = false;
         ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
         ui.SetTransparent(false);
         FakeRuntime.Run(0.3f);
         FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
+    }
+
+    // R3 diorama: the world spreads over the whole width (camp, signpost, flags, entrance), slides while marching,
+    // every biome has its own silhouettes; shot per biome on the transparent 1920 strip
+    private static void DioramaWorld()
+    {
+        var g = G;
+        var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        int stageBefore = g.S.Stage;
+        var bldBefore = (int[])g.S.Buildings.Clone();
+        g.S.Buildings[0] = 15; g.S.Buildings[1] = 5; g.S.Buildings[2] = 1; g.S.Buildings[3] = 0; // camp at every art stage, one plot still empty
+        FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 300;
+        FakeRuntime.Run(0.4f);
+        Func<string, int> count = n => FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.activeInHierarchy && i.gameObject.name == n && i.sprite != null);
+        string[] want = { "world_sign", "world_house_0_2", "world_house_1_1", "world_house_2_0" }; // the 4th plot only fits from 2560 up
+        foreach (var w in want)
+            if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(i => i.gameObject.activeInHierarchy && i.sprite != null && i.sprite.name == w)) throw new Exception("diorama: " + w + " not drawn at 1920");
+        if (count("Far") < 2 || count("Mid") < 2 || count("GroundEdge") < 2) throw new Exception("diorama: a parallax layer does not cover the width");
+        int big = FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.activeInHierarchy && i.gameObject.name == "Prop" && i.sprite != null && i.sprite.name.StartsWith("world_"));
+        if (big < 9) throw new Exception("diorama: only " + big + " things standing at 1920 besides the fighters (want ~15 with them)");
+        if (count("Prop") < big + 20) throw new Exception("diorama: too few small things in the grass");
+        // marching slides the far layer slower than the near one (time-based)
+        var far = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Far");
+        var edge = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "GroundEdgeLayer");
+        float f0 = far.anchoredPosition.x, e0 = edge.anchoredPosition.x;
+        g.TransitionTimer = Balance.StageTransitionTime;
+        FakeRuntime.Run(0.5f);
+        float df = f0 - far.anchoredPosition.x, de = e0 - edge.anchoredPosition.x;
+        if (!(de > 0 && df >= 0 && df < de)) throw new Exception("diorama: marching does not slide the layers (far " + df + ", near " + de + ")");
+        Shot("desk_clear_1920_camp");
+        g.TransitionTimer = 0;
+        foreach (var b in BiomeDef.All)
+        {
+            int zone = Enumerable.Range(1, Balance.FinalZone).First(z => BiomeDef.ForZone(z).Key == b.Key);
+            g.S.Stage = (zone - 1) * Balance.StagesPerZone + 4;
+            g.ResetCombat();
+            FakeRuntime.Run(0.6f);
+            Shot("desk_clear_1920_" + b.Key);
+        }
+        g.S.Stage = stageBefore; g.ResetCombat();
+        FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetTransparent(false);
+        FakeRuntime.ClearBackground = false;
+        FakeRuntime.Run(0.4f);
+        Shot("desk_opaque_1920_camp"); // the fallback: the same world in front of a sky
+        Array.Copy(bldBefore, g.S.Buildings, bldBefore.Length);
         FakeRuntime.Run(0.3f);
     }
 }

@@ -1,0 +1,339 @@
+using System;
+using System.Collections.Generic;
+using RatRpg.Core;
+using UnityEngine;
+
+namespace RatRpg.Unity
+{
+    /// <summary>
+    /// Placeholder art for the diorama strip (redesign R3), drawn in code until the content stream's sprites arrive:
+    /// far/mid silhouettes that tile sideways (parallax), the bumpy ground edge, and the things standing on the ground
+    /// (camp burrows, signpost, zone flags, the next zone's entrance, trees, bushes). Every sprite is pixel art at
+    /// 1 texel = 1 art pixel, point-filtered, so it scales by whole numbers like the rest of the world.
+    /// </summary>
+    public static class WorldArt
+    {
+        /// <summary>Width in art pixels of one tile of a sideways-repeating layer.</summary>
+        public const int Period = 160;
+        public const int FarH = 40, MidH = 24, EdgeH = 12;
+
+        private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+        private static readonly Color32 Clear = new Color32(0, 0, 0, 0);
+        private static readonly Color32 Ink = C("2b1d24");
+
+        private static Color32 C(string hex)
+        {
+            int v = Convert.ToInt32(hex, 16);
+            return new Color32((byte)((v >> 16) & 255), (byte)((v >> 8) & 255), (byte)(v & 255), 255);
+        }
+
+        /// <summary>A small pixel canvas, origin bottom-left (like the texture).</summary>
+        private sealed class Px
+        {
+            public readonly int W, H;
+            public readonly Color32[] P;
+            public Px(int w, int h) { W = w; H = h; P = new Color32[w * h]; }
+            public void Set(int x, int y, Color32 c) { if (x >= 0 && y >= 0 && x < W && y < H) P[y * W + x] = c; }
+            public bool On(int x, int y) { return x >= 0 && y >= 0 && x < W && y < H && P[y * W + x].a > 0; }
+            public void Box(int x, int y, int w, int h, Color32 c) { for (int j = y; j < y + h; j++) for (int i = x; i < x + w; i++) Set(i, j, c); }
+            public void Oval(float cx, float cy, float rx, float ry, Color32 c)
+            {
+                for (int j = (int)(cy - ry) - 1; j <= cy + ry + 1; j++)
+                    for (int i = (int)(cx - rx) - 1; i <= cx + rx + 1; i++)
+                    {
+                        float dx = (i + 0.5f - cx) / rx, dy = (j + 0.5f - cy) / ry;
+                        if (dx * dx + dy * dy <= 1f) Set(i, j, c);
+                    }
+            }
+            public void Tri(int cx, int y, int halfW, int h, Color32 c) // a peak: base at y, apex at y+h
+            {
+                for (int j = 0; j < h; j++)
+                {
+                    int hw = (int)Math.Round(halfW * (1f - j / (float)h));
+                    for (int i = cx - hw; i <= cx + hw; i++) Set(i, y + j, c);
+                }
+            }
+            /// <summary>A one-pixel dark outline around everything drawn so far (reads on any desktop).</summary>
+            public void Outline()
+            {
+                var o = new List<int>();
+                for (int y = 0; y < H; y++)
+                    for (int x = 0; x < W; x++)
+                        if (!On(x, y) && (On(x - 1, y) || On(x + 1, y) || On(x, y - 1) || On(x, y + 1))) o.Add(y * W + x);
+                foreach (int k in o) P[k] = Ink;
+            }
+            public Sprite Done(string name)
+            {
+                var tex = new Texture2D(W, H, TextureFormat.RGBA32, false);
+                tex.filterMode = FilterMode.Point;
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.SetPixels32(P);
+                tex.Apply(false, true);
+                var sp = Sprite.Create(tex, new Rect(0, 0, W, H), new Vector2(0.5f, 0f), 1f);
+                sp.name = name;
+                return sp;
+            }
+        }
+
+        private static Sprite Cached(string key, Func<Px> draw)
+        {
+            Sprite s;
+            if (Cache.TryGetValue(key, out s)) return s;
+            s = draw().Done("world_" + key);
+            Cache[key] = s;
+            return s;
+        }
+
+        private static float Wave(int x, int cycles, float phase) { return (float)Math.Sin(2 * Math.PI * cycles * x / Period + phase); }
+
+        /// <summary>Distance from x to p on the repeating strip (so shapes cross the seam cleanly).</summary>
+        private static int Wrap(int x, int p) { int d = Math.Abs(x - p) % Period; return Math.Min(d, Period - d); }
+
+        /// <summary>Far silhouette (white; tinted and faded by the view): mountains, giant mushrooms, pipes, towers, pines.</summary>
+        public static Sprite Far(string biome)
+        {
+            return Cached("far_" + biome, () =>
+            {
+                var c = new Px(Period, FarH);
+                var w = new Color32(255, 255, 255, 255);
+                switch (biome)
+                {
+                    case "mushroom":
+                        c.Box(0, 0, Period, 5, w);
+                        int[] mx = { 14, 50, 88, 128 }, mh = { 24, 32, 20, 28 }, mr = { 12, 15, 10, 13 };
+                        for (int i = 0; i < mx.Length; i++) { c.Box(mx[i] - 2, 0, 5, mh[i], w); c.Oval(mx[i] + 0.5f, mh[i], mr[i], mr[i] * 0.45f, w); }
+                        break;
+                    case "sewer":
+                        for (int x = 0; x < Period; x++) c.Box(x, 0, 1, 8 + (int)Math.Round(2 * Wave(x, 3, 0.5f)), w);
+                        for (int x = 0, k = 0; x < Period; x += 20, k++)
+                        {
+                            int h = 14 + (x * 7) % 21;
+                            c.Box(x + 4, 0, 6, h, w); c.Box(x + 3, h - 2, 8, 2, w);       // a pipe with its rim
+                            if (k % 2 == 0) c.Box(x + 10, h - 7, 10, 3, w);               // an elbow to the next one, not a band
+                        }
+                        break;
+                    case "catcastle":
+                        c.Box(0, 0, Period, 8, w);
+                        int[] tx = { 8, 40, 70, 112, 140 }, th = { 26, 34, 22, 38, 28 };
+                        for (int i = 0; i < tx.Length; i++)
+                        {
+                            c.Box(tx[i], 0, 12, th[i], w);
+                            for (int k = 0; k < 12; k += 4) c.Box(tx[i] + k, th[i], 2, 2, w); // crenellations
+                            if (i % 2 == 1) c.Tri(tx[i] + 6, th[i] + 2, 4, 8, w);
+                        }
+                        c.Box(0, 8, Period, 8, w); // the wall between towers
+                        for (int x = 0; x < Period; x += 4) c.Box(x, 16, 2, 2, w);
+                        break;
+                    case "owltower":
+                        c.Box(0, 0, Period, 6, w);
+                        for (int x = 0, k = 0; x < Period; x += 14, k++) { c.Box(x + 6, 0, 2, 8, w); c.Tri(x + 7, 4, 6, 14 + (k * 11) % 20, w); }
+                        c.Box(96, 0, 14, 36, w); c.Tri(103, 36, 8, 4, w); // the owl's tower
+                        break;
+                    default: // meadow: mountains
+                        int[] px = { 12, 50, 92, 132 }, ph = { 28, 22, 36, 26 };
+                        for (int x = 0; x < Period; x++)
+                        {
+                            int h = 8;
+                            for (int i = 0; i < px.Length; i++) h = Math.Max(h, ph[i] - Wrap(x, px[i]));
+                            c.Box(x, 0, 1, Math.Min(FarH, h), w);
+                        }
+                        break;
+                }
+                return c;
+            });
+        }
+
+        /// <summary>Middle layer (white; tinted by the view): rolling hills with tree tops, rubble, hedges.</summary>
+        public static Sprite Mid(string biome)
+        {
+            return Cached("mid_" + biome, () =>
+            {
+                var c = new Px(Period, MidH);
+                var w = new Color32(255, 255, 255, 255);
+                for (int x = 0; x < Period; x++)
+                {
+                    float h = biome == "sewer" ? 5 + (x * 37 % 7) / 2f : 7 + 3 * Wave(x, 2, 0) + 2 * Wave(x, 5, 1.3f);
+                    c.Box(x, 0, 1, (int)Math.Round(h), w);
+                }
+                if (biome != "sewer")
+                {
+                    int[] bx = { 20, 34, 76, 118, 146 }, br = { 6, 4, 7, 5, 4 };
+                    for (int i = 0; i < bx.Length; i++)
+                    {
+                        float baseY = 7 + 3 * Wave(bx[i], 2, 0) + 2 * Wave(bx[i], 5, 1.3f);
+                        if (biome == "owltower") c.Tri(bx[i], (int)baseY, br[i], br[i] * 2 + 4, w);
+                        else c.Oval(bx[i] + 0.5f, baseY + br[i] * 0.8f, br[i], br[i] * (biome == "catcastle" ? 0.7f : 1f), w);
+                    }
+                }
+                return c;
+            });
+        }
+
+        /// <summary>
+        /// The ground's bumpy top in the biome's own tile colours: grass over soil, one-pixel ink on top.
+        /// Row 0 sits 3 px under the feet line; the tile row is drawn over it, the bumps rise behind the fighters.
+        /// </summary>
+        public static Sprite Edge(string biome)
+        {
+            return Cached("edge_" + biome, () =>
+            {
+                var tile = PixelArt.Get("ground_" + biome) ?? PixelArt.Get("ground_meadow");
+                Color32 grass = Pal(tile, 'T', "8fd06a"), grassDark = Pal(tile, 't', "6aa84f"), soil = Pal(tile, 'D', "8a6440");
+                var c = new Px(Period, EdgeH);
+                for (int x = 0; x < Period; x++)
+                {
+                    int b = (int)Math.Round(2.6 + 2.2 * Wave(x, 3, 0.4f) + 1.4 * Wave(x, 7, 2.1f));
+                    b = Math.Max(0, Math.Min(EdgeH - 4, b));
+                    int top = 3 + b; // first empty row
+                    for (int y = 0; y < top; y++) c.Set(x, y, y >= top - 2 ? grass : y >= top - 4 ? grassDark : soil);
+                    if (b > 0) c.Set(x, top, Ink);
+                }
+                return c;
+            });
+        }
+
+        private static Color32 Pal(PixelSprite ps, char k, string fallback)
+        {
+            string hex;
+            if (ps != null && ps.Palette.TryGetValue(k, out hex) && hex != null) return C(hex);
+            return C(fallback);
+        }
+
+        /// <summary>A tree for the biome (round leafy tree, giant mushroom, pipe stub, topiary, pine).</summary>
+        public static Sprite Tree(string biome, int variant)
+        {
+            variant = Math.Abs(variant) % 2;
+            return Cached("tree_" + biome + variant, () =>
+            {
+                var c = new Px(26, 34);
+                switch (biome)
+                {
+                    case "mushroom":
+                        c.Box(11, 0, 4, 16 + variant * 4, C("e8d8b8"));
+                        c.Oval(13, 17 + variant * 4, 11, 6, variant == 0 ? C("d9475a") : C("9a6ad0"));
+                        c.Box(7, 19 + variant * 4, 2, 2, C("fff4e0")); c.Box(16, 20 + variant * 4, 3, 2, C("fff4e0"));
+                        break;
+                    case "sewer":
+                        c.Box(9, 0, 8, 18 + variant * 6, C("5a8a8a")); c.Box(7, 16 + variant * 6, 12, 3, C("6aa0a0"));
+                        c.Box(11, 4, 4, 2, C("3e6464"));
+                        break;
+                    case "catcastle":
+                        c.Box(12, 0, 2, 8, C("6e4e32"));
+                        c.Oval(13, 13, 7, 6, C("6a9a50")); if (variant == 1) c.Oval(13, 22, 5, 4, C("6a9a50"));
+                        break;
+                    case "owltower":
+                        c.Box(12, 0, 2, 5, C("4a3428")); c.Tri(13, 4, 9, 14 + variant * 6, C("2e4a48")); c.Tri(13, 12 + variant * 3, 6, 12, C("3a5a56"));
+                        break;
+                    default:
+                        c.Box(11, 0, 4, 12, C("7a5434"));
+                        c.Oval(13, 18 + variant * 2, 11 - variant * 2, 9, C("6aa84f"));
+                        c.Oval(10, 21 + variant * 2, 5, 4, C("8fd06a"));
+                        if (variant == 1) { c.Box(7, 16, 2, 2, C("f2a0b0")); c.Box(17, 19, 2, 2, C("f2a0b0")); }
+                        break;
+                }
+                c.Outline();
+                return c;
+            });
+        }
+
+        public static Sprite Bush(string biome)
+        {
+            return Cached("bush_" + biome, () =>
+            {
+                var c = new Px(18, 10);
+                Color32 leaf = biome == "sewer" ? C("4a6450") : biome == "owltower" ? C("3a5a56") : biome == "mushroom" ? C("5a7a3a") : C("5e9a44");
+                c.Oval(6, 3, 5, 4, leaf); c.Oval(11, 4, 6, 5, leaf);
+                c.Box(9, 6, 2, 1, C("ffffff"));
+                c.Outline();
+                return c;
+            });
+        }
+
+        /// <summary>A camp burrow for a village building: stage -1 = a staked-out plot, 0..2 = bigger and fancier.</summary>
+        public static Sprite House(BuildingType b, int stage)
+        {
+            return Cached("house_" + (int)b + "_" + stage, () =>
+            {
+                var c = new Px(34, 30);
+                if (stage < 0)
+                {
+                    c.Box(8, 0, 2, 7, C("8a6440")); c.Box(24, 0, 2, 7, C("8a6440")); c.Box(10, 5, 14, 1, C("e8dcc0"));
+                    c.Outline();
+                    return c;
+                }
+                Color32 roof;
+                switch (b)
+                {
+                    case BuildingType.Forge: roof = C("b05a3a"); break;
+                    case BuildingType.TrainingHall: roof = C("4a78b8"); break;
+                    case BuildingType.Granary: roof = C("d8b040"); break;
+                    default: roof = C("8a5ab0"); break;
+                }
+                int rw = 9 + stage * 3, rh = 9 + stage * 3;
+                c.Oval(17, 0, rw + 2, rh + 1, C("a07a50"));             // the burrow mound
+                c.Oval(17, rh - 2, rw, 4 + stage, roof);                // its roof cap
+                c.Box(15, 0, 5, 7, Ink); c.Box(16, 0, 3, 6, C("4a2e20"));  // door
+                if (stage >= 1) { c.Box(9, 4, 3, 3, C("ffe08a")); c.Box(23, 4, 3, 3, C("ffe08a")); } // lit windows
+                switch (b)
+                {
+                    case BuildingType.Forge: c.Box(23, rh + 1, 3, 6 + stage, C("6a5a5a")); c.Box(23, rh + 7 + stage, 3, 1, C("ff9a40")); break; // chimney
+                    case BuildingType.TrainingHall: c.Box(17, rh + 2, 1, 7 + stage, Ink); c.Box(18, rh + 5 + stage, 5, 3, C("e8f0ff")); break; // pennant
+                    case BuildingType.Granary: c.Box(6, 0, 4, 4 + stage, C("e8c860")); break; // sacks
+                    default: c.Oval(17, rh + 4 + stage, 2.5f, 2.5f, C("ffd24a")); break; // coin sign
+                }
+                if (stage >= 2) { c.Box(3, 0, 1, 6, Ink); c.Oval(3.5f, 7, 2, 2, C("ffe08a")); } // lamp post
+                c.Outline();
+                return c;
+            });
+        }
+
+        /// <summary>How wide (art px) a camp burrow really is, outline included (its canvas has air at the sides).</summary>
+        public static int HouseWidth(int stage) { return stage < 0 ? 20 : Math.Min(34, 2 * (11 + stage * 3) + 2); }
+
+        public static Sprite Sign()
+        {
+            return Cached("sign", () =>
+            {
+                var c = new Px(16, 16);
+                c.Box(7, 0, 2, 12, C("7a5434"));
+                c.Box(1, 8, 14, 6, C("b08858")); c.Box(2, 12, 12, 1, C("c8a070"));
+                c.Box(13, 9, 2, 4, C("b08858")); // arrow tip pointing on
+                c.Box(4, 10, 6, 1, C("6e4e32"));
+                c.Outline();
+                return c;
+            });
+        }
+
+        /// <summary>A zone flag: planted (cloth up), the one being fought for (half up) or still ahead (bare pole).</summary>
+        public static Sprite Flag(int state, bool boss)
+        {
+            return Cached("flag_" + state + (boss ? "b" : ""), () =>
+            {
+                var c = new Px(12, 20);
+                c.Box(2, 0, 1, boss ? 19 : 16, C("5a4a3a"));
+                Color32 cloth = boss ? C("ffd24a") : C("d9475a");
+                if (state == 2) { c.Box(3, boss ? 12 : 10, boss ? 8 : 6, boss ? 6 : 5, cloth); if (boss) c.Box(6, 14, 2, 2, Ink); }
+                else if (state == 1) c.Box(3, 4, 5, 4, cloth);
+                c.Box(1, 0, 3, 1, C("5a4a3a"));
+                c.Outline();
+                return c;
+            });
+        }
+
+        /// <summary>The way into the next zone at the far right: a burrow mouth in the biome's stone.</summary>
+        public static Sprite Gate(string biome)
+        {
+            return Cached("gate_" + biome, () =>
+            {
+                var c = new Px(36, 30);
+                Color32 stone = biome == "sewer" ? C("5a6a66") : biome == "catcastle" ? C("a8988a") : biome == "owltower" ? C("4a4a6a") : biome == "mushroom" ? C("6a5a6a") : C("8a8a80");
+                c.Oval(18, 0, 16, 26, stone);
+                c.Oval(18, 0, 8, 16, Ink);
+                for (int k = 0; k < 6; k++) c.Box(5 + k * 5, 6 + (k * 7) % 14, 2, 1, C("ffffff")); // chips in the rock
+                c.Box(10, 0, 16, 1, C("4a3a2a"));
+                c.Outline();
+                return c;
+            });
+        }
+    }
+}
