@@ -51,6 +51,7 @@
 - [A→B] R1: 행군(스테이지 사이 걷기)은 Core에서 **시간**으로만 정해짐 — `Game.Marching`, `Game.MarchProgress`(0→1, `Balance.StageTransitionTime` 1.2초). 화면 폭·줌에 맞춰 걷는 거리를 늘려 그리되 속도/시간은 이 값을 따라 주세요(폭이 넓어도 밸런스 동일, 테스트로 고정) (2026-12-17)
 - [A→B] R2 보이는 진행 데이터(Core/Goals.cs): `Goals.BuildingStage(S, BuildingType)` → -1 안 지음 / 0·1·2 그림 단계(레벨 1/5/15, `Balance.CampStageLevels`), `Goals.CampStages`=3. 진행 깃발 `Goals.Flags(game)` → `Total`(지역당 10, 마지막=보스), `Cleared`(이번 런에 꽂은 깃발 — 밀려나도 유지), `Current`(지금 위치 0-based), `AtBoss`, `Fraction`. 캐주얼 기준 단계 1은 약 2시간, 단계 2는 약 8시간에 생김 (2026-12-17)
 - [D→B] 설정 소리 묶음에 "환경음" 크기 버튼 1개: `Ambience.Volume`(0~1, 0.1 단위, 기본 0.3, PlayerPrefs `ambience_volume`; `Music.Volume` 버튼과 같은 순환 방식). 문구는 B의 Loc.Ui(예: "환경음: 3"). 음악을 0으로 해도 환경음은 따로 남음 — "음악 끄고 환경음만" 조합 (2026-12-17)
+- [D→B] 설정 소리 묶음에 "보스전 음악 강화" 켜기/끄기 버튼 1개: `Music.BossLayerOn`(bool, 기본 켬, PlayerPrefs `music_boss_layer`). 끄면 보스전에도 드럼·베이스가 안 겹침(바로 반영). 문구는 B의 Loc.Ui (2026-12-17)
 
 ## 기록
 

@@ -15,20 +15,34 @@ public static partial class PreviewProgram
         var g = G; var runner = Runner;
             {
                 int bossStage = (g.S.Stage / Balance.StagesPerZone + 1) * Balance.StagesPerZone;
-                float inBoss = 0f;
-                for (int k = 0; k < 40; k++)   // hold the party on a boss stage
+                float HoldBoss()
                 {
-                    if (g.S.Stage != bossStage) { g.S.Stage = bossStage; g.ResetCombat(); }
-                    foreach (var h in g.Heroes) h.Hp = h.MaxHp;   // a wiped party would retreat at once
-                    foreach (var u in g.Enemies) if (u.IsBoss) { u.Hp = u.MaxHp = 1e300; u.Atk = 0; }   // an endless, harmless boss: the check is about music, not the fight
-                    FakeRuntime.Run(0.1f);
-                    inBoss = Math.Max(inBoss, Music.BossLayerLevel);
+                    float best = 0f;
+                    for (int k = 0; k < 40; k++)   // hold the party on a boss stage
+                    {
+                        if (g.S.Stage != bossStage) { g.S.Stage = bossStage; g.ResetCombat(); }
+                        foreach (var h in g.Heroes) h.Hp = h.MaxHp;   // a wiped party would retreat at once
+                        foreach (var u in g.Enemies) if (u.IsBoss) { u.Hp = u.MaxHp = 1e300; u.Atk = 0; }   // an endless, harmless boss: the check is about music, not the fight
+                        FakeRuntime.Run(0.1f);
+                        best = Math.Max(best, Music.BossLayerLevel);
+                    }
+                    return best;
                 }
+                float inBoss = HoldBoss();
                 g.S.Stage = bossStage + 1;
                 g.ResetCombat();
                 FakeRuntime.Run(4f);
-                Console.WriteLine($"[audio] boss layer level: in boss {inBoss:0.00}, after {Music.BossLayerLevel:0.00}");
-                if (inBoss < 0.9f || Music.BossLayerLevel > 0.01f) throw new Exception("boss music layer did not fade in/out");
+                float after = Music.BossLayerLevel;
+                // the player's "boss music layer: off" setting keeps the calm tune through the fight
+                bool was = Music.BossLayerOn;
+                Music.BossLayerOn = false;
+                float offInBoss = HoldBoss();
+                Music.BossLayerOn = was;
+                g.S.Stage = bossStage + 1;
+                g.ResetCombat();
+                FakeRuntime.Run(4f);
+                Console.WriteLine($"[audio] boss layer level: in boss {inBoss:0.00}, after {after:0.00}, setting off {offInBoss:0.00}");
+                if (inBoss < 0.9f || after > 0.01f || offInBoss > 0.001f) throw new Exception("boss music layer did not fade in/out");
             }
     }
 

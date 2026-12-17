@@ -53,6 +53,13 @@ namespace RatRpg.Unity
             return ui != null && ui.Runner != null && ui.Runner.Yielding;
         }
 
+        /// <summary>Boss fights add drums and bass on top of the tune. Kept per player; on by default.</summary>
+        public static bool BossLayerOn
+        {
+            get { return PlayerPrefs.GetInt("music_boss_layer", 1) != 0; }
+            set { PlayerPrefs.SetInt("music_boss_layer", value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
         /// <summary>Report window focus (Unity's OnApplicationFocus reaches <see cref="MusicDriver"/>; the preview calls this directly).</summary>
         public static void SetFocused(bool focused) { Sfx.Focused = focused; }
 
@@ -135,7 +142,7 @@ namespace RatRpg.Unity
                 _switchMix = Math.Min(1f, _switchMix + dt / SwitchIn);
                 ApplyVolume();
             }
-            bool want = _game != null && Game.IsBossStage(_game.S.Stage) && _game.Enemies.Exists(u => u.IsBoss);
+            bool want = BossLayerOn && _game != null && Game.IsBossStage(_game.S.Stage) && _game.Enemies.Exists(u => u.IsBoss);
             float target = want ? 1f : 0f;
             if (_bossMix == target) return;
             float step = dt / (want ? BossFadeIn : BossFadeOut);
