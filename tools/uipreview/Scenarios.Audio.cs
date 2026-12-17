@@ -154,4 +154,29 @@ public static partial class PreviewProgram
         Console.WriteLine($"[audio] yield to fullscreen: music {mYield:0.00}, cart/chime silent {silent}; after: music {mBack:0.00}, cart plays {back}");
         if (mYield > 0.001f || !silent || mBack < 0.999f || !back) throw new Exception("yield sound policy wrong");
     }
+
+    // [audio] ambience bed: follows the biome, keeps going with music off, silent while yielding to a fullscreen app
+    private static void AudioAmbience()
+    {
+        var back = Music.CurrentBiome;
+        var to = BiomeDef.All.First(b => b.Key != back).Key;
+        Music.PlayBiome(to); Music.FinishPending();
+        FakeRuntime.Run(3f);
+        string playing = Ambience.Playing;
+        float on = Ambience.Level;
+        float mv = Music.Volume;
+        Music.Volume = 0f;
+        FakeRuntime.Run(0.5f);
+        float musicOff = Ambience.Level;
+        Music.Volume = mv;
+        Music.YieldOverride = true;
+        FakeRuntime.Run(1.5f);
+        float yielding = Ambience.Level;
+        Music.YieldOverride = null;
+        Music.PlayBiome(back); Music.FinishPending();
+        FakeRuntime.Run(3f);
+        Console.WriteLine($"[audio] ambience: {playing} level {on:0.000}, music off {musicOff:0.000}, yielding {yielding:0.000}, back to {Ambience.Playing}, beds held {Ambience.CachedClipCount}");
+        if (playing != to || on <= 0f || Math.Abs(musicOff - on) > 0.001f || yielding > 0.001f || Ambience.Playing != back || Ambience.CachedClipCount > 2)
+            throw new Exception("ambience bed wrong");
+    }
 }

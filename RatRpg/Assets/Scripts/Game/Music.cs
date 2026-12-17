@@ -101,6 +101,7 @@ namespace RatRpg.Unity
             _boss.playOnAwake = false;
             _boss.loop = true;
             host.AddComponent<MusicDriver>();
+            Ambience.Init(host);
             ApplyVolume();
         }
 
@@ -109,6 +110,7 @@ namespace RatRpg.Unity
         {
             if (_boss == null) return;
             if (Jobs.Count > 0) Advance();
+            Ambience.Tick(dt, _focusMix, _bossMix);
             // another app fullscreen on our monitor (game, video, slides): stay out of its way entirely
             Sfx.Yielding = ReadYielding();
             // window focus: glide toward the background level (or back to full)
@@ -143,6 +145,7 @@ namespace RatRpg.Unity
         /// <param name="lap">after the ending, each lap plays the biome's tune in a new key and a little faster</param>
         public static void PlayBiome(string biome, int lap = 0)
         {
+            Ambience.Play(biome);
             string key = lap > 0 ? biome + "@" + System.Math.Min(lap, 4) : biome;
             if (_src == null || key == _current) return;
             _current = key;
@@ -156,6 +159,7 @@ namespace RatRpg.Unity
         {
             foreach (var j in Jobs.Values) j.Wait();
             Advance();
+            Ambience.FinishPending();
         }
 
         /// <summary>Clips held right now (loop + boss layer per tune). For checks: stays at 2..4.</summary>
@@ -382,6 +386,282 @@ namespace RatRpg.Unity
         private static float Env(float x, float decay) { return (float)Math.Exp(-x * 4 / decay) * Math.Min(1, x * 60); }
         // tiny fades at the loop seam to avoid clicks
         private static float FadeLoop(float t, float len) { return Math.Min(1, Math.Min(t, len - t) * 50); }
+    }
+
+    /// <summary>
+    /// Ambience bed under the music: a seamless loop per biome (meadow wind and birds, mushroom crickets and drips,
+    /// sewer water, cat-castle wind and flags, owl-tower night insects and owls). Own volume, so "music off, ambience on" works.
+    /// Follows the music's focus/fullscreen level and ducks under the boss layer.
+    /// </summary>
+    public static class Ambience
+    {
+        private const int Rate = 22050;
+        private const float LoopSeconds = 16f, Seam = 1.5f;
+        private const float SwitchOut = 0.8f, SwitchIn = 1.5f;
+        private static AudioSource _src;
+        private static readonly Dictionary<string, AudioClip> Clips = new Dictionary<string, AudioClip>();
+        private static readonly Dictionary<string, Task<float[]>> Jobs = new Dictionary<string, Task<float[]>>();
+        private static string _want, _playing;
+        private static float _mix = 1f, _level;
+
+        /// <summary>0..1 in tenths, kept per player. Default low: it should be felt more than heard.</summary>
+        public static float Volume
+        {
+            get { return PlayerPrefs.GetInt("ambience_volume", 3) / 10f; }
+            set { PlayerPrefs.SetInt("ambience_volume", Mathf.Clamp((int)Math.Round(value * 10), 0, 10)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>Biome whose bed is playing (null before the first). For checks.</summary>
+        public static string Playing { get { return _playing; } }
+        /// <summary>Effective source volume last frame. For checks.</summary>
+        public static float Level { get { return _level; } }
+        /// <summary>Beds held right now. For checks.</summary>
+        public static int CachedClipCount { get { return Clips.Count; } }
+
+        internal static void Init(GameObject host)
+        {
+            _src = host.AddComponent<AudioSource>();
+            _src.playOnAwake = false;
+            _src.loop = true;
+            _src.volume = 0f;
+        }
+
+        internal static void Play(string biome)
+        {
+            if (_src == null || biome == _want) return;
+            _want = biome;
+            if (!Clips.ContainsKey(biome) && !Jobs.ContainsKey(biome)) Jobs[biome] = Task.Run(() => Compute(biome));
+        }
+
+        internal static void FinishPending()
+        {
+            foreach (var j in Jobs.Values) j.Wait();
+            Collect();
+            if (_playing == null && _want != null && Clips.ContainsKey(_want)) Start(_want);
+        }
+
+        private static void Collect()
+        {
+            if (Jobs.Count == 0) return;
+            var done = new List<string>();
+            foreach (var kv in Jobs) if (kv.Value.IsCompleted) done.Add(kv.Key);
+            foreach (var k in done)
+            {
+                var job = Jobs[k];
+                Jobs.Remove(k);
+                if (k != _want) continue;
+                float[] d = job.Status == TaskStatus.RanToCompletion ? job.Result : Compute(k);
+                var clip = AudioClip.Create("amb_" + k, d.Length, 1, Rate, false);
+                clip.SetData(d, 0);
+                Clips[k] = clip;
+            }
+        }
+
+        private static void Start(string biome)
+        {
+            _playing = biome;
+            _src.clip = Clips[biome];
+            _src.Play();
+            var drop = new List<string>();
+            foreach (var k in Clips.Keys) if (k != _playing && k != _want) drop.Add(k);
+            foreach (var k in drop) { UnityEngine.Object.Destroy(Clips[k]); Clips.Remove(k); }
+        }
+
+        /// <param name="policy">music's focus/fullscreen level (1 focused, 0 off)</param>
+        /// <param name="boss">music's boss layer level: the bed ducks to half under it</param>
+        internal static void Tick(float dt, float policy, float boss)
+        {
+            if (_src == null) return;
+            Collect();
+            bool ready = _want != null && Clips.ContainsKey(_want);
+            if (_playing == null) { if (ready) { Start(_want); _mix = 0f; } }
+            else if (_want != _playing && ready)
+            {
+                _mix = Math.Max(0f, _mix - dt / SwitchOut);
+                if (_mix <= 0f) Start(_want);
+            }
+            else if (_mix < 1f) _mix = Math.Min(1f, _mix + dt / SwitchIn);
+            _level = Volume * 0.5f * _mix * policy * (1f - 0.5f * boss);
+            _src.volume = _level;
+        }
+
+        // ------------------------------------------------------------ synthesis (pure: runs on a worker thread)
+
+        private sealed class Rng
+        {
+            private readonly System.Random _r;
+            public Rng(string seed)
+            {
+                unchecked { uint h = 2166136261; foreach (char c in seed) { h ^= c; h *= 16777619; } _r = new System.Random((int)h); }
+            }
+            public float N() { return (float)(_r.NextDouble() * 2 - 1); }
+            public float U(float a, float b) { return a + (float)_r.NextDouble() * (b - a); }
+        }
+
+        /// <summary>Chamberlin state-variable band-pass (stateful; feed samples in order).</summary>
+        private sealed class Band
+        {
+            private float _low, _band;
+            public float Run(float x, float hz, float q)
+            {
+                float f = 2f * (float)Math.Sin(Math.PI * Math.Min(hz, Rate / 6f) / Rate);
+                _low += f * _band;
+                float high = x - _low - _band / q;
+                _band += f * high;
+                return _band;
+            }
+        }
+
+        private sealed class Low
+        {
+            private float _y;
+            public float Run(float x, float hz) { float a = 1f - (float)Math.Exp(-2 * Math.PI * hz / Rate); _y += a * (x - _y); return _y; }
+        }
+
+        internal static float[] Compute(string biome)
+        {
+            int n = (int)(LoopSeconds * Rate), x = (int)(Seam * Rate), total = n + x;
+            var g = new float[total];
+            var r = new Rng("amb_" + biome);
+            float ph1 = r.U(0, 6.28f), ph2 = r.U(0, 6.28f);
+            Func<float, float> gust = t => 0.6f + 0.25f * (float)Math.Sin(t * 0.39f + ph1) + 0.15f * (float)Math.Sin(t * 0.83f + ph2);
+            var lp = new Low(); var lp2 = new Low(); var bp = new Band(); var bp2 = new Band();
+            switch (biome)
+            {
+                case "mushroom":
+                    for (int i = 0; i < total; i++) { float t = i / (float)Rate; g[i] = lp.Run(r.N(), 250) * 0.5f * gust(t); }
+                    Crickets(g, r, 4200f, 26f, 0.05f);
+                    for (int k = 0; k < 9; k++) Drip(g, r.U(0, LoopSeconds + Seam - 0.3f), r.U(900, 1500), 0.12f);
+                    break;
+                case "sewer":
+                    for (int i = 0; i < total; i++)
+                    {
+                        float t = i / (float)Rate, w = 1f + 0.25f * (float)Math.Sin(t * 2 * Math.PI * 0.21f + ph1);
+                        g[i] = (bp.Run(r.N(), 520f + 90f * (float)Math.Sin(t * 1.7f + ph2), 0.9f) * 0.55f + lp.Run(r.N(), 120) * 0.6f) * w;
+                    }
+                    for (int k = 0; k < 26; k++) Bubble(g, r.U(0, LoopSeconds + Seam - 0.1f), r.U(220, 480), r.U(0.06f, 0.12f));
+                    for (int k = 0; k < 4; k++) Drip(g, r.U(0, LoopSeconds + Seam - 0.4f), r.U(1100, 1700), 0.25f);
+                    break;
+                case "catcastle":
+                    for (int i = 0; i < total; i++)
+                    {
+                        float t = i / (float)Rate, gs = gust(t);
+                        float howl = bp.Run(r.N(), 380f + 300f * gs, 7f) * 0.18f;
+                        g[i] = (lp.Run(r.N(), 420) * 0.55f + howl) * gs;
+                    }
+                    for (int k = 0; k < 3; k++)   // flag flapping in the stronger gusts
+                    {
+                        float at = r.U(0.5f, LoopSeconds - 2f), len = r.U(1.2f, 2f), rate = r.U(9f, 13f);
+                        int a = (int)(at * Rate), b = Math.Min(total, a + (int)(len * Rate));
+                        var hp = new Low();
+                        for (int i = a; i < b; i++)
+                        {
+                            float u = (i - a) / (float)Rate, nz = r.N();
+                            float flap = Math.Max(0f, (float)Math.Sin(2 * Math.PI * rate * u)); flap *= flap * flap;
+                            g[i] += (nz - hp.Run(nz, 900)) * flap * (float)Math.Sin(Math.PI * u / len) * 0.28f;
+                        }
+                    }
+                    break;
+                case "owltower":
+                    for (int i = 0; i < total; i++) { float t = i / (float)Rate; g[i] = lp.Run(r.N(), 180) * 0.35f * gust(t); }
+                    Crickets(g, r, 3400f, 17f, 0.06f);
+                    for (int k = 0; k < 2; k++) Owl(g, r.U(k * 8f + 1f, k * 8f + 5.5f), r.U(340, 400));
+                    break;
+                default:   // meadow: breeze through grass and a few birds
+                    for (int i = 0; i < total; i++)
+                    {
+                        float t = i / (float)Rate, gs = gust(t), nz = r.N();
+                        g[i] = (lp.Run(lp2.Run(nz, 700), 450) * 1.1f + nz * 0.012f) * gs;   // two poles: darker breeze, a hint of grass hiss
+                    }
+                    for (int k = 0; k < 6; k++) Bird(g, r, r.U(0, LoopSeconds + Seam - 1.2f));
+                    break;
+            }
+            // stitch: the tail fades into the head so the loop has no seam
+            var o = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                if (i < x)
+                {
+                    float k = i / (float)x;
+                    o[i] = g[i] * (float)Math.Sin(k * Math.PI / 2) + g[n + i] * (float)Math.Cos(k * Math.PI / 2);
+                }
+                else o[i] = g[i];
+            }
+            // quiet bed: rms 0.035, never above 0.25
+            double sq = 0; float pk = 0f;
+            for (int i = 0; i < n; i++) { sq += o[i] * o[i]; pk = Math.Max(pk, Math.Abs(o[i])); }
+            float rms = (float)Math.Sqrt(sq / n);
+            float gain = pk > 0 ? Math.Min(0.035f / Math.Max(rms, 1e-6f), 0.25f / pk) : 0f;
+            for (int i = 0; i < n; i++) o[i] *= gain;
+            return o;
+        }
+
+        private static void Add(float[] g, float at, float len, Func<float, float> f)
+        {
+            int a = (int)(at * Rate), b = Math.Min(g.Length, a + (int)(len * Rate));
+            for (int i = Math.Max(0, a); i < b; i++) g[i] += f((i - a) / (float)Rate);
+        }
+
+        private static void Bird(float[] g, Rng r, float at)
+        {
+            int syll = 3 + (int)r.U(0, 4);
+            float baseHz = r.U(2600, 3600), t = at;
+            bool down = r.U(0, 1) > 0.5f;
+            for (int s = 0; s < syll; s++)
+            {
+                float len = r.U(0.04f, 0.09f), hz = baseHz * r.U(0.9f, 1.12f), sweep = (down ? -1 : 1) * r.U(600, 1400);
+                Add(g, t, len, u => (float)Math.Sin(2 * Math.PI * (hz * u + 0.5f * sweep * u * u / len)) * (float)Math.Sin(Math.PI * u / len) * 0.22f);
+                t += len + r.U(0.03f, 0.08f);
+            }
+        }
+
+        private static void Crickets(float[] g, Rng r, float hz, float pulseRate, float amp)
+        {
+            float group = r.U(0.45f, 0.6f), wander = r.U(0, 6.28f);
+            for (int i = 0; i < g.Length; i++)
+            {
+                float t = i / (float)Rate;
+                float inGroup = t % group;
+                if (inGroup > 4f / pulseRate) continue;                                   // a chirp = 4 pulses, then a pause
+                float p = (inGroup * pulseRate) % 1f;
+                if (p > 0.55f) continue;
+                float env = (float)Math.Sin(Math.PI * p / 0.55f);
+                float slow = 0.7f + 0.3f * (float)Math.Sin(t * 0.3f + wander);
+                g[i] += (float)Math.Sin(2 * Math.PI * hz * t) * env * slow * amp;
+            }
+        }
+
+        private static void Drip(float[] g, float at, float hz, float amp)
+        {
+            for (int echo = 0; echo < 2; echo++)
+            {
+                float a = echo == 0 ? amp : amp * 0.3f;
+                Add(g, at + echo * 0.13f, 0.12f, u => (float)Math.Sin(2 * Math.PI * (hz * u + 0.5f * hz * 1.4f * u * u / 0.03f * Math.Min(1f, u / 0.03f)))
+                    * (float)Math.Exp(-u * 45) * Math.Min(1f, u * 900f) * a);
+            }
+        }
+
+        private static void Bubble(float[] g, float at, float hz, float amp)
+        {
+            Add(g, at, 0.06f, u => (float)Math.Sin(2 * Math.PI * (hz * u + 0.5f * hz * 3f * u * u / 0.06f)) * (float)Math.Sin(Math.PI * u / 0.06f) * amp);
+        }
+
+        private static void Owl(float[] g, float at, float hz)
+        {
+            float[] lens = { 0.22f, 0.22f, 0.55f }, gaps = { 0.18f, 0.12f, 0f };
+            float t = at;
+            for (int k = 0; k < 3; k++)
+            {
+                float len = lens[k], h = hz * (k == 2 ? 0.94f : 1f);
+                Add(g, t, len, u =>
+                {
+                    float env = Math.Min(1f, u / 0.06f) * Math.Min(1f, (len - u) / 0.1f);
+                    float f = h * (1f - 0.04f * u / len);
+                    return ((float)Math.Sin(2 * Math.PI * f * u) + 0.2f * (float)Math.Sin(4 * Math.PI * f * u)) * env * 0.35f;
+                });
+                t += len + gaps[k];
+            }
+        }
     }
 
     /// <summary>Drives the music's per-frame fades (added by <see cref="Music.Init"/>).</summary>
