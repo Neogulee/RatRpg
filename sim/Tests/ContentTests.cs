@@ -428,5 +428,17 @@ namespace RatRpg.Sim
                 A.True(System.IO.File.Exists(System.IO.Path.Combine(dir, f)), f);
             A.True(System.IO.File.ReadAllText(System.IO.Path.Combine(dir, "Galmuri-OFL.txt")).Contains("SIL Open Font License"), "OFL text");
         }
+
+        [Test] public static void Dock_KeepsBsLayout_AtDoubleResolution()
+        {
+            // B's dock layout (78x40 placeholder px, from the bottom-left) doubled: the money sign stays light for dark text
+            var d = PixelArt.Get("hd_dock");
+            A.True(d != null, "hd_dock");
+            A.Eq(156, d.Width); A.Eq(80, d.Height);
+            Func<int, int, double> lumAt = (x, yFromBottom) => Lum(d.Palette[d.Rows[d.Height - 1 - yFromBottom][x]] ?? "000000");
+            A.True(lumAt((38 + 17) * 2, (27 + 4) * 2) > 0.7, "money sign is light");
+            A.True(d.Palette[d.Rows[d.Height - 1 - 4][(49 + 6) * 2]] != null, "door is drawn");
+            A.True(d.Palette[d.Rows[d.Height - 1 - (13 + 10) * 2][(1 + 14) * 2]] != null, "board is drawn");
+        }
     }
 }
