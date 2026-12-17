@@ -392,30 +392,63 @@ namespace RatRpg.Unity
 
     // ======================================================================== Village
 
+    /// <summary>Lays cards out in a grid that fills an area (2 columns when wide enough) — the menu's card look (R4b).</summary>
+    public static class CardGrid
+    {
+        public static void Place(RectTransform area, RectTransform[] cards, float top, int maxCols = 2, float minH = 80)
+        {
+            var size = area.rect.size;
+            int cols = size.x >= 520 ? maxCols : 1, rows = (cards.Length + cols - 1) / cols;
+            float gap = 6, cw = (size.x - gap * (cols - 1)) / cols, ch = Mathf.Max(minH, (size.y - top - gap * (rows - 1)) / rows);
+            for (int i = 0; i < cards.Length; i++)
+                UiKit.PlaceAt(cards[i], 0, 1, (i % cols) * (cw + gap), -top - (i / cols) * (ch + gap), cw, ch, 0, 1);
+        }
+    }
+
+    /// <summary>The village: one card per building with its burrow as it stands in the camp (same picture as on the ground).</summary>
     public sealed class VillageTab : ITab
     {
         private UiRoot _ui;
+        private RectTransform _area;
+        private Vector2 _laidFor = new Vector2(-1, -1);
+        private readonly RectTransform[] _cards = new RectTransform[Enums.BuildingCount];
+        private readonly Image[] _pics = new Image[Enums.BuildingCount];
+        private readonly int[] _picStage = { -9, -9, -9, -9 };
+        private readonly Text[] _names = new Text[Enums.BuildingCount];
         private readonly Text[] _texts = new Text[Enums.BuildingCount];
         private readonly Button[] _buttons = new Button[Enums.BuildingCount];
 
         public void Build(UiRoot ui, RectTransform area)
         {
             _ui = ui;
-            ScrollRect sr;
-            var list = UiKit.ScrollList("List", area, out sr);
-            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1);
-            var hint = UiKit.Row("Hint", list, 30, UiKit.WithAlpha(UiKit.Bg, 0f));
-            var ht = UiKit.Text("T", hint, Loc.Get("village_hint"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
-            UiKit.Place(ht.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
+            _area = area;
+            var ht = UiKit.Text("Hint", area, Loc.Get("village_hint"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
+            UiKit.Place(ht.rectTransform, 0, 1, 1, 1, 6, -22, 6, 0);
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int b = i;
-                var row = UiKit.Row("Building", list, 44, UiKit.PanelLight);
-                _texts[i] = UiKit.Text("T", row, "", 12, TextAnchor.MiddleLeft);
-                UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, 8, 0, 150, 0);
-                _buttons[i] = UiKit.Button("Up", row, "", () => _ui.Runner.Act(() => _ui.Game.BuyBuilding((BuildingType)b)), 12);
-                UiKit.PlaceAt(_buttons[i].GetComponent<RectTransform>(), 1, 0.5f, -6, 0, 140, 34, 1, 0.5f);
+                var card = UiKit.Image("Building", area, UiKit.PanelLight).rectTransform;
+                _cards[i] = card;
+                _pics[i] = UiKit.Image("Pic", card, Color.white);
+                _names[i] = UiKit.Text("Name", card, "", 14, TextAnchor.UpperLeft);
+                _texts[i] = UiKit.Text("T", card, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
+                _buttons[i] = UiKit.Button("Up", card, "", () => _ui.Runner.Act(() => _ui.Game.BuyBuilding((BuildingType)b)), 12);
                 UiKit.Tooltip(_buttons[i], () => Tips.Building(_ui.Game, (BuildingType)b));
+            }
+        }
+
+        private void Layout()
+        {
+            _laidFor = _area.rect.size;
+            CardGrid.Place(_area, _cards, 24);
+            for (int i = 0; i < _cards.Length; i++)
+            {
+                bool tall = _cards[i].rect.height >= 150;
+                float k = tall ? 3 : 2, pw = 34 * k, ph = 30 * k;
+                UiKit.PlaceAt(_pics[i].rectTransform, 0, 1, 8, -8, pw, ph, 0, 1);
+                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -26, 8, 8);
+                UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 46, 8, 30);
+                UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, 8, 8, -36);
             }
         }
 
@@ -428,6 +461,7 @@ namespace RatRpg.Unity
         public void Refresh()
         {
             var g = _ui.Game;
+            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int lv = g.S.Buildings[i];
@@ -439,9 +473,14 @@ namespace RatRpg.Unity
                     case BuildingType.Granary: desc = Loc.F("blddesc_2", (g.OfflineCapSeconds / 3600).ToString("0")); break;
                     default: desc = Loc.F("blddesc_3", Math.Round(Balance.TreasuryPerLevel * lv * 100)) + NextGain(Balance.TreasuryPerLevel, lv); break;
                 }
-                UiKit.SetText(_texts[i], Loc.Get("bld_" + i) + " " + UiKit.Rich(Loc.F("level", lv), UiKit.Accent) + "\n" + UiKit.Rich(desc, UiKit.TextDim));
+                UiKit.SetText(_names[i], Loc.Get("bld_" + i) + "  " + UiKit.Rich(Loc.F("level", lv), UiKit.Accent));
+                UiKit.SetText(_texts[i], desc);
+                int stage = Goals.BuildingStage(g.S, (BuildingType)i);
+                if (stage != _picStage[i]) { _picStage[i] = stage; _pics[i].sprite = WorldArt.House((BuildingType)i, stage); }
                 double cost = Game.BuildingCost(lv);
-                UiKit.SetButton(_buttons[i], Loc.F("upgrade_cost", NumberFormat.Short(cost)), g.S.Ore >= cost);
+                bool can = g.S.Ore >= cost;
+                UiKit.SetButton(_buttons[i], Loc.F("upgrade_cost", NumberFormat.Short(cost)), can);
+                _buttons[i].GetComponent<Image>().color = can ? UiKit.Hex("5f8a43") : UiKit.BtnColor;
             }
         }
 

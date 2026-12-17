@@ -471,6 +471,7 @@ public static partial class PreviewProgram
         var sign = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.sprite != null && im.sprite.name.EndsWith("sign"));
         sign.gameObject.Components.OfType<RatRpg.Unity.TooltipSource>().First().OnPointerEnter(null);
         FakeRuntime.Run(0.3f);
+        zoneLine = Loc.F("zone_stage", g.S.Zone, (g.S.Stage - 1) % Balance.StagesPerZone + 1); // the fight may have moved on a stage meanwhile
         ExpectText(zoneLine, "zone line on the signpost hover");
         Shot("00h_sign_hover");
         FakeRuntime.Unhover();
