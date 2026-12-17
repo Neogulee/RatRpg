@@ -462,16 +462,20 @@ public static partial class PreviewProgram
         Shot("00g_mini_zoom_in");
         RatRpg.Unity.BattleView.WorldZoom = RatRpg.Unity.BattleView.DefaultZoom;
         FakeRuntime.Run(0.3f);
-        ExpectText(Loc.Get("mini_expand"), "expand button");
+        if (!FakeRuntime.All<UnityEngine.UI.Button>().Any(b => b.gameObject.name == "Door" && b.gameObject.activeInHierarchy)) throw new Exception("no dock door");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Bg" && im.transform.parent != null && im.transform.parent.gameObject.name == "MiniRail")) throw new Exception("the old side rail is back");
         Shot("00a_mini");
         Screen.width = 1000; Screen.height = 280;
         FakeRuntime.Run(0.3f);
         Shot("00b_mini_compact");
         Screen.width = 1600; Screen.height = 300;
         FakeRuntime.Run(0.3f);
-        // rail tabs are icons (C) with the name on hover; one opens the panel right on that tab
-        var railVillage = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "RailTab2");
-        if (railVillage.transform.Children.OfType<RectTransform>().All(c => c.gameObject.name != "Icon")) throw new Exception("rail tab without an icon");
+        // the dock's board holds the tab icons (C) with the name on hover; one opens the menu right on that tab
+        var railVillage = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "DockTab2");
+        if (railVillage.transform.Children.OfType<RectTransform>().All(c => c.gameObject.name != "Icon")) throw new Exception("dock tab without an icon");
+        var battleRt = (RectTransform)battle.transform;
+        var before = battleRt.WorldRect;
+        float offBefore = battle.SceneOffset;
         railVillage.gameObject.Components.OfType<RatRpg.Unity.TooltipSource>().First().OnPointerEnter(null);
         FakeRuntime.Run(0.3f);
         ExpectText(Loc.Get("tab_village"), "rail tab name on hover");
@@ -480,22 +484,64 @@ public static partial class PreviewProgram
         railVillage.onClick.Invoke();
         FakeRuntime.Run(0.3f);
         var panel = FakeRuntime.All<RatRpg.Unity.PanelView>().First();
-        if (!RatRpg.Unity.UiRoot.PanelOpen || panel.CurrentTab != 2) throw new Exception("rail tab did not open the village tab (open " + RatRpg.Unity.UiRoot.PanelOpen + ", tab " + panel.CurrentTab + ")");
-        float wOpen = ((RectTransform)battle.transform).rect.width; // beside the open panel (wider than 742 only in windows over 1280)
-        if (Math.Abs(battle.SceneOffset - Math.Max(0, (wOpen - RatRpg.Unity.BattleView.DesignWidth * battle.Zoom) / 2)) > 0.5f) throw new Exception("scene offset wrong with the panel open: " + battle.SceneOffset);
-        // English rail, then back to the open party tab for the rest of the tour
+        if (!RatRpg.Unity.UiRoot.PanelOpen || panel.CurrentTab != 2) throw new Exception("dock tab did not open the village tab (open " + RatRpg.Unity.UiRoot.PanelOpen + ", tab " + panel.CurrentTab + ")");
+        // R4 (user): the menu is a window of its own — opening it never moves, narrows or rezooms the battle
+        var after = battleRt.WorldRect;
+        if (after.x != before.x || after.width != before.width || after.height != before.height || battle.SceneOffset != offBefore) throw new Exception("opening the menu pushed the battle: " + before + " -> " + after);
+        MenuWindow(battle);
+        battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        // English, then back to the open party tab for the rest of the tour
         FakeRuntime.Click(Loc.Get("mini_fold"));
         Runner.SetLanguage("en");
         FakeRuntime.Run(0.3f);
-        ExpectText(Loc.Get("mini_expand"), "expand button (en)");
         Shot("00c_mini_en");
         Runner.SetLanguage("ko");
         FakeRuntime.Run(0.3f);
-        FakeRuntime.Click(Loc.Get("mini_expand"));
+        FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Door").onClick.Invoke();
         FakeRuntime.Run(0.3f);
         FakeRuntime.All<RatRpg.Unity.PanelView>().First().Select(0);
         FakeRuntime.Run(0.3f);
-        if (!RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("expand button did not open the panel");
+        if (!RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("the dock door did not open the menu");
+    }
+
+    // R4: the menu floats in the air above the strip in a tall window, the title bar drags it (remembered), Esc closes it
+    private static void MenuWindow(RatRpg.Unity.BattleView battle)
+    {
+        int w0 = Screen.width, h0 = Screen.height;
+        bool clear0 = RatRpg.Unity.UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground;
+        FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = (int)(RatRpg.Unity.UiRoot.BattleH + RatRpg.Unity.UiRoot.MenuAir);
+        FakeRuntime.Run(0.4f);
+        battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First(); // rebuilt
+        var menu = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Menu");
+        var brt = (RectTransform)battle.transform;
+        if (menu.WorldRect.y < brt.WorldRect.y + brt.WorldRect.height - 0.5f) throw new Exception("menu overlaps the battle in a tall window: menu bottom " + menu.WorldRect.y + ", battle top " + (brt.WorldRect.y + brt.WorldRect.height));
+        if (brt.WorldRect.height != RatRpg.Unity.UiRoot.BattleH) throw new Exception("battle strip height " + brt.WorldRect.height);
+        ExpectText(Loc.Get("menu_title"), "menu title bar");
+        Shot("desk_clear_1920_menu");
+        var drag = FakeRuntime.All<RatRpg.Unity.MenuDrag>().First();
+        float x0 = menu.WorldRect.x;
+        drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(-300 * FakeRuntime.CanvasScale, -40 * FakeRuntime.CanvasScale) });
+        FakeRuntime.Run(0.1f);
+        if (Math.Abs(menu.WorldRect.x - (x0 - 300)) > 1) throw new Exception("title bar drag did not move the menu: " + x0 + " -> " + menu.WorldRect.x);
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1); ui.SetPanelOpen(true, -1);
+        FakeRuntime.Run(0.1f);
+        if (Math.Abs(menu.WorldRect.x - (x0 - 300)) > 1) throw new Exception("menu position not remembered");
+        drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(99999, 99999) });
+        FakeRuntime.Run(0.1f);
+        if (menu.WorldRect.x + menu.WorldRect.width > Screen.width / FakeRuntime.CanvasScale + 0.5f || menu.WorldRect.y + menu.WorldRect.height > Screen.height / FakeRuntime.CanvasScale + 0.5f) throw new Exception("menu dragged off the window");
+        PlayerPrefs.DeleteKey("menu_dx"); PlayerPrefs.DeleteKey("menu_dy");
+        UnityEngine.InputSystem.Keyboard.Pressed.Add("escape");
+        FakeRuntime.Run(0.05f);
+        UnityEngine.InputSystem.Keyboard.Pressed.Clear();
+        if (RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("Esc did not close the menu");
+        ui.SetTransparent(clear0);
+        FakeRuntime.ClearBackground = bg0;
+        FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, 2);
+        Screen.width = w0; Screen.height = h0;
+        FakeRuntime.Run(0.3f);
     }
 
     private static Vector2 ScreenCenter(RectTransform rt)
@@ -521,14 +567,14 @@ public static partial class PreviewProgram
         var heroes = (System.Collections.IList)typeof(RatRpg.Unity.BattleView).GetField("_heroes", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(battle);
         var hv = heroes.Cast<object>().First(h => h != null && ((RectTransform)h.GetType().GetField("Root").GetValue(h)).gameObject.activeInHierarchy);
         var heroRoot = (RectTransform)hv.GetType().GetField("Root").GetValue(hv);
-        var rail = FakeRuntime.All<RatRpg.Unity.MiniRail>().First();
+        var rail = FakeRuntime.All<RatRpg.Unity.Dock>().First();
         var band = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "HeaderBand");
         var brt = (RectTransform)battle.transform;
         float k = FakeRuntime.CanvasScale;
         var emptySky = new Vector2((brt.WorldRect.x + 30) * k, (brt.WorldRect.y + brt.WorldRect.height * 0.62f) * k);  // left edge, under the header
         var emptyGround = new Vector2((brt.WorldRect.x + 12) * k, (brt.WorldRect.y + 8) * k);
         if (!ui.IsInteractiveAt(ScreenCenter(heroRoot))) throw new Exception("a fighter should take clicks");
-        if (!ui.IsInteractiveAt(ScreenCenter((RectTransform)rail.transform))) throw new Exception("the rail should take clicks");
+        if (!ui.IsInteractiveAt(ScreenCenter((RectTransform)rail.transform))) throw new Exception("the dock building should take clicks");
         if (!ui.IsInteractiveAt(ScreenCenter(band.rectTransform))) throw new Exception("the header should take clicks");
         if (ui.IsInteractiveAt(emptySky)) throw new Exception("empty sky should let clicks through");
         if (ui.IsInteractiveAt(emptyGround)) throw new Exception("empty ground should let clicks through");
@@ -645,11 +691,8 @@ public static partial class PreviewProgram
         var band = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "HeaderBand");
         if (!band.raycastTarget || band.gameObject.Components.OfType<RatRpg.Unity.WindowDragHandle>().FirstOrDefault() == null) throw new Exception("header is not a drag handle");
         if (!ui.IsInteractiveAt(ScreenCenter(bar))) throw new Exception("window buttons should take clicks");
-        // the panel and the rail start below the corner buttons
         ui.SetPanelOpen(false, -1);
         FakeRuntime.Run(0.3f);
-        var rail = (RectTransform)FakeRuntime.All<RatRpg.Unity.MiniRail>().First().transform;
-        if (rail.WorldRect.y + rail.WorldRect.height > bar.WorldRect.y + 0.5f) throw new Exception("rail runs under the window buttons");
         // pin lights up with always-on-top
         bool top = Runner.AlwaysOnTop;
         var pin = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Win0");

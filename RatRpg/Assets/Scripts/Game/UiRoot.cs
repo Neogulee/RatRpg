@@ -103,7 +103,7 @@ namespace RatRpg.Unity
             Runner = runner;
             Current = this;
             // the platform sizes the strip from these (E-R1): logical height (popup air included) x UI zoom
-            WindowTools.StripHeight = () => 320 * UiZoom;
+            WindowTools.StripHeight = () => (int)(BattleH + MenuAir) * UiZoom; // the strip + transparent air for the menu window above it (R4)
             WindowTools.OpaqueStripHeight = () => 180 * UiZoom;
             EnsureEventSystem();
             var go = new GameObject("Canvas", typeof(RectTransform));
@@ -151,38 +151,29 @@ namespace RatRpg.Unity
             UiKit.OutlineText = false;
             _battle.ApplyTransparent(clear);
 
-            var panelRt = UiKit.Rect("Panel", _root);
-            UiKit.Place(panelRt, PanelSplit, 0, 1, 1, 4, 4, 4, 4);
+            // the dock building on the ground at the right end (R4: replaces the side rail and the corner window bar)
+            var dockRt = UiKit.Rect("Dock", battleRt);
+            _dock = dockRt.gameObject.AddComponent<Dock>();
+            _dock.Init(this, _battle);
+            _battle.DockReserve = () => _dock.Width;
+
+            // the menu: a window of its own floating in the air above the strip (R4) — frame, title bar to drag, close ×
+            _menuRt = UiKit.Rect("Menu", _root);
+            var frame = UiKit.Image("Frame", _menuRt, MenuFrame, true);
+            UiKit.Place(frame.rectTransform, 0, 0, 1, 1);
+            var bar = UiKit.Image("TitleBar", _menuRt, MenuFrame, true);
+            UiKit.Place(bar.rectTransform, 0, 1, 1, 1, 0, -TitleH, 0, 0);
+            bar.gameObject.AddComponent<MenuDrag>().Ui = this;
+            var title = UiKit.Text("Title", bar.transform, Loc.Get("menu_title"), 12, TextAnchor.MiddleLeft, new Color(1f, 0.94f, 0.82f));
+            UiKit.Place(title.rectTransform, 0, 0, 1, 1, 8, 0, 30, 0);
+            var fold = UiKit.Button("Fold", bar.transform, Loc.Get("mini_fold"), () => SetPanelOpen(false, -1), 13, new Color(0.62f, 0.3f, 0.24f));
+            UiKit.PlaceAt(fold.GetComponent<RectTransform>(), 1, 0.5f, -3, 0, 22, TitleH - 4, 1, 0.5f);
+            UiKit.Tooltip(fold, () => Loc.Get("menu_close_hint"));
+
+            var panelRt = UiKit.Rect("Panel", _menuRt);
+            UiKit.Place(panelRt, 0, 0, 1, 1, 3, 3, 3, TitleH);
             _panel = panelRt.gameObject.AddComponent<PanelView>();
             _panel.Init(this);
-            // fold the panel away again (mini mode)
-            var fold = UiKit.Button("Fold", panelRt, Loc.Get("mini_fold"), () => SetPanelOpen(false, -1), 11);
-            UiKit.PlaceAt(fold.GetComponent<RectTransform>(), 1, 1, -4, -4, 26, 22, 1, 1);
-
-            // frameless window: its own pin / minimize / close in the top-right corner (B1)
-            _winBar = UiKit.Rect("WindowButtons", _root);
-            UiKit.PlaceAt(_winBar, 1, 1, 0, 0, 3 * 24 + 4, WinBarH, 1, 1);
-            UiKit.Image("Bg", _winBar, UiKit.Panel).rectTransform.SetAsFirstSibling();
-            UiKit.Place((RectTransform)_winBar.GetChild(0), 0, 0, 1, 1);
-            string[] icons = { "icon_pin", "icon_minimize", "icon_close" };
-            System.Action[] acts = { () => Runner.AlwaysOnTop = !Runner.AlwaysOnTop, WindowTools.Minimize, AskClose };
-            string[] tips = { "win_pin", "win_minimize", "win_close" };
-            for (int i = 0; i < 3; i++)
-            {
-                int k = i;
-                var b = UiKit.Button("Win" + i, _winBar, "", acts[i], 10);
-                UiKit.PlaceAt(b.GetComponent<RectTransform>(), 0, 1, 2 + i * 24, -1, 22, WinBarH - 2, 0, 1);
-                var ic = UiKit.Icon("Icon", b.transform, icons[i], 1);
-                if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0.5f, 0.5f, 0, 0, 12, 12);
-                else UiKit.Label(b).text = i == 0 ? "📌" : i == 1 ? "_" : "×";
-                if (i == 0) _pinBtn = b;
-                UiKit.Tooltip(b, () => Loc.Get(tips[k]));
-            }
-
-            var railRt = UiKit.Rect("MiniRail", _root);
-            UiKit.Place(railRt, 1, 0, 1, 1, -MiniRail.Width, 0, 0, 0);
-            _rail = railRt.gameObject.AddComponent<MiniRail>();
-            _rail.Init(this);
 
             _toastArea = UiKit.Rect("Toasts", battleRt);
             // toasts live in the empty sky under the header, away from the fighters
@@ -246,16 +237,34 @@ namespace RatRpg.Unity
         public bool IsInteractiveAt(Vector2 screenPos)
         {
             if (_popupLayer != null && _popupLayer.childCount > 0) return true; // modal: the whole window
-            if (_winBar != null && _winBar.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_winBar, screenPos, null)) return true;
-            if (PanelOpen ? RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_panel.transform, screenPos, null)
-                          : RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_rail.transform, screenPos, null)) return true;
+            if (PanelOpen && RectTransformUtility.RectangleContainsScreenPoint(_menuRt, screenPos, null)) return true;
+            if (_dock != null && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_dock.transform, screenPos, null)) return true;
             return _battle != null && _battle.HitsInteractive(screenPos);
         }
 
-        // ---- mini mode: the panel is folded by default, the battle strip takes the width
-        public const float PanelSplit = 0.58f;
-        private RectTransform _battleRt;
-        private MiniRail _rail;
+        // ---- the menu window (R4): never pushes or shrinks the battle; floats in the air above the strip
+        /// <summary>Logical height of the battle strip; the window adds <see cref="MenuAir"/> of transparent air above it.</summary>
+        public const float BattleH = 300f, MenuAir = 330f;
+        public const float MenuW = 820f, MenuH = 322f, TitleH = 22f;
+        private static readonly Color MenuFrame = new Color(0.36f, 0.24f, 0.16f, 1f); // burrow wood, readable on light and dark desktops
+        private RectTransform _battleRt, _menuRt;
+        private Dock _dock;
+        private Vector2 _laidFor = new Vector2(-1, -1);
+
+        /// <summary>Where the user dragged the menu to, as an offset from its home spot (kept between runs).</summary>
+        private static Vector2 MenuOffset
+        {
+            get { return new Vector2(PlayerPrefs.GetInt("menu_dx", 0), PlayerPrefs.GetInt("menu_dy", 0)); }
+            set { PlayerPrefs.SetInt("menu_dx", Mathf.RoundToInt(value.x)); PlayerPrefs.SetInt("menu_dy", Mathf.RoundToInt(value.y)); PlayerPrefs.Save(); }
+        }
+
+        /// <summary>The title bar was dragged by <paramref name="delta"/> screen pixels.</summary>
+        public void DragMenu(Vector2 delta)
+        {
+            float k = Mathf.Max(0.01f, UiZoom);
+            MenuOffset = MenuOffset + new Vector2(delta.x / k, delta.y / k);
+            ApplyPanelLayout();
+        }
 
         public static bool PanelOpen
         {
@@ -273,29 +282,28 @@ namespace RatRpg.Unity
 
         private void ApplyPanelLayout()
         {
+            if (_root == null) return;
             bool open = PanelOpen;
-            bool frameless = Runner != null && Runner.Borderless;
-            float top = frameless ? WinBarH : 0; // the corner window buttons sit above the panel / rail
-            WindowDragHandle.Enabled = frameless;
-            _winBar.gameObject.SetActive(frameless);
-            if (open) UiKit.Place(_battleRt, 0, 0, PanelSplit, 1);
-            else UiKit.Place(_battleRt, 0, 0, 1, 1, 0, 0, MiniRail.Width, 0);
-            UiKit.Place((RectTransform)_panel.transform, PanelSplit, 0, 1, 1, 4, 4, 4, 4 + top);
-            UiKit.Place((RectTransform)_rail.transform, 1, 0, 1, 1, -MiniRail.Width, 0, 0, top);
-            _panel.gameObject.SetActive(open);
-            _rail.gameObject.SetActive(!open);
+            WindowDragHandle.Enabled = Runner != null && Runner.Borderless;
+            var size = _root.rect.size;
+            float W = size.x, H = size.y;
+            _laidFor = size;
+            // the battle keeps the bottom BattleH whether the menu is open or not (a short window: all of it)
+            if (H <= BattleH + 20) UiKit.Place(_battleRt, 0, 0, 1, 1);
+            else UiKit.Place(_battleRt, 0, 0, 1, 0, 0, 0, 0, -BattleH);
+            float w = Mathf.Min(MenuW, W - 16), h = Mathf.Min(MenuH, H - 8);
+            float x = (W - w) / 2, y = H - h - 4; // home: centred in the air at the top of the window
+            var off = MenuOffset;
+            x = Mathf.Clamp(x + off.x, 4, Mathf.Max(4, W - w - 4));
+            y = Mathf.Clamp(y + off.y, 4, Mathf.Max(4, H - h - 4));
+            UiKit.PlaceAt(_menuRt, 0, 0, x, y, w, h, 0, 0);
+            _menuRt.gameObject.SetActive(open);
         }
-
-        // ---- window buttons for the frameless window (B1 step 2)
-        public const float WinBarH = 20f;
-        private RectTransform _winBar;
-        private Button _pinBtn;
-        private bool _pinShown;
 
         /// <summary>Re-lay out after the frame or the panel changes (settings).</summary>
         public void RefreshWindowChrome() { ApplyPanelLayout(); }
 
-        private void AskClose()
+        public void AskClose()
         {
             ShowPopup(Loc.Get("win_close_title"), Loc.Get("win_close_body"), Loc.Get("win_close_yes"), WindowTools.Close, Loc.Get("cancel"), null);
         }
@@ -362,11 +370,9 @@ namespace RatRpg.Unity
         private void Update()
         {
             _toastCooldown -= Time.unscaledDeltaTime;
-            if (_pinBtn != null && Runner != null)
-            {
-                bool on = Runner.AlwaysOnTop; // the pin lights up while on top
-                if (on != _pinShown) { _pinShown = on; _pinBtn.GetComponent<Image>().color = on ? UiKit.Accent : UiKit.BtnColor; }
-            }
+            if (_root != null && (_root.rect.width != _laidFor.x || _root.rect.height != _laidFor.y)) ApplyPanelLayout(); // window resized
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (PanelOpen && kb != null && kb.escapeKey.wasPressedThisFrame && (_popupLayer == null || _popupLayer.childCount == 0)) SetPanelOpen(false, -1);
             if (_tipSource != null)
             {
                 if (!_tipSource.gameObject.activeInHierarchy) HideTip(_tipSource);
@@ -593,5 +599,12 @@ namespace RatRpg.Unity
             if (_g != null) _g.alpha = Mathf.Clamp01((Life - _t) / 0.6f);
             if (_t >= Life) Destroy(gameObject);
         }
+    }
+
+    /// <summary>The menu window's title bar: drag to move it (the spot is remembered).</summary>
+    public sealed class MenuDrag : MonoBehaviour, IDragHandler
+    {
+        public UiRoot Ui;
+        public void OnDrag(PointerEventData eventData) { if (Ui != null) Ui.DragMenu(eventData.delta); }
     }
 }

@@ -328,6 +328,45 @@ namespace RatRpg.Unity
             });
         }
 
+        /// <summary>
+        /// The dock building at the strip's right end (R4): a notice board on posts (the menu buttons sit on its plank)
+        /// and the party's burrow HQ with a round door and a hanging money sign. Layout in art px, origin bottom-left:
+        /// plank <see cref="DockBoard"/>, door <see cref="DockDoor"/>, money sign <see cref="DockSign"/>.
+        /// A content-stream "hd_dock" must keep this layout at 2x (156x80).
+        /// </summary>
+        public const int DockW = 78, DockH = 40;
+        public struct Area { public int x, y, width, height; public Area(int x, int y, int w, int h) { this.x = x; this.y = y; width = w; height = h; } }
+        public static readonly Area DockBoard = new Area(1, 13, 28, 21), DockDoor = new Area(49, 0, 12, 14), DockSign = new Area(38, 27, 34, 9);
+
+        public static Sprite Dock(string biome)
+        {
+            return Cached("dock", () =>
+            {
+                var c = new Px(DockW, DockH);
+                Color32 wood = C("b08858"), woodDark = C("7a5434"), woodLight = C("c8a070");
+                // notice board
+                c.Box(4, 0, 2, 14, woodDark); c.Box(24, 0, 2, 14, woodDark);
+                c.Box(DockBoard.x - 1, DockBoard.y - 1, DockBoard.width + 2, DockBoard.height + 2, woodDark);
+                c.Box(DockBoard.x, DockBoard.y, DockBoard.width, DockBoard.height, wood);
+                for (int y = DockBoard.y + 3; y < DockBoard.y + DockBoard.height; y += 7) c.Box(DockBoard.x, y, DockBoard.width, 1, woodLight); // plank seams
+                c.Box(DockBoard.x + 3, DockBoard.y + DockBoard.height, 3, 2, C("d9475a")); c.Box(DockBoard.x + 21, DockBoard.y + DockBoard.height, 3, 2, C("4a78b8")); // pins
+                // burrow HQ
+                c.Oval(55, 0, 23, 27, C("a07a50"));
+                c.Oval(55, 18, 20, 9, C("6aa84f")); c.Oval(50, 22, 8, 4, C("8fd06a")); // turf roof
+                c.Box(66, 26, 4, 9, C("6a5a5a")); c.Box(66, 35, 4, 1, C("ff9a40"));      // chimney
+                c.Oval(55, 0, 6, 14, Ink); c.Oval(55, 0, 5, 13, C("4a2e20"));           // round door
+                c.Box(58, 5, 1, 2, C("ffd24a"));                                         // knob
+                c.Box(40, 8, 5, 5, Ink); c.Box(41, 9, 3, 3, C("ffe08a"));               // window
+                c.Box(66, 8, 5, 5, Ink); c.Box(67, 9, 3, 3, C("ffe08a"));
+                // hanging money sign
+                c.Box(DockSign.x + 4, DockSign.y + DockSign.height, 1, 2, Ink); c.Box(DockSign.x + DockSign.width - 5, DockSign.y + DockSign.height, 1, 2, Ink);
+                c.Box(DockSign.x, DockSign.y, DockSign.width, DockSign.height, woodDark);
+                c.Box(DockSign.x + 1, DockSign.y + 1, DockSign.width - 2, DockSign.height - 2, C("e8d8b8"));
+                c.Outline();
+                return c;
+            });
+        }
+
         /// <summary>The way into the next zone at the far right: a burrow mouth in the biome's stone.</summary>
         public static Sprite Gate(string biome)
         {

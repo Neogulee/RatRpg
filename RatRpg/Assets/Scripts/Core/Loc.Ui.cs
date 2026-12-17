@@ -43,7 +43,10 @@ namespace RatRpg.Core
             Add("offline_migrated", "이주 {0}번 (x{1} 강해짐, 도토리 +{2}) → 지금 지역 {3}", "Migrated {0}x (x{1} stronger, +{2} acorns), now zone {3}");
             Add("offline_relics", "유물 조각 +{0}", "Relic shards +{0}");
             Add("mini_expand", "◀ 펼치기", "◀ Open");
-            Add("mini_fold", "▶", "▶");
+            Add("mini_fold", "×", "×");
+            Add("menu_title", "땅굴 본부", "Burrow HQ");
+            Add("dock_door", "본부 들어가기 (메뉴)", "Enter the HQ (menu)");
+            Add("menu_close_hint", "닫기 (Esc)", "Close (Esc)");
             Add("set_sec_window", "창", "Window");
             Add("set_sec_sound", "알림·소리", "Notifications & sound");
             Add("set_sec_display", "화면·언어", "Display & language");

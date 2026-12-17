@@ -201,7 +201,7 @@ def render(path, issues):
         # transparent mode: every label must carry an outline (it may land on any colour), then stack three desktops
         for op in d["ops"]:
             if op["t"] == "txt" and op["s"].strip() and op["c"][3] > 0.05 and not op.get("ol") and op["clip"][2] > 0:
-                if "/Battle/" in op["name"] and "/Toasts/" not in op["name"] and "Bubble" not in op["name"] and "/Cart" not in op["name"] and "/Push" not in op["name"] and "/Skill" not in op["name"]:
+                if "/Battle/" in op["name"] and "/Toasts/" not in op["name"] and "Bubble" not in op["name"] and "/Cart" not in op["name"] and "/Push" not in op["name"] and "/Skill" not in op["name"] and "/Dock/" not in op["name"]:  # the dock gold sits on its own painted sign
                     issues.append(f"{os.path.basename(path)}: label without outline in transparent mode at {op['name']}: {op['s'][:30]!r}")
         if os.path.basename(path).startswith("desk_"):
             return desk(d, path, issues)
@@ -261,8 +261,9 @@ def render_one(d, path, issues, img, check):
         else:
             # contrast: text color vs the average of what is already drawn behind it
             if op["c"][3] > 0.9 and not op.get("ol") and w > 4 and h > 4 and "Float" not in op["name"] and idx not in veiled:
-                bx0, by0 = max(0, int(x)), max(0, int(y))
-                bx1, by1 = min(W, int(x + w)), min(H, int(y + h))
+                # only the part inside its clip (a scrolled list's half-hidden last row reads its own background, not the frame below)
+                bx0, by0 = max(0, int(x), int(cx)), max(0, int(y), int(cy))
+                bx1, by1 = min(W, int(x + w), int(cx + cw)), min(H, int(y + h), int(cy + ch))
                 if bx1 > bx0 and by1 > by0:
                     region = img.crop((bx0, by0, bx1, by1)).convert("RGB").resize((1, 1), Image.BILINEAR).getpixel((0, 0))
                     for seg, segcol in spans(op["s"], col):
