@@ -475,6 +475,9 @@ namespace RatRpg.Unity
         // ---- transparent window (E3) ------------------------------------------------------------------------------
         private static bool _transparent, _clickThrough;
 
+        /// <summary>How often click-through flipped (cursor crossing drawn/empty areas) — for the [perf] line.</summary>
+        public static int ClickThroughToggles;
+
         /// <summary>
         /// Let the desktop show through wherever the game draws alpha 0 (camera clear + B's transparent drawing).
         /// Needs the D3D11 bit-blt swapchain that BuildScript selects. False if it cannot work here (caller falls back
@@ -529,6 +532,7 @@ namespace RatRpg.Unity
                 ex = through ? ex | WS_EX_TRANSPARENT | WS_EX_LAYERED : ex & ~WS_EX_TRANSPARENT;
                 SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(unchecked((int)ex)));
                 _clickThrough = through;
+                ClickThroughToggles++;
             }
             catch (Exception e) { Debug.LogWarning("Click-through failed: " + e.Message); _transparent = false; }
         }
@@ -547,7 +551,10 @@ namespace RatRpg.Unity
                 if (SHQueryUserNotificationState(out state) != 0) return false;
                 if (state != QUNS_BUSY && state != QUNS_RUNNING_D3D_FULL_SCREEN && state != QUNS_PRESENTATION_MODE) return false;
                 var fg = GetForegroundWindow();
-                if (fg == IntPtr.Zero || fg == Handle) return false;
+                if (fg == IntPtr.Zero || fg == Handle || IsOurs(fg, GetCurrentProcessId())) return false;
+                // the desktop and the taskbar are monitor-sized too: clicking the desktop must not read as
+                // "a fullscreen app came to front" (suspected cause of the 1 s yield/topmost flicker, user 12-18)
+                if (IsShellWindow(fg)) return false;
                 RECT fr;
                 WinRect win, work, full;
                 if (!GetWindowRect(fg, out fr) || !TryGetWindowRect(out win) || !TryMonitor(win, out work, out full)) return state == QUNS_RUNNING_D3D_FULL_SCREEN;
@@ -555,6 +562,18 @@ namespace RatRpg.Unity
                 return f.X <= full.X && f.Y <= full.Y && f.Right >= full.Right && f.Bottom >= full.Bottom;
             }
             catch (Exception) { return false; }
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(IntPtr hWnd, System.Text.StringBuilder name, int max);
+
+        private static readonly System.Text.StringBuilder _cls = new System.Text.StringBuilder(64);
+
+        private static bool IsShellWindow(IntPtr h)
+        {
+            _cls.Length = 0;
+            if (GetClassNameW(h, _cls, _cls.Capacity) == 0) return false;
+            string c = _cls.ToString();
+            return c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd";
         }
 
         public static bool IsMinimized()
@@ -778,6 +797,7 @@ namespace RatRpg.Unity
         public static bool SimulatedTransparencySupport = true;
         public static bool SetTransparentWindow(bool on) { return !on || SimulatedTransparencySupport; }
         public static void TickClickThrough(Func<Vector2, bool> isInteractive) { }
+        public static int ClickThroughToggles;
         public static void SetBorderless(bool on) { }
         public static void BeginDrag() { }
         public static void Drag() { }
