@@ -47,6 +47,11 @@ namespace RatRpg.Core
             Add("menu_title", "땅굴 본부", "Burrow HQ");
             Add("dock_door", "본부 들어가기 (메뉴)", "Enter the HQ (menu)");
             Add("menu_close_hint", "닫기 (Esc)", "Close (Esc)");
+            Add("boss_timer_hint", "보스 제한 시간", "Boss time limit");
+            Add("push_hint", "켜면 이길 수 있는 만큼 앞 지역으로 나아가요", "When on, the party advances as far as it can win");
+            Add("skill_active", "발동 중 {0}초", "Active {0}s");
+            Add("skill_cooldown", "다시 쓸 때까지 {0}", "Ready in {0}");
+            Add("skill_ready", "준비됨 — 눌러서 사용", "Ready: click to use");
             Add("set_sec_window", "창", "Window");
             Add("set_sec_sound", "알림·소리", "Notifications & sound");
             Add("set_sec_display", "화면·언어", "Display & language");

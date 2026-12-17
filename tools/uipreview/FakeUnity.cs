@@ -191,6 +191,14 @@ namespace UnityEngine
 
     public sealed class RectTransform : Transform
     {
+        /// <summary>Screen-space overlay: world corners are screen pixels (bottom-left, top-left, top-right, bottom-right).</summary>
+        public void GetWorldCorners(Vector3[] c)
+        {
+            float k = PreviewScale.Value;
+            var r = WorldRect;
+            c[0] = new Vector3(r.x * k, r.y * k, 0); c[1] = new Vector3(r.x * k, (r.y + r.height) * k, 0);
+            c[2] = new Vector3((r.x + r.width) * k, (r.y + r.height) * k, 0); c[3] = new Vector3((r.x + r.width) * k, r.y * k, 0);
+        }
         public Vector2 anchorMin { get; set; } = new Vector2(0.5f, 0.5f);
         public Vector2 anchorMax { get; set; } = new Vector2(0.5f, 0.5f);
         public Vector2 pivot { get; set; } = new Vector2(0.5f, 0.5f);
@@ -617,4 +625,10 @@ namespace UnityEngine.InputSystem
 namespace UnityEngine.InputSystem.UI
 {
     public class InputSystemUIInputModule : UnityEngine.EventSystems.BaseInputModule { }
+}
+
+namespace UnityEngine
+{
+    /// <summary>The fake canvas scale, for the few calls that return screen pixels.</summary>
+    internal static class PreviewScale { public static float Value = 1f; }
 }

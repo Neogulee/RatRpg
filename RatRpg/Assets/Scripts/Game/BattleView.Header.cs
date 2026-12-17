@@ -5,62 +5,110 @@ using UnityEngine.UI;
 
 namespace RatRpg.Unity
 {
-    // The header strip: zone title, goal line, pips, skill and advance buttons.
+    // What used to be the header strip (R5: no always-on words): the skill and advance icons over the party with a
+    // cooldown shade, the boss timer over the boss, the frenzy timer over the party, and the zone / goal / status
+    // line on the signpost's hover.
     public sealed partial class BattleView
     {
-        private void RefreshLabels()
+        private const float IconSize = 26f;
+        private readonly Dictionary<Button, Image> _shade = new Dictionary<Button, Image>();
+        private readonly Dictionary<Button, Image> _glyph = new Dictionary<Button, Image>();
+
+        /// <summary>A small square icon button (skill <paramref name="skill"/> &gt;= 0, or the advance switch for -1).</summary>
+        private Button ActionIcon(string name, int skill, System.Action onClick)
+        {
+            var b = UiKit.Button(name, _actionRow, "", onClick, 10, UiKit.Hex("a8762a"));
+            var glyph = UiKit.Image("Icon", b.transform, Color.white);
+            glyph.sprite = WorldArt.ActionIcon(skill < 0 ? "push_on" : "skill" + skill);
+            UiKit.PlaceAt(glyph.rectTransform, 0.5f, 0.5f, 0, 0, 24, 24);
+            var shade = UiKit.Image("Cooldown", b.transform, new Color(0, 0, 0, 0.55f));
+            shade.rectTransform.pivot = new Vector2(0.5f, 0);
+            _shade[b] = shade;
+            _glyph[b] = glyph;
+            if (skill >= 0) UiKit.Tooltip(b, () => SkillTip(skill));
+            else UiKit.Tooltip(b, () => (G.S.AutoPush ? Loc.Get("push_on") : Loc.Get("push_off")) + "\n" + Loc.Get("push_hint"));
+            return b;
+        }
+
+        private string SkillTip(int i)
+        {
+            var s = G.S;
+            string name = Loc.Get("skill_" + i), state;
+            if (s.SkillActive[i] > 0) state = Loc.F("skill_active", (int)System.Math.Ceiling(s.SkillActive[i]));
+            else if (s.SkillCooldown[i] > 0) state = Loc.F("skill_cooldown", NumberFormat.Clock(s.SkillCooldown[i]));
+            else state = Loc.Get("skill_ready");
+            return name + "  (" + (i + 1) + ")\n" + state;
+        }
+
+        /// <summary>The zone line, the goal or status, and the frenzy: everything the old header said, on the signpost.</summary>
+        public string SignText()
         {
             var s = G.S;
             int zone = s.Zone, sub = (s.Stage - 1) % Balance.StagesPerZone + 1;
-            bool boss = Game.IsBossStage(s.Stage);
             string head = Loc.F("zone_stage", zone, sub) + "  " + Loc.BiomeName(zone);
-            if (boss) head += "  " + UiKit.Rich(Loc.Get("boss"), UiKit.BadText);
-            UiKit.SetText(_header, head);
+            if (Game.IsBossStage(s.Stage)) head += "  " + UiKit.Rich(Loc.Get("boss"), UiKit.BadText);
             string sub2 = s.Farming && s.AutoPush ? Loc.F("farming", NumberFormat.Duration(s.FarmTimer)) : "";
             if (!s.AutoPush) sub2 = Loc.Get("push_off");
             if (sub2 == "" && G.Rushing) sub2 = UiKit.Rich(Loc.Get("rushing"), UiKit.Hex("bdf5ab"));
             if (sub2 == "") sub2 = Goals.Describe(G);
-            UiKit.SetText(_sub, sub2);
+            string t = head + "\n" + sub2;
+            if (G.FrenzyTimer > 0) t += "\n" + UiKit.Rich(Loc.F("frenzy", NumberFormat.Duration(G.FrenzyTimer)), UiKit.Accent);
+            return t;
+        }
+
+        private void RefreshLabels()
+        {
+            var s = G.S;
+            float k = Zoom;
+            // frenzy: a small timer over the party while it runs
             UiKit.SetText(_frenzy, G.FrenzyTimer > 0 ? Loc.F("frenzy", NumberFormat.Duration(G.FrenzyTimer)) : "");
-            int subStage = (s.Stage - 1) % Balance.StagesPerZone; // 0-based
-            for (int i = 0; i < _pips.Length; i++)
-            {
-                float f = i < subStage ? 1f : i > subStage ? 0f
-                    : boss ? (G.Enemies.Count > 0 ? 1f - (float)G.Enemies[0].HpFrac : 0f)
-                    : Mathf.Clamp01(G.KillsThisStage / (float)G.KillsNeeded);
-                UiKit.SetFill(_pipFill[i], f);
-                _pipFill[i].color = i == _pips.Length - 1 ? UiKit.Bad : UiKit.Accent;
-            }
-            bool showBoss = boss && G.BossSpawned;
+            float partyX = SceneOffset + (HeroX[0] + HeroX[HeroX.Length - 1]) / 2f * k;
+            UiKit.PlaceAt(_frenzy.rectTransform, 0, 0, partyX, (GroundY + 118) * k, 240, 18);
+
+            // boss timer: a thin bar over the boss's head
+            bool showBoss = Game.IsBossStage(s.Stage) && G.BossSpawned;
+            EnemyView boss = null;
+            if (showBoss) foreach (var ev in _enemies.Values) if (ev.Boss && ev.Dying <= 0) { boss = ev; break; }
+            showBoss = boss != null;
             if (_bossBar.gameObject.activeSelf != showBoss) _bossBar.gameObject.SetActive(showBoss);
-            if (showBoss) UiKit.SetFill(_bossFill, (float)(G.BossTimer / Balance.BossTimeLimit));
-            UiKit.SetButton(_push, s.AutoPush ? Loc.Get("push_on") : Loc.Get("push_off"), true);
+            if (showBoss)
+            {
+                UiKit.PlaceAt(_bossBar, 0, 0, SceneOffset + boss.X * k, (GroundY + 104) * k, 96 * k, 6, 0.5f, 0);
+                UiKit.SetFill(_bossFill, (float)(G.BossTimer / Balance.BossTimeLimit));
+            }
+
+            // skill and advance icons in a row over the party's heads
+            var shown = new List<Button>();
             for (int i = 0; i < _skills.Length; i++)
             {
                 bool unlocked = G.SkillUnlocked(i);
-                if (_skills[i].gameObject.activeSelf != unlocked)
-                {
-                    _skills[i].gameObject.SetActive(unlocked);
-                    // pack the unlocked buttons against the Advance button
-                    for (int j = 0, slot = 0; j < _skills.Length; j++)
-                    {
-                        int jj = _skills.Length - 1 - j;
-                        if (!G.SkillUnlocked(jj)) continue;
-                        UiKit.PlaceAt(_skills[jj].GetComponent<RectTransform>(), 1, 1, -124 - slot * 98, -8, 94, 24, 1, 1);
-                        slot++;
-                    }
-                }
+                if (_skills[i].gameObject.activeSelf != unlocked) _skills[i].gameObject.SetActive(unlocked);
                 if (!unlocked) continue;
-                string name = Loc.Get("skill_" + i);
-                string label;
-                Color col;
-                if (s.SkillActive[i] > 0) { label = name + " " + (int)System.Math.Ceiling(s.SkillActive[i]) + "s"; col = UiKit.Hex("4f8a3c"); }
-                else if (s.SkillCooldown[i] > 0) { label = name + " " + NumberFormat.Clock(s.SkillCooldown[i]); col = UiKit.BtnOffColor; }
-                else { label = name + "!"; col = UiKit.Hex("a8762a"); }
-                UiKit.SetButton(_skills[i], label, s.SkillActive[i] <= 0 && s.SkillCooldown[i] <= 0);
+                shown.Add(_skills[i]);
+                float frac; Color col;
+                if (s.SkillActive[i] > 0) { frac = 0; col = UiKit.Hex("4f8a3c"); }
+                else if (s.SkillCooldown[i] > 0) { frac = Mathf.Clamp01((float)(s.SkillCooldown[i] / Balance.SkillCooldown[i])); col = UiKit.BtnOffColor; }
+                else { frac = 0; col = UiKit.Hex("d8a040"); }
+                _skills[i].interactable = s.SkillActive[i] <= 0 && s.SkillCooldown[i] <= 0;
                 _skills[i].GetComponent<Image>().color = col;
+                SetShade(_skills[i], frac);
             }
+            shown.Add(_push);
+            _push.GetComponent<Image>().color = s.AutoPush ? UiKit.Hex("6a8ac0") : UiKit.BtnOffColor;
+            _glyph[_push].sprite = WorldArt.ActionIcon(s.AutoPush ? "push_on" : "push_off");
+            SetShade(_push, 0);
+            float rowW = shown.Count * (IconSize + 4) - 4;
+            UiKit.PlaceAt(_actionRow, 0, 0, partyX - rowW / 2, (GroundY + 84) * k, rowW, IconSize, 0, 0);
+            for (int i = 0; i < shown.Count; i++) UiKit.PlaceAt(shown[i].GetComponent<RectTransform>(), 0, 0, i * (IconSize + 4), 0, IconSize, IconSize, 0, 0);
             ApplyBiome();
+        }
+
+        /// <summary>The cooldown shade covers the icon from the top by the share of the cooldown still to run.</summary>
+        private void SetShade(Button b, float frac)
+        {
+            var sh = _shade[b];
+            sh.enabled = frac > 0;
+            UiKit.Place(sh.rectTransform, 0, 1f - frac, 1, 1);
         }
     }
 }

@@ -465,6 +465,16 @@ public static partial class PreviewProgram
         if (!FakeRuntime.All<UnityEngine.UI.Button>().Any(b => b.gameObject.name == "Door" && b.gameObject.activeInHierarchy)) throw new Exception("no dock door");
         if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "Bg" && im.transform.parent != null && im.transform.parent.gameObject.name == "MiniRail")) throw new Exception("the old side rail is back");
         Shot("00a_mini");
+        // R5: no always-on zone line; it lives on the signpost's hover
+        string zoneLine = Loc.F("zone_stage", g.S.Zone, (g.S.Stage - 1) % Balance.StagesPerZone + 1);
+        if (FakeRuntime.All<UnityEngine.UI.Text>().Any(t => t.gameObject.activeInHierarchy && t.text.Contains(zoneLine))) throw new Exception("the zone line is still always on screen");
+        var sign = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.sprite != null && im.sprite.name.EndsWith("sign"));
+        sign.gameObject.Components.OfType<RatRpg.Unity.TooltipSource>().First().OnPointerEnter(null);
+        FakeRuntime.Run(0.3f);
+        ExpectText(zoneLine, "zone line on the signpost hover");
+        Shot("00h_sign_hover");
+        FakeRuntime.Unhover();
+        if (!FakeRuntime.All<UnityEngine.UI.Button>().Any(b => b.gameObject.name == "Push" && b.gameObject.activeInHierarchy)) throw new Exception("no advance icon over the party");
         Screen.width = 1000; Screen.height = 280;
         FakeRuntime.Run(0.3f);
         Shot("00b_mini_compact");
@@ -568,14 +578,14 @@ public static partial class PreviewProgram
         var hv = heroes.Cast<object>().First(h => h != null && ((RectTransform)h.GetType().GetField("Root").GetValue(h)).gameObject.activeInHierarchy);
         var heroRoot = (RectTransform)hv.GetType().GetField("Root").GetValue(hv);
         var rail = FakeRuntime.All<RatRpg.Unity.Dock>().First();
-        var band = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "HeaderBand");
+        var band = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Actions"); // the icon row over the party
         var brt = (RectTransform)battle.transform;
         float k = FakeRuntime.CanvasScale;
         var emptySky = new Vector2((brt.WorldRect.x + 30) * k, (brt.WorldRect.y + brt.WorldRect.height * 0.62f) * k);  // left edge, under the header
         var emptyGround = new Vector2((brt.WorldRect.x + 12) * k, (brt.WorldRect.y + 8) * k);
         if (!ui.IsInteractiveAt(ScreenCenter(heroRoot))) throw new Exception("a fighter should take clicks");
         if (!ui.IsInteractiveAt(ScreenCenter((RectTransform)rail.transform))) throw new Exception("the dock building should take clicks");
-        if (!ui.IsInteractiveAt(ScreenCenter(band.rectTransform))) throw new Exception("the header should take clicks");
+        if (!ui.IsInteractiveAt(ScreenCenter(band))) throw new Exception("the skill/advance icons should take clicks");
         if (ui.IsInteractiveAt(emptySky)) throw new Exception("empty sky should let clicks through");
         if (ui.IsInteractiveAt(emptyGround)) throw new Exception("empty ground should let clicks through");
         Shot("30a_transparent_mini");
@@ -688,8 +698,8 @@ public static partial class PreviewProgram
         if (!Runner.Borderless) throw new Exception("the window should start frameless");
         var bar = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "WindowButtons");
         if (!bar.gameObject.activeInHierarchy) throw new Exception("no window buttons on a frameless window");
-        var band = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "HeaderBand");
-        if (!band.raycastTarget || band.gameObject.Components.OfType<RatRpg.Unity.WindowDragHandle>().FirstOrDefault() == null) throw new Exception("header is not a drag handle");
+        var dockArt = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "DockArt");
+        if (!dockArt.raycastTarget || dockArt.gameObject.Components.OfType<RatRpg.Unity.WindowDragHandle>().FirstOrDefault() == null) throw new Exception("the dock building is not a drag handle");
         if (!ui.IsInteractiveAt(ScreenCenter(bar))) throw new Exception("window buttons should take clicks");
         ui.SetPanelOpen(false, -1);
         FakeRuntime.Run(0.3f);

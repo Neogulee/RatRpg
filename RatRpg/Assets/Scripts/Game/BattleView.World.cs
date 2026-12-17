@@ -82,14 +82,23 @@ namespace RatRpg.Unity
             }
         }
 
-        private Image Prop(Sprite sp, float x, float y)
+        private Image _sign;
+
+        /// <summary>Is the pointer over the signpost (its hover tells the zone and goal)?</summary>
+        private bool SignHit(Vector2 screenPos)
+        {
+            return _sign != null && _sign.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_sign.rectTransform, screenPos, null);
+        }
+
+        private Image Prop(Sprite sp, float x, float y, float scale = 1f)
         {
             if (_propsUsed == _propImgs.Count) _propImgs.Add(UiKit.Image("Prop", _props, Color.white));
             var img = _propImgs[_propsUsed++];
             img.gameObject.SetActive(sp != null);
             img.sprite = sp;
             img.color = Color.white;
-            if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, (float)System.Math.Round(x / U) * U, y, sp.rect.width * U * WorldArt.UnitScale(sp), sp.rect.height * U * WorldArt.UnitScale(sp), 0.5f, 0);
+            img.raycastTarget = false;
+            if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, (float)System.Math.Round(x / U) * U, y, sp.rect.width * U * WorldArt.UnitScale(sp) * scale, sp.rect.height * U * WorldArt.UnitScale(sp) * scale, 0.5f, 0);
             return img;
         }
 
@@ -123,7 +132,9 @@ namespace RatRpg.Unity
 
             // signpost right behind the party (R5 hangs the zone name and goal on it)
             float signX = fieldL + 4;
-            Prop(WorldArt.Sign(), signX, feet);
+            _sign = Prop(WorldArt.Sign(), signX, feet);
+            _sign.raycastTarget = true; // hover: zone, goal, status (R5: the header's words moved here)
+            if (_sign.GetComponent<TooltipSource>() == null) UiKit.Tooltip(_sign, SignText);
             taken.Add(new Vector2(signX - 30, signX + 30));
 
             // camp: the village burrows, nearest the party first, as far left as there is room
@@ -149,18 +160,22 @@ namespace RatRpg.Unity
                 Prop(gate, right - gateW / 2 - 6, feet);
                 taken.Add(new Vector2(right - gateW - 12, right));
                 float span = right - gateW - 24 - (fieldR + 8);
-                // a flag every 40+ units (cloth 24 + air); if the zone has more stages than fit, show a window around the current one (boss flag always last)
-                int n = Mathf.Min(flags.Total, (int)(span / 40));
-                int first = Mathf.Clamp(flags.Current - n / 2, 0, Mathf.Max(0, flags.Total - n));
-                float step = n > 0 ? span / n : 0;
-                for (int k = 0; k < n; k++)
+                // planted and upcoming flags are small, the stage being fought for and the boss flag full size,
+                // with a little jitter so they don't read as a fence; if they don't fit, the oldest planted ones go first
+                System.Func<int, bool> big = i => i == flags.Current || i == flags.Total - 1;
+                int first = 0;
+                float need = 0;
+                for (int i = 0; i < flags.Total; i++) need += big(i) ? 44 : 22;
+                while (need > span && first < flags.Current) { need -= big(first) ? 44 : 22; first++; }
+                float fx = fieldR + 8 + Mathf.Max(0, (span - need) / 2);
+                for (int i = first; i < flags.Total && need <= span + 0.5f; i++)
                 {
-                    int i = first + k;
-                    if (k == n - 1) i = flags.Total - 1;
-                    float fx = fieldR + 8 + step * (k + 0.5f);
+                    float w = big(i) ? 44 : 22;
                     int state = i < flags.Cleared ? 2 : i == flags.Current ? 1 : 0;
-                    Prop(WorldArt.Flag(state, i == flags.Total - 1), fx, feet);
-                    taken.Add(new Vector2(fx - 18, fx + 18));
+                    float jitter = ((i * 37) % 7 - 3) * U * (big(i) ? 0 : 1);
+                    Prop(WorldArt.Flag(state, i == flags.Total - 1), fx + w / 2 + jitter, feet, big(i) ? 1f : 0.5f);
+                    taken.Add(new Vector2(fx, fx + w));
+                    fx += w;
                 }
             }
 

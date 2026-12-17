@@ -61,7 +61,7 @@ namespace RatRpg.Unity
                     break;
                 }
                 case GameEventType.EnemyKilled:
-                    Float("+" + NumberFormat.Short(e.V) + " G", new Vector2(BossX + 40, GroundY + 110), UiKit.Accent);
+                    Float("+" + NumberFormat.Short(e.V), GoldAnchor != null ? ToFx(GoldAnchor()) : new Vector2(BossX + 40, GroundY + 110), UiKit.Accent); // over the dock's money sign
                     break;
                 case GameEventType.NewZone:
                 case GameEventType.Prestige:
@@ -112,6 +112,10 @@ namespace RatRpg.Unity
             _projectiles.Add(new Projectile { Img = img, From = from, To = to, Dur = dur });
         }
 
+        /// <summary>Canvas point of the dock's money sign, in the effects layer's units.</summary>
+        public System.Func<Vector2> GoldAnchor;
+        private Vector2 ToFx(Vector2 canvas) { return new Vector2((canvas.x - SceneOffset) / Zoom, canvas.y / Zoom); }
+
         private void Float(string text, Vector2 pos, Color c)
         {
             if (_floaters.Count > 40) return;
@@ -127,7 +131,7 @@ namespace RatRpg.Unity
             Text t = _floaterPool.Count > 0 ? _floaterPool.Pop() : null;
             if (t == null)
             {
-                t = UiKit.Text("Float", _fx, "", 13, TextAnchor.MiddleCenter);
+                t = UiKit.Text("Float", _fx, "", 11, TextAnchor.MiddleCenter);
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
                 var o = t.gameObject.AddComponent<Outline>();
                 o.effectColor = new Color(0, 0, 0, 0.8f);
@@ -135,7 +139,9 @@ namespace RatRpg.Unity
             t.gameObject.SetActive(true);
             t.text = text;
             t.color = c;
-            UiKit.PlaceAt(t.rectTransform, 0, 0, pos.x, pos.y, 120, 20);
+            UiKit.PlaceAt(t.rectTransform, 0, 0, pos.x, pos.y, 120, 16);
+            float inv = 1f / Zoom; // small and the same size at any zoom (R5: not a big grey number in the sky)
+            t.rectTransform.localScale = new Vector3(inv, inv, 1);
             _floaters.Add(new Floater { Text = t, T = 0, Start = pos });
         }
     }
