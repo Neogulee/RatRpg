@@ -167,9 +167,14 @@ namespace RatRpg.Core
                 else
                 {
                     var tag = focus ?? g.MainTag() ?? KeywordDef.TagOf(offer[g.BestCard(offer)].Keywords[0]);
+                    int rat = -1;
+                    for (int i = 0; i < offer.Count; i++) if (offer[i].Recruit != null && offer[i].Recruit.Tag == tag && offer[i].Recruit.Stars >= 3) rat = i;
+                    if (rat >= 0) { g.PickChest(rat); picks++; continue; }
                     card = 0;
-                    for (int i = 1; i < offer.Count; i++)
+                    while (card < offer.Count - 1 && offer[card].Recruit != null) card++;
+                    for (int i = card + 1; i < offer.Count; i++)
                     {
+                        if (offer[i].Recruit != null) continue;
                         int a = TagHits(offer[i], tag), b = TagHits(offer[card], tag);
                         if (a > b || (a == b && offer[i].Score(HeroClass.Digger) > offer[card].Score(HeroClass.Digger))) card = i;
                     }
@@ -211,6 +216,94 @@ namespace RatRpg.Core
                 if (gain > bestGain) { bestGain = gain; best = h; }
             }
             return best;
+        }
+
+        // ---------------------------------------------------------------- roster (F4 bots)
+
+        public enum RosterStrategy { None, BestStars, TagMatch, Random }
+
+        /// <summary>
+        /// Keep the expedition staffed by strategy (None = never touch). BestStars: most stars per class; TagMatch: a rat
+        /// carrying the party's main tag first, then stars; Random: anyone of the class. Also hires cheap board rats,
+        /// merges pairs and puts the bench to work (ore first, then cooks, then scouts).
+        /// <paramref name="onSwap"/> gets (party DPS before, after) for every swap.
+        /// </summary>
+        public static int ManageRoster(Game g, RosterStrategy s, Rng rng, Action<double, double> onSwap = null)
+        {
+            if (s == RosterStrategy.None) return 0;
+            var want = s == RosterStrategy.TagMatch ? BestRosterTag(g) : null;
+            // hire from the notice board when it is cheap (a tag-matcher pays more for its tag)
+            for (int i = g.Board.Count - 1; i >= 0; i--)
+            {
+                var b = g.Board[i];
+                double share = want.HasValue && b.Tag == want ? Balance.BotRecruitAcornShareTag : Balance.BotRecruitAcornShare;
+                if (g.CanRecruit(i) && b.Stars >= 2 && g.RecruitCost(b) <= g.S.Acorns * share) g.Recruit(i);
+            }
+            // merge same class + stars pairs on the bench
+            for (bool merged = true; merged;)
+            {
+                merged = false;
+                var bench = g.Bench();
+                for (int i = 0; i < bench.Count && !merged; i++)
+                    for (int j = i + 1; j < bench.Count && !merged; j++)
+                        if (g.CanMerge(bench[i], bench[j])) merged = g.Merge(bench[i], bench[j]);
+            }
+            int swaps = 0;
+            var tag = s == RosterStrategy.TagMatch ? want : g.MainTag();
+            for (int c = 0; c < HeroDef.Count; c++)
+            {
+                var cls = (HeroClass)c;
+                var cur = g.PartyMember(cls);
+                Member pick = cur;
+                foreach (var m in g.Members)
+                {
+                    if (m.Class != cls || m == cur) continue;
+                    if (s == RosterStrategy.Random) { if (rng.Chance(0.1)) pick = m; continue; }
+                    if (Better(m, pick, s == RosterStrategy.TagMatch ? tag : null)) pick = m;
+                }
+                if (pick == cur) continue;
+                double before = g.PartyDps();
+                if (g.AssignMember(pick)) { swaps++; if (onSwap != null) onSwap(before, g.PartyDps()); }
+            }
+            // put the bench to work
+            foreach (var m in g.Bench())
+            {
+                if (m.Job != CampJob.None) continue;
+                foreach (var j in new[] { CampJob.Ore, CampJob.Cook, CampJob.Scout })
+                    if (g.AssignJob(m, j)) break;
+            }
+            return swaps;
+        }
+
+        /// <summary>The tag worth building: gear keywords on now + one per class that has a rat carrying it.</summary>
+        private static KeywordTag? BestRosterTag(Game g)
+        {
+            int best = -1; double bestScore = 0;
+            for (int t = 0; t < KeywordDef.TagCount; t++)
+            {
+                double sc = 0;
+                for (int c = 0; c < HeroDef.Count; c++)
+                {
+                    if (!g.S.IsHired((HeroClass)c)) continue;
+                    for (int sl = 0; sl < 3; sl++) { var it = g.S.GetEquipped((HeroClass)c, (ItemSlot)sl); if (it != null) foreach (var k in it.Keywords) if ((int)KeywordDef.TagOf(k) == t) sc++; }
+                    foreach (var m in g.Members) if ((int)m.Class == c && m.Tag.HasValue && (int)m.Tag.Value == t) { sc += 1; break; }
+                }
+                if (sc > bestScore) { bestScore = sc; best = t; }
+            }
+            return best < 0 ? (KeywordTag?)null : (KeywordTag)best;
+        }
+
+        private static bool Better(Member a, Member b, KeywordTag? tag)
+        {
+            if (tag.HasValue)
+            {
+                // weigh it like a player: star power, plus a bonus for carrying the build's tag
+                double va = MemberDef.StarMult(a.Stars) * (a.Tag == tag ? 1 + Balance.BotTagValue : 1);
+                double vb = MemberDef.StarMult(b.Stars) * (b.Tag == tag ? 1 + Balance.BotTagValue : 1);
+                if (Math.Abs(va - vb) > 1e-9) return va > vb;
+            }
+            if (a.Stars != b.Stars) return a.Stars > b.Stars;
+            return a.Level > b.Level;
         }
 
         /// <summary>Mark the best keyword piece as heirloom and refit keyword gear that fell behind, if cheap.</summary>

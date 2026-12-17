@@ -20,12 +20,13 @@ namespace RatRpg.Sim
         public double[] HeroWeightsAfterEnding; // switch to these once the ending is reached (post-ending ablation)
         public AutoPlayer.DraftStrategy Draft = AutoPlayer.DraftStrategy.None; // boss chests (L4)
         public KeywordTag? FocusTag;        // Focus draft: this tag (null = whatever the party has most)
+        public AutoPlayer.RosterStrategy Roster = AutoPlayer.RosterStrategy.None; // burrow family (F4)
         public bool NoGear;                 // ablation: never equip items
         public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
 
-        public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8, Draft = AutoPlayer.DraftStrategy.Focus }; } // builds on its main tag
-        public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15, Draft = AutoPlayer.DraftStrategy.Greedy }; }
+        public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8, Draft = AutoPlayer.DraftStrategy.Focus, Roster = AutoPlayer.RosterStrategy.TagMatch }; } // builds on its main tag
+        public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15, Draft = AutoPlayer.DraftStrategy.Greedy, Roster = AutoPlayer.RosterStrategy.BestStars }; }
         public static Persona Mini() { return new Persona { Name = "mini", CheckInterval = 2 * 3600, CartClickProb = 0.01, UsesSkills = false }; } // mini-mode strip: opens the panel every ~2h
         public static Persona Idle() { return new Persona { Name = "idle", CheckInterval = 3600, CartClickProb = 0.02 }; }
         public static Persona RandomActive() { return new Persona { Name = "random", CheckInterval = 60, CartClickProb = 0.8, RandomPlayer = true }; }
@@ -52,6 +53,8 @@ namespace RatRpg.Sim
         public List<double> MeaningfulTimes = new List<double>();   // only while online
         public int PupsSeen, PupsRescued;
         public List<double> ChestPickTimes = new List<double>(); // hand picks (online)
+        public List<double> SwapDpsRatio = new List<double>();   // party DPS after / before each roster swap (F4)
+        public int MembersAtEnd;
         public List<(double t, int stage)> RunWalls = new List<(double, int)>(); // furthest stage of each run, at its migration
         public List<(double t, int tier, int count)> TopTag = new List<(double, int, int)>(); // per sample: best tag tier and its count
         public List<(double t, int stage, bool firstEver)> BossKillTimes = new List<(double, int, bool)>(); // every boss kill (online and offline)
@@ -223,7 +226,7 @@ namespace RatRpg.Sim
                 {
                     // everyone plays attentively during the first 15 minutes (onboarding)
                     nextCheck = g.S.PlayTime + (g.S.PlayTime < 900 ? Math.Min(p.CheckInterval, 20) : p.CheckInterval);
-                    PlayerTurn(g, p, rng, g.S.PlayTime - lastProgressTime);
+                    PlayerTurn(g, p, rng, g.S.PlayTime - lastProgressTime, res);
                     if (p.ShuffleGear) ShuffleGear(g, rng);
                     Drain(g, res, true, ref lastMax, ref lastProgressTime);
                 }
@@ -248,6 +251,7 @@ namespace RatRpg.Sim
             res.Legendaries = g.S.LegendariesFound;
             res.GearShare = GearShare(g);
             res.HeroLevelsAtEnd = Array.ConvertAll(g.S.HeroLevels, x => (double)x);
+            res.MembersAtEnd = g.Members.Count;
             return res;
         }
 
@@ -327,7 +331,7 @@ namespace RatRpg.Sim
             return p.HeroWeightsAfterEnding;
         }
 
-        private static void PlayerTurn(Game g, Persona p, Rng rng, double sinceProgress)
+        private static void PlayerTurn(Game g, Persona p, Rng rng, double sinceProgress, RunResult res)
         {
             if (p.UsesSkills && !p.SmartSkills) for (int i = 0; i < GameState.SkillCount; i++) g.UseSkill(i);
             if (p.RandomPlayer)
@@ -347,6 +351,7 @@ namespace RatRpg.Sim
             }
             if (g.AutoMigrateUnlocked && !p.RandomPlayer) g.S.AutoMigrate = true;
             AutoPlayer.DraftChests(g, p.Draft, p.FocusTag, rng);
+            AutoPlayer.ManageRoster(g, p.Roster, rng, (b, a) => { if (b > 0) res.SwapDpsRatio.Add(a / b); });
             AutoPlayer.SpendGold(g, Weights(g, p));
             AutoPlayer.SpendOre(g);
             AutoPlayer.TidyInventory(g);

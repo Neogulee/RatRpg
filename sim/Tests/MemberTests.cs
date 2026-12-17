@@ -68,21 +68,44 @@ namespace RatRpg.Sim
             var founder = g.PartyMember(HeroClass.Slinger);
             var rookie = g.AddMember(HeroClass.Slinger, 3, MemberTrait.None, null);
             A.True(g.Events.Any(e => e.Type == GameEventType.MemberJoined));
+            int catchUp = (int)Math.Floor(50 * Balance.MemberCatchUpFrac);
+            A.Eq(catchUp, g.ArrivalLevel(rookie), "preview");
             A.True(g.AssignMember(rookie));
             A.True(g.InParty(rookie) && !g.InParty(founder));
             A.Eq(50, founder.Level, "the founder keeps her level on the bench");
-            int avg = (60 + 50 + 40) / 3;
-            A.Eq((int)Math.Floor(avg * Balance.MemberCatchUpFrac), g.LevelOf(rookie), "catch-up level");
+            A.Eq(catchUp, g.LevelOf(rookie), "catch-up: most of the slot's level");
             g.S.HeroLevels[(int)HeroClass.Slinger] += 5; // trains a bit
             A.True(g.AssignMember(founder));
-            A.Eq(50, g.LevelOf(founder));
-            A.Eq((int)Math.Floor(avg * Balance.MemberCatchUpFrac) + 5, rookie.Level);
+            A.Eq(Math.Max(50, (int)Math.Floor((catchUp + 5) * Balance.MemberCatchUpFrac)), g.LevelOf(founder));
+            A.Eq(catchUp + 5, rookie.Level);
             A.True(!g.AssignMember(founder), "already there");
             // an unhired class slot stays unhired (no free hire by swapping)
             var mage = g.AddMember(HeroClass.EmberMage, 5, MemberTrait.None, null);
             A.True(g.AssignMember(mage));
             A.Eq(0, g.LevelOf(mage));
             A.True(!g.S.IsHired(HeroClass.EmberMage));
+        }
+
+        [Test] public static void TagSpecialist_And_RosterBots()
+        {
+            var g = Mid();
+            var it = new Item { Id = 77, Slot = ItemSlot.Charm, Rarity = Rarity.Rare, Zone = 1 }; it.Keywords.Add(Keyword.HuntBoss);
+            g.S.SetEquipped(HeroClass.Digger, ItemSlot.Charm, it); g.RefreshHeroStats(false);
+            var kw = typeof(Game).GetMethod("Kw", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            double plain = (double)kw.Invoke(g, new object[] { g.Heroes[0], Keyword.HuntBoss });
+            var hunter = g.AddMember(HeroClass.Digger, 3, MemberTrait.None, KeywordTag.Hunt); hunter.Level = 60;
+            g.AssignMember(hunter);
+            double spec = (double)kw.Invoke(g, new object[] { g.Heroes[0], Keyword.HuntBoss });
+            A.True(spec > plain * Balance.MemberTagSpecialist * 0.99, "a hunt rat wields hunt keywords x" + Balance.MemberTagSpecialist + " (and its tag adds to the count)");
+            // bots: best stars takes the 5-star; none touches nothing
+            var b = Mid();
+            var star5 = b.AddMember(HeroClass.Slinger, 5, MemberTrait.None, null);
+            A.Eq(0, AutoPlayer.ManageRoster(b, AutoPlayer.RosterStrategy.None, new Rng(1)));
+            A.True(!b.InParty(star5));
+            double ratio = 0;
+            A.True(AutoPlayer.ManageRoster(b, AutoPlayer.RosterStrategy.BestStars, new Rng(1), (x, y) => ratio = y / x) >= 1);
+            A.True(b.InParty(star5) && ratio > 1, "stronger after the swap: " + ratio);
+            A.True(b.Bench().All(m => m.Job != CampJob.None) || b.Bench().Count > 3 * Balance.CampJobMax, "bench put to work");
         }
 
         [Test] public static void Stars_Traits_Tags_DoSomething()

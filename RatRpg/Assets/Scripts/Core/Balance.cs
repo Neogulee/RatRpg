@@ -147,8 +147,9 @@ namespace RatRpg.Core
         public static double HeirloomRefitDiscount = 0.5;
 
         // ---- burrow family (F1, notes/roster.md). 3 stars = today's heroes exactly
-        public static double MemberStarStep = 0.15;        // base damage/HP per star away from 3 (1 star 0.7x .. 5 stars 1.3x)
-        public static double MemberCatchUpFrac = 0.8;      // a member joining the party arrives at least at this share of the party's average level
+        public static double MemberTagSpecialist = 2.0;   // a member's own keywords of its tag work x this (matching rats to the build pays)
+        public static double MemberStarStep = 0.2;         // base damage/HP per star away from 3 (1 star 0.6x .. 5 stars 1.4x)
+        public static double MemberCatchUpFrac = 1.0;      // a member joining the party arrives at least at this share of the slot's current level (F4)
         public static double TraitGluttonHeal = 2.0, TraitCuriousDiscount = 0.15, TraitTimidCut = 0.10, TraitBraveDmg = 0.15, TraitBraveAt = 0.7;
         public static double TraitLuckyLuck = 0.10, TraitStubbornHp = 0.2, TraitNimbleSpeed = 0.10;
 
@@ -177,6 +178,9 @@ namespace RatRpg.Core
         public static double CampOrePerHour = 6;        // per 3-star miner at zone 1 (x1.15/zone like salvage)
         public static double CampCookHpPct = 0.04, CampCookHpCap = 0.2;
         public static double CampScoutLuck = 0.25;
+
+        public static double BotRecruitAcornShare = 0.1, BotRecruitAcornShareTag = 0.15;
+        public static double BotTagValue = 0.25;          // F4 tag-matching bot: a rat with the build's tag is worth +25% over its stars // F4 bots hire board rats costing at most this share of held acorns
 
         // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
         // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
