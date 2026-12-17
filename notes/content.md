@@ -181,3 +181,7 @@ L3. A가 만든 키워드·시너지 이름과 문구 다듬기(한 ≤12자 이
 - `world_hd`: 처치 연기 3프레임 `hd_fx_smoke0..2`(작은 구름 → 부풀기 → 흩어짐, 외곽선), 풀·꽃·고사리·클로버 흔들림 2번째 프레임 `_b`(윗부분 1px 기울기), 작은 동물 2프레임 `hd_critter_{butterfly,bird,snail}0/1`(나비 첫 시안은 분홍 책처럼 보여 위·아래 날개 두 쌍으로 다시 그림). 피격 흰 깜빡은 색으로 충분해 그림 없음.
 - 테스트 `Motion_FramesSwapInPlace`. B에 프레임 이름·간격 안내(notes/ui.md). `docs/art/r5_motion_frames.png`.
 
+### C23 파밍 L1·L2 후보 (2026-12-17) — 사용자 선택 대기
+- L1 태그 아이콘 6종(불씨·치즈·돌·떼·사냥·보물) 2안 × 12px·24px(2배, 밝은·어두운 바탕): 배지형(태그 색 둥근 배지 위 기호) / 기호만. `docs/art/tag_icons_candidates.png`.
+- L2 보스 상자 2안 × 등급 3(보통·은·금) × 닫힘·열림: 나무 보물상자 / 천 보따리(설계 이름 '보따리'와 맞춤, 매듭 끈 색이 등급). `docs/art/boss_chest_candidates.png`. 스크립트 `docs/art/loot_cand.py`.
+
