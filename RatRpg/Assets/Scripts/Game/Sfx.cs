@@ -90,6 +90,19 @@ namespace RatRpg.Unity
             Clips["rescue"] = Norm(Make("rescue", 0.55f, t => Squeak(t, 0f, 1900f, 0.07f) + Squeak(t, 0.1f, 2300f, 0.07f) + Squeak(t, 0.2f, 2800f, 0.14f)
                 + Bell(t, 0.22f, 2093f, 0.3f) * 0.5f), SqueakPeak, SqueakRms);
 
+            // loot bundle (notes/loot.md): a chest drops often, so its "tok" is tiny; opening, picking and a synergy tier are rarer
+            Clips["chest"] = Norm(Make("chest", 0.16f, t => Noise(t) * Env(t, 0.02f) * 0.3f + Tri(t, 260 - t * 300) * Env(t, 0.12f) * 0.8f
+                + Sine(t, 1047) * Env(t, 0.1f) * 0.12f), 0.22f, 0.05f);
+            Clips["chest_open"] = Norm(Make("chest_open", 0.75f, t =>
+                (t < 0.26f ? Tri(t, 170 + t * 330) * (0.6f + 0.4f * Sine(t, 23)) * (float)Math.Sin(Math.PI * t / 0.26f) * 0.35f : 0f)   // lid creak
+                + Bell(t, 0.24f, 1568f, 0.3f) + Bell(t, 0.31f, 2093f, 0.3f) + Bell(t, 0.38f, 2637f, 0.4f)), BellPeak, BellRms);      // and what's inside
+            var cardLp = new OnePole();
+            Clips["card"] = Norm(Make("card", 0.18f, t => cardLp.Run(Noise(t), 0.25f - t * 0.9f) * (float)Math.Sin(Math.PI * Math.Min(1f, t / 0.12f)) * 0.9f
+                + (t > 0.1f ? Tri(t, 660) * Env(t - 0.1f, 0.08f) * 0.35f : 0f)), 0.25f, 0.06f);                                       // paper swish + soft tap
+            Clips["synergy"] = Norm(Make("synergy", 1.0f, t => Bell(t, 0f, 1047f, 0.8f) + Bell(t, 0.07f, 1319f, 0.8f) + Bell(t, 0.14f, 1568f, 0.8f)
+                + Bell(t, 0.3f, 2093f, 0.7f) * 0.8f), BellPeak, BellRms);                                                                // rising shimmer: a set clicked into place
+            foreach (var k in new[] { "chest", "card" }) Soften(Clips[k], 4000f);
+
             // marching footsteps: a soft low "tup", two slightly different so a walk does not sound like a metronome
             Clips["step"] = Norm(Make("step", 0.08f, t => (Noise(t) * Env(t, 0.025f) * 0.4f + Sine(t, 115 - t * 500) * Env(t, 0.07f)) * 0.6f), 0.2f, 1f);
             Clips["step2"] = Norm(Make("step2", 0.08f, t => (Noise(t) * Env(t, 0.025f) * 0.4f + Sine(t, 100 - t * 450) * Env(t, 0.07f)) * 0.6f), 0.2f, 1f);
@@ -120,6 +133,21 @@ namespace RatRpg.Unity
         /// <summary>Footsteps started so far (for checks).</summary>
         public static int StepsPlayed;
         private const float StepEvery = 0.3f, StepVolume = 0.12f;
+
+        /// <summary>
+        /// Loot sounds by name until A's loot events exist: "chest" (dropped), "chest_open", "card" (picked), "synergy" (tier on).
+        /// A chest drop is played very quietly and yields to everything else.
+        /// </summary>
+        public static void PlayLoot(string kind)
+        {
+            switch (kind)
+            {
+                case "chest": PlayQuiet("chest", 0.35f); break;
+                case "chest_open": Play("chest_open", 0.8f); break;
+                case "card": Play("card", 0.7f); break;
+                case "synergy": Play("synergy", 0.8f); break;
+            }
+        }
 
         /// <summary>Per frame (from MusicDriver): a quiet step every 0.3 s while the party walks to the next stage.</summary>
         internal static void Tick(float dt, Game g)

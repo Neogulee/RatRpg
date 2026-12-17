@@ -227,4 +227,23 @@ public static partial class PreviewProgram
         if (!listener) throw new Exception("no AudioListener: the game would be silent");
         if (music < -36 || hit < -34 || amb < -42) throw new Exception("first-run audio practically inaudible");
     }
+
+    // [audio] loot bundle sounds (L1): each kind plays once when nothing else is going on
+    private static void AudioLoot()
+    {
+        bool wasRunning = Runner.enabled;
+        Runner.enabled = false;
+        int played = 0;
+        foreach (var k in new[] { "chest", "chest_open", "card", "synergy" })
+        {
+            FakeRuntime.Run(0.5f);
+            Sfx.ResetBusy();
+            int before = AudioSource.Plays;
+            Sfx.PlayLoot(k);
+            played += AudioSource.Plays - before;
+        }
+        Runner.enabled = wasRunning;
+        Console.WriteLine($"[audio] loot sounds: {played}/4 played");
+        if (played != 4) throw new Exception("loot sounds missing");
+    }
 }
