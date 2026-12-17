@@ -232,4 +232,41 @@ namespace RatRpg.Unity
 
         public static string RarityName(Rarity r) { return Rich(Loc.Get("rarity_" + (int)r), RarityColors[(int)r]); }
     }
+
+    /// <summary>Lays cards out in a grid that fills an area (2 columns when wide enough) — the menu's card look (R4b).</summary>
+    public static class CardGrid
+    {
+        public static void Place(RectTransform area, RectTransform[] cards, float top, int maxCols = 2, float minH = 80)
+        {
+            var size = area.rect.size;
+            int cols = size.x >= 520 ? maxCols : 1, rows = (cards.Length + cols - 1) / cols;
+            float gap = 6, cw = (size.x - gap * (cols - 1)) / cols, ch = Mathf.Max(minH, (size.y - top - gap * (rows - 1)) / rows);
+            for (int i = 0; i < cards.Length; i++)
+                UiKit.PlaceAt(cards[i], 0, 1, (i % cols) * (cw + gap), -top - (i / cols) * (ch + gap), cw, ch, 0, 1);
+        }
+    }
+
+    /// <summary>Hold a button to keep repeating it (after a short wait, faster and faster); right-click for the big step.</summary>
+    public sealed class HoldRepeat : MonoBehaviour, UnityEngine.EventSystems.IPointerDownHandler, UnityEngine.EventSystems.IPointerUpHandler, UnityEngine.EventSystems.IPointerExitHandler
+    {
+        public System.Action Repeat, Right;
+        private bool _held;
+        private float _t, _next;
+        private int _n;
+
+        public void OnPointerDown(UnityEngine.EventSystems.PointerEventData e)
+        {
+            if (e != null && e.button == UnityEngine.EventSystems.PointerEventData.InputButton.Right) { if (Right != null) Right(); return; }
+            _held = true; _t = 0; _next = 0.45f; _n = 0;
+        }
+        public void OnPointerUp(UnityEngine.EventSystems.PointerEventData e) { _held = false; }
+        public void OnPointerExit(UnityEngine.EventSystems.PointerEventData e) { _held = false; }
+
+        private void Update()
+        {
+            if (!_held || Repeat == null) return;
+            _t += Time.unscaledDeltaTime;
+            while (_t >= _next) { Repeat(); _n++; _next += Mathf.Max(0.03f, 0.14f - _n * 0.01f); }
+        }
+    }
 }
