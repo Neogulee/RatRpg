@@ -500,6 +500,7 @@ public static partial class PreviewProgram
         var after = battleRt.WorldRect;
         if (after.x != before.x || after.width != before.width || after.height != before.height || battle.SceneOffset != offBefore) throw new Exception("opening the menu pushed the battle: " + before + " -> " + after);
         MenuWindow(battle);
+        TextSizes();
         battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
         // English, then back to the open party tab for the rest of the tour
         FakeRuntime.Click(Loc.Get("mini_fold"));
@@ -550,6 +551,47 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.05f);
         UnityEngine.InputSystem.Keyboard.Pressed.Clear();
         if (RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("Esc did not close the menu");
+        ui.SetTransparent(clear0);
+        FakeRuntime.ClearBackground = bg0;
+        FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, 2);
+        Screen.width = w0; Screen.height = h0;
+        FakeRuntime.Run(0.3f);
+    }
+
+    // user 12-18: text size (small/normal/large/extra large) for the menu window, tooltips and pop-ups; the window grows
+    // with it but never leaves the screen; large and extra large, Korean and English, must not overflow (render --strict)
+    private static void TextSizes()
+    {
+        int w0 = Screen.width, h0 = Screen.height;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        bool clear0 = RatRpg.Unity.UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground;
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        Screen.width = 1920; Screen.height = 1080 - 48;
+        ui.SetPanelOpen(true, 0);
+        foreach (var lang in new[] { "ko", "en" })
+        {
+            Runner.SetLanguage(lang);
+            for (int i = 2; i < RatRpg.Unity.UiRoot.TextScales.Length; i++)
+            {
+                ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+                ui.TextSizeIndex = i;
+                FakeRuntime.Run(0.4f);
+                var menu = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Menu");
+                var m = menu.WorldRect;
+                float sw = Screen.width / FakeRuntime.CanvasScale, sh = Screen.height / FakeRuntime.CanvasScale;
+                if (m.x < -0.5f || m.y < -0.5f || m.x + m.width > sw + 0.5f || m.y + m.height > sh + 0.5f) throw new Exception("menu off the screen at text size " + i + ": " + m);
+                if (m.width < RatRpg.Unity.UiRoot.MenuW * RatRpg.Unity.UiRoot.TextScales[i] * 0.8f && m.width < sw - 40) throw new Exception("menu did not grow with the text: " + m.width);
+                if (!FakeRuntime.Hover(Prefix("levelup")) && !FakeRuntime.Hover(Prefix("hire"))) throw new Exception("nothing to hover at text size " + i);
+                FakeRuntime.Run(0.3f);
+                Shot("desk_clear_1920_text" + i + "_" + lang);
+                FakeRuntime.Unhover();
+            }
+        }
+        Runner.SetLanguage("ko");
+        ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.TextSizeIndex = 1;
         ui.SetTransparent(clear0);
         FakeRuntime.ClearBackground = bg0;
         FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, 2);
@@ -621,8 +663,8 @@ public static partial class PreviewProgram
         FakeRuntime.Run(1.0f);
         if (ui.GlowReason != RatRpg.Unity.EdgeGlow.Reason.Cart) throw new Exception("no edge pulse for the cart: " + ui.GlowReason);
         if (!heard.Contains("cart")) throw new Exception("cart did not raise AttentionWanted");
-        var edge = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "Edge0");
-        if (edge.color.a < 0.05f) throw new Exception("cart pulse not visible (alpha " + edge.color.a + ")");
+        // user 12-18: no glowing window-shaped rectangle; the signal lives in the world
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name.StartsWith("Edge") && im.gameObject.activeInHierarchy)) throw new Exception("the edge rectangle is back");
         var arrow = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "CueArrow");
         if (!arrow.gameObject.activeInHierarchy || arrow.sprite == null) throw new Exception("no arrow over the cart");
         if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "CueUp" && im.gameObject.activeInHierarchy)) throw new Exception("migrate arrow shown without a migrate signal");
@@ -633,7 +675,14 @@ public static partial class PreviewProgram
         for (float t = 0; t < 1.7f; t += 0.04f, steps++)
         {
             FakeRuntime.Run(0.04f);
-            if (glow.SparkleShowing) { on++; if (!shot) { Shot("31a_glow_cart"); shot = true; } }
+            if (glow.SparkleShowing)
+            {
+                on++;
+                var sp = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "Sparkle" && im.gameObject.activeInHierarchy).rectTransform.WorldRect;
+                var cartR = ((RectTransform)FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Cart").transform).WorldRect;
+                if (sp.x > cartR.x + cartR.width + 20 || sp.x + sp.width < cartR.x - 20 || sp.y < cartR.y + cartR.height - 4 || sp.y > cartR.y + cartR.height + 30) throw new Exception("the twinkle is not over the cart: " + sp + " vs " + cartR);
+                if (!shot) { Shot("31a_glow_cart"); shot = true; }
+            }
         }
         if (on == 0 || on > steps / 2) throw new Exception("sparkle should twinkle briefly each pulse (" + on + "/" + steps + " frames)");
         RatRpg.Unity.UiRoot.QuietToasts = true;

@@ -83,7 +83,40 @@ namespace RatRpg.Unity
         {
             _scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             _scaler.scaleFactor = UiZoom;
+            if (_overScaler != null)
+            {
+                _overScaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                _overScaler.scaleFactor = OverScale;
+            }
         }
+
+        // ---- text size (user 12-18): the menu window, tooltips and popups live on a canvas of their own whose scale is
+        // UI zoom x text size, so their words render at the bigger size (sharp) instead of being stretched, and the
+        // menu window grows with them (clamped to the screen). The strip and its world keep whole-pixel zooms.
+        public static readonly float[] TextScales = { 1f, 1.5f, 2f, 2.5f }; // small, normal, large, extra large (2x art icons stay whole pixels)
+        public int TextSizeIndex
+        {
+            get { return Mathf.Clamp(PlayerPrefs.GetInt("text_size", 1), 0, TextScales.Length - 1); }
+            set { PlayerPrefs.SetInt("text_size", Mathf.Clamp(value, 0, TextScales.Length - 1)); PlayerPrefs.Save(); ApplyUiScale(); }
+        }
+        /// <summary>
+        /// UI zoom x the chosen text size, stepped down while the menu at its smallest comfortable size (<see cref="MenuMinW"/>
+        /// x <see cref="MenuMinH"/>) would not fit the window (the opaque fallback is a short window): never off the screen.
+        /// </summary>
+        public float OverScale
+        {
+            get
+            {
+                int i = TextSizeIndex;
+                while (i > 0 && (TextScales[i] * UiZoom * MenuMinH > Screen.height || TextScales[i] * UiZoom * MenuMinW > Screen.width)) i--;
+                return UiZoom * TextScales[i];
+            }
+        }
+        public const float MenuMinW = 700f, MenuMinH = 322f;
+        private Canvas _overCanvas;
+        private CanvasScaler _overScaler;
+        private RectTransform _overRoot;
+
         private RectTransform _root;
         private BattleView _battle;
         private PanelView _panel;
@@ -118,6 +151,14 @@ namespace RatRpg.Unity
             // Expand: the logical canvas is never smaller than 1280x300, so nothing overlaps in any window size
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             go.AddComponent<GraphicRaycaster>();
+            var over = new GameObject("MenuCanvas", typeof(RectTransform));
+            over.transform.SetParent(transform, false);
+            _overCanvas = over.AddComponent<Canvas>();
+            _overCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _overCanvas.pixelPerfect = true;
+            _overCanvas.sortingOrder = 10; // over the strip
+            _overScaler = over.AddComponent<CanvasScaler>();
+            over.AddComponent<GraphicRaycaster>();
             ApplyUiScale();
             Runner.OnEvent += HandleEvent;
             Build();
@@ -159,7 +200,9 @@ namespace RatRpg.Unity
             _battle.GoldAnchor = _dock.GoldAnchor;
 
             // the menu: a window of its own floating in the air above the strip (R4) — frame, title bar to drag, close ×
-            _menuRt = UiKit.Rect("Menu", _root);
+            _overRoot = UiKit.Rect("Over", _overCanvas.transform);
+            UiKit.Place(_overRoot, 0, 0, 1, 1);
+            _menuRt = UiKit.Rect("Menu", _overRoot);
             var frame = UiKit.Image("Frame", _menuRt, MenuFrame, true);
             UiKit.Place(frame.rectTransform, 0, 0, 1, 1);
             var bar = UiKit.Image("TitleBar", _menuRt, MenuFrame, true);
@@ -185,14 +228,14 @@ namespace RatRpg.Unity
             vl.childForceExpandHeight = false; vl.childForceExpandWidth = false;
             vl.spacing = 2;
 
-            // glance signals along the strip's edges (B3)
+            // glance signals: a twinkle over the thing itself (B3; no edge rectangle since 12-18)
             var glowRt = UiKit.Rect("EdgeGlow", battleRt);
             UiKit.Place(glowRt, 0, 0, 1, 1);
             _glow = glowRt.gameObject.AddComponent<EdgeGlow>();
             _glow.Init(this);
 
             // hover help: one box in the battlefield's upper-right sky, right next to the panel's (or rail's) buttons
-            _tipBox = UiKit.Image("Tooltip", _root, UiKit.WithAlpha(UiKit.Panel, 0.96f));
+            _tipBox = UiKit.Image("Tooltip", _overRoot, UiKit.WithAlpha(UiKit.Panel, 0.96f));
             _tipBox.rectTransform.anchorMin = _tipBox.rectTransform.anchorMax = Vector2.zero;
             _tipBox.rectTransform.pivot = new Vector2(0.5f, 0);
             _tipText = UiKit.Text("T", _tipBox.transform, "", 11, TextAnchor.UpperLeft);
@@ -200,9 +243,27 @@ namespace RatRpg.Unity
             _tipBox.gameObject.SetActive(false);
             _tipSource = null;
 
-            _popupLayer = UiKit.Rect("Popups", _root);
+            _popupLayer = UiKit.Rect("Popups", _overRoot);
             UiKit.Place(_popupLayer, 0, 0, 1, 1);
             ApplyPanelLayout();
+        }
+
+        /// <summary>Top centre of what a glance signal is about, in the battle strip's units (null = not on screen).</summary>
+        public Vector2? CueAnchor(EdgeGlow.Reason r)
+        {
+            RectTransform t = null;
+            switch (r)
+            {
+                case EdgeGlow.Reason.Cart: t = _battle.CartRect; break;
+                case EdgeGlow.Reason.Pup: t = _battle.PupRect; break;
+                case EdgeGlow.Reason.Wall: t = _battle.SignRect; break;
+                case EdgeGlow.Reason.Migrate: t = _dock.MigrateRect; break;
+            }
+            if (t == null || !t.gameObject.activeInHierarchy) return null;
+            var c = new Vector3[4];
+            t.GetWorldCorners(c);
+            float k = Mathf.Max(1, UiZoom); // the strip's canvas: screen px / UI zoom, and it sits at the window's bottom left
+            return new Vector2((c[1].x + c[2].x) / 2 / k, c[1].y / k);
         }
 
         // ---- glance signals (B3)
@@ -251,6 +312,7 @@ namespace RatRpg.Unity
         private RectTransform _battleRt, _menuRt;
         private Dock _dock;
         private Vector2 _laidFor = new Vector2(-1, -1);
+        private float _laidOver = -1;
 
         /// <summary>Where the user dragged the menu to, as an offset from its home spot (kept between runs).</summary>
         private static Vector2 MenuOffset
@@ -262,7 +324,7 @@ namespace RatRpg.Unity
         /// <summary>The title bar was dragged by <paramref name="delta"/> screen pixels.</summary>
         public void DragMenu(Vector2 delta)
         {
-            float k = Mathf.Max(0.01f, UiZoom);
+            float k = Mathf.Max(0.01f, OverScale);
             MenuOffset = MenuOffset + new Vector2(delta.x / k, delta.y / k);
             ApplyPanelLayout();
         }
@@ -287,19 +349,22 @@ namespace RatRpg.Unity
             bool open = PanelOpen;
             WindowDragHandle.Enabled = Runner != null && Runner.Borderless;
             var size = _root.rect.size;
-            float W = size.x, H = size.y;
             _laidFor = size;
             // the battle keeps the bottom BattleH whether the menu is open or not (a short window: all of it)
-            if (H <= BattleH + 20) UiKit.Place(_battleRt, 0, 0, 1, 1);
+            if (size.y <= BattleH + 20) UiKit.Place(_battleRt, 0, 0, 1, 1);
             else UiKit.Place(_battleRt, 0, 0, 1, 0, 0, 0, 0, -BattleH);
+            // the menu lives on the text-size canvas: its units are screen px / (UI zoom x text size)
+            float W = _overRoot.rect.width, H = _overRoot.rect.height;
+            float battleTop = Mathf.Min(size.y, BattleH) * UiZoom / OverScale;
             float w = Mathf.Min(MenuW, W - 16), h = Mathf.Min(MenuH, H - 8);
             // home: centred, standing just above the battle strip (in a short window: at the top, over the battle)
-            float x = (W - w) / 2, y = H >= BattleH + h + 12 ? BattleH + 8 : H - h - 4;
+            float x = (W - w) / 2, y = H >= battleTop + h + 12 ? battleTop + 8 : H - h - 4;
             var off = MenuOffset;
             x = Mathf.Clamp(x + off.x, 4, Mathf.Max(4, W - w - 4));
             y = Mathf.Clamp(y + off.y, 4, Mathf.Max(4, H - h - 4));
             UiKit.PlaceAt(_menuRt, 0, 0, x, y, w, h, 0, 0);
             _menuRt.gameObject.SetActive(open);
+            _laidOver = _overRoot.rect.width;
         }
 
         /// <summary>Re-lay out after the frame or the panel changes (settings).</summary>
@@ -359,8 +424,8 @@ namespace RatRpg.Unity
             // next to what is hovered (R5: the battle has no corner any more): above it, or below if there is no room
             var c = new Vector3[4];
             ((RectTransform)_tipSource.transform).GetWorldCorners(c);
-            float k = Mathf.Max(1, UiZoom); // canvas units = screen px / UI zoom
-            float W = _root.rect.width, H = _root.rect.height;
+            float k = Mathf.Max(0.01f, OverScale); // tooltip canvas units = screen px / (UI zoom x text size)
+            float W = _overRoot.rect.width, H = _overRoot.rect.height;
             float cx = (c[0].x + c[2].x) / 2 / k, top = c[2].y / k + 6, bottom = c[0].y / k - 6;
             float x = Mathf.Clamp(cx, width / 2 + 4, Mathf.Max(width / 2 + 4, W - width / 2 - 4));
             float y = top + h <= H - 2 ? top : Mathf.Max(2, bottom - h);
@@ -373,6 +438,7 @@ namespace RatRpg.Unity
         public void Rebuild()
         {
             Destroy(_root.gameObject);
+            Destroy(_overRoot.gameObject);
             _toastQueue.Clear();
             _pendingCloser = -1;
             Build();
@@ -381,7 +447,8 @@ namespace RatRpg.Unity
         private void Update()
         {
             _toastCooldown -= Time.unscaledDeltaTime;
-            if (_root != null && (_root.rect.width != _laidFor.x || _root.rect.height != _laidFor.y)) ApplyPanelLayout(); // window resized
+            if (_overScaler != null && Mathf.Abs(_overScaler.scaleFactor - OverScale) > 0.001f) ApplyUiScale(); // window resized: the text size may step
+            if (_root != null && (_root.rect.width != _laidFor.x || _root.rect.height != _laidFor.y || _overRoot.rect.width != _laidOver)) ApplyPanelLayout(); // window resized or text size changed
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (PanelOpen && kb != null && kb.escapeKey.wasPressedThisFrame && (_popupLayer == null || _popupLayer.childCount == 0)) SetPanelOpen(false, -1);
             if (_tipSource != null)

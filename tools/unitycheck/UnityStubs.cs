@@ -184,7 +184,7 @@ namespace UnityEngine
     [AttributeUsage(AttributeTargets.Method)] public sealed class RuntimeInitializeOnLoadMethodAttribute : Attribute { public RuntimeInitializeOnLoadMethodAttribute(RuntimeInitializeLoadType t) { } }
     public sealed class CanvasGroup : Component { public float alpha { get; set; } public bool blocksRaycasts { get; set; } }
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
-    public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } }
+    public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } public int sortingOrder { get; set; } }
     public enum CameraClearFlags { Skybox, SolidColor }
     public static class SystemInfo { public static UnityEngine.Rendering.GraphicsDeviceType graphicsDeviceType; }
     public static class RectTransformUtility { public static bool RectangleContainsScreenPoint(RectTransform rect, Vector2 screenPoint, Camera cam) { return false; } }

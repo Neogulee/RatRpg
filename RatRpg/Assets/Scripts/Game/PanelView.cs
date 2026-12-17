@@ -265,10 +265,12 @@ namespace RatRpg.Unity
                 r.Tall = k > 1;
                 r.Stats.fontSize = r.Tall ? 12 : 11;
                 float left = 16 + 42 * k;
-                UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -26, 66, 6);
-                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 48, 8, 30);
-                UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 1, -6, -6, 56, 22, 1, 1);
-                UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, left, 8, 8, -36);
+                float nameH = r.Tall ? 40 : 20;
+                UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -(nameH + 6), 8, 6);
+                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 46, 8, nameH + 8);
+                // bottom row: the level-up button and, beside it, the auto toggle (the name gets the card's full width)
+                UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0, -8, 8, 60, 32, 1, 0);
+                UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, left, 8, 74, -40); // two lines at 12px
             }
         }
 
@@ -336,7 +338,7 @@ namespace RatRpg.Unity
                 int L = g.S.HeroLevels[(int)r.H];
                 bool unlocked = g.IsHeroUnlocked(r.H);
                 string name = Loc.HeroName(r.H);
-                if (L > 0) name += "  " + UiKit.Rich(Loc.F("level", L), UiKit.Accent);
+                if (L > 0) name += (r.Tall ? "\n" : "  ") + UiKit.Rich(Loc.F("level", L), UiKit.Accent); // a tall card: level on its own line (long English names)
                 UiKit.SetText(r.Name, name);
                 string stats;
                 if (!unlocked) stats = Loc.F("locked_zone", HeroDef.Get(r.H).UnlockZone);
@@ -369,7 +371,7 @@ namespace RatRpg.Unity
                 r.B1.GetComponent<Image>().color = can ? UiKit.Hex("5f8a43") : UiKit.BtnColor; // affordable: the one green thing on the card
                 bool autoOn = g.S.HeroAutoWeights[(int)r.H] > 0;
                 bool autoUnlocked = g.AutoLevelUnlocked;
-                UiKit.SetButton(r.Auto, Loc.Get("auto") + " " + (autoUnlocked ? Loc.Get(autoOn ? "on" : "off") : "-"), autoUnlocked);
+                UiKit.SetButton(r.Auto, Loc.Get("auto") + "\n" + (autoUnlocked ? Loc.Get(autoOn ? "on" : "off") : "-"), autoUnlocked);
                 r.Auto.GetComponent<Image>().color = autoUnlocked && autoOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
             }
         }
