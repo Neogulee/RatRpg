@@ -361,6 +361,7 @@ public static partial class PreviewProgram
             if (clip.Data.Count(v => Math.Abs(v) >= peak * 0.999f) > clip.Data.Length / 50) throw new Exception(clip.name + " is flat-topped (hard clipped) for more than 2% of samples");
             if (clip.name.StartsWith("music_") || clip.name.StartsWith("sfx_") || clip.name.StartsWith("amb_")) WriteWav(Path.Combine(_out, clip.name + ".wav"), clip.Data, clip.Frequency);
         }
+        AudioAudible();
         AudioCache();
         // boss mixes (loop + boss layer, as heard in game) so the overlay can be judged in context
         foreach (var layer in AudioClip.Created.Where(c => c.Data != null && c.name.EndsWith("_boss")))

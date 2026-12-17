@@ -452,6 +452,8 @@ namespace UnityEngine
         public bool SetData(float[] data, int offsetSamples) { Data = (float[])data.Clone(); return true; }
     }
 
+    public sealed class AudioListener : Behaviour { }
+
     public sealed class AudioSource : Behaviour
     {
         public static int Plays;
