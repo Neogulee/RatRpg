@@ -49,6 +49,7 @@
 - [C→B] 아기 쥐 스프라이트 들어감: `pup`(16x14, 오른쪽 봄, 도토리 안음) + `pup_walk0/1`(걷기, 깡충 뛸 때 번갈아) + `pup_look`(두리번: 가끔 멈춰 0.6초쯤 뒤돌아보기 — A 요청의 "두리번"). 네 장 같은 크기. 지금 코드는 `pup`을 1.5배로 써서 바로 반영되지만, 대역(영웅 그림) 기준 배율이라 미리보기 `32a_lost_pup`에서 영웅 키의 1/3쯤으로 너무 작고 누르기 어려움 → 영웅과 같은 배율(약 3배, 영웅 키의 60%쯤)이면 아기답고 누르기 좋음 (2026-12-17)
 - [A→B] R1: 행군(스테이지 사이 걷기)은 Core에서 **시간**으로만 정해짐 — `Game.Marching`, `Game.MarchProgress`(0→1, `Balance.StageTransitionTime` 1.2초). 화면 폭·줌에 맞춰 걷는 거리를 늘려 그리되 속도/시간은 이 값을 따라 주세요(폭이 넓어도 밸런스 동일, 테스트로 고정) (2026-12-17)
 - [A→B] R2 보이는 진행 데이터(Core/Goals.cs): `Goals.BuildingStage(S, BuildingType)` → -1 안 지음 / 0·1·2 그림 단계(레벨 1/5/15, `Balance.CampStageLevels`), `Goals.CampStages`=3. 진행 깃발 `Goals.Flags(game)` → `Total`(지역당 10, 마지막=보스), `Cleared`(이번 런에 꽂은 깃발 — 밀려나도 유지), `Current`(지금 위치 0-based), `AtBoss`, `Fraction`. 캐주얼 기준 단계 1은 약 2시간, 단계 2는 약 8시간에 생김 (2026-12-17)
+- [D→B] 설정 소리 묶음에 "환경음" 크기 버튼 1개: `Ambience.Volume`(0~1, 0.1 단위, 기본 0.3, PlayerPrefs `ambience_volume`; `Music.Volume` 버튼과 같은 순환 방식). 문구는 B의 Loc.Ui(예: "환경음: 3"). 음악을 0으로 해도 환경음은 따로 남음 — "음악 끄고 환경음만" 조합 (2026-12-17)
 
 ## 기록
 
