@@ -179,4 +179,20 @@ public static partial class PreviewProgram
         if (playing != to || on <= 0f || Math.Abs(musicOff - on) > 0.001f || yielding > 0.001f || Ambience.Playing != back || Ambience.CachedClipCount > 2)
             throw new Exception("ambience bed wrong");
     }
+
+    // [audio] marching footsteps: quiet steps while walking to the next stage, none while fighting
+    private static void AudioSteps()
+    {
+        var g = G;
+        FakeRuntime.Run(1f);
+        int before = Sfx.StepsPlayed;
+        g.TransitionTimer = Balance.StageTransitionTime;
+        FakeRuntime.Run((float)Balance.StageTransitionTime);
+        int marching = Sfx.StepsPlayed - before;
+        before = Sfx.StepsPlayed;
+        FakeRuntime.Run(1.5f);
+        int after = g.Marching ? -1 : Sfx.StepsPlayed - before;
+        Console.WriteLine($"[audio] footsteps: {marching} during a {Balance.StageTransitionTime:0.0}s march, {after} in 1.5s after");
+        if (marching < 2 || after > 0) throw new Exception("marching footsteps wrong");
+    }
 }

@@ -334,6 +334,7 @@ public static partial class PreviewProgram
         AudioGlance();
         AudioYield();
         AudioAmbience();
+        AudioSteps();
 
         // render every music loop and sound effect to WAV; check levels
         for (int lap = 1; lap <= 4; lap++) { Music.PlayBiome("catcastle", lap); Music.FinishPending(); }   // [audio] every post-ending lap's boss layer gets level-checked too
