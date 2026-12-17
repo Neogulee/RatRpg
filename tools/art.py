@@ -840,6 +840,8 @@ for k in HEROES:
     for suffix, pose, mood in (('', 'idle', 'open'), ('_atk', 'atk', 'open'), ('_happy', 'idle', 'happy'), ('_hurt', 'idle', 'hurt')):
         rows, pal = heroes48.build(k, pose, mood).to_rows()
         sprites.append(('hero_' + k + suffix, rows, pal))
+        rows, pal = heroes48.build(k, pose, mood, bare=True).to_rows()   # job headwear off: a cosmetic hat is worn instead
+        sprites.append(('hero_' + k + suffix + '_bare', rows, pal))
 # world art for the diorama strip (style A pastel, chosen by the user 2026-12-17), drawn in tools/world_hd.py
 import world_hd
 sprites.extend(world_hd.build_all())
@@ -856,7 +858,12 @@ for k in ENEMIES:
 for k in ENEMIES:
     rows, pal = _enemy(k, 'atk'); sprites.append(('enemy_' + k + '_atk', rows, pal))
 for k, (rows, extra) in PROPS.items():
+    if k.startswith('hat_'): continue   # hats: 48px versions from tools/hats48.py below (old 9px grids kept for reference)
     p = dict(PAL_COMMON); p.update(extra); sprites.append(('prop_'+k, rows, p))
+import hats48
+for k in hats48.HATS:
+    _hc = hats48.build(k); _r, _p = _hc.rows()
+    sprites.append(('prop_hat_' + k, _r, _p))
 
 # validate
 for k, rows in BOSS_ATK.items(): assert len(rows) == 16 and all(len(r) == 16 for r in rows), k

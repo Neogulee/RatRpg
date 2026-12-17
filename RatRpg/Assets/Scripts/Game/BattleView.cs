@@ -459,7 +459,12 @@ namespace RatRpg.Unity
                 hv.Sprite.rectTransform.localEulerAngles = new Vector3(0, 0, alive ? 0 : 80);
                 UiKit.SetFill(hv.Hp, (float)u.HpFrac);
                 int hat = s.HeroHats[i];
-                if (hat != hv.HatShown) { hv.HatShown = hat; PartyTab.ShowHat(hv.Hat, hat, HeroScale); }
+                if (hat != hv.HatShown)
+                {
+                    hv.HatShown = hat; PartyTab.ShowHat(hv.Hat, hat, HeroScale);
+                    hv.Idle = PartyTab.HeroFrame((HeroClass)i, "", hat); hv.Attack = PartyTab.HeroFrame((HeroClass)i, "_atk", hat) ?? hv.Idle; // bare head under a cosmetic hat [cross:C]
+                    hv.Sprite.sprite = hv.ShowingAttack ? hv.Attack : hv.Idle;
+                }
                 if (hv.LevelShown != s.HeroLevels[i]) { hv.LevelShown = s.HeroLevels[i]; UiKit.SetText(hv.Level, Loc.F("level", s.HeroLevels[i])); }
             }
 

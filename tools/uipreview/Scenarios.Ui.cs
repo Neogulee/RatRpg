@@ -229,15 +229,15 @@ public static partial class PreviewProgram
                 var key0 = HeroDef.Get((HeroClass)0).Key;
                     Fire(new GameEvent { Type = GameEventType.BossKilled, A = g.S.Stage, V = 0, S = "beetle" });
                 FakeRuntime.Run(0.3f);
-                if (face0.sprite != SpriteFactory.Get("hero_" + key0 + "_happy")) throw new Exception("happy portrait not shown after a boss kill");
+                if (face0.sprite != SpriteFactory.Get("hero_" + key0 + "_happy") && face0.sprite != SpriteFactory.Get("hero_" + key0 + "_happy_bare")) throw new Exception("happy portrait not shown after a boss kill"); // _bare = wearing a cosmetic hat [cross:C]
                 Shot("02c_party_happy");
                 hero0.Hp = hero0.MaxHp * 0.2;
                 FakeRuntime.Run(0.3f);
-                if (face0.sprite != SpriteFactory.Get("hero_" + key0 + "_hurt")) throw new Exception("hurt portrait not shown at 20% hp");
+                if (face0.sprite != SpriteFactory.Get("hero_" + key0 + "_hurt") && face0.sprite != SpriteFactory.Get("hero_" + key0 + "_hurt_bare")) throw new Exception("hurt portrait not shown at 20% hp");
                 Shot("02d_party_hurt");
                 hero0.Hp = hp > 0 ? hp : hero0.MaxHp;
                 FakeRuntime.Run(2f);
-                if (hero0.HpFrac >= 0.3 && face0.sprite != SpriteFactory.Get("hero_" + key0)) throw new Exception("portrait did not return to normal");
+                if (hero0.HpFrac >= 0.3 && face0.sprite != SpriteFactory.Get("hero_" + key0) && face0.sprite != SpriteFactory.Get("hero_" + key0 + "_bare")) throw new Exception("portrait did not return to normal");
                 runner.enabled = true;
             }
     }

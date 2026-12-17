@@ -233,6 +233,13 @@ namespace RatRpg.Unity
             return hat;
         }
 
+        /// <summary>A hero frame ("", "_atk", "_happy", "_hurt"); with a cosmetic hat on, the bare-head version (job headwear off). [cross:C]</summary>
+        public static Sprite HeroFrame(HeroClass h, string frame, int hatIndex)
+        {
+            string name = "hero_" + HeroDef.Get(h).Key + frame;
+            return (hatIndex >= 0 ? SpriteFactory.Get(name + "_bare") : null) ?? SpriteFactory.Get(name);
+        }
+
         public static void ShowHat(Image hat, int hatIndex, float scale)
         {
             if (hatIndex < 0) { hat.enabled = false; return; }
@@ -282,7 +289,12 @@ namespace RatRpg.Unity
                 int mood = L <= 0 || unit == null ? 0 : (!unit.Alive || unit.HpFrac < 0.3) ? 2 : Time.unscaledTime < r.HappyUntil ? 1 : 0;
                 if (mood != r.Mood) { r.Mood = mood; r.Portrait.sprite = mood == 2 ? r.Hurt : mood == 1 ? r.Happy : r.Face; }
                 int hatNow = g.S.HeroHats[(int)r.H];
-                if (hatNow != r.HatShown) { r.HatShown = hatNow; ShowHat(r.Hat, hatNow, 1); }
+                if (hatNow != r.HatShown)
+                {
+                    r.HatShown = hatNow; ShowHat(r.Hat, hatNow, 1);
+                    r.Face = HeroFrame(r.H, "", hatNow); r.Happy = HeroFrame(r.H, "_happy", hatNow) ?? r.Face; r.Hurt = HeroFrame(r.H, "_hurt", hatNow) ?? r.Face; // [cross:C]
+                    r.Portrait.sprite = r.Mood == 2 ? r.Hurt : r.Mood == 1 ? r.Happy : r.Face;
+                }
 
                 double cost = g.CostOf(r.H, L);
                 string label = L == 0 ? Loc.F("hire", NumberFormat.Short(cost)) : Loc.F("levelup", 1, NumberFormat.Short(cost));
