@@ -521,7 +521,7 @@ public static partial class PreviewProgram
         bool clear0 = RatRpg.Unity.UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground;
         FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetTransparent(true);
         FakeRuntime.ClearBackground = true;
-        Screen.width = 1920; Screen.height = (int)(RatRpg.Unity.UiRoot.BattleH + RatRpg.Unity.UiRoot.MenuAir);
+        Screen.width = 1920; Screen.height = 1080 - 48; // the window is the whole work area (user): 1080 minus the taskbar
         FakeRuntime.Run(0.4f);
         battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First(); // rebuilt
         var menu = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Menu");
@@ -532,9 +532,11 @@ public static partial class PreviewProgram
         Shot("desk_clear_1920_menu");
         var drag = FakeRuntime.All<RatRpg.Unity.MenuDrag>().First();
         float x0 = menu.WorldRect.x;
-        drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(-300 * FakeRuntime.CanvasScale, -40 * FakeRuntime.CanvasScale) });
+        drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(-300 * FakeRuntime.CanvasScale, 400 * FakeRuntime.CanvasScale) });
         FakeRuntime.Run(0.1f);
         if (Math.Abs(menu.WorldRect.x - (x0 - 300)) > 1) throw new Exception("title bar drag did not move the menu: " + x0 + " -> " + menu.WorldRect.x);
+        if (menu.WorldRect.y + menu.WorldRect.height < 900) throw new Exception("the menu cannot go up into the top half of the screen: top " + (menu.WorldRect.y + menu.WorldRect.height));
+        Shot("desk_clear_1920_menu_moved");
         var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
         ui.SetPanelOpen(false, -1); ui.SetPanelOpen(true, -1);
         FakeRuntime.Run(0.1f);
