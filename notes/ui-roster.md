@@ -10,10 +10,10 @@
 - 새 Core 시스템의 이벤트는 반응이 있어야 함(CI `tools/unitycheck/check_events.py`, 연결하면 KNOWN 줄 삭제).
 
 ## 백로그 (위에서부터)
-1. **F1 식구 목록·편성**: 원정대 탭 카드를 식구 기준으로(별·성격·태그), 칸 눌러 교체 목록, `MemberAssigned`·`MembersMerged`·`RowChanged` 반응.
+1. ~~**F1 식구 목록·편성**~~ → 완료(F1 기록, 사용자 확인 대기): 원정대 탭 카드를 식구 기준으로(별·성격·태그), 칸 눌러 교체 목록, `MemberAssigned`·`MembersMerged`·`RowChanged` 반응.
 2. **F2 얻기**: 아기 쥐 자라는 중 표시(`PupsGrowing`/`NextPupGrowth`), `PupGrown`·`MemberJoined`·`BoardRefreshed`·`BurrowFull` 알림(작은 알림, 게시판 반짝임은 B1과).
 3. **F3 앞줄/뒷줄·캠프 일**: 카드에서 줄 바꾸기, 캠프 일 배치.
-4. **F3b 원정 칸 5·6**: A의 API 초안에 의견 → A Core PR과 같은 날 머지(띠 쪽 6명 배치는 B1 요청).
+4. **F3b 원정 칸 5·6**: A의 API 초안에 의견 → A Core PR과 같은 날 머지(띠 쪽 6명 배치는 B1 요청). — 의견 보냄(gameplay.md 요청 칸 [B3→A], 2026-12-18), A Core PR 대기.
 
 ## 요청 (다른 스트림 → B3)
 - [A→B] F1 식구 API(Core/Members.cs, Game.Members.cs): `Game.Members`, `PartyMember(class)`(지금은 직업 칸마다 1명), `Bench()`, `InParty(m)`, `LevelOf(m)`, `ArrivalLevel(m)`(넣으면 몇 레벨로 오나 — 따라잡기 미리보기), `AssignMember(m)`(같은 직업 칸에 넣고 원래 식구는 레벨 들고 굴로), `MemberDef.NameOf/StarMult/TraitLocKey/TraitDescLocKey`, `m.Stars/Trait/Tag/Look`. 이벤트 `MemberJoined`(A=직업, V=별), `MemberAssigned`(A=칸, V=도착 레벨). 창단 4명은 이름·능력 그대로라 지금 화면은 안 바뀜. 칸 늘리기·앞뒤 줄은 F3에서 칸 번호 체계로 바뀔 예정 (2026-12-18)
@@ -21,6 +21,22 @@
 - [A→B] F3 API(Core/Game.Camp.cs): 줄 `InBackRow(class)`/`SetBackRow(class, bool)`(기본 전부 앞줄=지금 그대로; 앞줄이 먼저 맞고, 뒷줄 피해 -20%, 뒷줄 굴착병은 도발 꺼지고 피해 -20%) + `RowChanged` 이벤트. 캠프 일 `AssignJob(member, CampJob.Ore|Cook|Scout|None)`(벤치만, 일마다 2명), `JobCount(job)`, 숫자로만 보이는 결과 `CampOrePerHour`, `CampCookHp`(파티 최대 체력 +%), `CampScoutLuck`(상자 카드 운), `S.CampOreDug`(누적). 합치기 `CanMerge(a,b)`/`Merge(a,b)`(같은 직업·같은 별 → 별 +1, 원정 식구가 남음) + `MembersMerged`. 원정 칸 5·6은 **F3b**: 칸 번호 API로 바꾸는 작업이 B 화면과 같이 바뀌어야 해서, A가 Core 쪽 칸 API 초안을 먼저 올리고 여기 적겠습니다 (2026-12-18)
 - [A→B] F4 결과: 교체하면 들어오는 식구가 **그 칸 레벨 그대로** 옴(`ArrivalLevel`) — 교체 손해 없음, 별·성격·태그로만 달라짐. "전문가": 식구 태그와 같은 태그의 키워드 장비를 그 식구가 끼면 효과 x2 (문구 `member_tag_hint`) — 편성 화면 카드에 태그 옆 표시 권장. 별 배율 1성 0.6 ~ 5성 1.4 (2026-12-18)
 - [A→B] F3b 원정 칸 API 초안(의견 주세요 — A가 Core를 옮기는 PR과 B 화면 PR을 같은 날 맞춰 머지하려 함): 칸 번호 `int slot`(0..`Game.PartySlots`-1, 기본 4, 마을 건물 '원정 막사' 1·2레벨에 5·6). 칸별: `SlotMember(slot)`, `SlotClass(slot)`, `SlotUnit(slot)`(= 지금 `Heroes[i]`, 길이 6), `SlotLevel(slot)`, `SlotHired(slot)`, `SlotEquipped(slot, ItemSlot)`, `SlotDmg/SlotMaxHp/SlotInterval(slot)`, `InBackRowSlot(slot)`, 레벨업 `LevelUpSlot(slot)`, 장착 `EquipSlot(slot, item)`, 편성 `PlaceMember(member, slot)`(같은 직업 여럿 가능). 이벤트 A값은 직업 대신 칸 번호(HeroAttack/HeroHurt/HeroHealed/MemberAssigned 등) — 필드 하나 `GameEvent.Slot` 추가 후 A는 한동안 직업 그대로 둬서 옛 화면도 안 깨지게. 기존 직업 기반 API(`HeroDmg(HeroClass)` 등)는 "그 직업의 첫 칸"으로 남겨 두고, B가 칸 API로 다 옮기면 지움. 띠: 원정 칸 수만큼(최대 6) 그리기, 캠프 일꾼·벤치는 안 그림. (2026-12-18)
-- [A→B3] 식구 태그가 이제 **대표 키워드를 타고남**(`KeywordDef.Innate(tag)`: 불씨=세 번째 불씨, 치즈=치즈 부스러기, 돌=돌 비늘, 떼=우리 떼, 사냥=보스 사냥꾼, 보물=황금 수염) — 장비 없이도 그 키워드처럼 싸우고, 같은 태그 키워드 장비는 x2, 태그 수 +1. 식구 카드에 대표 키워드 이름(`KeywordDef.LocKey(Innate(tag))`)을 같이 보여 주세요. 문구 `member_tag_hint` 갱신 (2026-12-18)
+- [A→B3] 식구 태그가 이제 **대표 키워드를 타고남**(`KeywordDef.Innate(tag)`: 불씨=세 번째 불씨, 치즈=치즈 부스러기, 돌=돌 비늘, 떼=우리 떼, 사냥=보스 사냥꾼, 보물=황금 수염) — 장비 없이도 그 키워드처럼 싸우고, 같은 태그 키워드 장비는 x2, 태그 수 +1. 식구 카드에 대표 키워드 이름(`KeywordDef.LocKey(Innate(tag))`)을 같이 보여 주세요. 문구 `member_tag_hint` 갱신 (2026-12-18) → 완료 (F1 PR: 태그 칩·목록 줄·툴팁)
 
 ## 기록
+
+### F1 식구 목록·편성 (2026-12-18) — 사용자 확인 대기
+- 원정대 탭 카드를 식구 기준으로: 이름은 `MemberDef.NameOf`, 레벨 줄 옆에 별(★ 금색 + ☆ 흐림), 버튼 바로 위 빈 줄에 버릇·태그·뒷줄 칩(태그 칩은 "◆ 돌 · 돌 비늘" — A13b 타고난 대표 키워드 `KeywordDef.Innate`, 툴팁에 키워드 설명 + `member_tag_hint`). 능력치가 그 줄까지 내려와야 할 만큼 카드가 낮으면 칩은 별 옆으로. 칩 폭은 글자 길이로, 카드 밖으로 넘칠 칩은 숨기고 이름 툴팁에 전부 있음. 위에 머리줄 "굴 식구 n/24 · 쉬는 식구 n"과 "파티 태그 ◆불씨 1 ◆치즈 1".
+- 카드 왼쪽 아래(초상화 밑) **바꾸기 n** 버튼(같은 직업 쉬는 식구 수) → 탭 자리를 덮는 바꾸기 목록(`RosterPicker`): 맨 위 지금 칸 식구(원정 중), 아래 쉬는 같은 직업 식구 별·레벨 순. 줄마다 별·레벨(훈련 전이면 "새내기")·버릇·태그, **태그 변화 미리보기**("(◆불씨 0→1 · ◆돌 1→0)"), **보내기 + "합류하면 Lv.N"**(`ArrivalLevel`), 같은 별이면 **합치기 ★+1**(툴팁에 규칙). 목록이 열리면 카드는 숨김(밑에 깔려 못 누르는 버튼 방지).
+- 반응: `MemberAssigned` → 그 칸 카드가 1.2초 따뜻하게 빛났다 돌아옴 + 웃는 얼굴 + 목록 닫힘. `MembersMerged` → 빛남 + "○○: 별 4개가 됐어요!" 알림, 목록은 열린 채 다시 그림. `RowChanged` → 뒷줄 칩(줄 바꾸기 버튼은 F3). 소리는 D가 `Sfx`에서 이벤트로 직접 냄(중복 안 내게 탭에서는 소리 안 냄). check_events KNOWN의 세 줄은 main에서 이미 빠짐.
+- 짧은 메뉴(옛 300px 창, 카드 <170): 머리줄·칩 없이 이름 줄에 "★4", 바꾸기는 "↔ n"(초상화 밑), 정보는 이름 툴팁.
+- 미리보기 `Scenarios.Roster.cs`: 굴을 비우고 식구 4명 넣어 시작(끝나면 원래대로), 샷 `desk_clear_1920_roster_{party,picker,merge_tip,sent,empty,party_en,picker_en,party_xl,picker_xl}`. 검증: 머리줄·칩·별·바꾸기 수, 태그 칩 툴팁, 목록 후보 수·합치기 버튼 수·합류 레벨·새내기·태그 변화, 합치기(별 +1, 레벨 그대로, 알림, 목록 유지·다시 그림, 4성끼리만 남음), 보내기(칸 교체, 레벨 손해 없음, 목록 닫힘, 빛남 후 원래 색), 뒷줄 칩, 빈 목록 문구, 닫기, 최대 글자 크기에서 칩이 카드 안. 시드 3개 + 77에서 render --strict 0건.
+- **바탕화면 합성 샷 비교(참고작 이미지는 이 채팅에 첨부되지 않아 benchmark.md 7절 설명 기준)**, 고치기 전에 적은 부족한 점과 처리:
+  1. 칩이 처음엔 이름 밑 한 줄을 따로 차지 → 큰 글자에서 능력치 줄이 넘침. → 별은 레벨 줄 옆, 피해·체력은 한 줄. 그다음 타고난 키워드까지 붙자 칩이 레벨 줄에서 넘쳐 → 카드 가운데 빈 자리(버튼 위)를 칩 줄로 씀.
+  2. 바꾸기 버튼이 이름 오른쪽 → 영어 긴 이름("Lulu the Ember Mage")이 줄바꿈. → 초상화 밑으로.
+  3. 빛남 색이 너무 밝아 흐린 글자 대비 2.6:1 → 어두운 갈색으로.
+  4. 새 식구 "Lv.0" 이 고장처럼 보임 → "새내기".
+  5. 최대 글자 크기에서 태그 칩이 카드 밖으로 잘림 → 넘칠 칩은 숨김(툴팁에 있음) + 검사 추가.
+  6. B1의 Galmuri 픽셀 글꼴(B#38)이 들어온 뒤 다시 봄: 별(★)이 따로 놓인 글자라 레벨 글자와 기준선이 어긋남 → 별을 이름 글자(레벨 줄) 안으로. 칩 폭 어림을 픽셀 글꼴 기준(라틴 0.62em)으로, 칩 글자는 한 줄 고정. 목록은 좁으면(큰 글자) 버튼이 아랫줄로 내려가고 글이 폭 전체를 씀.
+  7. 남은 부족한 점(이번에 못 고침): ① 식구 얼굴이 직업마다 다 같음 — Tiny Pasture처럼 "모으는 맛"은 개체가 달라 보여야 나옴. C F1(외형 조합 `Member.Look`)이 들어오면 카드·목록 초상화에 바로 붙일 것(지금은 `hero_<직업>`). ② 카드 가운데(능력치 아래~버튼 위)가 비어 있음 — 쉬는 식구 얼굴 줄을 넣어 봤지만 보통 글자 크기에서 자리가 모자라(캔버스 단위 카드 높이 ~190) 뺌. 장비 칸(B2 G4)이나 F3 캠프 일이 들어올 자리로 둠. ③ 목록 초상화가 1배(42×49)라 카드(2배)보다 작음 — 줄 높이 66에 2배는 안 들어감. ④ 별은 글자(★)라 픽셀 아트가 아님 — C F2 별 아이콘이 오면 교체. ⑤ 최대 글자 크기에선 카드가 낮아 태그·버릇 칩이 자주 숨음(이름 툴팁엔 있음) — 칩 두 줄 흐름 또는 C `icon_tag_*` 아이콘만 쓰는 짧은 칩 검토.
+

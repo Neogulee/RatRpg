@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using RatRpg.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -22,6 +23,13 @@ namespace RatRpg.Unity
             public Sprite Face, Happy, Hurt;   // expression portraits
             public float HappyUntil = -1f;
             public int Mood;                   // 0 normal, 1 happy, 2 hurt
+            // F1: who is in the slot
+            public Text Stars, Trait, Tag, RowTag;
+            public Image TraitBox, TagBox, RowBox;
+            public Button Swap;
+            public float FlashUntil = -1f;
+            public float BadgeX, BadgeY, StatsTop;
+            public string BadgeSig;
         }
 
         private UiRoot _ui;
@@ -29,6 +37,10 @@ namespace RatRpg.Unity
 
         private RectTransform _area;
         private Vector2 _laidFor = new Vector2(-1, -1);
+        private Text _head, _tags;          // F1: burrow count and the party's tag counts over the cards
+        private RosterPicker _picker;        // F1: the swap list, over the cards while open
+        private const float HeadH = 24;
+        private bool _compact;
 
         /// <summary>
         /// R4b: one card per hero in a 2x2 grid (a single column when the menu is narrow): portrait, name and level,
@@ -39,6 +51,10 @@ namespace RatRpg.Unity
         {
             _ui = ui;
             _area = area;
+            _head = UiKit.Text("RosterHead", area, "", 12, TextAnchor.MiddleLeft, UiKit.TextDim);
+            _tags = UiKit.Text("PartyTags", area, "", 12, TextAnchor.MiddleRight);
+            _tags.raycastTarget = true;
+            UiKit.Tooltip(_tags, () => Loc.Get("member_tag_hint"));
             foreach (var h in new[] { HeroClass.Digger, HeroClass.Slinger, HeroClass.Herbalist, HeroClass.EmberMage })
             {
                 var r = new Row { H = h };
@@ -56,6 +72,8 @@ namespace RatRpg.Unity
                 UiKit.Tooltip(pb, () => Loc.Get("hat_click_hint"));
                 r.Hat = HatOverlay(r.Portrait, 1);
                 r.Name = UiKit.Text("Name", card, "", 14, TextAnchor.UpperLeft);
+                r.Name.raycastTarget = true;
+                UiKit.Tooltip(r.Name, () => MemberTip(h));
                 r.Stats = UiKit.Text("Stats", card, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
                 var hh = h;
                 r.B1 = UiKit.Button("B1", card, "", () => _ui.Runner.Act(() => _ui.Game.LevelUp(hh)), 12);
@@ -65,6 +83,15 @@ namespace RatRpg.Unity
                 UiKit.Tooltip(r.B1, () => LevelTip(hh));
                 r.Auto = UiKit.Button("Auto", card, Loc.Get("auto"), () => ToggleAuto(hh), 10);
                 UiKit.Tooltip(r.Auto, () => Loc.Get(_ui.Game.AutoLevelUnlocked ? "auto_hint" : "auto_locked_hint"));
+                // F1: stars, quirk, tag and row of the member in this slot; "swap" opens the burrow list for the class
+                r.Stars = UiKit.Text("Stars", card, "", 13, TextAnchor.MiddleLeft);
+                r.Stars.raycastTarget = true;
+                UiKit.Tooltip(r.Stars, () => RosterKit.StarsTip(_ui.Game.PartyMember(hh).Stars));
+                r.Trait = RosterKit.Chip("Trait", card, out r.TraitBox, () => TraitTip(hh));
+                r.Tag = RosterKit.Chip("Tag", card, out r.TagBox, () => { var m = _ui.Game.PartyMember(hh); return m.Tag.HasValue ? RosterKit.TagTip(m.Tag.Value) : ""; });
+                r.RowTag = RosterKit.Chip("Row", card, out r.RowBox, null);
+                r.Swap = UiKit.Button("Swap", card, Loc.Get("roster_swap"), () => OpenPicker(hh), 11);
+                UiKit.Tooltip(r.Swap, () => Loc.Get("roster_swap_hint"));
                 _rows[(int)h] = r;
             }
             Layout();
@@ -86,14 +113,21 @@ namespace RatRpg.Unity
             var size = _area.rect.size;
             _laidFor = size;
             int cols = size.x >= 520 ? 2 : 1, rows = (_rows.Length + cols - 1) / cols;
-            float gap = 6, cw = (size.x - gap * (cols - 1)) / cols, ch = Mathf.Max(96, (size.y - gap * (rows - 1)) / rows);
+            float gap = 6, cw = (size.x - gap * (cols - 1)) / cols;
+            // a short menu (old 300px window): no header, stars ride on the name line, chips live in the name's tooltip
+            _compact = (size.y - HeadH - gap * (rows - 1)) / rows < 170;
+            float head = _compact ? 0 : HeadH;
+            float ch = Mathf.Max(96, (size.y - head - gap * (rows - 1)) / rows);
+            UiKit.Place(_head.rectTransform, 0, 1, 0.5f, 1, 4, -HeadH, 0, 0);
+            UiKit.Place(_tags.rectTransform, 0.4f, 1, 1, 1, 0, -HeadH, 4, 0);
+            if (_picker == null) { _head.gameObject.SetActive(!_compact); _tags.gameObject.SetActive(!_compact); }
             int order = 0;
             foreach (var h in new[] { HeroClass.Digger, HeroClass.Slinger, HeroClass.Herbalist, HeroClass.EmberMage })
             {
                 var r = _rows[(int)h];
                 int c = order % cols, row = order / cols;
                 order++;
-                UiKit.PlaceAt(r.Card, 0, 1, c * (cw + gap), -row * (ch + gap), cw, ch, 0, 1);
+                UiKit.PlaceAt(r.Card, 0, 1, c * (cw + gap), -head - row * (ch + gap), cw, ch, 0, 1);
                 float k = ch >= 170 ? 2 : 1; // whole-pixel portrait: 2x in a tall card
                 UiKit.PlaceAt(r.Portrait.rectTransform, 0, 1, 8, -8, 42 * k, 49 * k, 0, 1);
                 ShowHat(r.Hat, r.HatShown, k);
@@ -102,8 +136,14 @@ namespace RatRpg.Unity
                 UiKit.SetFontSize(r.Stats, r.Tall ? 12 : 11);
                 float left = 16 + 42 * k;
                 float nameH = r.Tall ? 40 : 20;
+                // swap sits under the portrait (the name keeps the card's width): words in a tall card, "↔ n" in a short one
+                UiKit.PlaceAt(r.Swap.GetComponent<RectTransform>(), 0, 0, 8, 8, 42 * k, r.Tall ? 32 : 24, 0, 0);
                 UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -(nameH + 6), 8, 6);
-                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 44, 8, nameH + 4); // two lines of the pixel font [cross:B1]
+                // tall card: stars on the level line, the quirk / tag / row chips on a line just over the buttons
+                bool ownLine = !r.Tall && !_compact;
+                r.BadgeX = left; r.BadgeY = r.Tall ? -26 : -(nameH + 10); r.BadgeSig = null; // placed on the next refresh
+                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 44, 8, nameH + (ownLine ? 30 : 4)); // the chip row lifts the bottom (RefreshBadges); pixel font [cross:B1]
+                r.StatsTop = nameH + (ownLine ? 30 : 4);
                 // bottom row: the level-up button and, beside it, the auto toggle (the name gets the card's full width)
                 UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0, -8, 8, 60, 32, 1, 0);
                 UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, left, 8, 74, -40); // two lines at 12px
@@ -169,12 +209,19 @@ namespace RatRpg.Unity
         {
             var g = _ui.Game;
             if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
+            int bench = g.Bench().Count;
+            UiKit.SetText(_head, Loc.F("roster_head", g.Members.Count, Balance.MemberCap, bench));
+            UiKit.SetText(_tags, Loc.Get("roster_tags") + "  " + RosterKit.PartyTags(g));
+            if (_picker != null) _picker.Refresh();
             foreach (var r in _rows)
             {
                 int L = g.S.HeroLevels[(int)r.H];
                 bool unlocked = g.IsHeroUnlocked(r.H);
-                string name = Loc.HeroName(r.H);
+                var mem = g.PartyMember(r.H);
+                string name = mem != null ? MemberDef.NameOf(mem) : Loc.HeroName(r.H);
                 if (L > 0) name += (r.Tall ? "\n" : "  ") + UiKit.Rich(Loc.F("level", L), UiKit.Accent); // a tall card: level on its own line (long English names)
+                if (_compact && mem != null && unlocked) name += "  " + UiKit.Rich("★" + mem.Stars, UiKit.Accent);
+                else if (r.Tall && L > 0 && mem != null && unlocked) name += "  " + RosterKit.Stars(mem.Stars); // on the level line: same baseline
                 UiKit.SetText(r.Name, name);
                 string stats;
                 if (!unlocked) stats = Loc.F("locked_zone", HeroDef.Get(r.H).UnlockZone);
@@ -182,11 +229,12 @@ namespace RatRpg.Unity
                 else
                 {
                     int next = (L / Balance.MilestoneEvery + 1) * Balance.MilestoneEvery;
-                    stats = Loc.F("dps", NumberFormat.Short(g.HeroDmg(r.H))) + (r.Tall ? "\n" : "  ") + Loc.F("hp", NumberFormat.Short(g.HeroMaxHp(r.H))) + "\n" + Loc.F("next_milestone", next); // a line each in a tall card
+                    stats = Loc.F("dps", NumberFormat.Short(g.HeroDmg(r.H))) + "  " + Loc.F("hp", NumberFormat.Short(g.HeroMaxHp(r.H))) + "\n" + Loc.F("next_milestone", next); // damage and HP share a line (the badge line took one)
                     string buff = PartyBuff(g, r.H);
                     if (buff != null) stats += "\n" + UiKit.Rich(buff, UiKit.Good);
                 }
                 UiKit.SetText(r.Stats, stats);
+                RefreshBadges(g, r, mem, unlocked, stats.Split('\n').Length);
                 r.Portrait.color = unlocked ? Color.white : new Color(0.2f, 0.2f, 0.25f, 1);
                 // a glance at the row says how each hero is doing: hurt below 30% or down, happy after a big moment
                 var unit = g.Heroes[(int)r.H];
@@ -209,8 +257,105 @@ namespace RatRpg.Unity
                 bool autoUnlocked = g.AutoLevelUnlocked;
                 UiKit.SetButton(r.Auto, Loc.Get("auto") + "\n" + (autoUnlocked ? Loc.Get(autoOn ? "on" : "off") : "-"), autoUnlocked);
                 r.Auto.GetComponent<Image>().color = autoUnlocked && autoOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
+                // a member just arrived (or got a star): the card glows and fades back
+                float fl = r.FlashUntil - Time.unscaledTime;
+                r.Card.GetComponent<Image>().color = fl > 0 ? Color.Lerp(UiKit.PanelLight, UiKit.Hex("5c4a36"), Mathf.Clamp01(fl / FlashTime)) : UiKit.PanelLight;
             }
         }
+
+
+        private const float FlashTime = 1.2f;
+
+        /// <summary>Stars text, quirk/tag/row chips laid out left to right (relaid only when their text changes), swap count.</summary>
+        private void RefreshBadges(Game g, Row r, Member m, bool unlocked, int statLines)
+        {
+            bool show = unlocked && m != null && !_compact;
+            int same = 0;
+            if (m != null) foreach (var b in g.Bench()) if (b.Class == r.H) same++;
+            string swap = r.Tall ? (same > 0 ? Loc.F("roster_swap_n", same) : Loc.Get("roster_swap")) : "↔ " + same;
+            UiKit.SetButton(r.Swap, swap, unlocked);
+            r.Swap.GetComponent<Image>().color = same > 0 && unlocked ? UiKit.Hex("6b5a8a") : UiKit.BtnColor;
+            string trait = show && m.Trait != MemberTrait.None ? Loc.Get(MemberDef.TraitLocKey(m.Trait)) : null;
+            string tag = show && m.Tag.HasValue ? RosterKit.TagWithInnate(m.Tag.Value) : null; // A13b: the keyword it is born with
+            string row = show && g.InBackRow(r.H) ? Loc.Get("roster_row_back") : null;
+            // in a tall card the badges follow the level text on the name's second line
+            string lv = r.Tall && show ? Loc.F("level", g.LevelOf(m)) : "";
+            // chips get their own line over the buttons when the stats still fit above it; else they follow the stars
+            bool chipRow = r.Tall && (trait != null || tag != null || row != null)
+                && r.Card.rect.height - r.StatsTop - 46 - ChipRowH >= statLines * r.Stats.fontSize * 1.7f;
+            string sig = _compact + "|" + chipRow + "|" + (int)r.Card.rect.width + "|" + (show ? m.Stars : 0) + "|" + trait + "|" + tag + "|" + row + "|" + lv.Length;
+            if (sig == r.BadgeSig) return;
+            r.BadgeSig = sig;
+            // a tall card has the stars in the name text (level line); a middle one has them on the badge line
+            r.Stars.gameObject.SetActive(show && !r.Tall);
+            UiKit.SetText(r.Stars, show ? RosterKit.Stars(m.Stars) : "");
+            float sw = RosterKit.ChipWidth("★★★★★", r.Name.fontSize) - 8;
+            float x = r.BadgeX + (lv.Length > 0 ? RosterKit.ChipWidth(lv, r.Name.fontSize) + sw : 0);
+            if (!r.Tall) { UiKit.PlaceAt(r.Stars.rectTransform, 0, 1, x, r.BadgeY, sw, 20, 0, 1); x += sw + 2; }
+            float maxX = r.Card.rect.width - 8; // a chip that would run past the card stays hidden (the name's tooltip has it all)
+            float ay = 1, y = r.BadgeY;
+            if (chipRow) { x = r.BadgeX; ay = 0; y = 46; }
+            UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, r.BadgeX, chipRow ? 46 + ChipRowH : 44, 8, r.StatsTop);
+            x = PlaceChip(r.TraitBox, r.Trait, trait, x, y, ay, maxX);
+            x = PlaceChip(r.TagBox, r.Tag, tag, x, y, ay, maxX);
+            PlaceChip(r.RowBox, r.RowTag, row, x, y, ay, maxX);
+        }
+
+        private const float ChipRowH = 24;
+
+        private static float PlaceChip(Image box, Text label, string text, float x, float y, float anchorY, float maxX)
+        {
+            float w = text == null ? 0 : RosterKit.ChipWidth(text, label.fontSize);
+            if (x + w > maxX) text = null;
+            box.gameObject.SetActive(text != null);
+            if (text == null) return x;
+            UiKit.SetText(label, text);
+            UiKit.PlaceAt(box.rectTransform, 0, anchorY, x, y, w, 20, 0, anchorY);
+            return x + w + 4;
+        }
+
+        /// <summary>Everything about the member in a slot: stars, quirk, tag (the compact card's only place for them).</summary>
+        private string MemberTip(HeroClass h)
+        {
+            var m = _ui.Game.PartyMember(h);
+            if (m == null) return "";
+            string t = UiKit.Rich(MemberDef.NameOf(m), UiKit.Accent) + "  " + RosterKit.Stars(m.Stars) + "\n" + RosterKit.StarsTip(m.Stars);
+            if (m.Trait != MemberTrait.None) t += "\n" + RosterKit.TraitTip(m);
+            if (m.Tag.HasValue) t += "\n" + RosterKit.TagTip(m.Tag.Value);
+            return t;
+        }
+
+        private string TraitTip(HeroClass h)
+        {
+            var m = _ui.Game.PartyMember(h);
+            return m == null || m.Trait == MemberTrait.None ? "" : RosterKit.TraitTip(m);
+        }
+
+        private void OpenPicker(HeroClass h)
+        {
+            ClosePicker();
+            ShowCards(false); // the list takes the tab's place (cards would sit, unclickable, under it)
+            _picker = new RosterPicker(_ui, _area, h, ClosePicker);
+            _picker.Refresh();
+        }
+
+        private void ClosePicker()
+        {
+            if (_picker == null) return;
+            _picker.Close();
+            _picker = null;
+            ShowCards(true);
+        }
+
+        private void ShowCards(bool on)
+        {
+            foreach (var r in _rows) if (r != null) r.Card.gameObject.SetActive(on);
+            _head.gameObject.SetActive(on);
+            _tags.gameObject.SetActive(on);
+        }
+
+        /// <summary>The swap list's class while it is open (preview checks).</summary>
+        public HeroClass? PickerClass { get { return _picker == null ? (HeroClass?)null : _picker.Class; } }
 
         public void OnGameEvent(GameEvent e)
         {
@@ -223,6 +368,18 @@ namespace RatRpg.Unity
                     break;
                 case GameEventType.BossKilled:
                     foreach (var r in _rows) if (r != null) r.HappyUntil = Time.unscaledTime + happyFor;
+                    break;
+                case GameEventType.MemberAssigned: // F1: the newcomer smiles in a glowing card; the list closes on the result
+                    if (e.A >= 0 && e.A < _rows.Length && _rows[e.A] != null) { _rows[e.A].HappyUntil = Time.unscaledTime + happyFor; _rows[e.A].FlashUntil = Time.unscaledTime + FlashTime; }
+                    ClosePicker();
+                    break;
+                case GameEventType.MembersMerged: // F1: a star more — glow, a line saying so, the list stays open for more
+                    if (e.A >= 0 && e.A < _rows.Length && _rows[e.A] != null) { _rows[e.A].HappyUntil = Time.unscaledTime + happyFor; _rows[e.A].FlashUntil = Time.unscaledTime + FlashTime; }
+                    long mid; var merged = long.TryParse(e.S, out mid) ? _ui.Game.S.MemberById(mid) : null;
+                    if (merged != null) _ui.Toast(Loc.F("roster_merged", MemberDef.NameOf(merged), (int)e.V));
+                    break;
+                case GameEventType.RowChanged: // F1: the card's "back row" chip (F3 adds the toggle)
+                    if (e.A >= 0 && e.A < _rows.Length && _rows[e.A] != null) { _rows[e.A].BadgeSig = null; _rows[e.A].FlashUntil = Time.unscaledTime + FlashTime * 0.5f; }
                     break;
             }
         }

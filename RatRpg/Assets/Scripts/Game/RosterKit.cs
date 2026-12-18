@@ -1,0 +1,103 @@
+using System;
+using System.Collections.Generic;
+using RatRpg.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RatRpg.Unity
+{
+    // Stream B3 (roster screens): small pieces shared by the party tab, the swap list and (F2) the notice board.
+    public static class RosterKit
+    {
+        /// <summary>Loot tag colors (chips on member cards; B2 may reuse for keyword chips).</summary>
+        public static readonly Color[] TagColors =
+        {
+            UiKit.Hex("ff8a4c"), // ember
+            UiKit.Hex("f2d16b"), // cheese
+            UiKit.Hex("b7b0a6"), // stone
+            UiKit.Hex("9fd36a"), // swarm
+            UiKit.Hex("e07a7a"), // hunt
+            UiKit.Hex("7fd0e0"), // treasure
+        };
+
+        public static Color TagColor(KeywordTag t) { return TagColors[(int)t % TagColors.Length]; }
+
+        /// <summary>"★★★☆☆": filled stars in gold, the rest dim.</summary>
+        public static string Stars(int stars)
+        {
+            stars = Math.Max(1, Math.Min(MemberDef.MaxStars, stars));
+            string s = UiKit.Rich(new string('★', stars), UiKit.Accent);
+            if (stars < MemberDef.MaxStars) s += UiKit.Rich(new string('☆', MemberDef.MaxStars - stars), UiKit.WithAlpha(UiKit.TextDim, 1));
+            return s;
+        }
+
+        public static string StarsTip(int stars)
+        {
+            return Loc.F("roster_stars_tip", stars, MemberDef.StarMult(stars).ToString("0.0#"));
+        }
+
+        public static string TraitName(Member m)
+        {
+            return m.Trait == MemberTrait.None ? Loc.Get("roster_no_quirk") : Loc.Get(MemberDef.TraitLocKey(m.Trait));
+        }
+
+        public static string TraitTip(Member m)
+        {
+            return UiKit.Rich(Loc.Get(MemberDef.TraitLocKey(m.Trait)), UiKit.Accent) + "\n" + Loc.Get(MemberDef.TraitDescLocKey(m.Trait));
+        }
+
+        public static string TagName(KeywordTag t) { return UiKit.Rich("◆ " + Loc.Get(KeywordDef.TagLocKey(t)), TagColor(t)); }
+
+        /// <summary>The signature keyword a tagged rat is born with (A13b): "세 번째 불씨".</summary>
+        public static string InnateName(KeywordTag t) { return Loc.Get(KeywordDef.LocKey(KeywordDef.Innate(t))); }
+
+        /// <summary>"◆ 불씨 · 세 번째 불씨": the member's tag and the keyword it brings.</summary>
+        public static string TagWithInnate(KeywordTag t) { return TagName(t) + UiKit.Rich(" · " + InnateName(t), UiKit.TextColor); }
+
+        public static string TagTip(KeywordTag t)
+        {
+            var k = KeywordDef.Innate(t);
+            return TagName(t) + "  " + UiKit.Rich(Loc.Get(KeywordDef.LocKey(k)), UiKit.Accent) + "\n" + Loc.Get(KeywordDef.DescLocKey(k)) + "\n" + UiKit.Rich(Loc.Get("member_tag_hint"), UiKit.TextDim);
+        }
+
+        /// <summary>"◆돌 2 · ◆불씨 1" — the party's tag counts (members + gear), or a dim "none".</summary>
+        public static string PartyTags(Game g)
+        {
+            var parts = new List<string>();
+            for (int i = 0; i < KeywordDef.TagCount; i++)
+            {
+                int n = g.TagCount((KeywordTag)i);
+                if (n > 0) parts.Add(TagName((KeywordTag)i) + " " + n);
+            }
+            return parts.Count == 0 ? UiKit.Rich(Loc.Get("roster_tags_none"), UiKit.TextDim) : string.Join("  ", parts.ToArray());
+        }
+
+        /// <summary>
+        /// A small chip: tinted rounded-less box with one line of text and a hover description. Returns the label to update.
+        /// </summary>
+        public static Text Chip(string name, Transform parent, out Image box, Func<string> tip)
+        {
+            box = UiKit.Image(name, parent, UiKit.WithAlpha(UiKit.Bg, 0.55f), true);
+            var t = UiKit.Text("T", box.transform, "", 11, TextAnchor.MiddleCenter);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow; // one line, always (the box is sized from the text)
+            UiKit.Place(t.rectTransform, 0, 0, 1, 1, 4, 0, 4, 0);
+            if (tip != null) UiKit.Tooltip(box, tip);
+            return t;
+        }
+
+        /// <summary>Width a chip needs for its text (approximate, same metric everywhere: CJK ~1 em, Latin ~0.55 em).</summary>
+        public static float ChipWidth(string text, int size)
+        {
+            float w = 0;
+            bool tag = false;
+            foreach (char c in text)
+            {
+                if (c == '<') { tag = true; continue; }
+                if (c == '>') { tag = false; continue; }
+                if (tag) continue;
+                w += c >= 0x2000 ? size * 1.0f : c == ' ' ? size * 0.45f : size * 0.62f; // pixel font: wide Latin and spaces
+            }
+            return (float)Math.Ceiling(w + 12);
+        }
+    }
+}
