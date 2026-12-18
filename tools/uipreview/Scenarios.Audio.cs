@@ -206,6 +206,22 @@ public static partial class PreviewProgram
         Music.YieldOverride = null;
         Music.PlayBiome(back); Music.FinishPending();
         FakeRuntime.Run(3f);
+        // time of day (C's table): walk the meadow from its first zone to its last and listen to the bed change
+        var seen = new System.Collections.Generic.List<string>();
+        int zpb = BiomeDef.ZonesPerBiome, meadowFirst = Array.FindIndex(BiomeDef.All, b => b.Key == "meadow") * zpb + 1;
+        int savedStage = G.S.Stage;
+        foreach (int zib in new[] { 0, zpb / 2 - 1, zpb * 3 / 4 - 1, zpb - 1 })
+        {
+            G.S.Stage = (meadowFirst + zib - 1) * Balance.StagesPerZone + 1;
+            G.ResetCombat();
+            Music.PlayBiome("meadow");
+            FakeRuntime.Run(0.1f); Music.FinishPending(); FakeRuntime.Run(3f);
+            seen.Add(Ambience.Playing);
+        }
+        G.S.Stage = savedStage; G.ResetCombat();
+        Music.PlayBiome(back); FakeRuntime.Run(0.1f); Music.FinishPending(); FakeRuntime.Run(3f);
+        Console.WriteLine($"[audio] ambience through the meadow's day: {string.Join(" -> ", seen)}");
+        if (string.Join(",", seen) != "meadow_dawn,meadow,meadow_dusk,meadow_night") throw new Exception("ambience does not follow the time of day");
         Console.WriteLine($"[audio] ambience: {playing} level {on:0.000}, music off {musicOff:0.000}, yielding {yielding:0.000}, back to {Ambience.Playing}, beds held {Ambience.CachedClipCount}");
         if (playing != to || on <= 0f || Math.Abs(musicOff - on) > 0.001f || yielding > 0.001f || Ambience.Playing != back || Ambience.CachedClipCount > 2)
             throw new Exception("ambience bed wrong");

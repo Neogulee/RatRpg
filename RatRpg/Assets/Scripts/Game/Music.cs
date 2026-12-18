@@ -133,6 +133,11 @@ namespace RatRpg.Unity
         {
             if (_boss == null) return;
             if (Jobs.Count > 0) Advance();
+            if (_game != null)
+            {
+                int zone = _game.S.Zone, zpb = BiomeDef.ZonesPerBiome;
+                Ambience.SetPhase(DayNight.PhaseOf(BiomeDef.ForZone(zone).Key, (zone - 1) % zpb, zpb));
+            }
             // ducking under a long sound: quick dip, gentle return
             _duckTimer = Math.Max(0f, _duckTimer - dt);
             float duckTarget = _duckTimer > 0f ? DuckLevel : 1f;
@@ -457,11 +462,32 @@ namespace RatRpg.Unity
             _src.volume = 0f;
         }
 
-        internal static void Play(string biome)
+        private static string _biome;
+        private static DayPhase _phase = DayPhase.Day;
+
+        /// <summary>Bed name: the biome for daytime (and for sewer/owl tower, which never change), "biome_phase" otherwise.</summary>
+        public static string KeyOf(string biome, DayPhase phase)
         {
-            if (_src == null || biome == _want) return;
-            _want = biome;
-            if (!Clips.ContainsKey(biome) && !Jobs.ContainsKey(biome)) Jobs[biome] = Task.Run(() => Compute(biome));
+            if (phase == DayPhase.Day || biome == "sewer" || biome == "owltower") return biome;
+            return biome + "_" + phase.ToString().ToLowerInvariant();
+        }
+
+        internal static void Play(string biome) { _biome = biome; Want(); }
+
+        /// <summary>Time of day from C's table (Core.DayNight), same as the picture: birds at dawn, crickets and owls at night.</summary>
+        internal static void SetPhase(DayPhase phase) { if (phase != _phase) { _phase = phase; Want(); } }
+
+        private static void Want()
+        {
+            if (_src == null || _biome == null) return;
+            string key = KeyOf(_biome, _phase);
+            if (key == _want) return;
+            _want = key;
+            if (!Clips.ContainsKey(key) && !Jobs.ContainsKey(key))
+            {
+                string b = _biome; var ph = _phase;
+                Jobs[key] = Task.Run(() => Compute(b, ph));
+            }
         }
 
         internal static void FinishPending()
@@ -481,7 +507,7 @@ namespace RatRpg.Unity
                 var job = Jobs[k];
                 Jobs.Remove(k);
                 if (k != _want) continue;
-                float[] d = job.Status == TaskStatus.RanToCompletion ? job.Result : Compute(k);
+                float[] d = job.Status == TaskStatus.RanToCompletion ? job.Result : Compute(_biome, _phase);
                 var clip = AudioClip.Create("amb_" + k, d.Length, 1, Rate, false);
                 clip.SetData(d, 0);
                 Clips[k] = clip;
@@ -549,11 +575,12 @@ namespace RatRpg.Unity
             public float Run(float x, float hz) { float a = 1f - (float)Math.Exp(-2 * Math.PI * hz / Rate); _y += a * (x - _y); return _y; }
         }
 
-        internal static float[] Compute(string biome)
+        internal static float[] Compute(string biome, DayPhase phase)
         {
             int n = (int)(LoopSeconds * Rate), x = (int)(Seam * Rate), total = n + x;
             var g = new float[total];
-            var r = new Rng("amb_" + biome);
+            var r = new Rng("amb_" + KeyOf(biome, phase));
+            bool night = phase == DayPhase.Night, dusk = phase == DayPhase.Dusk, dawn = phase == DayPhase.Dawn;
             float ph1 = r.U(0, 6.28f), ph2 = r.U(0, 6.28f);
             Func<float, float> gust = t => 0.6f + 0.25f * (float)Math.Sin(t * 0.39f + ph1) + 0.15f * (float)Math.Sin(t * 0.83f + ph2);
             var lp = new Low(); var lp2 = new Low(); var bp = new Band(); var bp2 = new Band();
@@ -561,7 +588,7 @@ namespace RatRpg.Unity
             {
                 case "mushroom":
                     for (int i = 0; i < total; i++) { float t = i / (float)Rate; g[i] = lp.Run(r.N(), 250) * 0.5f * gust(t); }
-                    Crickets(g, r, 4200f, 26f, 0.05f);
+                    Crickets(g, r, 4200f, 26f, night ? 0.07f : dusk ? 0.05f : 0.03f);   // the forest floor gets louder after dark
                     for (int k = 0; k < 9; k++) Drip(g, r.U(0, LoopSeconds + Seam - 0.3f), r.U(900, 1500), 0.12f);
                     break;
                 case "sewer":
@@ -580,7 +607,8 @@ namespace RatRpg.Unity
                         float howl = bp.Run(r.N(), 380f + 300f * gs, 7f) * 0.18f;
                         g[i] = (lp.Run(r.N(), 420) * 0.55f + howl) * gs;
                     }
-                    for (int k = 0; k < 3; k++)   // flag flapping in the stronger gusts
+                    if (night) Crickets(g, r, 3800f, 20f, 0.03f);   // courtyard insects once the wind settles
+                    for (int k = 0; k < (night ? 1 : 3); k++)   // flag flapping in the stronger gusts
                     {
                         float at = r.U(0.5f, LoopSeconds - 2f), len = r.U(1.2f, 2f), rate = r.U(9f, 13f);
                         int a = (int)(at * Rate), b = Math.Min(total, a + (int)(len * Rate));
@@ -604,7 +632,11 @@ namespace RatRpg.Unity
                         float t = i / (float)Rate, gs = gust(t), nz = r.N();
                         g[i] = (lp.Run(lp2.Run(nz, 700), 450) * 1.1f + nz * 0.012f) * gs;   // two poles: darker breeze, a hint of grass hiss
                     }
-                    for (int k = 0; k < 6; k++) Bird(g, r, r.U(0, LoopSeconds + Seam - 1.2f));
+                    // dawn chorus, a quiet day, the last birds at dusk with the first crickets, a night of crickets and an owl
+                    int birds = dawn ? 11 : dusk ? 2 : night ? 0 : 6;
+                    for (int k = 0; k < birds; k++) Bird(g, r, r.U(0, LoopSeconds + Seam - 1.2f));
+                    if (dusk) Crickets(g, r, 3900f, 22f, 0.03f);
+                    if (night) { Crickets(g, r, 3600f, 18f, 0.05f); Owl(g, r.U(4f, 10f), r.U(330, 370)); }
                     break;
             }
             // stitch: the tail fades into the head so the loop has no seam
