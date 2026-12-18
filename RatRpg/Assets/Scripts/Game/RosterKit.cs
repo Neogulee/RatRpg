@@ -79,6 +79,7 @@ namespace RatRpg.Unity
         {
             box = UiKit.Image(name, parent, UiKit.WithAlpha(UiKit.Bg, 0.55f), true);
             var t = UiKit.Text("T", box.transform, "", 11, TextAnchor.MiddleCenter);
+            t.horizontalOverflow = HorizontalWrapMode.Overflow; // one line, always (the box is sized from the text)
             UiKit.Place(t.rectTransform, 0, 0, 1, 1, 4, 0, 4, 0);
             if (tip != null) UiKit.Tooltip(box, tip);
             return t;
@@ -94,7 +95,7 @@ namespace RatRpg.Unity
                 if (c == '<') { tag = true; continue; }
                 if (c == '>') { tag = false; continue; }
                 if (tag) continue;
-                w += c >= 0x2000 ? size * 1.0f : c == ' ' ? size * 0.3f : size * 0.58f;
+                w += c >= 0x2000 ? size * 1.0f : c == ' ' ? size * 0.45f : size * 0.62f; // pixel font: wide Latin and spaces
             }
             return (float)Math.Ceiling(w + 12);
         }

@@ -144,7 +144,6 @@ namespace RatRpg.Unity
                 r.BadgeX = left; r.BadgeY = r.Tall ? -26 : -(nameH + 10); r.BadgeSig = null; // placed on the next refresh
                 UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 44, 8, nameH + (ownLine ? 30 : 4)); // the chip row lifts the bottom (RefreshBadges); pixel font [cross:B1]
                 r.StatsTop = nameH + (ownLine ? 30 : 4);
-                r.Stars.gameObject.SetActive(!_compact);
                 // bottom row: the level-up button and, beside it, the auto toggle (the name gets the card's full width)
                 UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0, -8, 8, 60, 32, 1, 0);
                 UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, left, 8, 74, -40); // two lines at 12px
@@ -222,6 +221,7 @@ namespace RatRpg.Unity
                 string name = mem != null ? MemberDef.NameOf(mem) : Loc.HeroName(r.H);
                 if (L > 0) name += (r.Tall ? "\n" : "  ") + UiKit.Rich(Loc.F("level", L), UiKit.Accent); // a tall card: level on its own line (long English names)
                 if (_compact && mem != null && unlocked) name += "  " + UiKit.Rich("★" + mem.Stars, UiKit.Accent);
+                else if (r.Tall && L > 0 && mem != null && unlocked) name += "  " + RosterKit.Stars(mem.Stars); // on the level line: same baseline
                 UiKit.SetText(r.Name, name);
                 string stats;
                 if (!unlocked) stats = Loc.F("locked_zone", HeroDef.Get(r.H).UnlockZone);
@@ -286,11 +286,12 @@ namespace RatRpg.Unity
             string sig = _compact + "|" + chipRow + "|" + (int)r.Card.rect.width + "|" + (show ? m.Stars : 0) + "|" + trait + "|" + tag + "|" + row + "|" + lv.Length;
             if (sig == r.BadgeSig) return;
             r.BadgeSig = sig;
+            // a tall card has the stars in the name text (level line); a middle one has them on the badge line
+            r.Stars.gameObject.SetActive(show && !r.Tall);
             UiKit.SetText(r.Stars, show ? RosterKit.Stars(m.Stars) : "");
-            float x = r.BadgeX + (lv.Length > 0 ? RosterKit.ChipWidth(lv, r.Name.fontSize) - 4 : 0);
-            float sw = RosterKit.ChipWidth("★★★★★", r.Stars.fontSize) - 8;
-            UiKit.PlaceAt(r.Stars.rectTransform, 0, 1, x, r.BadgeY, sw, 20, 0, 1);
-            x += sw + 2;
+            float sw = RosterKit.ChipWidth("★★★★★", r.Name.fontSize) - 8;
+            float x = r.BadgeX + (lv.Length > 0 ? RosterKit.ChipWidth(lv, r.Name.fontSize) + sw : 0);
+            if (!r.Tall) { UiKit.PlaceAt(r.Stars.rectTransform, 0, 1, x, r.BadgeY, sw, 20, 0, 1); x += sw + 2; }
             float maxX = r.Card.rect.width - 8; // a chip that would run past the card stays hidden (the name's tooltip has it all)
             float ay = 1, y = r.BadgeY;
             if (chipRow) { x = r.BadgeX; ay = 0; y = 46; }

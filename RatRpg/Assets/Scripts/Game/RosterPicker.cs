@@ -20,6 +20,7 @@ namespace RatRpg.Unity
         private readonly Text _title;
         private readonly RectTransform _list;
         private string _builtFor = "";
+        private const float ButtonsW = 336; // release + merge + send, right of the words
 
         public HeroClass Class { get { return _class; } }
         public bool Open { get { return _root != null; } }
@@ -58,7 +59,7 @@ namespace RatRpg.Unity
             var cur = g.PartyMember(_class);
             var cands = Candidates(g, _class);
             // rebuild only when what the rows show changes (gold ticking does not touch this list)
-            string sig = Loc.Lang + "|" + (cur == null ? "-" : cur.Id + ":" + cur.Stars + ":" + g.LevelOf(cur) + ":" + (cur.Tag.HasValue ? (int)cur.Tag.Value : -1));
+ string sig = Loc.Lang + "|" + (int)_root.rect.width + "|" + (cur == null ? "-" : cur.Id + ":" + cur.Stars + ":" + g.LevelOf(cur) + ":" + (cur.Tag.HasValue ? (int)cur.Tag.Value : -1));
             foreach (var m in cands) sig += "|" + m.Id + ":" + m.Stars + ":" + m.Level + ":" + g.ArrivalLevel(m);
             for (int i = 0; i < KeywordDef.TagCount; i++) sig += "," + g.TagCount((KeywordTag)i);
             if (sig == _builtFor) return;
@@ -77,20 +78,24 @@ namespace RatRpg.Unity
 
         private void MemberRow(Game g, Member m, Member cur, bool isCur)
         {
-            var row = UiKit.Row(isCur ? "Current" : "Candidate", _list, 66, isCur ? UiKit.WithAlpha(UiKit.Bg, 0.6f) : UiKit.PanelLight);
+            // a narrow list (large text): the words take the full width and the buttons drop to a line of their own
+            bool narrow = _root.rect.width - 12 - 58 - ButtonsW < 330;
+            float rowH = narrow && !isCur ? 124 : 72, textRight = narrow ? 8 : ButtonsW;
+            var row = UiKit.Row(isCur ? "Current" : "Candidate", _list, rowH, isCur ? UiKit.WithAlpha(UiKit.Bg, 0.6f) : UiKit.PanelLight);
             row.GetComponent<Image>().raycastTarget = true;
             var mm = m;
             UiKit.Tooltip(row.GetComponent<Image>(), () => RowTip(mm));
             var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1);
-            UiKit.PlaceAt(face.rectTransform, 0, 0.5f, 8, 0, 42, 49, 0, 0.5f);
-            var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars), 14, TextAnchor.LowerLeft);
-            UiKit.Place(name.rectTransform, 0, 1, 1, 1, 58, -28, 250, 4);
-            string line = (g.LevelOf(m) > 0 ? Loc.F("level", g.LevelOf(m)) : Loc.Get("roster_rookie")) + "  ·  " + RosterKit.TraitName(m);
+            UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -(72 - 49) / 2f, 42, 49, 0, 1);
+            string lv = g.LevelOf(m) > 0 ? Loc.F("level", g.LevelOf(m)) : Loc.Get("roster_rookie");
+            var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars) + "  " + UiKit.Rich(lv, UiKit.TextDim), 14, TextAnchor.LowerLeft);
+            UiKit.Place(name.rectTransform, 0, 1, 1, 1, 58, -28, isCur && narrow ? 120 : textRight, 4);
+            string line = RosterKit.TraitName(m);
             if (m.Tag.HasValue) line += "  ·  " + RosterKit.TagWithInnate(m.Tag.Value);
             string delta = isCur ? null : TagDelta(g, m, cur);
             if (delta != null) line += "\n" + delta;
             var sub = UiKit.Text("Sub", row, line, 12, TextAnchor.UpperLeft, UiKit.TextDim);
-            UiKit.Place(sub.rectTransform, 0, 0, 1, 1, 58, 2, 250, 30); // two lines: level · quirk · tag, then the tag change
+            UiKit.Place(sub.rectTransform, 0, 1, 1, 1, 58, -70, isCur && narrow ? 120 : textRight, 30); // two lines: quirk · tag, then the tag change
             if (isCur)
             {
                 var on = UiKit.Text("OnTrip", row, Loc.Get("roster_on_trip"), 12, TextAnchor.MiddleCenter, UiKit.Accent);
@@ -100,13 +105,14 @@ namespace RatRpg.Unity
             var send = UiKit.Button("Send", row, Loc.Get("roster_send") + "\n" + UiKit.Rich(Loc.F("roster_arrive", g.ArrivalLevel(m)), UiKit.TextDim), () => _ui.Runner.Act(() => g.AssignMember(mm)), 12);
             send.GetComponent<Image>().color = UiKit.Hex("5f8a43");
             UiKit.Tooltip(send, () => Loc.Get("roster_swap_hint"));
-            UiKit.PlaceAt(send.GetComponent<RectTransform>(), 1, 0.5f, -8, 0, 156, 44, 1, 0.5f);
+            float by = narrow ? 8 : (rowH - 44) / 2f; // buttons: vertically centred, or on the bottom line
+            UiKit.PlaceAt(send.GetComponent<RectTransform>(), 1, 0, -8, by, 156, 44, 1, 0);
             if (cur != null && g.CanMerge(cur, m))
             {
                 var cc = cur;
                 var merge = UiKit.Button("Merge", row, Loc.Get("roster_merge") + "\n" + UiKit.Rich("★+1", UiKit.Accent), () => _ui.Runner.Act(() => g.Merge(cc, mm)), 12);
                 UiKit.Tooltip(merge, () => Loc.Get("roster_merge_hint"));
-                UiKit.PlaceAt(merge.GetComponent<RectTransform>(), 1, 0.5f, -170, 0, 76, 44, 1, 0.5f);
+                UiKit.PlaceAt(merge.GetComponent<RectTransform>(), 1, 0, -170, by, 76, 44, 1, 0);
             }
         }
 
