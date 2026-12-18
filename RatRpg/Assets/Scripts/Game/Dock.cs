@@ -23,6 +23,8 @@ namespace RatRpg.Unity
         private Image _migrateArrow;
         /// <summary>The migrate tab's spot on the board (the glance twinkle goes over it).</summary>
         public RectTransform MigrateRect { get { return _tabRts != null ? _tabRts[MigrateTab] : null; } }
+        /// <summary>A menu tab's button on the board (0 = party): the first-play guide points at it.</summary>
+        public RectTransform TabRect(int i) { return _tabRts != null && i >= 0 && i < _tabRts.Length ? _tabRts[i] : null; }
         private const int MigrateTab = 3;
         private float _refresh, _laidK = -1;
         private bool _laidWin, _pinShown;
@@ -145,6 +147,9 @@ namespace RatRpg.Unity
         {
             if (_battle == null) return;
             if (Mathf.Abs(K - _laidK) > 0.001f || _laidWin != (_ui.Runner != null && _ui.Runner.Borderless)) Layout();
+            var tint = Color.Lerp(Color.white, _battle.WorldTint, 0.35f); // day and night (C B plan), lightly: its money sign must stay readable
+            if (_art.color != tint) _art.color = tint;
+            _battle.LightUp(_art); // lamp and windows at dusk and night
             bool on = _ui.Runner != null && _ui.Runner.AlwaysOnTop; // the pin lights up while on top
             if (on != _pinShown) { _pinShown = on; _pinImg.color = on ? UiKit.Accent : UiKit.WithAlpha(UiKit.Panel, 0.85f); }
             bool up = _ui.GlowReason == EdgeGlow.Reason.Migrate;

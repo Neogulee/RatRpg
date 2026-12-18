@@ -95,6 +95,9 @@ namespace RatRpg.Core
             Add("tip_kills", "처치 {0}", "{0} defeated");
             Add("tip_trad_other", "다른 쪽을 골랐어요", "You chose the other one");
             Add("ending_skip_hint", "누르면 건너뛰기", "Click to skip");
+            Add("guide_party", "골드가 모이면 여기서 레벨업!", "Spend gold here to level up!");
+            Add("hats_unlocked_many", "새 모자 {0}개: {1}! (원정대 초상화를 클릭)", "{0} new hats: {1}! (click a party portrait)");
+            Add("toast_and_more", "외 {0}개", "+{0} more");
         }
     }
 }

@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace RatRpg.Unity
 {
     /// <summary>Builds the whole interface: battlefield on the left, tabbed panel on the right.</summary>
-    public sealed class UiRoot : MonoBehaviour
+    public sealed partial class UiRoot : MonoBehaviour
     {
         public static UiRoot Current { get; private set; }
         public GameRunner Runner { get; private set; }
@@ -181,7 +181,7 @@ namespace RatRpg.Unity
             Runner.OnEvent += HandleEvent;
             Build();
             UiKit.RefitFonts(); // labels built before their branch reached a canvas
-            if (Game.S.PlayTime < 1) Toast(UiKit.Rich(Loc.Get("tip_start"), UiKit.Accent), 8f);
+            if (Game.S.PlayTime < 1) StartGuide(); // G5: a speech bubble pointing at the dock's party tab (not a toast about an old tab)
         }
 
         private static void EnsureEventSystem()
@@ -358,6 +358,7 @@ namespace RatRpg.Unity
         public void SetPanelOpen(bool open, int tab)
         {
             PanelOpen = open;
+            if (open) GuideDone();
             ApplyPanelLayout();
             if (open && tab >= 0) _panel.Select(tab);
         }
@@ -483,6 +484,8 @@ namespace RatRpg.Unity
                 _lastCloserToast = Time.unscaledTime;
                 _pendingCloser = -1;
             }
+            FlushBatches();
+            UpdateGuide();
             if (_toastQueue.Count > 0 && _toastCooldown <= 0)
             {
                 var tq = _toastQueue.Dequeue();
@@ -500,12 +503,14 @@ namespace RatRpg.Unity
         private void ShowToastNow(string text, float life)
         {
             if (_toastArea.childCount >= 3) Destroy(_toastArea.GetChild(0).gameObject);
-            var bg = UiKit.Image("Toast", _toastArea, UiKit.WithAlpha(UiKit.Bg, 0.85f));
+            // G5: a parchment speech pill (C's ui_bubble, 9-slice at 2 units per art pixel) instead of a dark band
+            var bg = UiKit.Frame("Toast", _toastArea, "ui_bubble", 2, UiKit.WithAlpha(UiKit.Bg, 0.85f));
+            bool parchment = bg.sprite != null;
             var fit = bg.gameObject.AddComponent<HorizontalLayoutGroup>();
-            fit.padding = new RectOffset(8, 8, 3, 3);
+            fit.padding = new RectOffset(10, 10, 5, 6);
             fit.childControlWidth = true; fit.childControlHeight = true;
             // no ContentSizeFitter here: the parent VerticalLayoutGroup already sizes us from our preferred size
-            var t = UiKit.Text("T", bg.transform, text, 13);
+            var t = UiKit.Text("T", bg.transform, parchment ? UiKit.OnParchment(text) : text, 11, TextAnchor.MiddleLeft, parchment ? UiKit.InkText : UiKit.TextColor);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             bg.gameObject.AddComponent<Fader>().Life = life;
         }
@@ -536,6 +541,7 @@ namespace RatRpg.Unity
             if (_battle != null) _battle.OnGameEvent(e);
             string msg = ToastFor(e); // always run: it keeps the failure throttle and queues wall hints
             if (msg != null && QuietToasts && !IsImportant(e)) msg = null;
+            if (msg != null && Batch(e, msg)) msg = null; // G5: same-kind toasts of the same moment become one
             bool tip = e.Type == GameEventType.AutoMigrateUnlocked || e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
             if (msg != null) Toast(msg, tip ? 8f : 3.2f);
             if (_pendingHint != null) { Toast(UiKit.Rich(_pendingHint, UiKit.Accent), 8f); _pendingHint = null; if (_glow != null) _glow.PulseWall(); } // a separate line: toasts are one line high

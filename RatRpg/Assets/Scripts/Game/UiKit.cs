@@ -23,6 +23,16 @@ namespace RatRpg.Unity
         public static readonly Color BadText = Hex("ff8f9c");
         public static readonly Color BtnColor = Hex("5b4e66");
         public static readonly Color BtnOffColor = Hex("443b4c");
+        /// <summary>Text on C's parchment (cards, bubbles): dark brown.</summary>
+        public static readonly Color InkText = Hex("3a2420");
+
+        /// <summary>Rich text written for dark panels, recoloured for parchment: the light accent colours become dark ones.</summary>
+        public static string OnParchment(string rich)
+        {
+            if (string.IsNullOrEmpty(rich)) return rich;
+            return rich.Replace("#F2C14E", "#9A5B12").Replace("#7FD06A", "#3F7A2A").Replace("#FF8F9C", "#A8323F").Replace("#B9AEBF", "#6B5A55")
+                .Replace("#F4ECE2", "#3A2420").Replace("#6FB6FF", "#2F6FA8").Replace("#C8C2CC", "#6B6570").Replace("#D9A8FF", "#7A3FB0").Replace("#FFB340", "#A35A00");
+        }
 
         public static readonly Color[] RarityColors =
         {
@@ -316,6 +326,59 @@ namespace RatRpg.Unity
             // whole-number canvases (the strip, where parents add the world zoom) keep the asked scale as it is
             float s = Mathf.Abs(k - Mathf.Round(k)) < 0.01f ? scale : Mathf.Max(1, Mathf.Round(scale * k)) / k;
             img.rectTransform.sizeDelta = new Vector2(sp.rect.width * s, sp.rect.height * s);
+        }
+
+        // ---- 9-slice frames (C's wood-and-parchment kit: ui_frame 8, ui_title 6, ui_tab_on/off 4, ui_card 4, ui_button 4,
+        // ui_bubble 4 + ui_bubble_tail). The same pixel art with a border, at 100 px per unit, so an Image's
+        // pixelsPerUnitMultiplier = 1/scale draws the border at `scale` canvas units per art pixel (whole pixels).
+        private static readonly Dictionary<string, Sprite> _sliced = new Dictionary<string, Sprite>();
+
+        /// <summary>The border width (art px) of C's 9-slice pieces, the same on all four sides.</summary>
+        public static int FrameBorder(string key)
+        {
+            switch (key)
+            {
+                case "ui_frame": return 8;
+                case "ui_title": return 6;
+                default: return 4;
+            }
+        }
+
+        /// <summary>A copy of a pixel-art sprite with a 9-slice border (null if the art is missing).</summary>
+        public static Sprite Sliced(string key)
+        {
+            Sprite s;
+            if (_sliced.TryGetValue(key, out s)) return s;
+            var src = SpriteFactory.Get(key);
+            if (src != null && src.texture != null)
+            {
+                float b = FrameBorder(key);
+                s = Sprite.Create(src.texture, src.rect, new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(b, b, b, b));
+                s.name = key;
+            }
+            _sliced[key] = s;
+            return s;
+        }
+
+        /// <summary>
+        /// A box drawn with one of C's 9-slice pieces at <paramref name="scale"/> canvas units per art pixel; the middle is
+        /// tiled (wood grain does not smear). Falls back to a flat colour when the art is missing.
+        /// </summary>
+        public static Image Frame(string name, Transform parent, string key, float scale, Color fallback, bool raycast = false)
+        {
+            var img = Image(name, parent, Color.white, raycast);
+            SetFrame(img, key, scale, fallback);
+            return img;
+        }
+
+        public static void SetFrame(Image img, string key, float scale, Color fallback)
+        {
+            var sp = Sliced(key);
+            if (sp == null) { img.sprite = null; img.color = fallback; return; }
+            img.sprite = sp;
+            img.type = UnityEngine.UI.Image.Type.Tiled;
+            img.pixelsPerUnitMultiplier = 1f / Mathf.Max(0.01f, scale);
+            img.color = Color.white;
         }
 
         /// <summary>Horizontal bar: returns the fill image (resize with SetFill).</summary>

@@ -70,6 +70,8 @@ namespace UnityEngine
         public Vector2 sizeDelta { get; set; }
         public Vector2 anchoredPosition { get; set; }
     }
+    public struct Vector4 { public float x, y, z, w; public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
+    public enum SpriteMeshType { FullRect, Tight }
     public struct Vector2
     {
         public float x, y;
@@ -88,6 +90,11 @@ namespace UnityEngine
         public float r, g, b, a;
         public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; }
         public Color(float r, float g, float b) { this.r = r; this.g = g; this.b = b; a = 1; }
+        public static Color operator *(Color a, Color b) { return new Color(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a); }
+        public static bool operator ==(Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; }
+        public static bool operator !=(Color a, Color b) { return !(a == b); }
+        public override bool Equals(object o) { return o is Color c && c == this; }
+        public override int GetHashCode() { return 0; }
         public static Color white { get { return new Color(1, 1, 1, 1); } }
         public static Color clear { get { return new Color(0, 0, 0, 0); } }
         public static Color black { get { return new Color(0, 0, 0, 1); } }
@@ -186,6 +193,9 @@ namespace UnityEngine
     public sealed class Sprite : Object
     {
         public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu) { return null; }
+        public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType mesh, Vector4 border) { return null; }
+        public Vector4 border { get { return new Vector4(); } }
+        public Texture2D texture { get { return null; } }
         public Rect rect { get { return new Rect(); } }
     }
     public enum RuntimeInitializeLoadType { AfterSceneLoad, BeforeSceneLoad }
@@ -261,6 +271,9 @@ namespace UnityEngine.UI
         public Sprite sprite { get; set; }
         public bool preserveAspect { get; set; }
         public enum Type { Simple, Sliced, Tiled, Filled }
+        public Type type { get; set; }
+        public float pixelsPerUnitMultiplier { get; set; }
+        public bool fillCenter { get; set; }
     }
     public class Text : MaskableGraphic
     {

@@ -827,6 +827,8 @@ public static partial class PreviewProgram
         DioramaWorld();
         Liveliness();
         EndingScene();
+        GuideAndBubbles();
+        DayAndNight();
         Screen.width = 1600; Screen.height = 300;
         FakeRuntime.ClearBackground = false;
         ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
@@ -994,5 +996,76 @@ public static partial class PreviewProgram
         if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "EndingStar")) throw new Exception("ending: stars left behind");
         FakeRuntime.Click(Loc.Get("ok"));
         FakeRuntime.Run(0.2f);
+    }
+
+    // G5: toasts are parchment pills, a burst of hats is one line, the first-play guide points at the dock's party tab
+    // and goes away for good when the menu opens. G6: the next goal is a ring over the signpost.
+    private static void GuideAndBubbles()
+    {
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1);
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1032;
+        FakeRuntime.Run(6f); // older toasts fade
+        Fire(new GameEvent { Type = GameEventType.HatUnlocked, A = 0, S = "flower" });
+        Fire(new GameEvent { Type = GameEventType.HatUnlocked, A = 1, S = "leaf" });
+        Fire(new GameEvent { Type = GameEventType.HatUnlocked, A = 2, S = "acorn" });
+        FakeRuntime.Run(1.2f);
+        var toasts = FakeRuntime.All<UnityEngine.UI.Text>().Where(t => t.gameObject.activeInHierarchy && t.transform.parent != null && t.transform.parent.gameObject.name == "Toast").ToList();
+        int hatLines = toasts.Count(t => t.text.Contains(Loc.Get("hat_flower")) || t.text.Contains(Loc.Get("hat_leaf")));
+        if (hatLines != 1) throw new Exception("three hats at once should be one toast, got " + hatLines);
+        var pill = FakeRuntime.All<UnityEngine.UI.Image>().FirstOrDefault(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Toast");
+        if (SpriteFactory.Get("ui_bubble") != null && (pill == null || pill.sprite == null)) throw new Exception("toasts are not speech pills");
+        PlayerPrefs.DeleteKey(RatRpg.Unity.UiRoot.GuideSeenKey);
+        ui.StartGuide();
+        FakeRuntime.Run(0.3f);
+        if (!ui.GuideShowing) throw new Exception("no first-play guide bubble");
+        ExpectText(Loc.Get("guide_party"), "guide bubble text");
+        if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "GoalRing" && im.sprite != null)) throw new Exception("no goal ring over the signpost");
+        Shot("desk_clear_1920_guide");
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.2f);
+        if (ui.GuideShowing) throw new Exception("the guide stays after the menu opened");
+        ui.SetPanelOpen(false, -1);
+        ui.StartGuide();
+        FakeRuntime.Run(0.2f);
+        if (ui.GuideShowing) throw new Exception("the guide came back after it was seen");
+    }
+
+    // C's B plan for day and night: the meadow's bands at dawn, dusk and night, tinted world, lit windows, fireflies
+    private static void DayAndNight()
+    {
+        var g = G;
+        int stageBefore = g.S.Stage;
+        var bldBefore = (int[])g.S.Buildings.Clone();
+        g.S.Buildings[0] = 15; g.S.Buildings[1] = 5; g.S.Buildings[2] = 5; g.S.Buildings[3] = 15; // houses with windows
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1);
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1032;
+        int zpb = BiomeDef.ZonesPerBiome;
+        foreach (var (zone, name) in new[] { (1, "dawn"), (zpb * 2 / 3, "dusk"), (zpb, "night") })
+        {
+            g.S.Stage = (zone - 1) * Balance.StagesPerZone + 2;
+            g.ResetCombat();
+            FakeRuntime.Run(2f); // the tint eases in
+            var phase = DayNight.PhaseOf("meadow", zone - 1, zpb);
+            string band = DayNight.For("meadow", phase).BandSuffix;
+            if (band != "" && PixelArt.Get("hd_far_meadow" + band) != null && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Far" && im.sprite != null && im.sprite.name.EndsWith(band)))
+                throw new Exception("day/night: the far band is not the " + phase + " art");
+            if (phase == DayPhase.Night)
+            {
+                if (PixelArt.Get("hd_critter_firefly0") != null && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Critter_firefly")) throw new Exception("day/night: no fireflies at night");
+                if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Lit" && im.sprite != null)) throw new Exception("day/night: no lit windows at night");
+                var hero = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.transform.parent != null && im.transform.parent.gameObject.name.StartsWith("Hero_"));
+                if (hero.color.b < hero.color.r) throw new Exception("day/night: heroes are not tinted for the night");
+            }
+            Shot("desk_clear_1920_" + name);
+        }
+        Array.Copy(bldBefore, g.S.Buildings, bldBefore.Length);
+        g.S.Stage = stageBefore; g.ResetCombat();
+        FakeRuntime.Run(0.3f);
     }
 }
