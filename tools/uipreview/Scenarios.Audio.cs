@@ -220,10 +220,15 @@ public static partial class PreviewProgram
         g.TransitionTimer = Balance.StageTransitionTime;
         FakeRuntime.Run((float)Balance.StageTransitionTime);
         int marching = Sfx.StepsPlayed - before;
-        before = Sfx.StepsPlayed;
-        FakeRuntime.Run(1.5f);
-        int after = g.Marching ? -1 : Sfx.StepsPlayed - before;
-        Console.WriteLine($"[audio] footsteps: {marching} during a {Balance.StageTransitionTime:0.0}s march, {after} in 1.5s after");
+        // then: no step on any frame where nobody is walking (a strong party may clear the next stage and march again — those steps are fine)
+        int after = 0;
+        for (int k = 0; k < 30; k++)
+        {
+            before = Sfx.StepsPlayed;
+            FakeRuntime.Run(0.05f);
+            if (!g.Marching && Sfx.StepsPlayed > before) after++;
+        }
+        Console.WriteLine($"[audio] footsteps: {marching} during a {Balance.StageTransitionTime:0.0}s march, {after} while standing in 1.5s after");
         if (marching < 2 || after > 0) throw new Exception("marching footsteps wrong");
     }
 
