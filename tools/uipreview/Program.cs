@@ -247,6 +247,8 @@ public static partial class PreviewProgram
             FakeRuntime.Run(shot.Contains("boss") ? 6 : 1.5f);
             Shot(shot);
         }
+        // the ending scene (G3) plays first; the popup comes after it
+        for (int i = 0; i < 20 && !FakeRuntime.All<UnityEngine.UI.Text>().Any(t => t.gameObject.activeInHierarchy && t.text == Loc.Get("ending_title")); i++) FakeRuntime.Run(0.5f);
         // the named boss rearing up for its slam (telegraph must be visible)
         FakeRuntime.Click(Loc.Get("ok")); // the ending popup from the shot above
         g.S.Stage = 5 * zpb * Balance.StagesPerZone;

@@ -12,7 +12,7 @@ namespace RatRpg.Unity
     {
         private sealed class HeroLife
         {
-            public Sprite Breathe, Happy;
+            public Sprite Breathe, Happy, Cheer;
             public Sprite[] Walk;
             public Image Glow;
             public float SinceAttack = 9f;   // seconds since this hero last struck (idle acts only in a lull)
@@ -35,6 +35,7 @@ namespace RatRpg.Unity
             hv.Attack = PartyTab.HeroFrame(h, "_atk", hat) ?? hv.Idle;
             l.Breathe = PartyTab.HeroFrame(h, "_breathe", hat);
             l.Happy = PartyTab.HeroFrame(h, "_happy", hat);
+            l.Cheer = PartyTab.HeroFrame(h, "_cheer", hat) ?? l.Happy; // C: arms up (G3), else the happy face
             var w0 = PartyTab.HeroFrame(h, "_walk0", hat);
             l.Walk = w0 == null ? null : new[] { w0, PartyTab.HeroFrame(h, "_walk1", hat) ?? w0, PartyTab.HeroFrame(h, "_walk2", hat) ?? w0, PartyTab.HeroFrame(h, "_walk3", hat) ?? w0 };
         }
@@ -66,6 +67,7 @@ namespace RatRpg.Unity
                 if (l.Walk != null) { frame = l.Walk[(int)(_walk / 0.12f + i) % 4]; lift = Mathf.Abs(Mathf.Sin(_walk * 13f + i)) < 0.5f ? HeroScale : 0f; }
                 else lift = Mathf.Abs(Mathf.Sin((_walk * 9f) + i)) * 5f;
             }
+            else if (CheerLift(i) >= 0f) { l.IdleKind = 0; lift = CheerLift(i); frame = l.Cheer ?? hv.Idle; } // the ending scene
             else
             {
                 // idle acts in a lull
