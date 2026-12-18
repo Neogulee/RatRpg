@@ -108,6 +108,31 @@ namespace RatRpg.Unity
             Clips["slot"] = Norm(Make("slot", 0.09f, t => Noise(t) * Env(t, 0.012f) * 0.25f + Tri(t, 330 - t * 900) * Env(t, 0.07f) * 0.8f), 0.22f, 0.05f);
             foreach (var k in new[] { "join", "slot" }) Soften(Clips[k], 4000f);
 
+            // roster merge (two members become one): a soft two-bell "pop" between join and synergy
+            Clips["merge"] = Norm(Make("merge", 0.6f, t => Bell(t, 0f, 1175f, 0.45f) + Bell(t, 0.08f, 1760f, 0.5f)), BellPeak, BellRms);
+
+            // kill coin (G game-feel): a tiny "ting" in 8 steps a semitone apart; quick kills climb, a pause resets
+            for (int k = 0; k <= KillSteps; k++)
+            {
+                float hz = 1319f * (float)Math.Pow(2, k / 12.0);
+                Clips["kill" + k] = Norm(Make("kill" + k, 0.14f, t => Bell(t, 0f, hz, 0.13f)), 0.22f, 0.05f);
+            }
+
+            // cheese-cart frenzy: a quick rising sweep that lands on a sparkle
+            Clips["frenzy"] = Norm(Make("frenzy", 0.75f, t => (t < 0.42f ? Square(t, 330 + 1300 * t * t / 0.42f) * (float)Math.Sin(Math.PI * t / 0.42f) * 0.3f : 0f)
+                + Bell(t, 0.38f, 2093f, 0.35f) + Bell(t, 0.45f, 2637f, 0.3f)), 0.32f, 0.08f);
+            Soften(Clips["frenzy"], 4500f);
+            Norm(Clips["frenzy"], 0.32f, 0.08f);
+
+            // ending scene fanfare (B G3): pickup, held fifth, IV - V - I, final chord with a bell shimmer — 5 s
+            Clips["fanfare"] = Norm(Make("fanfare", 5.0f, t =>
+                Jingle(t, new[] { 67f, 72f, 76f, 79f, 77f, 76f, 74f, 72f }, new[] { 0.2f, 0.2f, 0.2f, 1.2f, 0.3f, 0.3f, 0.6f, 2.0f }, 1f)
+                + Chord(t, 0.6f, new[] { 48f, 55f, 60f, 64f }, 1.3f) + Chord(t, 1.8f, new[] { 53f, 57f, 60f, 65f }, 0.7f)
+                + Chord(t, 2.4f, new[] { 55f, 59f, 62f, 67f }, 0.7f) + Chord(t, 3.0f, new[] { 48f, 55f, 60f, 64f, 72f }, 2.0f)
+                + (Bell(t, 3.05f, 2093f, 1.2f) + Bell(t, 3.25f, 2637f, 1.1f) + Bell(t, 3.45f, 3136f, 1.0f)) * 0.5f), JinglePeak, JingleRms);
+            Soften(Clips["fanfare"], 5000f);
+            Norm(Clips["fanfare"], JinglePeak, JingleRms);
+
             // marching footsteps: a soft low "tup", two slightly different so a walk does not sound like a metronome
             Clips["step"] = Norm(Make("step", 0.08f, t => (Noise(t) * Env(t, 0.025f) * 0.4f + Sine(t, 115 - t * 500) * Env(t, 0.07f)) * 0.6f), 0.2f, 1f);
             Clips["step2"] = Norm(Make("step2", 0.08f, t => (Noise(t) * Env(t, 0.025f) * 0.4f + Sine(t, 100 - t * 450) * Env(t, 0.07f)) * 0.6f), 0.2f, 1f);
@@ -152,6 +177,21 @@ namespace RatRpg.Unity
                 case "card": Play("card", 0.7f); break;
                 case "synergy": Play("synergy", 0.8f); break;
             }
+        }
+
+        private const int KillSteps = 7;
+        private const float ComboWindow = 2f;
+        private static int _killStep = -1;
+        private static float _lastKill = -99f;
+        /// <summary>Semitone step of the last kill coin (0..7). For checks.</summary>
+        public static int KillStep { get { return Math.Max(0, _killStep); } }
+
+        private static void PlayKill()
+        {
+            float now = Time.unscaledTime;
+            _killStep = now - _lastKill <= ComboWindow ? Math.Min(KillSteps, _killStep + 1) : 0;
+            _lastKill = now;
+            Play("kill" + _killStep, 0.35f);
         }
 
         /// <summary>Roster sounds by name until A's family events exist: "join" (a rat joins the burrow), "slot" (line-up changed).</summary>
@@ -237,13 +277,19 @@ namespace RatRpg.Unity
                 case GameEventType.NewZone: if (e.V >= 1) Play("milestone"); break;
                 case GameEventType.BossKilled: Play("boss"); break;
                 case GameEventType.Prestige: Play("migrate"); break;
-                case GameEventType.Ending: Play("ending"); break;
+                case GameEventType.Ending: Play("fanfare"); Music.Duck(5.5f); break;   // the ending scene: a 5 s fanfare over a dipped tune
                 case GameEventType.BossFailed: case GameEventType.PartyWiped: Play("fail", 0.7f); break;
                 case GameEventType.BossSlam: Play("slam", 1f); break;
                 case GameEventType.SkillUsed: Play("milestone", 0.8f); break;
                 case GameEventType.CartAppeared: case GameEventType.CartClicked: Play("cart"); break;
                 case GameEventType.PrestigeAvailable: Play("chime", 0.8f); break;
                 case GameEventType.PupAppeared: Play("pup", 0.8f); break;
+                case GameEventType.EnemyKilled: PlayKill(); break;
+                case GameEventType.FrenzyStarted: Play("frenzy", 0.8f); break;
+                // burrow family (A's events): a pup growing up also sends MemberJoined, so its own event stays quiet and the join plays once
+                case GameEventType.MemberJoined: PlayRoster("join"); break;
+                case GameEventType.MemberAssigned: case GameEventType.RowChanged: PlayRoster("slot"); break;
+                case GameEventType.MembersMerged: Play("merge", 0.6f); break;
                 // loot bundle (A's events, L1)
                 case GameEventType.ChestReady: PlayLoot("chest"); break;                     // tiny, yields to everything
                 case GameEventType.ChestOffered: PlayLoot("chest_open"); break;              // lid creaks, cards on the table
@@ -283,10 +329,10 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Sounds that are a reason to look at the window: kept at full volume while it is in the background ("quieter" mode).</summary>
-        public static bool IsGlance(string key) { return key == "cart" || key == "pup" || key == "chime" || key == "discover" || key == "ending" || key == "migrate"; }
+        public static bool IsGlance(string key) { return key == "cart" || key == "pup" || key == "chime" || key == "discover" || key == "ending" || key == "fanfare" || key == "migrate"; }
 
         /// <summary>Repetitive fight noise: extra quiet while the window is in the background ("quieter" mode).</summary>
-        public static bool IsCombat(string key) { return key.StartsWith("hit", StringComparison.Ordinal) || key == "slam"; }
+        public static bool IsCombat(string key) { return key.StartsWith("hit", StringComparison.Ordinal) || key.StartsWith("kill", StringComparison.Ordinal) || key == "slam"; }
 
         private static float Midi(float m) { return 440f * (float)Math.Pow(2, (m - 69f) / 12.0); }
 

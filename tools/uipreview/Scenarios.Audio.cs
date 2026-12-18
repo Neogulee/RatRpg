@@ -268,4 +268,42 @@ public static partial class PreviewProgram
         Console.WriteLine($"[audio] loot events: ready {ready}, offered {offered}, picked {picked}, self-opened {auto}, synergy {tier}");
         if (ready != 1 || offered != 1 || picked != 1 || auto != 0 || tier != 1) throw new Exception("loot event sounds wrong");
     }
+
+    // [audio] game-feel pass (G): kill coins climb a semitone per quick kill and reset after a pause; the ending fanfare
+    // dips the music; frenzy and the burrow-family events make a sound (a growing pup only via its MemberJoined)
+    private static void AudioGameFeel()
+    {
+        bool wasRunning = Runner.enabled;
+        Runner.enabled = false;
+        int Fire1(GameEventType t, double v = 0)
+        {
+            Sfx.ResetBusy();
+            int before = AudioSource.Plays;
+            Sfx.OnGameEvent(new GameEvent { Type = t, A = 1, V = v, S = "m1" });
+            return AudioSource.Plays - before;
+        }
+        FakeRuntime.Run(3f);
+        var steps = new System.Collections.Generic.List<int>();
+        for (int k = 0; k < 10; k++) { Fire1(GameEventType.EnemyKilled); steps.Add(Sfx.KillStep); FakeRuntime.Run(0.3f); }
+        FakeRuntime.Run(2.5f);
+        Fire1(GameEventType.EnemyKilled);
+        int afterPause = Sfx.KillStep;
+        FakeRuntime.Run(0.5f);
+        int frenzy = Fire1(GameEventType.FrenzyStarted);
+        FakeRuntime.Run(0.5f);
+        int joined = Fire1(GameEventType.MemberJoined, 3), grown = Fire1(GameEventType.PupGrown);
+        FakeRuntime.Run(0.5f);
+        int assigned = Fire1(GameEventType.MemberAssigned), merged = Fire1(GameEventType.MembersMerged);
+        FakeRuntime.Run(0.5f);
+        int ending = Fire1(GameEventType.Ending);
+        FakeRuntime.Run(0.6f);
+        float duck = Music.DuckLevelNow;
+        FakeRuntime.Run(7.5f);
+        float duckAfter = Music.DuckLevelNow;
+        Runner.enabled = wasRunning;
+        Console.WriteLine($"[audio] game feel: kill steps {string.Join(",", steps)} then {afterPause} after a pause; frenzy {frenzy}, joined {joined}, pup grown {grown}, assigned {assigned}, merged {merged}, ending {ending}; music duck {duck:0.00} -> {duckAfter:0.00}");
+        if (steps[0] != 0 || steps[4] != 4 || steps[9] != 7 || afterPause != 0 || frenzy != 1 || joined != 1 || grown != 0 || assigned != 1 || merged != 1
+            || ending != 1 || duck > 0.3f || duckAfter < 0.999f)
+            throw new Exception("game-feel sounds wrong");
+    }
 }

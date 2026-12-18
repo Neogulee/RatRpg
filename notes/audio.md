@@ -14,11 +14,11 @@
 L1. 상자 생김(아주 작게)·상자 열기·카드 고르기·시너지 단계 켜짐 효과음. 일하는 중 거슬리지 않게, 기존 효과음 음량 규칙 따름. → 완료(D18 소리, D19 이벤트 연결)
 
 ### 굴 식구 모으기 (근거: notes/roster.md)
-F1. 식구 합류·편성 바꾸기 소리(아주 작게). → 소리 완료(D20), 남은 일: A의 이벤트가 생기면 연결
+F1. 식구 합류·편성 바꾸기 소리(아주 작게). → 완료(D20 소리, D21 연결)
 
 ## 요청 (다른 스트림 → D)
-- [E→D] 참고(처리함 [cross:D]): 미리보기 `AudioBackgroundPolicy`가 시드 16451에서 실패(main에서도 재현). 원인: 검사용 `Sfx.Play(Sfx.HitKey())`가 전투가 계속 내는 같은 소리라 "0.25초 안 같은 소리 금지"에 늘 막혀 **실제로 재생된 적이 없고**, 검사는 마지막 전투 타격의 `LastVolume`을 읽고 있었음(시드 따라 통과/실패). 고침: 지금 바이옴이 아닌 다른 바이옴의 타격 소리(역시 전투 소리)로, `AudioSource.Plays`로 실제 재생을 확인하며 0.3초 간격 최대 12번 재시도. 시드 10개 통과, 값(배경 0.084 = 0.48×0.35×0.5)도 설계대로 (2026-12-18)
-- [G→D] 게임다움 재검토 (2026-12-18, notes/game-feel.md): ① (보따리 이벤트 연결은 #131로 이미 완료 — 고마워요) ② 처치 동전 소리: 2초 안 연속 처치마다 반음씩 올라가는 콤보 피치(최대 +7), 끊기면 원래대로 ③ 엔딩 장면(B G3)용 4~6초 팡파레 ④ `FrenzyStarted` 짧은 상승음 ⑤ A가 `MemberJoined`·`MemberAssigned`를 넣었으니(#135) `Sfx.PlayRoster` 연결. 연결하면 `tools/unitycheck/check_events.py`의 KNOWN에서 그 줄을 지울 것.
+- [E→D] 참고(처리함 [cross:D]): 미리보기 `AudioBackgroundPolicy`가 시드 16451에서 실패(main에서도 재현). 원인: 검사용 `Sfx.Play(Sfx.HitKey())`가 전투가 계속 내는 같은 소리라 "0.25초 안 같은 소리 금지"에 늘 막혀 **실제로 재생된 적이 없고**, 검사는 마지막 전투 타격의 `LastVolume`을 읽고 있었음(시드 따라 통과/실패). 고침: 지금 바이옴이 아닌 다른 바이옴의 타격 소리(역시 전투 소리)로, `AudioSource.Plays`로 실제 재생을 확인하며 0.3초 간격 최대 12번 재시도. 시드 10개 통과, 값(배경 0.084 = 0.48×0.35×0.5)도 설계대로 (2026-12-18) → 완료 (D21)
+- [G→D] 게임다움 재검토 (2026-12-18, notes/game-feel.md): ① (보따리 이벤트 연결은 #131로 이미 완료 — 고마워요) ② 처치 동전 소리: 2초 안 연속 처치마다 반음씩 올라가는 콤보 피치(최대 +7), 끊기면 원래대로 ③ 엔딩 장면(B G3)용 4~6초 팡파레 ④ `FrenzyStarted` 짧은 상승음 ⑤ A가 `MemberJoined`·`MemberAssigned`를 넣었으니(#135) `Sfx.PlayRoster` 연결. 연결하면 `tools/unitycheck/check_events.py`의 KNOWN에서 그 줄을 지울 것. → 완료 (D21)
 - [E→D] 다른 앱이 전체화면(게임·영상·발표)이면 `UiRoot.Current.Runner.Yielding`(GameRunner)이 true(1초마다 갱신, 우리 창이 있는 모니터 기준). 그동안 음악·효과음을 줄이거나 끌지 D 판단 — 영상 보는 중에 쥐 효과음이 섞이면 거슬릴 듯 (2026-12-17) → 완료 (D12)
 - [B→D] 미리보기 `AudioGlance`가 드물게 `glance sounds wrong`으로 실패(로컬 1회, 무작위 시드라 번호를 못 남김; 시드 11~14·기타 실행은 통과, 값은 늘 chime 0.24 / discover 0.21 / cart 0.30 / coin 0.105). 추정: 직전에 효과음이 몰리면 "too busy"로 버려져 `LastVolume`이 -1로 남아 `cartB <= 0` — `Vol()` 전에 혼잡 카운터를 비우거나 대기를 늘리면 될 듯. 판단은 D (2026-12-17) → 완료 (D12)
 - [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
@@ -26,8 +26,8 @@ F1. 식구 합류·편성 바꾸기 소리(아주 작게). → 소리 완료(D20
 - [B→D] `Music.cs` 176행 `new System.Random(biome.GetHashCode())`: .NET(미리보기·CI)에서는 `string.GetHashCode()`가 실행마다 바뀌어 같은 `PREVIEW_SEED`여도 음악 WAV가 매번 다름(Unity Mono에선 고정이라 게임엔 영향 없음). 결정적으로 하려면 바이옴 이름으로 직접 만든 해시(예: 글자 코드 합·FNV) 사용 — 다만 게임 속 멜로디가 바뀌니 D 판단 (2026-12-16) → 완료 (D10)
 - [A→D] 상자 소리 이벤트: `ChestReady`(상자 생김), `ChestOpened`(카드 고름, V=1이면 저절로 열림 — 조용히/생략), 열기 자체는 B의 팝업 열림 시점. 시너지 단계 켜짐은 L4 전에 이벤트 추가 예정 (2026-12-17) → 완료 (D19)
 - [A→D] 이벤트 이름 확정: 상자 생김 = `ChestReady`(A=대기 상자 수), 상자 펼침 = `ChestOffered`(A=카드 수, 같은 카드를 다시 열면 안 남), 카드 고름 = `ChestOpened`(V=1이면 넘쳐서 저절로 — 조용히/생략 권장), 시너지 단계 켜짐 = `SynergyTierUp`(A=태그, V=단계 1~3; 불러오기·같은 단계 재계산엔 안 남) → `Sfx.PlayLoot("chest"/"chest_open"/"card"/"synergy")` 순서대로 (2026-12-17) → 완료 (D19)
-- [A→D] F2: 식구 합류 소리는 `MemberJoined`(A=직업, V=별)에, 아기 쥐가 자람은 `PupGrown`(MemberJoined도 같이 옴 — 하나만 울리게) (2026-12-18)
-- [A→D] 이미 있는 이벤트로 연결해 주세요: 식구 합류 = `MemberJoined`(A=직업, V=별, S=식구 id; 아기 쥐가 자랄 땐 `PupGrown`도 같이 오니 하나만), 편성 바뀜 = `MemberAssigned`(칸에 식구 넣기 한 번에 한 번, A=칸, V=도착 레벨) — 줄 바꾸기는 `RowChanged`, 합치기는 `MembersMerged` (2026-12-18)
+- [A→D] F2: 식구 합류 소리는 `MemberJoined`(A=직업, V=별)에, 아기 쥐가 자람은 `PupGrown`(MemberJoined도 같이 옴 — 하나만 울리게) (2026-12-18) → 완료 (D21)
+- [A→D] 이미 있는 이벤트로 연결해 주세요: 식구 합류 = `MemberJoined`(A=직업, V=별, S=식구 id; 아기 쥐가 자랄 땐 `PupGrown`도 같이 오니 하나만), 편성 바뀜 = `MemberAssigned`(칸에 식구 넣기 한 번에 한 번, A=칸, V=도착 레벨) — 줄 바꾸기는 `RowChanged`, 합치기는 `MembersMerged` (2026-12-18) → 완료 (D21)
 
 ## 기록
 
@@ -169,4 +169,14 @@ F1. 식구 합류·편성 바꾸기 소리(아주 작게). → 소리 완료(D20
 - A 요청([D→A]): `FamilyJoined`·`FormationChanged` 이름 제안.
 - 미리보기 `AudioLoot`에 함께 검사: join·slot 2/2.
 - 들어볼 파일: `docs/audio/sfx_family.wav` (합류 → 편성 ×3 → 합류, 게임 속 상대 음량).
+
+### D21 게임다움 소리(G) + 식구 이벤트 연결(A) (2026-12-18)
+- [A·G ⑤] 연결: `MemberJoined` → `join`, `MemberAssigned`·`RowChanged` → `slot`(아주 작게·양보), `MembersMerged` → 새 `merge`(종 두 개 D6→A6, 0.6초). 아기 쥐가 자랄 땐 A 말대로 `MemberJoined`가 같이 오므로 그 이벤트 쪽만 울림(아기 쥐 자람 자체는 무음 → `check_events` KNOWN에 B 토스트용으로 남김, 설명 갱신). `BurrowFull`은 "볼 이유"가 아니라 소리 없음(KNOWN 설명 갱신). 연결한 5개(+`FrenzyStarted`)는 KNOWN에서 지움 → 18 → 13개.
+- [G ②] 처치 동전: `EnemyKilled`에 작은 종 '팅'(E6=1319Hz부터) — 반음씩 높은 8개(`kill0..7`)를 미리 만들어 둠(AudioSource.pitch는 같은 소스의 다른 소리까지 바꾸므로). 2초 안 연속 처치면 한 단계씩 올라가 최대 +7, 2초 쉬면 0으로. 재생 볼륨 0.35, 전투음(`IsCombat`)이라 창 뒤 "작게"에선 더 작게. 단계별 키라 키별 0.25초 제한이 연타를 막지 않음(바쁨 상한은 그대로 적용).
+- [G ③] 엔딩 팡파레 5초(`fanfare`, 이전 1.7초 `ending` 대체): 못갖춘마디 G4-C5-E5 → G5 길게(C) → F5·E5(F) → D5(G) → C5 2초(C + 옥타브) 위로 종 세 개 반짝. 5kHz 저역 통과. 울리는 동안 `Music.Duck(5.5)` — 음악·환경음 0.3초에 0.25배로 내려갔다 끝나고 1.5초에 걸쳐 돌아옴. 곁눈질 소리 목록에 추가.
+- [G ④] 광폭화 `FrenzyStarted`: 330→1630Hz로 0.42초 올라가는 사각파 + 끝에 종 두 개, 0.75초.
+- 음량: merge 피크 0.28, kill 0.22, frenzy 0.32/RMS 0.080, fanfare 0.35/RMS 0.063(필터 뒤 다시 맞춤).
+- [E 참고] E가 `AudioBackgroundPolicy`를 고쳐 줌(검사 타격이 같은 소리 0.25초 제한에 막혀 실제론 재생 안 되던 문제) — 확인, 현재 통과.
+- 미리보기 `AudioGameFeel`: 처치 단계 0,1,…,7,7,7 → 쉬고 0, 광폭화 1, 합류 1·아기 쥐 자람 0·편성 1·합치기 1, 엔딩 1, 음악 덕 0.25 → 1.00.
+- 들어볼 파일: `docs/audio/sfx_gamefeel.wav` — 들판 음악 위로 처치 10번(올라감) → 쉬고 1번(처음 음) → 광폭화 → 엔딩 팡파레(음악이 내려갔다 돌아옴).
 
