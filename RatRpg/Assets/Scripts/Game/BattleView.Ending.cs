@@ -72,6 +72,7 @@ namespace RatRpg.Unity
             {
                 if (_actionRow.gameObject.activeSelf) _actionRow.gameObject.SetActive(false); // nothing to press during the scene
                 _endSkip.transform.SetAsLastSibling();
+                _cart.transform.SetAsLastSibling(); _pup.transform.SetAsLastSibling(); // the cart and the pup stay clickable
                 UiKit.Place((RectTransform)_endSkip.transform, 0, 0, 1, 1, 0, 0, DockReserve != null ? DockReserve() : 0f, 0); // the dock stays usable
             }
             PartyHappy(0.2f);
