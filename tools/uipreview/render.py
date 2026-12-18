@@ -232,10 +232,15 @@ def gates(d, path, game):
         if "/Dock" in nm or nm.startswith("Dock") or "Crown" in nm: return False
         if (o.get("s") or "").startswith(("hd_tree", "world_tree")): return False
         return True
-    dock = [o["r"] for o in d["ops"] if o["name"] in ("DockArt", "Crown")]  # the dock building and a boss (its crown marks it)
+    # the dock building, and a boss: the enemy sprite under its crown (with its bar)
+    dock = [o["r"] for o in d["ops"] if o["name"] == "DockArt"]
+    for c in [o["r"] for o in d["ops"] if o["name"] == "Crown"]:
+        cx = c[0] + c[2] / 2
+        dock += [o["r"] for o in d["ops"] if o["t"] == "img" and o["name"] == "Sprite" and o["r"][0] <= cx <= o["r"][0] + o["r"][2] and o["r"][2] > 2 * c[2]]
+        dock.append(c)
     def on_dock(o):
-        cx = o["r"][0] + o["r"][2] / 2
-        return any(r[0] - r[2] - 2 <= cx <= r[0] + 2 * r[2] + 2 for r in dock) and o["r"][1] + o["r"][3] >= min(r[1] for r in dock) - 40
+        x0, x1 = o["r"][0], o["r"][0] + o["r"][2]
+        return any(x0 < r[0] + r[2] + 2 and x1 > r[0] - 2 for r in dock) and o["r"][1] + o["r"][3] >= min(r[1] for r in dock) - 40
     sd_ = dict(d); sd_["ops"] = [o for o in d["ops"] if lasting(o) and not on_dock(o)]
     spx = render_one(sd_, path, [], Image.new("RGBA", (W, H), (0, 0, 0, 0)), check=False).getchannel("A").load()
     top = next((yy for yy in range(H) if any(spx[xx, yy] > 128 for xx in range(0, W, 3))), H)
