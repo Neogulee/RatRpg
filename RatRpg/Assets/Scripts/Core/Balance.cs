@@ -182,6 +182,9 @@ namespace RatRpg.Core
         public static double BotRecruitAcornShare = 0.1, BotRecruitAcornShareTag = 0.15;
         public static double BotTagValue = 0.25;          // F4 tag-matching bot: a rat with the build's tag is worth +25% over its stars // F4 bots hire board rats costing at most this share of held acorns
 
+        // ---- pacing of "something new" (G request): a biome's species join one by one
+        public static int[] SpeciesJoinZones = { 0, 0, 6 }; // 0-based zone of the biome where its 1st/2nd/3rd species start roaming
+
         // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
         // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
         public static int[] CampStageLevels = { 1, 5, 15 };
@@ -237,6 +240,7 @@ namespace RatRpg.Core
         public static int PupFirstZone = 8;              // after the first walls: acorns already mean something
         public static double PupIntervalMin = 1800;      // online seconds between pups
         public static double PupIntervalMax = 3600;
+        public static double PupFirstDelayMin = 600, PupFirstDelayMax = 900; // G novelty: meet the pup early (counted from zone PupFirstZone)
         public static double PupVisibleTime = 30;        // twice the cart: someone at work needs time to notice
         public static double PupAcornShare = 0.05;       // of max(held acorns, acorns a migration now would give)
         public static double PupMinAcorns = 1;

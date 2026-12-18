@@ -235,8 +235,8 @@ namespace RatRpg.Core
             var biome = BiomeDef.ForZone(zone);
             bool named = boss && BiomeDef.IsNamedBossZone(zone);
             var def = named ? biome.Boss
-                : boss ? biome.Enemies[zone % biome.Enemies.Length]
-                : biome.Enemies[Rng.Range(0, biome.Enemies.Length)];
+                : boss ? biome.Enemies[zone % SpeciesOpen(biome, zone)]
+                : biome.Enemies[Rng.Range(0, SpeciesOpen(biome, zone))];
             double hp = EnemyHp(S.Stage) * def.HpMult;
             double atk = EnemyAtk(S.Stage) * def.AtkMult;
             if (boss)
@@ -256,10 +256,22 @@ namespace RatRpg.Core
             SpawnedThisStage++;
         }
 
+        /// <summary>
+        /// How many of a biome's species roam at this zone: they join one by one across the biome
+        /// (<see cref="Balance.SpeciesJoinZones"/>), so a biome keeps bringing something new (G: "something new" gap).
+        /// </summary>
+        public static int SpeciesOpen(BiomeDef biome, int zone)
+        {
+            int inBiome = (zone - 1) % BiomeDef.ZonesPerBiome; // 0-based zone within the biome
+            int open = 0;
+            for (int i = 0; i < Balance.SpeciesJoinZones.Length; i++) if (inBiome >= Balance.SpeciesJoinZones[i]) open = i + 1;
+            return Math.Max(1, Math.Min(biome.Enemies.Length, open));
+        }
+
         private void SpawnMinion(Unit boss)
         {
             var biome = BiomeDef.ForZone(S.Zone);
-            var def = biome.Enemies[Rng.Range(0, biome.Enemies.Length)];
+            var def = biome.Enemies[Rng.Range(0, SpeciesOpen(biome, ZoneOf(S.Stage)))];
             double hp = EnemyHp(S.Stage) * def.HpMult * 1.5;
             var u = new Unit
             {

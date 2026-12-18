@@ -40,7 +40,7 @@ namespace RatRpg.Sim
             // first-hour gates (first migration, early dead air) sit near their caps: judge them on many short runs, not 5 seeds
             for (int i = 0; i < (quick ? 4 : 24); i++) jobs.Add(("early", Persona.Active(), 1.5, (ulong)(5000 + i)));
             // burrow family (F4): roster strategies on an active player, 16h (rats take hours to gather)
-            for (int i = 0; i < (quick ? 3 : 24); i++)
+            for (int i = 0; i < (quick ? 3 : 48); i++)
             {
                 ulong sd = (ulong)(2500 + i);
                 foreach (var st in new[] { AutoPlayer.RosterStrategy.None, AutoPlayer.RosterStrategy.BestStars, AutoPlayer.RosterStrategy.TagMatch })
@@ -133,6 +133,11 @@ namespace RatRpg.Sim
                 values["roster_tag_vs_stars"] = rStars <= 0 ? (rTag >= rStars ? 9 : 0) : rTag / rStars;
                 var swaps = by["rosterBestStars"].Concat(by["rosterTagMatch"]).SelectMany(r => r.SwapDpsRatio).OrderBy(x => x).ToList();
                 values["swap_dps_p10"] = swaps.Count == 0 ? 1 : swaps[swaps.Count / 10];
+            }
+            {
+                var ng = new List<double>();
+                foreach (var r in by["active"]) ng.Add(Runner.LongestNoveltyGap(r, 3, out _) / 60);
+                values["novelty_gap_min"] = Med(ng);
             }
             values["first_prestige_min"] = Med(by["early"].Select(r => r.FirstPrestigeTime < 0 ? double.PositiveInfinity : r.FirstPrestigeTime / 60));
             values["ending_active_h"] = Med(by["active"].Select(EndH));

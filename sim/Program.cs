@@ -317,6 +317,25 @@ namespace RatRpg.Sim
                         Console.WriteLine($"{modes[m],-6} vs none: {(prog[m].Average() / prog[0].Average() - 1) * 100:+0.0;-0.0}%  (paired seeds better: {Enumerable.Range(0, n).Count(i => prog[m][i] > prog[0][i])}/{n})");
                     return 0;
                 }
+                case "novelty":
+                {
+                    // longest stretch without anything new (no awakenings/new zones), first H hours; and one seed's timeline
+                    string who = args.Length > 1 ? args[1] : "active";
+                    int n = args.Length > 2 ? int.Parse(args[2]) : 12;
+                    double hours = args.Length > 3 ? double.Parse(args[3]) : 3;
+                    var gaps = new double[n]; var ats = new double[n]; var lists = new System.Collections.Generic.List<(double t, string key)>[n];
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var p = who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : Persona.Active();
+                        var r = Runner.Run(p, hours, (ulong)(3100 + i));
+                        gaps[i] = Runner.LongestNoveltyGap(r, hours, out ats[i]) / 60; lists[i] = r.NoveltyTimes;
+                    });
+                    for (int i = 0; i < n; i++) Console.WriteLine($"seed {3100 + i}: longest {gaps[i],5:0.0} min from {ats[i] / 60,5:0.0}m  ({lists[i].Count(x => x.t <= hours * 3600)} novelties)");
+                    var sorted = gaps.OrderBy(x => x).ToArray();
+                    Console.WriteLine($"median {sorted[n / 2]:0.0} min, max {sorted[n - 1]:0.0}");
+                    Console.WriteLine("seed 3100 timeline: " + string.Join("  ", lists[0].Where(x => x.t <= hours * 3600).Select(x => $"{x.t / 60:0}m {x.key}")));
+                    return 0;
+                }
                 case "roster":
                 {
                     // burrow family bots (F4): run walls 2h+, 3~6h progress, members, swap DPS drop

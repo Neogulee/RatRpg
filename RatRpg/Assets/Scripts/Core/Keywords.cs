@@ -100,6 +100,20 @@ namespace RatRpg.Core
             return k == Keyword.None ? 0 : Balance.KeywordScoreBase + Balance.KeywordScorePerZone * Math.Max(0, zone - 1);
         }
 
+        /// <summary>The keyword a rat of this tag is born with (F: a tagged member fights as if wearing it).</summary>
+        public static Keyword Innate(KeywordTag t)
+        {
+            switch (t)
+            {
+                case KeywordTag.Ember: return Keyword.EmberEveryThird;
+                case KeywordTag.Cheese: return Keyword.CheeseOnKill;
+                case KeywordTag.Stone: return Keyword.StoneScales;
+                case KeywordTag.Swarm: return Keyword.SwarmPack;
+                case KeywordTag.Hunt: return Keyword.HuntBoss;
+                default: return Keyword.TreasureGold;
+            }
+        }
+
         public static string LocKey(Keyword k) { return "kw_" + (int)k; }
         /// <summary>One-line "when X, Y" text of a keyword.</summary>
         public static string DescLocKey(Keyword k) { return "kwd_" + (int)k; }
