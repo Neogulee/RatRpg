@@ -156,6 +156,11 @@ namespace RatRpg.Unity
             // the platform sizes the strip from these (E-R1): logical height (popup air included) x UI zoom
             WindowTools.StripHeight = () => int.MaxValue; // the whole work area (user): transparent air above the strip where the menu window floats anywhere
             WindowTools.OpaqueStripHeight = () => 180 * UiZoom;
+            // E13 full canvas: the platform places the world strip (length, edge, presets) with these sizes in screen px
+            WindowTools.WorldHeight = () => Mathf.RoundToInt(BattleH * UiZoom);
+            WindowTools.PresetWorldWidth = p => (p == WindowTools.SizePreset.Compact ? 1000 : 1280) * UiZoom;
+            WindowTools.MenuHeight = () => Mathf.RoundToInt((MenuH + 8) * OverScale);
+            Runner.WorldRectChanged += ApplyPanelLayout; // a dragged/resized strip: re-place the world this frame
             EnsureEventSystem();
             var go = new GameObject("Canvas", typeof(RectTransform));
             go.transform.SetParent(transform, false);
@@ -335,6 +340,7 @@ namespace RatRpg.Unity
         private Dock _dock;
         private Vector2 _laidFor = new Vector2(-1, -1);
         private float _laidOver = -1;
+        private WinRect _laidWorld;
 
         /// <summary>Where the user dragged the menu to, as an offset from its home spot (kept between runs).</summary>
         private static Vector2 MenuOffset
@@ -373,12 +379,22 @@ namespace RatRpg.Unity
             WindowDragHandle.Enabled = Runner != null && Runner.Borderless;
             var size = _root.rect.size;
             _laidFor = size;
-            // the battle keeps the bottom BattleH whether the menu is open or not (a short window: all of it)
-            if (size.y <= BattleH + 20) UiKit.Place(_battleRt, 0, 0, 1, 1);
+            // E13: the battle is the platform's world rect inside the (full-canvas) window — length, edge and position are
+            // the strip's, not the window's; opaque: the whole window. A short window: all of it.
+            float wk = Mathf.Max(0.01f, _scaler.scaleFactor);
+            var wr = Runner != null ? Runner.WorldRect : new WinRect(0, 0, Screen.width, Screen.height);
+            if (Runner != null && Runner.FullCanvas && wr.W > 0 && wr.H > 0)
+            {
+                UiKit.Place(_battleRt, 0, 0, 0, 0);
+                _battleRt.offsetMin = new Vector2(wr.X / wk, wr.Y / wk);
+                _battleRt.offsetMax = new Vector2((wr.X + wr.W) / wk, (wr.Y + Mathf.Min(wr.H, BattleH * wk)) / wk);
+            }
+            else if (size.y <= BattleH + 20) UiKit.Place(_battleRt, 0, 0, 1, 1);
             else UiKit.Place(_battleRt, 0, 0, 1, 0, 0, 0, 0, -BattleH);
+            _laidWorld = wr;
             // the menu lives on the text-size canvas: its units are screen px / (UI zoom x text size)
             float W = _overRoot.rect.width, H = _overRoot.rect.height;
-            float battleTop = Mathf.Min(size.y, BattleH) * UiZoom / OverScale;
+            float battleTop = (_battleRt.offsetMax.y > 0 && Runner != null && Runner.FullCanvas ? _battleRt.offsetMax.y : Mathf.Min(size.y, BattleH)) * UiZoom / OverScale;
             float w = Mathf.Min(MenuW, W - 16), h = Mathf.Min(MenuH, H - 8);
             if (H - battleTop - 12 >= MenuMinH) h = Mathf.Min(h, H - battleTop - 12); // shorter rather than over the strip, while it stays comfortable
             // home: centred, standing just above the battle strip (in a short window: at the top, over the battle)
@@ -489,6 +505,7 @@ namespace RatRpg.Unity
             }
             FlushBatches();
             UpdateGuide();
+            UpdateHitMask(); // the see-through window's click silhouette (E-R2)
             if (_toastQueue.Count > 0 && _toastCooldown <= 0)
             {
                 var tq = _toastQueue.Dequeue();

@@ -98,7 +98,7 @@ namespace RatRpg.Unity
             _glyph[_push].sprite = WorldArt.ActionIcon(s.AutoPush ? "push_on" : "push_off");
             SetShade(_push, 0);
             float rowW = shown.Count * (IconSize + 4) - 4;
-            UiKit.PlaceAt(_actionRow, 0, 0, partyX - rowW / 2, (GroundY + 84) * k, rowW, IconSize, 0, 0);
+            UiKit.PlaceAt(_actionRow, 0, 0, partyX - rowW / 2, (GroundY + 76) * k, rowW, IconSize, 0, 0); // just over the hats: the strip stays within ~180 px (R7 Q6)
             for (int i = 0; i < shown.Count; i++) UiKit.PlaceAt(shown[i].GetComponent<RectTransform>(), 0, 0, i * (IconSize + 4), 0, IconSize, IconSize, 0, 0);
             ApplyBiome();
         }

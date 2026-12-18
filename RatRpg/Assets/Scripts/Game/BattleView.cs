@@ -107,6 +107,7 @@ namespace RatRpg.Unity
         {
             _ui = ui;
             _rt = (RectTransform)transform;
+            _rt.gameObject.AddComponent<RectMask2D>(); // E13: a shorter strip ends cleanly (the repeating layers run one tile past its ends)
 
             _sky = UiKit.Image("Sky", _rt, Color.gray);
             UiKit.Place(_sky.rectTransform, 0, 0, 1, 1);
@@ -278,8 +279,8 @@ namespace RatRpg.Unity
             foreach (var t in new[] { EnemyTrait.Armored, EnemyTrait.Poison })
             {
                 if (!u.Has(t) && u.LapEcho != t) continue; // the final lap's echo trick shows like any other
-                var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", 2);
-                UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8 - slot * 13, 0, 12, 12);
+                var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", HeroScale); // whole pixels at even zooms (2 was 2.67 at 4x)
+                UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8 - slot * 13, 0, ic.sprite != null ? ic.sprite.rect.width * HeroScale : 12, ic.sprite != null ? ic.sprite.rect.height * HeroScale : 12);
                 slot++;
             }
             return v;
@@ -320,6 +321,20 @@ namespace RatRpg.Unity
             _tilesFor = -1;
             LayoutGroundTiles();
             if (on) foreach (var hv in _heroes) if (hv != null && hv.Sprite.GetComponent<SpriteHalo>() == null) SpriteHalo.Attach(hv.Sprite, hv.Root);
+        }
+
+        /// <summary>Everything on the strip that takes a click, for the silhouette click mask (E-R2 HitMask).</summary>
+        public void ForEachSolid(System.Action<RectTransform> add)
+        {
+            if (_endSkip != null) add((RectTransform)_endSkip.transform);
+            if (_actionRow.gameObject.activeInHierarchy) add(_actionRow);
+            if (_bossBar.gameObject.activeInHierarchy) add(_bossBar);
+            if (_sign != null && _sign.gameObject.activeInHierarchy) add(_sign.rectTransform);
+            if (_goalRing != null && _goalRing.gameObject.activeInHierarchy) add(_goalRing.rectTransform);
+            if (_cart.gameObject.activeInHierarchy) add((RectTransform)_cart.transform);
+            if (_pup.gameObject.activeInHierarchy) add((RectTransform)_pup.transform);
+            foreach (var hv in _heroes) if (hv != null && hv.Root.gameObject.activeInHierarchy) add(hv.Root);
+            foreach (var ev in _enemies.Values) if (ev.Dying <= 0) add(ev.Root);
         }
 
         /// <summary>Is this screen point on something that should take the click (header, a fighter, the cart)?</summary>
