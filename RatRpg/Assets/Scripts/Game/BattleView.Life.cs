@@ -1,0 +1,311 @@
+using System.Collections.Generic;
+using RatRpg.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RatRpg.Unity
+{
+    // Life on the strip (G2 game feel, R6 liveliness): the heroes' frames (breathing, walking, a happy face), what they do
+    // while they wait (look back, hop, cheer), the frenzy glow, burning enemies, level-up arrows, frame effects (kill
+    // smoke), swaying grass and the little animals that live in the world.
+    public sealed partial class BattleView
+    {
+        private sealed class HeroLife
+        {
+            public Sprite Breathe, Happy;
+            public Sprite[] Walk;
+            public Image Glow;
+            public float SinceAttack = 9f;   // seconds since this hero last struck (idle acts only in a lull)
+            public float NextIdle;           // seconds until the next idle act
+            public int IdleKind;             // 0 none, 1 look back, 2 hop, 3 cheer
+            public float IdleT, IdleDur;
+            public float HappyT;             // happy face (boss kill, idle cheer)
+            public float LastLevelFx = -9f;  // level-up arrow at most once a second per hero
+        }
+
+        private readonly HeroLife[] _life = new HeroLife[HeroDef.Count];
+
+        /// <summary>The hero's frames for its current hat (C: _breathe, _walk0..3, _happy; a bare head under a cosmetic hat).</summary>
+        private void LoadHeroFrames(int i, int hat)
+        {
+            var hv = _heroes[i];
+            var l = Life(i);
+            var h = (HeroClass)i;
+            hv.Idle = PartyTab.HeroFrame(h, "", hat);
+            hv.Attack = PartyTab.HeroFrame(h, "_atk", hat) ?? hv.Idle;
+            l.Breathe = PartyTab.HeroFrame(h, "_breathe", hat);
+            l.Happy = PartyTab.HeroFrame(h, "_happy", hat);
+            var w0 = PartyTab.HeroFrame(h, "_walk0", hat);
+            l.Walk = w0 == null ? null : new[] { w0, PartyTab.HeroFrame(h, "_walk1", hat) ?? w0, PartyTab.HeroFrame(h, "_walk2", hat) ?? w0, PartyTab.HeroFrame(h, "_walk3", hat) ?? w0 };
+        }
+
+        private HeroLife Life(int i)
+        {
+            if (_life[i] == null) _life[i] = new HeroLife { NextIdle = 4f + i * 2.3f };
+            return _life[i];
+        }
+
+        /// <summary>
+        /// One hero's frame and lift this frame: attack > walk cycle > happy > breathing. While nothing happens (no strike for
+        /// a while, not marching) each hero now and then looks back, hops or cheers, on its own clock. Frenzy: fast hops.
+        /// Returns the lift in actor units; sets the frame and facing.
+        /// </summary>
+        private float AnimateHero(int i, HeroView hv, Unit u, bool walking, bool atk, float dt)
+        {
+            var l = Life(i);
+            l.SinceAttack += dt;
+            l.HappyT = Mathf.Max(0, l.HappyT - dt);
+            bool frenzy = G.FrenzyTimer > 0;
+            float lift = 0f, face = 1f;
+            Sprite frame = hv.Idle;
+            if (!u.Alive) { l.IdleKind = 0; frame = hv.Idle; }
+            else if (atk) { l.IdleKind = 0; frame = hv.Attack; }
+            else if (walking)
+            {
+                l.IdleKind = 0;
+                if (l.Walk != null) { frame = l.Walk[(int)(_walk / 0.12f + i) % 4]; lift = Mathf.Abs(Mathf.Sin(_walk * 13f + i)) < 0.5f ? HeroScale : 0f; }
+                else lift = Mathf.Abs(Mathf.Sin((_walk * 9f) + i)) * 5f;
+            }
+            else
+            {
+                // idle acts in a lull
+                if (l.IdleKind == 0 && l.SinceAttack > 1.5f && !frenzy)
+                {
+                    l.NextIdle -= dt;
+                    if (l.NextIdle <= 0)
+                    {
+                        l.IdleKind = 1 + Random.Range(0, 3);
+                        l.IdleT = 0;
+                        l.IdleDur = l.IdleKind == 1 ? 1.1f : l.IdleKind == 2 ? 0.5f : 1.3f;
+                        l.NextIdle = Random.Range(6f, 14f);
+                    }
+                }
+                if (l.IdleKind != 0)
+                {
+                    l.IdleT += dt;
+                    float k = l.IdleT / l.IdleDur;
+                    if (l.IdleKind == 1) face = k > 0.15f && k < 0.85f ? -1f : 1f;                                  // look back
+                    else if (l.IdleKind == 2) lift = Mathf.Round(Mathf.Sin(Mathf.Clamp01(k) * Mathf.PI) * 5f) * HeroScale; // a little hop
+                    else { l.HappyT = Mathf.Max(l.HappyT, 0.05f); lift = k < 0.5f ? Mathf.Round(Mathf.Sin(k * 2f * Mathf.PI) * 3f) * HeroScale : 0f; } // cheer
+                    if (l.IdleT >= l.IdleDur) l.IdleKind = 0;
+                }
+                if (frenzy) lift = Mathf.Round(Mathf.Abs(Mathf.Sin(Time.time * 12f + i * 0.9f)) * 4f) * HeroScale; // the cheese smell: bouncy
+                bool breathIn = Mathf.Repeat(Time.time * 1f + i * 0.29f, 1f) < 0.5f; // 0.5 s each (C)
+                if (l.HappyT > 0 && l.Happy != null) frame = l.Happy;
+                else if (l.Breathe != null) frame = breathIn ? l.Breathe : hv.Idle;
+                else if (breathIn && lift == 0) lift = HeroScale; // no breathing frame: one art pixel up
+            }
+            if (frame != null && hv.Sprite.sprite != frame) hv.Sprite.sprite = frame;
+            var sc = hv.Sprite.rectTransform.localScale;
+            if (sc.x != face) hv.Sprite.rectTransform.localScale = new Vector3(face, sc.y, 1);
+            // frenzy: warm light under the feet
+            if (frenzy && u.Alive)
+            {
+                if (l.Glow == null)
+                {
+                    l.Glow = UiKit.Image("Glow", hv.Root, Color.white);
+                    l.Glow.sprite = WorldArt.Glow();
+                    var g = l.Glow.rectTransform;
+                    g.anchorMin = g.anchorMax = new Vector2(0.5f, 0); g.pivot = new Vector2(0.5f, 0.5f);
+                    g.sizeDelta = new Vector2(l.Glow.sprite.rect.width * HeroScale, l.Glow.sprite.rect.height * HeroScale);
+                    g.SetAsFirstSibling();
+                }
+                if (!l.Glow.gameObject.activeSelf) l.Glow.gameObject.SetActive(true);
+                l.Glow.rectTransform.anchoredPosition = new Vector2(0, 2 * HeroScale - lift); // stays on the ground while the hero hops
+                l.Glow.color = new Color(1f, 0.78f, 0.3f, 0.75f + 0.2f * Mathf.Sin(Time.time * 8f + i));
+            }
+            else if (l.Glow != null && l.Glow.gameObject.activeSelf) l.Glow.gameObject.SetActive(false);
+            return lift;
+        }
+
+        /// <summary>A hero struck: no idle act for a while.</summary>
+        private void HeroStruck(int i) { var l = Life(i); l.SinceAttack = 0; l.IdleKind = 0; }
+
+        /// <summary>A boss went down: everyone alive is happy for a moment.</summary>
+        private void PartyHappy(float seconds) { for (int i = 0; i < HeroDef.Count; i++) Life(i).HappyT = Mathf.Max(Life(i).HappyT, seconds); }
+
+        /// <summary>Level up (auto training included): a small green arrow rises over the head — once a second per hero at most.</summary>
+        private void LevelUpFx(int i)
+        {
+            var hv = _heroes[i];
+            if (hv == null || !hv.Root.gameObject.activeInHierarchy) return;
+            var l = Life(i);
+            if (Time.unscaledTime - l.LastLevelFx < 1f) return;
+            l.LastLevelFx = Time.unscaledTime;
+            var head = new Vector2(hv.BaseX, GroundY + 74);
+            Shoot("cue_arrow_up", head, head + new Vector2(0, 22), 0.6f, HeroScale, 0f, true);
+        }
+
+        // ---- enemies: burning (keyword burn) ----
+        private void AnimateBurn(EnemyView ev, float dt)
+        {
+            bool burning = ev.U != null && ev.U.Alive && ev.U.BurnTimer > 0;
+            if (!burning) { if (ev.Flame != null && ev.Flame.gameObject.activeSelf) ev.Flame.gameObject.SetActive(false); return; }
+            if (ev.Flame == null)
+            {
+                ev.Flame = UiKit.Image("Flame", ev.Root, Color.white);
+                var f = ev.Flame.rectTransform;
+                f.anchorMin = f.anchorMax = new Vector2(0.5f, 0); f.pivot = new Vector2(0.5f, 0);
+            }
+            if (!ev.Flame.gameObject.activeSelf) ev.Flame.gameObject.SetActive(true);
+            ev.BurnPop = Mathf.Max(0, ev.BurnPop - dt);
+            float s = (ev.BurnPop > 0 ? 2f : 1f) * EnemyScale; // enemy-sized art pixels; flares up when lit
+            var sp = WorldArt.Flame((int)(Time.time / 0.1f + ev.Id) % 2);
+            ev.Flame.sprite = sp;
+            var r = ev.Flame.rectTransform;
+            r.sizeDelta = new Vector2(sp.rect.width * s, sp.rect.height * s);
+            float body = ev.Sprite != null && ev.Sprite.sprite != null ? ev.Sprite.sprite.rect.height * (ev.Boss ? BossScale : EnemyScale) : EnemyArtH * EnemyScale;
+            r.anchoredPosition = new Vector2((ev.Boss ? 10f : 5f) * EnemyScale, // its back, clear of the face
+                 Mathf.Round(body * 0.3f / EnemyScale) * EnemyScale); // licking up its body
+        }
+
+        // ---- frame effects (kill smoke) ----
+        private sealed class FrameFx { public Image Img; public Sprite[] Frames; public float T, Step; }
+        private readonly List<FrameFx> _frameFx = new List<FrameFx>();
+
+        private void PlayFrames(string prefix, int count, Vector2 at, float step, float scale)
+        {
+            if (_frameFx.Count > 12) return;
+            var frames = new Sprite[count];
+            for (int k = 0; k < count; k++) frames[k] = SpriteFactory.Get(prefix + k);
+            if (frames[0] == null) return;
+            var img = UiKit.Image("FrameFx", _fx, Color.white);
+            img.sprite = frames[0];
+            var r = img.rectTransform;
+            r.anchorMin = r.anchorMax = Vector2.zero; r.pivot = new Vector2(0.5f, 0);
+            r.sizeDelta = new Vector2(frames[0].rect.width * scale, frames[0].rect.height * scale);
+            r.anchoredPosition = at;
+            _frameFx.Add(new FrameFx { Img = img, Frames = frames, Step = step });
+        }
+
+        private void AnimateFrameFx(float dt)
+        {
+            for (int i = _frameFx.Count - 1; i >= 0; i--)
+            {
+                var f = _frameFx[i];
+                f.T += dt;
+                int k = (int)(f.T / f.Step);
+                if (k >= f.Frames.Length) { Destroy(f.Img.gameObject); _frameFx.RemoveAt(i); continue; }
+                if (f.Frames[k] != null) f.Img.sprite = f.Frames[k];
+            }
+        }
+
+        // ---- the world: swaying grass and flowers, little animals ----
+        private sealed class Sway { public Image Img; public Sprite A, B; public float Phase; }
+        private readonly List<Sway> _sway = new List<Sway>();
+
+        /// <summary>A ground decoration with a second frame (C "_b") rocks between the two, each on its own beat.</summary>
+        private void AddSway(Image img, string key, float phase)
+        {
+            var b = SpriteFactory.Get(key + "_b");
+            if (b == null || img.sprite == null) return;
+            _sway.Add(new Sway { Img = img, A = img.sprite, B = b, Phase = phase });
+        }
+
+        private void AnimateSway()
+        {
+            float t = Time.time / 1.2f; // 0.6 s each frame (C)
+            for (int i = 0; i < _sway.Count; i++)
+            {
+                var s = _sway[i];
+                if (!s.Img) continue;
+                var want = Mathf.Repeat(t + s.Phase, 1f) < 0.5f ? s.A : s.B;
+                if (s.Img.sprite != want) s.Img.sprite = want;
+            }
+        }
+
+        private sealed class Critter { public Image Img; public string Kind; public float X, Y, T, Speed, Wait; public int Dir = 1; }
+        private readonly List<Critter> _critters = new List<Critter>();
+        private RectTransform _critterLayer;
+
+        private bool Outdoors { get { return _biomeKey != "sewer" && _biomeKey != "owltower"; } }
+
+        /// <summary>A butterfly over the camp, a snail on the grass and, now and then, a bird across the sky (C's critters).</summary>
+        private void AnimateCritters(float dt, float wUnits)
+        {
+            if (_critterLayer == null) return;
+            if (_critters.Count == 0)
+            {
+                _critters.Add(NewCritter("butterfly", 0.18f, 0));
+                _critters.Add(NewCritter("snail", 0.6f, 0));
+                _critters.Add(NewCritter("bird", 0.6f, Random.Range(8f, 20f)));
+            }
+            float feet = GroundY - U;
+            foreach (var c in _critters)
+            {
+                bool allowed = c.Kind == "snail" ? _biomeKey != "owltower" && _biomeKey != "catcastle" : Outdoors;
+                var sp0 = SpriteFactory.Get("hd_critter_" + c.Kind + "0");
+                if (!allowed || sp0 == null) { if (c.Img.gameObject.activeSelf) c.Img.gameObject.SetActive(false); continue; }
+                c.T += dt;
+                float step = c.Kind == "butterfly" ? 0.15f : c.Kind == "bird" ? 0.12f : 0.5f;
+                var sp = SpriteFactory.Get("hd_critter_" + c.Kind + ((int)(c.T / step) % 2)) ?? sp0;
+                float x, y;
+                if (c.Kind == "butterfly")
+                {
+                    // flutters back and forth over the left part of the strip (the camp), bobbing
+                    c.X += c.Dir * 14f * dt;
+                    float lo = 20f, hi = Mathf.Max(60f, Mathf.Min(wUnits * 0.35f, SceneOffset / Zoom + 40f));
+                    if (c.X > hi) c.Dir = -1; else if (c.X < lo) c.Dir = 1;
+                    x = c.X; y = feet + 34f + Mathf.Sin(c.T * 2.3f) * 10f + Mathf.Sin(c.T * 7f) * 2f;
+                }
+                else if (c.Kind == "snail")
+                {
+                    // creeps one art pixel every half second near the right end of the field, then turns around
+                    if (c.X == 0) c.X = Mathf.Max(40f, SceneOffset / Zoom + DesignWidth + 30f);
+                    c.X += c.Dir * 2f * U * dt;
+                    if (c.X > wUnits - 60f) c.Dir = -1; else if (c.X < SceneOffset / Zoom + DesignWidth) c.Dir = 1;
+                    x = Mathf.Round(c.X / U) * U; y = feet - U;
+                }
+                else
+                {
+                    // a bird crosses right to left high over the strip, then waits a while
+                    if (c.Wait > 0) { c.Wait -= dt; if (c.Img.gameObject.activeSelf) c.Img.gameObject.SetActive(false); continue; }
+                    if (c.X <= 0) { c.X = wUnits + 20f; c.Y = feet + 70f + Random.Range(0f, 24f); }
+                    c.X -= 90f * dt;
+                    if (c.X < -20f) { c.X = 0; c.Wait = Random.Range(25f, 50f); continue; }
+                    x = c.X; y = c.Y + Mathf.Sin(c.T * 3f) * 4f;
+                }
+                if (!c.Img.gameObject.activeSelf) c.Img.gameObject.SetActive(true);
+                c.Img.sprite = sp;
+                var r = c.Img.rectTransform;
+                float s = U * WorldArt.UnitScale(sp);
+                r.sizeDelta = new Vector2(sp.rect.width * s, sp.rect.height * s);
+                // the art faces right; flip when going left (the bird always flies left)
+                float face = c.Kind == "bird" ? -1f : c.Dir;
+                if (r.localScale.x != face) r.localScale = new Vector3(face, 1, 1);
+                r.anchoredPosition = new Vector2(Mathf.Round(x / U) * U, Mathf.Round(y / U) * U);
+            }
+        }
+
+        private Critter NewCritter(string kind, float step, float wait)
+        {
+            var img = UiKit.Image("Critter_" + kind, _critterLayer, Color.white);
+            var r = img.rectTransform;
+            r.anchorMin = r.anchorMax = Vector2.zero; r.pivot = new Vector2(0.5f, 0);
+            img.gameObject.SetActive(false);
+            return new Critter { Img = img, Kind = kind, Wait = wait, X = kind == "butterfly" ? 60f : 0f };
+        }
+
+        // ---- a flag planted when a stage is cleared (G2 #5) ----
+        private bool _stageCleared;
+        private Image _popFlag;
+        private float _popFlagT, _popFlagY;
+
+        private void AnimateFlagPop(float dt)
+        {
+            if (_popFlag == null || _popFlagT <= 0) return;
+            _popFlagT -= dt;
+            var r = _popFlag.rectTransform;
+            float k = Mathf.Clamp01(1f - _popFlagT / 0.25f); // drops in from above and lands
+            float y = _popFlagY + Mathf.Round((1f - k) * 8f) * U;
+            r.anchoredPosition = new Vector2(r.anchoredPosition.x, y);
+            if (_popFlagT <= 0)
+            {
+                r.anchoredPosition = new Vector2(r.anchoredPosition.x, _popFlagY);
+                // a puff where it landed (props layer and fx layer share units; the fx layer is shifted by the scene offset)
+                var at = new Vector2(r.anchoredPosition.x - SceneOffset / Zoom, _popFlagY);
+                PlayFrames("hd_fx_smoke", 3, at, 0.08f, 1.5f);
+            }
+        }
+    }
+}

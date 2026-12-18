@@ -16,7 +16,7 @@ namespace RatRpg.Unity
                 case GameEventType.HeroAttack:
                 {
                     var hv = _heroes[e.A];
-                    if (hv != null) hv.Lunge = 0.12f;
+                    if (hv != null) { hv.Lunge = 0.12f; HeroStruck(e.A); }
                     long id;
                     EnemyView ev;
                     if (long.TryParse(e.S, out id) && _enemies.TryGetValue(id, out ev))
@@ -31,8 +31,10 @@ namespace RatRpg.Unity
                         bool blocked = e.V <= 0; // all of it went into a shield
                         if (blocked && Time.unscaledTime - ev.LastBlocked < 0.6f) break; // one "blocked" at a time, not a pile
                         if (blocked) ev.LastBlocked = Time.unscaledTime;
+                        // a big hit (a fifth of its life or more, the killing blow, any hit on a boss) prints twice as big and gold (G2)
+                        bool big = !blocked && ev.U != null && (ev.Boss || !ev.U.Alive || e.V >= 0.2 * ev.U.MaxHp);
                         Float(blocked ? Loc.Get("blocked") : NumberFormat.Short(e.V), new Vector2(ev.X + Random.Range(-22f, 22f), GroundY + (ev.Boss ? 90 : 56) + Random.Range(-6f, 14f)),
-                            blocked ? new Color(0.6f, 0.85f, 1f) : Color.white);
+                            blocked ? new Color(0.6f, 0.85f, 1f) : big ? UiKit.Accent : Color.white, big ? 2 : 1);
                     }
                     break;
                 }
@@ -61,6 +63,27 @@ namespace RatRpg.Unity
                     if (hv != null) Float("♥", new Vector2(hv.BaseX, GroundY + 80), UiKit.Good);
                     break;
                 }
+                case GameEventType.LevelUp:
+                    LevelUpFx(e.A); // auto training too: the party visibly grows
+                    break;
+                case GameEventType.EnemyBurning:
+                {
+                    long id;
+                    EnemyView ev;
+                    if (long.TryParse(e.S, out id) && _enemies.TryGetValue(id, out ev)) ev.BurnPop = 0.25f; // the flame (state) flares
+                    break;
+                }
+                case GameEventType.FrenzyStarted:
+                    // the cheese cart's frenzy: sparkles burst off the party (the glow and bouncing follow from G.FrenzyTimer)
+                    for (int k = 0; k < HeroX.Length; k++)
+                    {
+                        var from = new Vector2(HeroX[k], GroundY + 10);
+                        Shoot("prop_sparkle", from, from + new Vector2(-14f + k * 9f, 46f), 0.45f);
+                    }
+                    break;
+                case GameEventType.StageCleared:
+                    _stageCleared = true; // the next layout plants the new flag with a drop
+                    break;
                 case GameEventType.EnemyKilled:
                     Float("+" + NumberFormat.Short(e.V), GoldAnchor != null ? ToFx(GoldAnchor()) : new Vector2(BossX + 40, GroundY + 110), UiKit.Accent); // over the dock's money sign
                     break;
@@ -87,6 +110,7 @@ namespace RatRpg.Unity
                 case GameEventType.BossKilled:
                 {
                     _shake = 0.45f;
+                    PartyHappy(1.6f);
                     // a burst on the boss itself instead of lighting the whole window rectangle
                     var at = new Vector2(BossX, GroundY + 40);
                     for (int k = 0; k < 8; k++)
@@ -118,23 +142,24 @@ namespace RatRpg.Unity
             var at = new Vector2(ev.X, GroundY + (ev.Boss ? 30 : 16));
             for (int k = 0; k < 3; k++)
                 Shoot("prop_sparkle", at, at + new Vector2(-18f + k * 18f, 18f + (k == 1 ? 10f : 0f)), 0.3f);
+            PlayFrames("hd_fx_smoke", 3, at + new Vector2(0, -6), 0.08f, ev.Boss ? 3f : 1.5f); // C's puff of smoke
             if (GoldAnchor != null && _projectiles.Count < 18) Shoot("icon_gold", at, ToFx(GoldAnchor()), 0.55f, HeroScale); // gold you can see arriving
         }
 
-        private void Shoot(string sprite, Vector2 from, Vector2 to, float dur, float scale = 3f)
+        private void Shoot(string sprite, Vector2 from, Vector2 to, float dur, float scale = 3f, float arc = 18f, bool fade = false)
         {
             if (_projectiles.Count > 24) return;
             var img = UiKit.Icon("Proj", _fx, sprite, scale);
             img.rectTransform.anchorMin = img.rectTransform.anchorMax = Vector2.zero;
             img.rectTransform.anchoredPosition = from;
-            _projectiles.Add(new Projectile { Img = img, From = from, To = to, Dur = dur });
+            _projectiles.Add(new Projectile { Img = img, From = from, To = to, Dur = dur, Arc = arc, Fade = fade });
         }
 
         /// <summary>Canvas point of the dock's money sign, in the effects layer's units.</summary>
         public System.Func<Vector2> GoldAnchor;
         private Vector2 ToFx(Vector2 canvas) { return new Vector2((canvas.x - SceneOffset) / Zoom, canvas.y / Zoom); }
 
-        private void Float(string text, Vector2 pos, Color c)
+        private void Float(string text, Vector2 pos, Color c, int size = 1)
         {
             if (_floaters.Count > 40) return;
             // nudge up past fresh numbers at the same spot so simultaneous hits don't print on top of each other
@@ -158,7 +183,7 @@ namespace RatRpg.Unity
             t.text = text;
             t.color = c;
             UiKit.PlaceAt(t.rectTransform, 0, 0, pos.x, pos.y, 120, 16);
-            float inv = 1f / Zoom; // small and the same size at any zoom (R5: not a big grey number in the sky)
+            float inv = size / Zoom; // small and the same size at any zoom (R5: not a big grey number in the sky); big hits x2 (whole pixels)
             t.rectTransform.localScale = new Vector3(inv, inv, 1);
             _floaters.Add(new Floater { Text = t, T = 0, Start = pos });
         }

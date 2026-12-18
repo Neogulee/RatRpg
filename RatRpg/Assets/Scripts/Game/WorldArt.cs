@@ -328,6 +328,36 @@ namespace RatRpg.Unity
             });
         }
 
+        /// <summary>Warm light pooled under a hero's feet while the cheese cart's frenzy lasts (G2): a flat oval, tinted by the view.</summary>
+        public static Sprite Glow()
+        {
+            return Cached("glow", () =>
+            {
+                var c = new Px(44, 8);
+                c.Oval(22, 4, 22, 4, C("ffc94a"));
+                c.Oval(22, 4, 16, 3, C("ffe58a"));
+                c.Oval(22, 4, 9, 2, C("fff6d0"));
+                return c;
+            });
+        }
+
+        /// <summary>A small flame over a burning enemy (G2, keyword burn), two flicker frames.</summary>
+        public static Sprite Flame(int frame)
+        {
+            return Cached("flame_" + frame, () =>
+            {
+                var c = new Px(9, 12);
+                bool a = frame == 0;
+                c.Oval(4.5f, 3.5f, 3.5f, 3.5f, C("e8552f"));
+                c.Tri(a ? 4 : 5, 3, 3, 8, C("e8552f"));
+                c.Oval(4.5f, 3f, 2f, 2.2f, C("ffb340"));
+                c.Tri(a ? 4 : 5, 3, 1, a ? 5 : 4, C("ffb340"));
+                c.Box(4, 1, 1, 2, C("fff1a8"));
+                c.Outline();
+                return c;
+            });
+        }
+
         /// <summary>
         /// The dock building at the strip's right end (R4): a notice board on posts (the menu buttons sit on its plank)
         /// and the party's burrow HQ with a round door and a hanging money sign. Layout in art px, origin bottom-left:
