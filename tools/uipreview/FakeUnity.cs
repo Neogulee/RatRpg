@@ -249,6 +249,8 @@ namespace UnityEngine
         }
     }
 
+    public struct Vector4 { public float x, y, z, w; public Vector4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
+    public enum SpriteMeshType { FullRect, Tight }
     public struct Vector2
     {
         public float x, y;
@@ -272,6 +274,11 @@ namespace UnityEngine
         public float r, g, b, a;
         public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; }
         public Color(float r, float g, float b) { this.r = r; this.g = g; this.b = b; a = 1; }
+        public static Color operator *(Color a, Color b) { return new Color(a.r * b.r, a.g * b.g, a.b * b.b, a.a * b.a); }
+        public static bool operator ==(Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; }
+        public static bool operator !=(Color a, Color b) { return !(a == b); }
+        public override bool Equals(object o) { return o is Color c && c == this; }
+        public override int GetHashCode() { return 0; }
         public static Color white { get { return new Color(1, 1, 1, 1); } }
         public static Color clear { get { return new Color(0, 0, 0, 0); } }
         public static Color black { get { return new Color(0, 0, 0, 1); } }
@@ -425,7 +432,11 @@ namespace UnityEngine
     {
         public Texture2D Texture;
         private Rect _rect;
-        public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu) { return new Sprite { Texture = t, _rect = r }; }
+        public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu) { return new Sprite { Texture = t, _rect = r, pixelsPerUnit = ppu }; }
+        public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu, uint extrude, SpriteMeshType mesh, Vector4 border) { return new Sprite { Texture = t, _rect = r, pixelsPerUnit = ppu, border = border }; }
+        public Vector4 border { get; private set; }
+        public Texture2D texture { get { return Texture; } }
+        public float pixelsPerUnit { get; private set; } = 1;
         public Rect rect { get { return _rect; } }
     }
 
@@ -533,6 +544,9 @@ namespace UnityEngine.UI
         public Sprite sprite { get; set; }
         public bool preserveAspect { get; set; }
         public enum Type { Simple, Sliced, Tiled, Filled }
+        public Type type { get; set; }
+        public float pixelsPerUnitMultiplier { get; set; } = 1;
+        public bool fillCenter { get; set; } = true;
     }
 
     public class Text : MaskableGraphic

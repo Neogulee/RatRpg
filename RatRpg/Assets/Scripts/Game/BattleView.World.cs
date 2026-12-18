@@ -91,7 +91,8 @@ namespace RatRpg.Unity
         /// <summary>Is the pointer over the signpost (its hover tells the zone and goal)?</summary>
         private bool SignHit(Vector2 screenPos)
         {
-            return _sign != null && _sign.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_sign.rectTransform, screenPos, null);
+            if (_sign != null && _sign.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_sign.rectTransform, screenPos, null)) return true;
+            return _goalRing != null && _goalRing.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_goalRing.rectTransform, screenPos, null); // the goal badge (G6)
         }
 
         private Image Prop(Sprite sp, float x, float y, float scale = 1f)
@@ -100,9 +101,10 @@ namespace RatRpg.Unity
             var img = _propImgs[_propsUsed++];
             img.gameObject.SetActive(sp != null);
             img.sprite = sp;
-            img.color = Color.white;
+            img.color = _tintNow;
             img.raycastTarget = false;
             if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, (float)System.Math.Round(x / U) * U, y, sp.rect.width * U * WorldArt.UnitScale(sp) * scale, sp.rect.height * U * WorldArt.UnitScale(sp) * scale, 0.5f, 0);
+            SyncLit(img); // windows light up at dusk and night
             return img;
         }
 
@@ -122,7 +124,7 @@ namespace RatRpg.Unity
 
             Color far, mid;
             BiomeTints(out far, out mid);
-            var farSp = WorldArt.Far(_biomeKey); var midSp = WorldArt.Mid(_biomeKey);
+            var farSp = PhaseBand(WorldArt.Far(_biomeKey), "far"); var midSp = PhaseBand(WorldArt.Mid(_biomeKey), "mid"); // dawn/dusk/night bands (C)
             if (WorldArt.Coloured(farSp)) far = new Color(1f, 1f, 1f, 0.5f); // already painted in the biome's pastels [cross:C]
             if (WorldArt.Coloured(midSp)) mid = new Color(1f, 1f, 1f, 0.5f);
             FillLayer(_far, _farImgs, farSp, "Far", GroundY - 2 * U, far, wUnits);

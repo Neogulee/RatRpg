@@ -445,6 +445,14 @@ public static class FakeRuntime
             sb.Append("{\"t\":\"img\",\"r\":").Append(rect).Append(",\"c\":").Append(Col(img.color, alpha)).Append(",\"clip\":").Append(clipS);
             if (sp != null) sb.Append(",\"s\":\"").Append(sp).Append('"');
             if (rt.localScale.x < 0) sb.Append(",\"flip\":true");
+            if (img.sprite != null && (img.type == Image.Type.Sliced || img.type == Image.Type.Tiled) && img.sprite.border.x > 0)
+            {
+                // 9-slice: borders in art px, drawn at k screen px per art px (border units = border / multiplier at ppu 100)
+                var bd = img.sprite.border;
+                float k = _scale * scl * (100f / img.sprite.pixelsPerUnit) / Math.Max(0.0001f, img.pixelsPerUnitMultiplier);
+                sb.Append(",\"nine\":[").Append(F(bd.x)).Append(',').Append(F(bd.y)).Append(',').Append(F(bd.z)).Append(',').Append(F(bd.w)).Append("],\"k\":").Append(F(k));
+                if (img.type == Image.Type.Tiled) sb.Append(",\"tile\":true");
+            }
             if (Math.Abs(rt.localEulerAngles.z) > 1) sb.Append(",\"rot\":").Append(F(rt.localEulerAngles.z));
             sb.Append(",\"name\":\"").Append(Esc(rt.gameObject.name)).Append("\"}");
         }

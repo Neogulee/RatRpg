@@ -458,7 +458,7 @@ namespace RatRpg.Unity
                 hv.Root.anchoredPosition = new Vector2(hv.BaseX + lunge, GroundY - 4 + bob);
                 bool alive = u.Alive;
                 hv.Sprite.color = !u.Alive ? new Color(0.4f, 0.4f, 0.45f, 0.7f) : hv.Hurt > 0 ? new Color(1f, 0.55f, 0.55f)
-                    : u.PoisonTimer > 0 ? new Color(0.7f, 1f, 0.6f) : Color.white;
+                    : u.PoisonTimer > 0 ? new Color(0.7f, 1f, 0.6f) : _heroTintNow; // day/night tint (C B plan)
                 hv.Sprite.rectTransform.localEulerAngles = new Vector3(0, 0, alive ? 0 : 80);
                 UiKit.SetFill(hv.Hp, (float)u.HpFrac);
                 if (hv.LevelShown != s.HeroLevels[i]) { hv.LevelShown = s.HeroLevels[i]; UiKit.SetText(hv.Level, Loc.F("level", s.HeroLevels[i])); }
@@ -497,7 +497,7 @@ namespace RatRpg.Unity
                 if (wind > 0) tint = Color.Lerp(tint, new Color(1f, 0.85f, 0.3f), 0.3f + 0.5f * wind); // charging up
                 float sy = 1f + 0.18f * wind, sx = 1f - 0.06f * wind;                                     // squash & rear up
                 ev.Sprite.rectTransform.localScale = new Vector3(ev.Sprite.rectTransform.localScale.x < 0 ? -sx : sx, sy, 1);
-                ev.Sprite.color = ev.Hurt > 0 ? new Color(1f, 0.6f, 0.6f) : tint;
+                ev.Sprite.color = ev.Hurt > 0 ? new Color(1f, 0.6f, 0.6f) : tint * _tintNow;
                 UiKit.SetFill(ev.Hp, (float)u.HpFrac);
                 UiKit.SetFill(ev.Shield, (float)(u.Shield / u.MaxHp / Balance.ShieldFraction));
                 AnimateBurn(ev, dt);
@@ -531,6 +531,8 @@ namespace RatRpg.Unity
             AnimateCritters(dt, _rt.rect.width / Zoom);
             AnimateFlagPop(dt);
             AnimateEnding(dt);
+            UpdateDayNight(dt);
+            UpdateGoalBadge();
 
             // floating numbers
             for (int i = _floaters.Count - 1; i >= 0; i--)

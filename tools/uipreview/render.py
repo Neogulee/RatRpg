@@ -52,6 +52,33 @@ def spans(text, base):
     if pos < len(text): out.append((text[pos:], stack[-1]))
     return out
 
+def nine_slice(src, border, k, w, h, tile):
+    """Unity's sliced/tiled Image: corners kept at k px per art px, edges and centre stretched (or tiled)."""
+    w, h = max(1, w), max(1, h)
+    l, b, r, t = (int(v) for v in border)  # Unity order: left, bottom, right, top
+    sw, sh = src.size
+    out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    L, R, T, B = (min(int(round(v * k)), n) for v, n in ((l, w // 2), (r, w // 2), (t, h // 2), (b, h // 2)))
+    xs = [(0, l, 0, L), (l, sw - r, L, w - R), (sw - r, sw, w - R, w)]
+    ys = [(0, t, 0, T), (t, sh - b, T, h - B), (sh - b, sh, h - B, h)]  # image rows top-down: top border first
+    for yi, (sy0, sy1, dy0, dy1) in enumerate(ys):
+        for xi, (sx0, sx1, dx0, dx1) in enumerate(xs):
+            if sx1 <= sx0 or sy1 <= sy0 or dx1 <= dx0 or dy1 <= dy0: continue
+            piece = src.crop((sx0, sy0, sx1, sy1))
+            stretch_x, stretch_y = xi == 1, yi == 1
+            if tile and (stretch_x or stretch_y):
+                cell = piece.resize((max(1, int(round((sx1 - sx0) * k))), max(1, int(round((sy1 - sy0) * k)))), Image.NEAREST)
+                band = Image.new("RGBA", (dx1 - dx0, dy1 - dy0))
+                cw, chh = cell.size
+                for yy in range(0, dy1 - dy0, chh if stretch_y else dy1 - dy0):
+                    for xx in range(0, dx1 - dx0, cw if stretch_x else dx1 - dx0):
+                        c = cell if (stretch_x and stretch_y) else cell.resize((cw if stretch_x else dx1 - dx0, chh if stretch_y else dy1 - dy0), Image.NEAREST)
+                        band.paste(c, (xx, yy))
+                out.paste(band, (dx0, dy0))
+            else:
+                out.paste(piece.resize((dx1 - dx0, dy1 - dy0), Image.NEAREST), (dx0, dy0))
+    return out
+
 def wrap_lines(text, f, width, wrap):
     """Returns list of lines; each line is list of (str, color)."""
     lines, cur, curw = [], [], 0.0
@@ -175,7 +202,7 @@ def gates(d, path, game):
     sprites = d["sprites"]
     bad = []
     for o in d["ops"]:
-        if o["t"] == "img" and o.get("s") in sprites and o["c"][3] > 0.05:
+        if o["t"] == "img" and o.get("s") in sprites and o["c"][3] > 0.05 and "nine" not in o:
             sw, sh = sprites[o["s"]]["w"], sprites[o["s"]]["h"]
             fx, fy = abs(o["r"][2]) / sw, abs(o["r"][3]) / sh
             if fx < 0.99 or abs(fx - round(fx)) > 0.02 or abs(fy - round(fy)) > 0.02: bad.append(f"{o['s']}x{fx:.2f}")
@@ -270,7 +297,8 @@ def render_one(d, path, issues, img, check):
         col = rgba(op["c"])
         if op["t"] == "img":
             if "s" in op and op["s"] in sprites:
-                sp = sprites[op["s"]].resize((max(1, int(round(w))), max(1, int(round(h)))), Image.NEAREST)
+                if "nine" in op: sp = nine_slice(sprites[op["s"]], op["nine"], op["k"], int(round(w)), int(round(h)), op.get("tile"))
+                else: sp = sprites[op["s"]].resize((max(1, int(round(w))), max(1, int(round(h)))), Image.NEAREST)
                 if op.get("flip"): sp = sp.transpose(Image.FLIP_LEFT_RIGHT)
                 if col != (255, 255, 255, 255):
                     r, g, b, a = sp.split()

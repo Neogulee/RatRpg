@@ -341,6 +341,30 @@ namespace RatRpg.Unity
             });
         }
 
+        /// <summary>The next goal's progress ring over the signpost (G6): 12 notches, <paramref name="filled"/> of them lit.</summary>
+        public static Sprite GoalRing(int filled, bool hire)
+        {
+            filled = Math.Max(0, Math.Min(12, filled));
+            return Cached("goalring_" + filled + (hire ? "h" : "a"), () =>
+            {
+                var c = new Px(22, 22);
+                Color32 on = hire ? C("6fb6ff") : C("ffd24a"), off = C("5a4a3a"), face = C("f3e3c3");
+                c.Oval(11, 11, 10.5f, 10.5f, Ink);
+                for (int y = 0; y < 22; y++)
+                    for (int x = 0; x < 22; x++)
+                    {
+                        float dx = x + 0.5f - 11, dy = y + 0.5f - 11, d = (float)Math.Sqrt(dx * dx + dy * dy);
+                        if (d > 9.6f || d < 6.6f) continue;
+                        // clockwise from the top
+                        double ang = Math.Atan2(dx, dy); if (ang < 0) ang += 2 * Math.PI;
+                        int seg = (int)(ang / (2 * Math.PI) * 12);
+                        c.Set(x, y, seg < filled ? on : off);
+                    }
+                c.Oval(11, 11, 6.6f, 6.6f, face);
+                return c;
+            });
+        }
+
         /// <summary>A small flame over a burning enemy (G2, keyword burn), two flicker frames.</summary>
         public static Sprite Flame(int frame)
         {

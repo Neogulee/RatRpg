@@ -216,7 +216,7 @@ namespace RatRpg.Unity
             }
         }
 
-        private sealed class Critter { public Image Img; public string Kind; public float X, Y, T, Speed, Wait; public int Dir = 1; }
+        private sealed class Critter { public Image Img; public string Kind; public float X, Y, T, Wait; public int Dir = 1; }
         private readonly List<Critter> _critters = new List<Critter>();
         private RectTransform _critterLayer;
 
@@ -231,15 +231,16 @@ namespace RatRpg.Unity
                 _critters.Add(NewCritter("butterfly", 0.18f, 0));
                 _critters.Add(NewCritter("snail", 0.6f, 0));
                 _critters.Add(NewCritter("bird", 0.6f, Random.Range(8f, 20f)));
+                for (int k = 0; k < 8; k++) { var f = NewCritter("firefly", 0.5f, 0); f.X = 40f + k * 97f; f.T = k * 0.37f; _critters.Add(f); }
             }
             float feet = GroundY - U;
             foreach (var c in _critters)
             {
-                bool allowed = c.Kind == "snail" ? _biomeKey != "owltower" && _biomeKey != "catcastle" : Outdoors;
+                bool allowed = c.Kind == "snail" ? _biomeKey != "owltower" && _biomeKey != "catcastle" : c.Kind == "firefly" ? _look.Fireflies : Outdoors;
                 var sp0 = SpriteFactory.Get("hd_critter_" + c.Kind + "0");
                 if (!allowed || sp0 == null) { if (c.Img.gameObject.activeSelf) c.Img.gameObject.SetActive(false); continue; }
                 c.T += dt;
-                float step = c.Kind == "butterfly" ? 0.15f : c.Kind == "bird" ? 0.12f : 0.5f;
+                float step = c.Kind == "butterfly" ? 0.15f : c.Kind == "bird" ? 0.12f : 0.5f; // fireflies 0.5 s like the snail
                 var sp = SpriteFactory.Get("hd_critter_" + c.Kind + ((int)(c.T / step) % 2)) ?? sp0;
                 float x, y;
                 if (c.Kind == "butterfly")
@@ -249,6 +250,13 @@ namespace RatRpg.Unity
                     float lo = 20f, hi = Mathf.Max(60f, Mathf.Min(wUnits * 0.35f, SceneOffset / Zoom + 40f));
                     if (c.X > hi) c.Dir = -1; else if (c.X < lo) c.Dir = 1;
                     x = c.X; y = feet + 34f + Mathf.Sin(c.T * 2.3f) * 10f + Mathf.Sin(c.T * 7f) * 2f;
+                }
+                else if (c.Kind == "firefly")
+                {
+                    // drift slowly within 40 units over the grass, spread over the whole width
+                    float span = Mathf.Max(100f, wUnits - 40f);
+                    x = 20f + Mathf.Repeat(c.X + Mathf.Sin(c.T * 0.4f + c.X) * 30f, span);
+                    y = feet + 8f + 16f + Mathf.Sin(c.T * 0.7f + c.X * 0.1f) * 16f;
                 }
                 else if (c.Kind == "snail")
                 {
@@ -308,6 +316,45 @@ namespace RatRpg.Unity
                 var at = new Vector2(r.anchoredPosition.x - SceneOffset / Zoom, _popFlagY);
                 PlayFrames("hd_fx_smoke", 3, at, 0.08f, 1.5f);
             }
+        }
+
+        // ---- the next goal at a glance (G6): a progress ring with the party face over the signpost; words stay on hover ----
+        private Image _goalRing, _goalIcon;
+        private int _goalShown = -1;
+
+        private void UpdateGoalBadge()
+        {
+            if (_sign == null || !_sign.gameObject.activeInHierarchy || _props == null) { if (_goalRing != null) _goalRing.gameObject.SetActive(false); return; }
+            var goal = Goals.Next(G);
+            bool any = goal.Cost < double.MaxValue && !double.IsNaN(goal.Cost);
+            if (_goalRing == null)
+            {
+                _goalRing = UiKit.Image("GoalRing", _props, Color.white, true);
+                _goalRing.rectTransform.anchorMin = _goalRing.rectTransform.anchorMax = Vector2.zero;
+                _goalRing.rectTransform.pivot = new Vector2(0.5f, 0);
+                UiKit.Tooltip(_goalRing, SignText); // the same words as the signpost
+                _goalIcon = UiKit.Icon("GoalIcon", _goalRing.transform, "icon_tab_party", HeroScale);
+                var ir = _goalIcon.rectTransform;
+                ir.anchorMin = ir.anchorMax = new Vector2(0.5f, 0.5f); ir.pivot = new Vector2(0.5f, 0.5f);
+            }
+            if (_goalRing.gameObject.activeSelf != any) _goalRing.gameObject.SetActive(any);
+            if (!any) return;
+            bool hire = goal.TargetLevel <= 1;
+            int filled = Mathf.Clamp((int)System.Math.Floor(goal.Progress * 12), 0, 12);
+            int key = filled * 2 + (hire ? 1 : 0);
+            if (key != _goalShown)
+            {
+                _goalShown = key;
+                var sp = WorldArt.GoalRing(filled, hire);
+                _goalRing.sprite = sp;
+                _goalRing.rectTransform.sizeDelta = new Vector2(sp.rect.width * HeroScale, sp.rect.height * HeroScale);
+                _goalIcon.color = filled >= 12 ? Color.white : new Color(1f, 1f, 1f, 0.85f);
+            }
+            var sr = _sign.rectTransform;
+            // just over the signpost, bobbing one art pixel when the goal can be bought now
+            float bob = filled >= 12 && Mathf.Repeat(Time.time * 1.5f, 1f) < 0.5f ? HeroScale : 0f;
+            _goalRing.rectTransform.anchoredPosition = new Vector2(sr.anchoredPosition.x, sr.anchoredPosition.y + sr.sizeDelta.y + 2 * HeroScale + bob);
+            _goalRing.transform.SetAsLastSibling();
         }
     }
 }
