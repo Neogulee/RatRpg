@@ -232,10 +232,10 @@ def gates(d, path, game):
         if "/Dock" in nm or nm.startswith("Dock") or "Crown" in nm: return False
         if (o.get("s") or "").startswith(("hd_tree", "world_tree")): return False
         return True
-    dock = [o["r"] for o in d["ops"] if o["name"] == "DockArt"]
+    dock = [o["r"] for o in d["ops"] if o["name"] in ("DockArt", "Crown")]  # the dock building and a boss (its crown marks it)
     def on_dock(o):
         cx = o["r"][0] + o["r"][2] / 2
-        return any(r[0] - 2 <= cx <= r[0] + r[2] + 2 for r in dock) and o["r"][1] + o["r"][3] >= min(r[1] for r in dock) - 40
+        return any(r[0] - r[2] - 2 <= cx <= r[0] + 2 * r[2] + 2 for r in dock) and o["r"][1] + o["r"][3] >= min(r[1] for r in dock) - 40
     sd_ = dict(d); sd_["ops"] = [o for o in d["ops"] if lasting(o) and not on_dock(o)]
     spx = render_one(sd_, path, [], Image.new("RGBA", (W, H), (0, 0, 0, 0)), check=False).getchannel("A").load()
     top = next((yy for yy in range(H) if any(spx[xx, yy] > 128 for xx in range(0, W, 3))), H)
