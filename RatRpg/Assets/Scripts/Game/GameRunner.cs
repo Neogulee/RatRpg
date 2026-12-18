@@ -75,8 +75,12 @@ namespace RatRpg.Unity
             set
             {
                 if (value && !Borderless) Borderless = true;
+                bool wasCanvas = FullCanvas;
                 if (UiRoot.Current != null) UiRoot.Current.SetTransparent(value);
+                if (value) _transparentFailed = false; // the user asks again: try again
                 ApplyTransparentWindow(value);
+                // full canvas <-> strip window: the window size itself changes (off: otherwise a screen-sized opaque box)
+                if (FullCanvas != wasCanvas) RequestReapply(FullCanvas ? "see-through on: whole work area" : "see-through off: back to the strip");
             }
         }
 
@@ -97,7 +101,8 @@ namespace RatRpg.Unity
                 if (UiRoot.Current != null) UiRoot.Current.SetTransparent(false);
                 on = false;
                 // the tall transparent strip has air for popups; opaque, that air would be a big dark box: shrink it
-                if (!_transparentFailed && WindowPreset == WindowTools.SizePreset.FullWidth)
+                // full canvas is over: the whole-work-area window would now be one big opaque box — back to the low strip
+                if (!_transparentFailed)
                 {
                     _transparentFailed = true;
                     StartCoroutine(ApplyWindow());
@@ -494,7 +499,8 @@ namespace RatRpg.Unity
             {
                 _dockTimer = 0;
                 bool areaChanged = false;
-                if (_windowPlaced && WindowTools.KeepDocked(WindowPreset, out areaChanged)) RememberWindow();
+                bool follow = FullCanvas || WindowPreset == WindowTools.SizePreset.FullWidth;
+                if (_windowPlaced && WindowTools.KeepDocked(WindowPreset, out areaChanged, follow)) RememberWindow();
                 // the full-width strip must also take the new width (taskbar moved to a side, other monitor...)
                 if (areaChanged && (FullCanvas || WindowPreset == WindowTools.SizePreset.FullWidth)) RequestReapply("dock area changed");
             }

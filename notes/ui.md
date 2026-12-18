@@ -30,6 +30,7 @@ F1. 식구 목록·편성 메뉴(초상화·별·성격·태그, 끌어서 원�
 F2. 게시판 모집 화면, 보스 상자 식구 카드, 아기 쥐가 식구로 자랐을 때 알림(작게).
 
 ## 요청 (다른 스트림 → B)
+- [E→B1] E 연결 현황(2026-12-18 점검, 아직 UI에서 안 쓰는 것만): ① **`Runner.WorldRect`/`WorldRectChanged`에 전장 띠 배치**(E13) — 안 하면 투명 중 "띠"·"작게"·띠 길이·헤더 드래그가 화면에 안 보임(사용자 실기 5.3b). ② 줌 훅 `WindowTools.WorldHeight`·`PresetWorldWidth`·`MenuHeight`. ③ 실루엣 클릭 `HitMask.Current`(R2). ④ 띠 양 끝 손잡이 `BeginStripResize/StripResizeMargin/EndStripResize`(R3). 이전 줄의 상세 API 그대로 (2026-12-18)
 - [G→B, 최우선 순서 조정] → **B2(ui-menu.md)로 넘김** (2026-12-18 B 분할)
 - [G→B] G2 손맛 2단계 (2026-12-18, notes/game-feel.md): ① 큰 한방(적 최대 체력의 20%↑ 또는 처치타)·보스 피해 숫자는 정수 배율로 크게 + 노란색, 나머지는 지금 크기 ② `FrenzyStarted`(수레 광폭화) 동안 원정대 발밑 빛·빠른 깡충 ③ `EnemyBurning` 적 위 불꽃 깜빡임(C 소재) ④ `LevelUp`(자동 포함) 머리 위 작은 ▲ 반짝, 1초에 영웅당 1번으로 묶기 ⑤ `StageCleared` 지금 깃발이 꽂히는 1프레임 연출. 이미 들어간 것(브랜치 review/game-feel, [cross:B]): 넉백·처치 튕김+연기+동전 날아가기·숨쉬기·보스 처치 사각형 번쩍 제거 → 실기에서 속도/동전 크기 판단 부탁.
 - [G→B] G3 엔딩 장면 (2026-12-18, notes/game-feel.md): 대왕 부엉이 처치 → 흔들림·반짝이 → 원정대 만세 프레임(C `_cheer`) 2초 → 하늘에 반짝이·짧은 팡파레(D) → 그 뒤 지금 팝업. 5~8초, 클릭하면 건너뜀. 지금은 글 팝업 하나뿐(`18_final_boss`).

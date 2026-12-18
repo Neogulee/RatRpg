@@ -443,7 +443,9 @@ namespace RatRpg.Unity
         /// auto-hide toggled, resolution or scaling changed, window sent to another monitor with Win+Shift+Arrow),
         /// stick it to the same edge again. Only reacts to area changes, so it never fights the user. True if moved.
         /// </summary>
-        public static bool KeepDocked(SizePreset preset, out bool areaChanged)
+        /// <param name="follow">The window's shape comes from the area itself (full canvas, full-width strip): report every
+        /// area change so the caller re-applies; no remembered edge needed (those keep theirs under other keys).</param>
+        public static bool KeepDocked(SizePreset preset, out bool areaChanged, bool follow = false)
         {
             areaChanged = false;
             try
@@ -454,6 +456,7 @@ namespace RatRpg.Unity
                 if (!TryGetWindowRect(out win) || !TryDockArea(win, out area)) return false;
                 bool changed = area.X != _lastDockArea.X || area.Y != _lastDockArea.Y || area.W != _lastDockArea.W || area.H != _lastDockArea.H;
                 _lastDockArea = area;
+                if (follow) { areaChanged = changed; return false; }
                 areaChanged = changed && edge != WindowPlacement.DockEdge.None;
                 if (!areaChanged) return false;
                 var target = WindowPlacement.DockTo(win, area, edge);
@@ -872,7 +875,7 @@ namespace RatRpg.Unity
         public static bool EndDrag() { return false; }
         public static bool IsDragging { get { return false; } }
         public static bool TickAltDrag() { return false; }
-        public static bool KeepDocked(SizePreset preset, out bool areaChanged) { areaChanged = false; return false; }
+        public static bool KeepDocked(SizePreset preset, out bool areaChanged, bool follow = false) { areaChanged = false; return false; }
         private static int DockAreaWidth(int fallback) { return fallback; }
         private static int DockAreaHeight(int fallback) { return fallback; }
         public static void Minimize() { }
