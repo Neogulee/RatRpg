@@ -115,7 +115,11 @@ public static partial class PreviewProgram
         var other = hired.First(h => (int)h != GearTab.BestFor(g, pickItem));
         ChestButton("Who" + (int)other, card).onClick.Invoke();
         FakeRuntime.Run(0.2f);
-        ExpectInString(FakeRuntime.DrawList(), Loc.F("cmp_vs", HeroShort(other)).Split(' ')[0], "comparison names the chosen wearer");
+        // the chosen head lights up (the comparison line under it may be dropped on a crowded card)
+        var chosen = ChestButton("Who" + (int)other, card).GetComponent<UnityEngine.UI.Image>();
+        if (Math.Abs(chosen.color.r - LootArt.RarityInk[4].r) > 0.01f || Math.Abs(chosen.color.a - 1) > 0.01f) throw new Exception("the chosen wearer's head is not highlighted");
+        bool cmpShown = FakeRuntime.All<Text>().Any(t => t.gameObject.name == "Compare" && UnderCard(t.transform, card));
+        if (cmpShown) ExpectInString(FakeRuntime.DrawList(), Loc.F("cmp_vs", HeroShort(other)).Split(' ')[0], "comparison names the chosen wearer");
         var firstIds = string.Join(",", g.ChestOffer.Select(it => it.Id));
         ChestButton("Pick", card).onClick.Invoke();
         FakeRuntime.Run(0.4f);
