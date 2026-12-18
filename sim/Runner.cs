@@ -18,15 +18,14 @@ namespace RatRpg.Sim
         public bool SmartSkills;            // watching the fight: saves Rally for boss attempts
         public double[] HeroWeights;        // null = default. 0 weight = never level that hero (ablation)
         public double[] HeroWeightsAfterEnding; // switch to these once the ending is reached (post-ending ablation)
-        public AutoPlayer.DraftStrategy Draft = AutoPlayer.DraftStrategy.None; // boss chests (L4)
-        public KeywordTag? FocusTag;        // Focus draft: this tag (null = whatever the party has most)
+        public bool Crafts;                 // keeps an heirloom marked and refits keyword gear that fell behind (L3)
         public AutoPlayer.RosterStrategy Roster = AutoPlayer.RosterStrategy.None; // burrow family (F4)
         public bool NoGear;                 // ablation: never equip items
         public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
 
-        public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8, Draft = AutoPlayer.DraftStrategy.Focus, Roster = AutoPlayer.RosterStrategy.TagMatch }; } // builds on its main tag
-        public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15, Draft = AutoPlayer.DraftStrategy.Greedy, Roster = AutoPlayer.RosterStrategy.BestStars }; }
+        public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8, Crafts = true, Roster = AutoPlayer.RosterStrategy.TagMatch }; } // builds on its main tag
+        public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15, Crafts = true, Roster = AutoPlayer.RosterStrategy.BestStars }; }
         public static Persona Mini() { return new Persona { Name = "mini", CheckInterval = 2 * 3600, CartClickProb = 0.01, UsesSkills = false }; } // mini-mode strip: opens the panel every ~2h
         public static Persona Idle() { return new Persona { Name = "idle", CheckInterval = 3600, CartClickProb = 0.02 }; }
         public static Persona RandomActive() { return new Persona { Name = "random", CheckInterval = 60, CartClickProb = 0.8, RandomPlayer = true }; }
@@ -52,7 +51,6 @@ namespace RatRpg.Sim
         public List<Sample> Samples = new List<Sample>();
         public List<double> MeaningfulTimes = new List<double>();   // only while online
         public int PupsSeen, PupsRescued;
-        public List<double> ChestPickTimes = new List<double>(); // hand picks (online)
         public List<double> SwapDpsRatio = new List<double>();   // party DPS after / before each roster swap (F4)
         public List<(double t, string key)> NoveltyTimes = new List<(double, string)>(); // first sightings (G: "something new")
         public HashSet<string> NoveltySeen = new HashSet<string>();
@@ -95,7 +93,6 @@ namespace RatRpg.Sim
             {
                 case GameEventType.CartAppeared: return "cart";
                 case GameEventType.PupAppeared: return "pup";
-                case GameEventType.ChestReady: return "chest";
                 case GameEventType.SkillReady: return e.V == 0 && !g.AutoSkillsUnlocked ? "skill" : null; // V=1 unlock / V=2 auto-cast notice are not calls to act
                 case GameEventType.PrestigeAvailable: return g.S.AutoMigrate ? null : "migrate";
                 case GameEventType.TraditionAvailable: return "tradition";
@@ -156,7 +153,7 @@ namespace RatRpg.Sim
                 case GameEventType.TraditionAvailable: return "trad:" + e.A; // each tier is a new choice
                 case GameEventType.Prestige: case GameEventType.PrestigeAvailable:
                 case GameEventType.AutoLevelUnlocked: case GameEventType.AutoMigrateUnlocked: case GameEventType.RelicFound:
-                case GameEventType.ChestReady: case GameEventType.PupAppeared: case GameEventType.MemberJoined: case GameEventType.BoardRefreshed:
+                case GameEventType.ChestOpened: case GameEventType.PupAppeared: case GameEventType.MemberJoined: case GameEventType.BoardRefreshed:
                 case GameEventType.BossSummoned: case GameEventType.BossEnraged: case GameEventType.BossSlamWindup: case GameEventType.Ending: case GameEventType.WorldEnd: case GameEventType.VillageAffordable: case GameEventType.TalentUp:
                     return e.Type.ToString(); // the first one only
             }
@@ -307,7 +304,6 @@ namespace RatRpg.Sim
                 if (online) { var gk = GlanceKind(e, g); if (gk != null) res.GlanceTimes.Add((e.Time, gk)); }
                 if (e.Type == GameEventType.BossKilled) res.BossKillTimes.Add((e.Time, e.A, e.V == 1));
                 { var nk = NoveltyKey(e); if (nk != null && res.NoveltySeen.Add(nk)) res.NoveltyTimes.Add((e.Time, nk)); }
-                if (online && e.Type == GameEventType.ChestOpened && e.V == 0) res.ChestPickTimes.Add(e.Time);
                 switch (e.Type)
                 {
                     case GameEventType.Prestige:
@@ -381,7 +377,6 @@ namespace RatRpg.Sim
             if (p.UsesSkills && !p.SmartSkills) for (int i = 0; i < GameState.SkillCount; i++) g.UseSkill(i);
             if (p.RandomPlayer)
             {
-                AutoPlayer.DraftChests(g, AutoPlayer.DraftStrategy.Random, null, rng);
                 // spends on random heroes, random buildings, random talents; prestiges at random-ish points
                 for (int k = 0; k < 400; k++)
                 {
@@ -395,7 +390,7 @@ namespace RatRpg.Sim
                 return;
             }
             if (g.AutoMigrateUnlocked && !p.RandomPlayer) g.S.AutoMigrate = true;
-            AutoPlayer.DraftChests(g, p.Draft, p.FocusTag, rng);
+            if (p.Crafts) AutoPlayer.KeepFavorites(g, g.MainTag());
             AutoPlayer.ManageRoster(g, p.Roster, rng, (b, a) => { if (b > 0) res.SwapDpsRatio.Add(a / b); });
             AutoPlayer.SpendGold(g, Weights(g, p));
             AutoPlayer.SpendOre(g);

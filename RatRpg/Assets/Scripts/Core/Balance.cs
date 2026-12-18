@@ -94,7 +94,7 @@ namespace RatRpg.Core
         public static int[] SynergyThresholds = { 2, 4, 6 };     // party count of one tag -> tier 1/2/3
         public static double[] SynergyTagMult = { 1.0, 1.75, 2.5, 3.5 }; // that tag's keyword effects x this per tier (0..3)
         public static double EpicSecondKeywordChance = 0.35;
-        public static double KeywordScoreBase = 10, KeywordScorePerZone = 2; // auto-equip "value" of one keyword (only used when AutoEquipKeywords is on)
+        public static double KeywordScoreBase = 10, KeywordScorePerZone = 2; // auto-equip "value" of one keyword
         // ember
         public static double BurnFraction = 1.2;     // of the hit that lit it, dealt over BurnDuration
         public static double BurnDuration = 3.0;
@@ -135,10 +135,8 @@ namespace RatRpg.Core
         // ---- boss chests = draft (L2). `bosskills` sim: active ~60 boss kills/h (first-ever 2-15/h) ->
         //      1 key per boss, 3 for a first-ever one. L4: 22 keys a chest = ~3.5-4 picks/h (active), ending active 6.2h (18: 5.5h)
         public static double ChestKeysNeeded = 22, ChestKeysPerBoss = 1, ChestKeysFirstKill = 3;
-        public static int ChestMax = 3;             // waiting on the shelf; a 4th opens the oldest itself (best score)
-        public static int ChestOfferSize = 3;
-        public static double ChestLuck = 1.0;       // extra rarity luck for chest cards
-        public static int ChestMainTagKeywords = 2;  // the main-tag card carries this many keywords of that tag (runs are ~30 min: builds must form fast)
+        public static double ChestLuck = 1.0;       // extra rarity luck for the chest item
+        public static int ChestMainTagKeywords = 2;  // the chest item carries this many keywords of the party's main tag (runs are ~30 min: builds must form fast)
 
         // ---- keeping a favorite (L3) — ore costs sized from the item's salvage value
         public static double RefitSalvageMult = 2.0;      // a full refit costs 2 salvages of the refitted item...
@@ -161,7 +159,7 @@ namespace RatRpg.Core
         public static int NurseryMax = 4;
         public static double[] PupStarWeights = { 40, 35, 20, 5, 0 };
         public static int RecruitUnlockPrestiges = 1;     // chest rat cards and the notice board open after the first migration
-        public static double ChestRatCardChance = 0.2;    // the "any tag" card is a rat instead
+        public static double ChestRatCardChance = 0.2;    // a chest holds a rat instead of gear
         public static double[] ChestStarWeights = { 0, 30, 45, 20, 5 };
         public static int BoardSize = 3;                  // distinct classes
         public static double BoardRefreshSeconds = 6 * 3600;

@@ -97,22 +97,14 @@ namespace RatRpg.Sim
             A.Eq(1, g.TagCount(KeywordTag.Ember), "unhired heroes don't count");
         }
 
-        [Test] public static void AutoEquip_LeavesKeywordGearAlone_UnlessAsked()
+        [Test] public static void AutoEquip_PutsKeywordGearOn()
         {
+            // no build to protect by hand any more (12-18): keyword gear goes on like any other, keywords count as score
             var g = Arena(10, 10, 10, 10);
             var kw = Kw(ItemSlot.Weapon, Keyword.HuntBoss);
             g.ReceiveItem(kw);
-            A.True(g.S.Inventory.Contains(kw), "keyword gear waits in the bag");
-            A.True(!Enumerable.Range(0, 4).Any(h => g.S.GetEquipped((HeroClass)h, ItemSlot.Weapon) == kw));
-            g.Equip(HeroClass.Digger, kw);
-            var big = new Item { Id = 1, Slot = ItemSlot.Weapon, Rarity = Rarity.Legendary, Zone = 50, MainPct = 9999 };
-            g.ReceiveItem(big);
-            A.True(g.S.GetEquipped(HeroClass.Digger, ItemSlot.Weapon) == kw, "a bigger number doesn't replace the chosen keyword piece");
-            A.True(g.S.GetEquipped(HeroClass.Slinger, ItemSlot.Weapon) == big, "it goes to someone else");
-            g.S.AutoEquipKeywords = true;
-            var kw2 = Kw(ItemSlot.Armor, Keyword.StoneGuard);
-            g.ReceiveItem(kw2);
-            A.True(Enumerable.Range(0, 4).Any(h => g.S.GetEquipped((HeroClass)h, ItemSlot.Armor) == kw2), "with the setting on it is auto-equipped");
+            A.True(Enumerable.Range(0, 4).Any(h => g.S.GetEquipped((HeroClass)h, ItemSlot.Weapon) == kw), "keyword gear is auto-equipped");
+            A.True(!g.S.Inventory.Contains(kw));
         }
 
         [Test] public static void Save_KeepsKeywords_ReadsOldSaves()
@@ -120,10 +112,8 @@ namespace RatRpg.Sim
             var g = Arena(10, 10, 0, 0);
             Wear(g, HeroClass.Digger, Kw(ItemSlot.Weapon, Keyword.SwarmPack, Keyword.TreasureOre));
             g.S.Inventory.Add(Kw(ItemSlot.Charm, Keyword.CheeseOnKill));
-            g.S.AutoEquipKeywords = true;
             var back = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
             A.Eq(GameState.CurrentVersion, back.Version);
-            A.True(back.AutoEquipKeywords);
             var w = back.GetEquipped(HeroClass.Digger, ItemSlot.Weapon);
             A.True(w.Keywords.SequenceEqual(new[] { Keyword.SwarmPack, Keyword.TreasureOre }));
             A.Eq(Keyword.CheeseOnKill, back.Inventory.Last().Keywords[0]);
@@ -135,7 +125,6 @@ namespace RatRpg.Sim
             var v1 = new GameState(); v1.Inventory.Add(new Item { Id = 5, Slot = ItemSlot.Armor, Rarity = Rarity.Epic, Zone = 3 });
             var v1back = SaveCodec.Deserialize(SaveCodec.Serialize(v1).Replace("\"v\":" + GameState.CurrentVersion, "\"v\":1"));
             A.Eq(0, v1back.Inventory[0].Keywords.Count);
-            A.True(!v1back.AutoEquipKeywords, "off by default");
         }
 
         [Test] public static void Hunt_Ember_Swarm_RaiseDamage()
@@ -238,108 +227,69 @@ namespace RatRpg.Sim
         [Test] public static void Chest_KeysFromBosses_FirstKillsCountMore()
         {
             var g = Arena(10, 10, 10, 10);
-            var ready = 0;
-            void KillBoss() { var b = Foe(g, hp: 1, boss: true); for (int k = 0; k < 100 && b.Alive; k++) g.Tick(0.1); ready += g.Events.Count(e => e.Type == GameEventType.ChestReady); g.Events.Clear(); A.True(!b.Alive, "boss down"); }
+            var opened = 0;
+            void KillBoss() { var b = Foe(g, hp: 1, boss: true); for (int k = 0; k < 100 && b.Alive; k++) g.Tick(0.1); opened += g.Events.Count(e => e.Type == GameEventType.ChestOpened); g.Events.Clear(); A.True(!b.Alive, "boss down"); }
             // arena stage == best stage: every kill is "first ever" -> ChestKeysFirstKill keys each
             int firsts = (int)Math.Ceiling(Balance.ChestKeysNeeded / Balance.ChestKeysFirstKill);
             for (int i = 0; i < firsts; i++) KillBoss();
-            A.Eq(1, ready, firsts + " first-ever bosses = one chest");
-            A.Eq(1, g.ChestsWaiting);
+            A.Eq(1, opened, firsts + " first-ever bosses = one chest");
+            A.Eq(1, g.S.ChestsOpened);
             double left = firsts * Balance.ChestKeysFirstKill - Balance.ChestKeysNeeded;
             A.Near(left, g.S.ChestKeys, 1e-9);
             g.S.BestStageEver = g.S.Stage + 50; // now they are re-kills: ChestKeysPerBoss each
             int more = (int)((Balance.ChestKeysNeeded - left - 1) / Balance.ChestKeysPerBoss);
             for (int i = 0; i < more; i++) KillBoss();
-            A.Eq(1, g.ChestsWaiting, "re-kills fill slower");
+            A.Eq(1, g.S.ChestsOpened, "re-kills fill slower");
             A.Near((left + more * Balance.ChestKeysPerBoss) / Balance.ChestKeysNeeded, g.ChestKeyProgress, 1e-9);
         }
 
-        [Test] public static void Chest_OfferRules_MainTagOtherTagAny()
+        [Test] public static void Chest_OpensAtOnce_KeepsTheBuildGoing_NoChoice()
         {
             for (int seed = 0; seed < 30; seed++)
             {
                 var g = Arena(10, 10, 10, 10, (ulong)(seed + 1));
                 Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.StoneGuard, Keyword.StoneScales));
                 A.Eq(KeywordTag.Stone, g.MainTag().Value);
+                int before = g.TagCount(KeywordTag.Stone), bag = g.S.Inventory.Count;
+                g.Events.Clear();
                 g.GainChest(12);
-                A.True(g.OpenChest());
-                A.Eq(Balance.ChestOfferSize, g.ChestOffer.Count);
-                A.True(g.ChestOffer.All(it => it.HasKeywords && it.Rarity >= Rarity.Rare && it.Zone == 12));
-                var tags = g.ChestOffer.Select(it => it.Keywords.Select(KeywordDef.TagOf).Distinct().ToList()).ToList();
-                A.True(tags.Any(t => t.Count == 1 && t[0] == KeywordTag.Stone), "a card of the main tag");
-                A.True(tags.Any(t => t.Count == 1 && t[0] != KeywordTag.Stone), "a card of another tag");
-                // reopening shows the same cards
-                var ids = g.ChestOffer.Select(it => it.Id).ToList();
-                A.True(g.OpenChest()); A.True(g.ChestOffer.Select(it => it.Id).SequenceEqual(ids));
+                A.Eq(1, g.S.ChestsOpened);
+                var ev = g.Events.Single(e => e.Type == GameEventType.ChestOpened);
+                A.Eq(1.0, ev.V); A.Eq(((int)KeywordTag.Stone).ToString(), ev.S, "an item of the party's main tag");
+                var got = g.S.Equipped.Concat(g.S.Inventory).Where(it => it != null && it.Zone == 12).ToList();
+                A.Eq(1, got.Count, "one item, nothing to pick from");
+                A.True(got[0].HasKeywords && got[0].Rarity >= Rarity.Rare);
+                A.True(got[0].Keywords.Count(k => KeywordDef.TagOf(k) == KeywordTag.Stone) >= Math.Min(Balance.ChestMainTagKeywords, got[0].Keywords.Count));
+                A.True(g.S.Equipped.Contains(got[0]) || g.S.Inventory.Count == bag + 1, "on a hero, or in the bag if nobody wants it");
             }
+            // no main tag yet: some tag at random
+            var f = Arena(10, 10, 10, 10, 77);
+            f.GainChest(5);
+            A.True(f.Events.Any(e => e.Type == GameEventType.ChestOpened && e.S != "-1"));
         }
 
-        [Test] public static void Chest_Pick_EquipsOrBags_RestBecomesOre()
-        {
-            var g = Arena(10, 10, 10, 10);
-            g.GainChest(5); g.GainChest(6);
-            g.OpenChest();
-            var card = g.ChestOffer[1];
-            double ore = g.S.Ore;
-            A.True(g.PickChest(1, HeroClass.Slinger));
-            A.True(g.S.GetEquipped(HeroClass.Slinger, card.Slot) == card, "equipped where asked");
-            A.True(g.S.Ore > ore, "the other two became ore");
-            A.Eq(0, g.ChestOffer.Count); A.Eq(1, g.ChestsWaiting); A.Eq(1, g.S.ChestsOpened);
-            A.True(g.Events.Any(e => e.Type == GameEventType.ChestOpened && e.A == 1 && e.V == 0));
-            g.OpenChest();
-            var c2 = g.ChestOffer[0];
-            A.True(g.PickChest(0));
-            A.True(g.S.Inventory.Contains(c2), "no hero chosen: to the bag (keyword gear isn't auto-equipped)");
-            A.True(!g.PickChest(0), "nothing on the table");
-            A.True(!g.OpenChest(), "no chests left");
-        }
-
-        [Test] public static void Chest_Overflow_OpensOldestItself_NothingLost()
-        {
-            var g = Arena(10, 10, 10, 10);
-            for (int i = 0; i < Balance.ChestMax; i++) g.GainChest(3 + i);
-            g.Events.Clear();
-            int bag = g.S.Inventory.Count;
-            g.GainChest(9);
-            A.Eq(Balance.ChestMax, g.ChestsWaiting);
-            A.True(g.Events.Any(e => e.Type == GameEventType.ChestOpened && e.V == 1), "auto-opened");
-            A.Eq(bag + 1, g.S.Inventory.Count);
-            A.Eq(Math.Max(3, g.S.Zone), g.S.Inventory.Last().Zone, "the oldest chest went (cards at today's level)");
-            A.True(g.S.ChestZones.SequenceEqual(new[] { 4, 5, 9 }));
-            // an offer left on the table is the first to go
-            g.OpenChest();
-            var left = g.ChestOffer.ToList();
-            g.GainChest(10); g.GainChest(11);
-            A.True(left.Any(it => g.S.Inventory.Contains(it)), "the open offer was taken first (best card)");
-        }
-
-        [Test] public static void Chest_SaveRoundtrip()
+        [Test] public static void Chest_OldSaveShelfAndTable_SettleOnLoad()
         {
             var g = Arena(10, 10, 0, 0);
             g.S.ChestKeys = 7;
-            g.GainChest(4); g.GainChest(8);
-            g.OpenChest();
+            g.S.ChestZones.AddRange(new[] { 4, 8 });
+            g.S.ChestOffer.Add(Kw(ItemSlot.Armor, Keyword.StoneGuard));
+            g.S.ChestOffer.Add(Kw(ItemSlot.Charm, Keyword.HuntBoss));
             var back = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
-            A.Near(7, back.ChestKeys, 1e-9);
-            A.True(back.ChestZones.SequenceEqual(new[] { 8 }));
-            A.Eq(3, back.ChestOffer.Count);
-            A.True(back.ChestOffer.Select(i => i.Keywords.Count).SequenceEqual(g.ChestOffer.Select(i => i.Keywords.Count)));
+            A.True(back.ChestZones.SequenceEqual(new[] { 4, 8 }) && back.ChestOffer.Count == 2, "old fields still load");
             var g2 = new Game(back);
-            A.True(g2.PickChest(2));
+            A.Eq(0, g2.S.ChestZones.Count); A.Eq(0, g2.S.ChestOffer.Count);
+            A.Eq(3, g2.S.ChestsOpened, "two waiting chests + the card on the table");
+            A.Near(7, g2.S.ChestKeys, 1e-9);
         }
 
         [Test] public static void Chests_NeverMoveTheFightsDice()
         {
-            // a run where chests pile up and open themselves fights exactly like one where they don't exist
-            var a = Game.NewGame(13); var b = Game.NewGame(13);
-            b.S.ChestKeys = -1e9; // never reaches a chest
-            for (int i = 0; i < 36000; i++)
-            {
-                a.Tick(0.1); b.Tick(0.1); a.Events.Clear(); b.Events.Clear();
-                if (i % 50 == 0) { AutoPlayer.SpendGold(a); AutoPlayer.SpendGold(b); }
-            }
-            A.True(a.S.ChestsOpened > 0 || a.ChestsWaiting > 0, "chests happened");
-            A.Eq(a.S.TotalKills, b.S.TotalKills);
+            // chest dice are the keyword stream: opening one leaves the fight's dice where they were
+            var g = Arena(10, 10, 10, 10);
+            ulong before = g.Rng.State;
+            for (int i = 0; i < 10; i++) g.GainChest(5 + i);
+            A.Eq(before, g.Rng.State);
         }
 
         // ---------------------------------------------------------------- L3 refit / reroll / heirloom
@@ -426,30 +376,7 @@ namespace RatRpg.Sim
             A.True(SaveCodec.Deserialize(SaveCodec.Serialize(g.S)).HeirloomPending == null);
         }
 
-        // ---------------------------------------------------------------- L4 bots
-
-        [Test] public static void DraftBots_FocusBuildsATag_NoneLeavesChests()
-        {
-            var g = Arena(10, 10, 10, 10);
-            for (int i = 0; i < 3; i++) g.GainChest(10);
-            A.Eq(0, AutoPlayer.DraftChests(g, AutoPlayer.DraftStrategy.None, null, new Rng(1)));
-            A.Eq(3, g.ChestsWaiting);
-            A.Eq(3, AutoPlayer.DraftChests(g, AutoPlayer.DraftStrategy.Focus, KeywordTag.Hunt, new Rng(1)));
-            A.Eq(0, g.ChestsWaiting);
-            A.True(g.TagCount(KeywordTag.Hunt) >= 3, "focus built hunt: " + g.TagCount(KeywordTag.Hunt));
-            A.True(g.Heirloom != null && g.Heirloom.Keywords.Any(k => KeywordDef.TagOf(k) == KeywordTag.Hunt), "keeps a hunt piece as heirloom");
-            // adaptive focus follows what the party already has
-            var a = Arena(10, 10, 10, 10, 9);
-            Wear(a, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.SwarmPack, Keyword.SwarmRally));
-            for (int i = 0; i < 3; i++) a.GainChest(10);
-            AutoPlayer.DraftChests(a, AutoPlayer.DraftStrategy.Focus, null, new Rng(2));
-            A.True(a.TagCount(KeywordTag.Swarm) >= 4, "kept building swarm: " + a.TagCount(KeywordTag.Swarm));
-            var r = Arena(10, 10, 10, 10, 4);
-            for (int i = 0; i < 3; i++) r.GainChest(10);
-            A.Eq(3, AutoPlayer.DraftChests(r, AutoPlayer.DraftStrategy.Random, null, new Rng(3)));
-        }
-
-        [Test] public static void Events_ChestOffered_SynergyTierUp()
+        [Test] public static void Events_SynergyTierUp()
         {
             var g = Arena(10, 10, 10, 10);
             g.Events.Clear();
@@ -460,11 +387,6 @@ namespace RatRpg.Sim
             A.Eq(1, up.Count); A.Eq((int)KeywordTag.Hunt, up[0].A); A.Eq(1.0, up[0].V);
             g.Events.Clear(); g.RefreshHeroStats(false);
             A.True(!g.Events.Any(e => e.Type == GameEventType.SynergyTierUp), "same tier: quiet");
-            g.GainChest(5); g.Events.Clear();
-            g.OpenChest();
-            A.True(g.Events.Any(e => e.Type == GameEventType.ChestOffered && e.A == Balance.ChestOfferSize));
-            g.Events.Clear(); g.OpenChest();
-            A.True(!g.Events.Any(e => e.Type == GameEventType.ChestOffered), "reopening the same offer is not news");
             // a loaded game with a built party doesn't announce its tiers
             var back = new Game(SaveCodec.Deserialize(SaveCodec.Serialize(g.S)));
             A.True(!back.Events.Any(e => e.Type == GameEventType.SynergyTierUp));

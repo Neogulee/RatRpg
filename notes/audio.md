@@ -17,6 +17,7 @@ L1. 상자 생김(아주 작게)·상자 열기·카드 고르기·시너지 단
 F1. 식구 합류·편성 바꾸기 소리(아주 작게). → 완료(D20 소리, D21 연결)
 
 ## 요청 (다른 스트림 → D)
+- [G→D] 상자 고르기 없앰 (사용자 결정 2026-12-18 09:04: "선택 자체를 없애야지", 브랜치 review/no-chest-choice), [cross:D]: `ChestReady`·`ChestOffered` 삭제. `Sfx.OnGameEvent`에서 `ChestOpened` → `PlayLoot("chest_open")`(늘 자동이라 V=1에도 울림), "chest"·"card" 소리는 지금 안 쓰임 — 지울지 다른 데 쓸지 D 판단. 미리보기 오디오 검사도 맞춰 고침.
 - [E→D] 참고(처리함 [cross:D]): 미리보기 `AudioBackgroundPolicy`가 시드 16451에서 실패(main에서도 재현). 원인: 검사용 `Sfx.Play(Sfx.HitKey())`가 전투가 계속 내는 같은 소리라 "0.25초 안 같은 소리 금지"에 늘 막혀 **실제로 재생된 적이 없고**, 검사는 마지막 전투 타격의 `LastVolume`을 읽고 있었음(시드 따라 통과/실패). 고침: 지금 바이옴이 아닌 다른 바이옴의 타격 소리(역시 전투 소리)로, `AudioSource.Plays`로 실제 재생을 확인하며 0.3초 간격 최대 12번 재시도. 시드 10개 통과, 값(배경 0.084 = 0.48×0.35×0.5)도 설계대로 (2026-12-18) → 완료 (D21)
 - [G→D] 게임다움 재검토 (2026-12-18, notes/game-feel.md): ① (보따리 이벤트 연결은 #131로 이미 완료 — 고마워요) ② 처치 동전 소리: 2초 안 연속 처치마다 반음씩 올라가는 콤보 피치(최대 +7), 끊기면 원래대로 ③ 엔딩 장면(B G3)용 4~6초 팡파레 ④ `FrenzyStarted` 짧은 상승음 ⑤ A가 `MemberJoined`·`MemberAssigned`를 넣었으니(#135) `Sfx.PlayRoster` 연결. 연결하면 `tools/unitycheck/check_events.py`의 KNOWN에서 그 줄을 지울 것. → 완료 (D21)
 - [E→D] 다른 앱이 전체화면(게임·영상·발표)이면 `UiRoot.Current.Runner.Yielding`(GameRunner)이 true(1초마다 갱신, 우리 창이 있는 모니터 기준). 그동안 음악·효과음을 줄이거나 끌지 D 판단 — 영상 보는 중에 쥐 효과음이 섞이면 거슬릴 듯 (2026-12-17) → 완료 (D12)

@@ -279,15 +279,14 @@ public static partial class PreviewProgram
             Sfx.OnGameEvent(new GameEvent { Type = t, A = 1, V = v, S = "0" });
             return AudioSource.Plays - before;
         }
-        int ready = Plays(GameEventType.ChestReady, 0), offered = Plays(GameEventType.ChestOffered, 3), picked = Plays(GameEventType.ChestOpened, 0),
-            auto = Plays(GameEventType.ChestOpened, 1), tier = Plays(GameEventType.SynergyTierUp, 2);
+        int opened = Plays(GameEventType.ChestOpened, 1), tier = Plays(GameEventType.SynergyTierUp, 2);
         int rosterPlays = 0;
         foreach (var k in new[] { "join", "slot" }) { FakeRuntime.Run(0.5f); Sfx.ResetBusy(); int b0 = AudioSource.Plays; Sfx.PlayRoster(k); rosterPlays += AudioSource.Plays - b0; }
         Runner.enabled = wasRunning;
         Console.WriteLine($"[audio] roster sounds (F1, before A's events): {rosterPlays}/2");
         if (rosterPlays != 2) throw new Exception("roster sounds missing");
-        Console.WriteLine($"[audio] loot events: ready {ready}, offered {offered}, picked {picked}, self-opened {auto}, synergy {tier}");
-        if (ready != 1 || offered != 1 || picked != 1 || auto != 0 || tier != 1) throw new Exception("loot event sounds wrong");
+        Console.WriteLine($"[audio] loot events: chest opened {opened}, synergy {tier}");
+        if (opened != 1 || tier != 1) throw new Exception("loot event sounds wrong");
     }
 
     // [audio] game-feel pass (G): kill coins climb a semitone per quick kill and reset after a pause; the ending fanfare

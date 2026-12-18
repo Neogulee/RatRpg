@@ -76,15 +76,13 @@ namespace RatRpg.Core
             }
         }
 
-        // ------------------------------------------------------------------ 2. chest rat cards
+        // ------------------------------------------------------------------ 2. chest rats
 
-        /// <summary>Maybe turn the "any tag" card of an offer into a rat card (an Item with <see cref="Item.Recruit"/>).</summary>
-        private void MaybeRatCard(List<Item> offer, int anyIndex)
+        /// <summary>Sometimes a chest holds a rat instead of gear (after the first migration, while the burrow has room).</summary>
+        private Member MaybeChestRat()
         {
-            if (S.Prestiges < Balance.RecruitUnlockPrestiges || BurrowFull || !_kwRng.Chance(Balance.ChestRatCardChance)) return;
-            var card = new Item { Id = S.NextItemId++, Slot = ItemSlot.Charm, Rarity = Rarity.Rare, Zone = S.Zone, Recruit = RollRecruit(Balance.ChestStarWeights) };
-            if (card.Recruit.Stars >= 5) card.Rarity = Rarity.Legendary; else if (card.Recruit.Stars >= 4) card.Rarity = Rarity.Epic;
-            offer[anyIndex] = card;
+            if (S.Prestiges < Balance.RecruitUnlockPrestiges || BurrowFull || !_kwRng.Chance(Balance.ChestRatCardChance)) return null;
+            return RollRecruit(Balance.ChestStarWeights);
         }
 
         // ------------------------------------------------------------------ 3. the camp notice board

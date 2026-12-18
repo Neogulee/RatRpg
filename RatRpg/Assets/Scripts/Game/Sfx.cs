@@ -291,9 +291,7 @@ namespace RatRpg.Unity
                 case GameEventType.MemberAssigned: case GameEventType.RowChanged: PlayRoster("slot"); break;
                 case GameEventType.MembersMerged: Play("merge", 0.6f); break;
                 // loot bundle (A's events, L1)
-                case GameEventType.ChestReady: PlayLoot("chest"); break;                     // tiny, yields to everything
-                case GameEventType.ChestOffered: PlayLoot("chest_open"); break;              // lid creaks, cards on the table
-                case GameEventType.ChestOpened: if (e.V < 0.5) PlayLoot("card"); break;      // V = 1: the chest overflowed and opened itself — stay quiet
+                case GameEventType.ChestOpened: PlayLoot("chest_open"); break;               // lid creaks: the chest opened and its item went on (no picking since 12-18)
                 case GameEventType.SynergyTierUp: Play("synergy", 0.5f + 0.1f * Math.Min(3, Math.Max(1, (int)e.V))); break;   // tier 1..3: a little louder each step
                 case GameEventType.PupRescued: Play("rescue", 0.8f); break;   // PupMissed stays silent: no point nagging
                 case GameEventType.NewSpecies: case GameEventType.RelicFound: Play("discover", 0.7f); break;

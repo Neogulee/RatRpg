@@ -131,91 +131,13 @@ namespace RatRpg.Core
             foreach (var it in copy) g.TryAutoEquip(it);
         }
 
-        // ---------------------------------------------------------------- chest drafting (L4 bots)
-
-        public enum DraftStrategy { None, Greedy, Focus, Random }
+        // ---------------------------------------------------------------- keyword gear upkeep (bots; chests need no picking since 12-18)
 
         private static int TagHits(Item it, KeywordTag t)
         {
             int n = 0;
             if (it != null) foreach (var k in it.Keywords) if (KeywordDef.TagOf(k) == t) n++;
             return n;
-        }
-
-        /// <summary>
-        /// Open every waiting chest and pick by <paramref name="s"/>. Greedy: best score, on the hero it upgrades most.
-        /// Focus: the card with most keywords of <paramref name="focus"/> (null = the party's main tag), on a hero whose
-        /// slot has fewer of that tag. Random: any card, any hero. Also keeps an heirloom marked and refits cheap keyword
-        /// gear (Greedy/Focus). Returns the number of picks.
-        /// </summary>
-        public static int DraftChests(Game g, DraftStrategy s, KeywordTag? focus, Rng rng)
-        {
-            if (s == DraftStrategy.None) return 0;
-            int picks = 0;
-            while (g.OpenChest() && picks < 10)
-            {
-                var offer = g.ChestOffer;
-                int card; HeroClass? hero;
-                if (s == DraftStrategy.Random)
-                {
-                    card = rng.Range(0, offer.Count);
-                    var hired = new List<HeroClass>();
-                    for (int i = 0; i < HeroDef.Count; i++) if (g.S.IsHired((HeroClass)i)) hired.Add((HeroClass)i);
-                    hero = hired.Count > 0 ? hired[rng.Range(0, hired.Count)] : (HeroClass?)null;
-                }
-                else if (s == DraftStrategy.Greedy) { card = g.BestCard(offer); hero = BestScoreHero(g, offer[card]); }
-                else
-                {
-                    var tag = focus ?? g.MainTag() ?? KeywordDef.TagOf(offer[g.BestCard(offer)].Keywords[0]);
-                    int rat = -1;
-                    for (int i = 0; i < offer.Count; i++) if (offer[i].Recruit != null && offer[i].Recruit.Tag == tag && offer[i].Recruit.Stars >= 3) rat = i;
-                    if (rat >= 0) { g.PickChest(rat); picks++; continue; }
-                    card = 0;
-                    while (card < offer.Count - 1 && offer[card].Recruit != null) card++;
-                    for (int i = card + 1; i < offer.Count; i++)
-                    {
-                        if (offer[i].Recruit != null) continue;
-                        int a = TagHits(offer[i], tag), b = TagHits(offer[card], tag);
-                        if (a > b || (a == b && offer[i].Score(HeroClass.Digger) > offer[card].Score(HeroClass.Digger))) card = i;
-                    }
-                    hero = TagHits(offer[card], tag) > 0 ? FocusHero(g, offer[card], tag) : BestScoreHero(g, offer[card]);
-                }
-                g.PickChest(card, hero);
-                picks++;
-            }
-            if (s == DraftStrategy.Greedy || s == DraftStrategy.Focus) KeepFavorites(g, s == DraftStrategy.Focus ? (focus ?? g.MainTag()) : null);
-            return picks;
-        }
-
-        private static HeroClass? BestScoreHero(Game g, Item it)
-        {
-            HeroClass? best = null; double bestGain = 0;
-            for (int i = 0; i < HeroDef.Count; i++)
-            {
-                var h = (HeroClass)i;
-                if (!g.S.IsHired(h)) continue;
-                var cur = g.S.GetEquipped(h, it.Slot);
-                double gain = it.Score(h) - (cur == null ? 0 : cur.Score(h));
-                if (gain > bestGain) { bestGain = gain; best = h; }
-            }
-            return best;
-        }
-
-        private static HeroClass? FocusHero(Game g, Item it, KeywordTag tag)
-        {
-            // where the tag count goes up, the hero who gains (or loses) least in raw score
-            HeroClass? best = null; double bestGain = double.MinValue;
-            int mine = TagHits(it, tag);
-            for (int i = 0; i < HeroDef.Count; i++)
-            {
-                var h = (HeroClass)i;
-                if (!g.S.IsHired(h)) continue;
-                var cur = g.S.GetEquipped(h, it.Slot);
-                if (TagHits(cur, tag) >= mine) continue;
-                double gain = it.Score(h) - (cur == null ? 0 : cur.Score(h));
-                if (gain > bestGain) { bestGain = gain; best = h; }
-            }
-            return best;
         }
 
         // ---------------------------------------------------------------- roster (F4 bots)

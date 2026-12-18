@@ -17,11 +17,9 @@ namespace RatRpg.Core
         BossSlamWindup, BossSlam, SkillUsed, SkillReady,
         PupAppeared, PupRescued, PupMissed,
         EnemyBurning,          // keyword burn lit (combat-only; V = burn dps, S = enemy SpawnId)
-        ChestReady,            // a boss chest is waiting (A = chests waiting)
         ItemRefit,             // L3: item brought up to the current zone (A = new zone, S = item id)
         ItemRerolled,          // L3: an option rerolled (A = option index, V = new AffixType, S = item id)
         HeirloomReturned,      // L3: the heirloom is back after a migration (A = hero or -1 = bag, S = item id)
-        ChestOffered,          // a chest's cards were put on the table (A = cards)
         MemberJoined,          // F1: a rat joined the burrow (A = class, V = stars, S = member id)
         PupGrown,              // F2: a rescued pup grew into a member (A = class, V = stars, S = member id; MemberJoined also fires)
         BoardRefreshed,        // F2: new rats on the camp notice board (A = count)
@@ -30,7 +28,7 @@ namespace RatRpg.Core
         MembersMerged,         // F3: two rats became one (A = class, V = new stars, S = member id)
         MemberAssigned,        // F1: a member took a class slot on the expedition (A = slot, V = arrival level, S = member id)
         SynergyTierUp,         // a tag synergy reached a new tier (A = KeywordTag, V = tier 1..3)
-        ChestOpened,           // a chest card was taken (A = card index, V = 1 if the chest opened itself, S = tag of its first keyword)
+        ChestOpened,           // a boss chest opened (always by itself since 2026-12-18; V = 1, S = tag of its item's first keyword, "-1" = rat/none)
     }
 
     public struct GameEvent
@@ -157,6 +155,7 @@ namespace RatRpg.Core
             _pupRng = new Rng((seed ?? state.RngState) ^ 0x9E3779B97F4A7C15UL);
             _kwRng = new Rng((seed ?? state.RngState) ^ 0xC2B2AE3D27D4EB4FUL);
             PupTimer = _pupRng.Range(Balance.PupFirstDelayMin, Balance.PupFirstDelayMax); // the first pup comes soon after the first walls
+            SettleLegacyChests();
         }
 
         public static Game NewGame(ulong seed)

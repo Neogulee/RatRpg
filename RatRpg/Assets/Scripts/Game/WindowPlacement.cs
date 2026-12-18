@@ -152,9 +152,8 @@ namespace RatRpg.Unity
         {
             if (!enabled || focused || yielding) return false;
             if (what == "ending") return true;
-            // "chest_full": all boss-chest slots are full (loot L1) — the next one would auto-pick for you. A single new
-            // chest ("chest") does not blink: chests wait, so it is not urgent.
-            if (what != "migrate" && what != "wall" && what != "chest_full") return false;
+            // (chests no longer wait for the player since 2026-12-18, so nothing about them blinks)
+            if (what != "migrate" && what != "wall") return false;
             return sinceLastFlash >= FlashCooldown;
         }
 
