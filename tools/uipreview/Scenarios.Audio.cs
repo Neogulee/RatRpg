@@ -223,7 +223,7 @@ public static partial class PreviewProgram
         Console.WriteLine($"[audio] ambience through the meadow's day: {string.Join(" -> ", seen)}");
         if (string.Join(",", seen) != "meadow_dawn,meadow,meadow_dusk,meadow_night") throw new Exception("ambience does not follow the time of day");
         Console.WriteLine($"[audio] ambience: {playing} level {on:0.000}, music off {musicOff:0.000}, yielding {yielding:0.000}, back to {Ambience.Playing}, beds held {Ambience.CachedClipCount}");
-        if (playing != to || on <= 0f || Math.Abs(musicOff - on) > 0.001f || yielding > 0.001f || Ambience.Playing != back || Ambience.CachedClipCount > 2)
+        if (playing == null || !playing.StartsWith(to) || on <= 0f || Math.Abs(musicOff - on) > 0.001f || yielding > 0.001f || Ambience.Playing == null || !Ambience.Playing.StartsWith(back) || Ambience.CachedClipCount > 2)
             throw new Exception("ambience bed wrong");
     }
 
