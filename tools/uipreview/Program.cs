@@ -172,14 +172,15 @@ public static partial class PreviewProgram
         Screen.width = 1600; Screen.height = 300;
         FakeRuntime.Click("Settings");
         FakeRuntime.Run(0.3f);
-        FakeRuntime.Click("Text & UI size");
-        FakeRuntime.Click("Text & UI size");
+        FakeRuntime.Click(Prefix("set_textsize")); // normal -> large
+        FakeRuntime.Click(Prefix("set_textsize")); // -> extra large (the 1600x300 window steps it back down to fit)
         FakeRuntime.Click("Party");
         FakeRuntime.Run(0.5f);
         Shot("13b_ui_scale_130");
         FakeRuntime.Click("Settings");
         FakeRuntime.Run(0.3f);
-        FakeRuntime.Click("Text & UI size");
+        FakeRuntime.Click(Prefix("set_textsize")); // -> small
+        FakeRuntime.Click(Prefix("set_textsize")); // -> normal again
         FakeRuntime.Click(Loc.Get("set_language")); // back to Korean: later screens get checked in both languages overall
         FakeRuntime.Run(0.3f);
         if (Loc.Lang != "ko") throw new Exception("language toggle did not return to Korean");

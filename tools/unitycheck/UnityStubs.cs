@@ -49,6 +49,7 @@ namespace UnityEngine
     public class Transform : Component, IEnumerable
     {
         public void SetParent(Transform p, bool worldPositionStays) { }
+        public Transform parent { get { return null; } }
         public int childCount { get { return 0; } }
         public Transform GetChild(int i) { return null; }
         public void SetAsFirstSibling() { }
@@ -165,10 +166,13 @@ namespace UnityEngine
     public sealed class Font : Object
     {
         public static Font CreateDynamicFontFromOSFont(string[] names, int size) { return null; }
+        public Material material { get; set; }
+        public static event Action<Font> textureRebuilt;
+        internal static void Touch() { if (textureRebuilt != null) textureRebuilt(null); }
     }
     public static class Resources { public static T GetBuiltinResource<T>(string path) where T : Object { return null; } public static T Load<T>(string path) where T : Object { return null; } }
     public class Shader : Object { public bool isSupported { get { return true; } } }
-    public class Material : Object { public Material(Shader s) { } }
+    public class Material : Object { public Material(Shader s) { } public Texture mainTexture { get; set; } }
     public enum TextureFormat { RGBA32 }
     public enum FilterMode { Point, Bilinear }
     public enum TextureWrapMode { Repeat, Clamp }

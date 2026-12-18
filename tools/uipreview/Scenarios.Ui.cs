@@ -533,16 +533,16 @@ public static partial class PreviewProgram
         ExpectText(Loc.Get("menu_title"), "menu title bar");
         Shot("desk_clear_1920_menu");
         var drag = FakeRuntime.All<RatRpg.Unity.MenuDrag>().First();
-        float x0 = menu.WorldRect.x;
-        drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(-300 * FakeRuntime.CanvasScale, 400 * FakeRuntime.CanvasScale) });
+        float x0 = menu.WorldRect.x, dx = Math.Min(300, x0 - 20); // the bigger "normal" text size leaves less room at the sides
+        drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(-dx * FakeRuntime.CanvasScale, 400 * FakeRuntime.CanvasScale) });
         FakeRuntime.Run(0.1f);
-        if (Math.Abs(menu.WorldRect.x - (x0 - 300)) > 1) throw new Exception("title bar drag did not move the menu: " + x0 + " -> " + menu.WorldRect.x);
+        if (Math.Abs(menu.WorldRect.x - (x0 - dx)) > 1) throw new Exception("title bar drag did not move the menu: " + x0 + " -> " + menu.WorldRect.x);
         if (menu.WorldRect.y + menu.WorldRect.height < 900) throw new Exception("the menu cannot go up into the top half of the screen: top " + (menu.WorldRect.y + menu.WorldRect.height));
         Shot("desk_clear_1920_menu_moved");
         var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
         ui.SetPanelOpen(false, -1); ui.SetPanelOpen(true, -1);
         FakeRuntime.Run(0.1f);
-        if (Math.Abs(menu.WorldRect.x - (x0 - 300)) > 1) throw new Exception("menu position not remembered");
+        if (Math.Abs(menu.WorldRect.x - (x0 - dx)) > 1) throw new Exception("menu position not remembered");
         drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(99999, 99999) });
         FakeRuntime.Run(0.1f);
         if (menu.WorldRect.x + menu.WorldRect.width > Screen.width / FakeRuntime.CanvasScale + 0.5f || menu.WorldRect.y + menu.WorldRect.height > Screen.height / FakeRuntime.CanvasScale + 0.5f) throw new Exception("menu dragged off the window");

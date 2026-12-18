@@ -88,12 +88,24 @@ namespace RatRpg.Unity
                 _overScaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
                 _overScaler.scaleFactor = OverScale;
             }
+            UiKit.RefitFonts(); // sharp pixel-font sizes depend on the canvas scale
+        }
+
+        /// <summary>Screen px per canvas unit for whichever canvas holds the transform (for <see cref="UiKit.FitFont"/>).</summary>
+        private float ScaleOf(Transform t)
+        {
+            for (; t != null; t = t.parent)
+                if (_overCanvas != null && t == _overCanvas.transform) return _overScaler != null ? _overScaler.scaleFactor : OverScale;
+            return _scaler != null && _scaler.uiScaleMode == CanvasScaler.ScaleMode.ConstantPixelSize ? _scaler.scaleFactor : UiZoom;
         }
 
         // ---- text size (user 12-18): the menu window, tooltips and popups live on a canvas of their own whose scale is
         // UI zoom x text size, so their words render at the bigger size (sharp) instead of being stretched, and the
         // menu window grows with them (clamped to the screen). The strip and its world keep whole-pixel zooms.
-        public static readonly float[] TextScales = { 1f, 1.5f, 2f, 2.5f }; // small, normal, large, extra large (2x art icons stay whole pixels)
+        // small, normal, large, extra large. Picked so the pixel font lands on sharp sizes: body text (12) shows at 12 / 20 /
+        // 24 / 30 px = Galmuri11 x1, Galmuri9 x2, Galmuri11 x2, Galmuri9 x3 (the user's "12-16-20-24, sharp sizes only":
+        // 16 is not a sharp Galmuri size, 20 is the nearest). Art icons snap to whole screen pixels per art pixel.
+        public static readonly float[] TextScales = { 1f, 5f / 3f, 2f, 2.5f };
         /// <summary>The text-size canvas root (menu window, tooltips, pop-ups) and its pop-up layer, for screens of the
         /// menu (B2) and roster (B3) streams that open windows of their own. Its units: screen px / <see cref="OverScale"/>.</summary>
         public RectTransform OverRoot { get { return _overRoot; } }
@@ -156,6 +168,7 @@ namespace RatRpg.Unity
             // Expand: the logical canvas is never smaller than 1280x300, so nothing overlaps in any window size
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             go.AddComponent<GraphicRaycaster>();
+            UiKit.CanvasScaleOf = ScaleOf;
             var over = new GameObject("MenuCanvas", typeof(RectTransform));
             over.transform.SetParent(transform, false);
             _overCanvas = over.AddComponent<Canvas>();
@@ -167,6 +180,7 @@ namespace RatRpg.Unity
             ApplyUiScale();
             Runner.OnEvent += HandleEvent;
             Build();
+            UiKit.RefitFonts(); // labels built before their branch reached a canvas
             if (Game.S.PlayTime < 1) Toast(UiKit.Rich(Loc.Get("tip_start"), UiKit.Accent), 8f);
         }
 
@@ -362,6 +376,7 @@ namespace RatRpg.Unity
             float W = _overRoot.rect.width, H = _overRoot.rect.height;
             float battleTop = Mathf.Min(size.y, BattleH) * UiZoom / OverScale;
             float w = Mathf.Min(MenuW, W - 16), h = Mathf.Min(MenuH, H - 8);
+            if (H - battleTop - 12 >= MenuMinH) h = Mathf.Min(h, H - battleTop - 12); // shorter rather than over the strip, while it stays comfortable
             // home: centred, standing just above the battle strip (in a short window: at the top, over the battle)
             float x = (W - w) / 2, y = H >= battleTop + h + 12 ? battleTop + 8 : H - h - 4;
             var off = MenuOffset;
@@ -387,27 +402,27 @@ namespace RatRpg.Unity
         public const float TipWidth = 360f;
 
         /// <summary>Rendered line count: explicit breaks plus wrapping (wide glyphs ~11px, narrow ~6px at size 11).</summary>
-        public static int TipLines(string text)
+        public static int TipLines(string text, float size = 11f)
         {
             float inner = TipWidth - 16;
             int lines = 0;
             foreach (var raw in System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "").Split('\n'))
             {
                 float w = 0;
-                foreach (char ch in raw) w += ch >= 0x1100 ? 11f : 6f;
+                foreach (char ch in raw) w += ch >= 0x1100 ? size : size * 0.6f; // Galmuri: wide = 1 em, narrow ~0.6 em
                 lines += Math.Max(1, (int)Math.Ceiling(w / inner));
             }
             return lines;
         }
 
         /// <summary>Estimated width of the longest line (same glyph widths as <see cref="TipLines"/>).</summary>
-        public static float TipTextWidth(string text)
+        public static float TipTextWidth(string text, float size = 11f)
         {
             float best = 0;
             foreach (var raw in System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "").Split('\n'))
             {
                 float w = 0;
-                foreach (char ch in raw) w += ch >= 0x1100 ? 11f : 6f;
+                foreach (char ch in raw) w += ch >= 0x1100 ? size : size * 0.6f;
                 if (w > best) best = w;
             }
             return best;
@@ -422,9 +437,10 @@ namespace RatRpg.Unity
             string text = _tipSource != null && _tipSource.Text != null ? _tipSource.Text() : null;
             if (string.IsNullOrEmpty(text)) { _tipBox.gameObject.SetActive(false); return; }
             UiKit.SetText(_tipText, text);
-            int lines = TipLines(text);
-            float width = Math.Min(TipWidth, TipTextWidth(text) + 18); // a one-word tip gets a small box
-            float h = lines * 15 + 9;
+            float fs = _tipText.fontSize; // the pixel font may have picked a sharp size near 11
+            int lines = TipLines(text, fs);
+            float width = Math.Min(TipWidth, TipTextWidth(text, fs) + 18); // a one-word tip gets a small box
+            float h = lines * fs * 1.25f + 9;
             _tipBox.rectTransform.sizeDelta = new Vector2(width, h);
             // next to what is hovered (R5: the battle has no corner any more): above it, or below if there is no room
             var c = new Vector3[4];

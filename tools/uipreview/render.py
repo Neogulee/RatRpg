@@ -6,12 +6,35 @@ import json, os, re, sys
 from PIL import Image, ImageDraw, ImageFont
 
 FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
-_fonts = {}
-def font(size):
+_HERE = os.path.dirname(os.path.abspath(__file__))
+# the game's pixel faces (C: Galmuri, OFL): sharp at whole multiples of their design size
+PIXEL = {n: (os.path.join(_HERE, "..", "..", "RatRpg", "Assets", "Resources", "Fonts", n + ".ttf"), px)
+         for n, px in (("Galmuri11", 12), ("Galmuri9", 10), ("Galmuri7", 8), ("Galmuri14", 15))}
+_fonts, _cmaps = {}, {}
+def font(size, name=""):
     size = max(6, int(round(size)))
-    if size not in _fonts:
-        _fonts[size] = ImageFont.truetype(FONT, size, index=1)  # index 1 = KR
-    return _fonts[size]
+    key = (name if name in PIXEL and os.path.exists(PIXEL[name][0]) else "", size)
+    if key not in _fonts:
+        _fonts[key] = ImageFont.truetype(PIXEL[key[0]][0], size) if key[0] else ImageFont.truetype(FONT, size, index=1)  # index 1 = KR
+    return _fonts[key]
+
+def sharp(size, name):
+    """True when a pixel face is drawn at a whole multiple of its design size (drawn without smoothing, like Unity's point filter)."""
+    return name in PIXEL and int(round(size)) % PIXEL[name][1] == 0
+
+def cmap(name):
+    """Characters a pixel face has (needs fontTools; without it every character counts as present)."""
+    if name not in _cmaps:
+        try:
+            from fontTools.ttLib import TTFont
+            _cmaps[name] = set(TTFont(PIXEL[name][0]).getBestCmap().keys())
+        except Exception:
+            _cmaps[name] = None
+    return _cmaps[name]
+
+def missing(s, name):
+    cm = cmap(name) if name in PIXEL else None
+    return "" if cm is None else "".join(sorted({c for c in s if not c.isspace() and ord(c) not in cm}))
 
 TAG = re.compile(r"<color=#([0-9A-Fa-f]{6})>|</color>")
 
@@ -272,7 +295,11 @@ def render_one(d, path, issues, img, check):
                         if ratio < 3.0:
                             issues.append(f"{os.path.basename(path)}: low contrast {ratio:.1f}:1 at {op['name']}: {seg.strip()[:30]!r}")
                         break
-            f = font(op["size"])
+            fname = op.get("f", "")
+            f = font(op["size"], fname)
+            gone = missing(TAG.sub("", op["s"]), fname)
+            if gone and (op["c"][3] > 0.3):
+                issues.append(f"{os.path.basename(path)}: glyphs missing from {fname} at {op['name']}: {gone!r}")
             lines = wrap_lines(spans(op["s"], col), f, w, op["wrap"])
             lh = op["size"] * 1.25
             total_h = lh * len(lines)
@@ -281,6 +308,7 @@ def render_one(d, path, issues, img, check):
             elif al.startswith("Middle"): ty = y + (h - total_h) / 2
             else: ty = y + h - total_h
             dr = ImageDraw.Draw(layer)
+            if sharp(op["size"], fname): dr.fontmode = "1"
             maxw = 0
             for i, line in enumerate(lines):
                 lw = sum(f.getlength(s) for s, _ in line)
