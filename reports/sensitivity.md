@@ -2,23 +2,23 @@
 
 | 값 | -10% | +10% |
 |---|---|---|
-| EnemyHpGrowth | ending_active_h=2.93, ending_casual_h=3.68, ending_idle_h=5.81, glance_rate_h=30.73, build_diversity=1, class_min_impact=4.79, cart_value=2.23, post_ending_zones=169 | first_prestige_min=70.19, ending_active_h=Infinity, ending_casual_h=Infinity, ending_idle_h=Infinity, ending_idle_vs_active=NaN, deadair_early_min=6.15, focus_vs_greedy=0.71, cart_value=37.66, zone_gap_active_h=26.75, zone_gap_casual_h=17.17, biome_wall=11.9, post_ending_zones=0 |
-| EnemyAtkGrowth | focus_vs_greedy=0.88, class_min_impact=6.31 | build_diversity=3, class_min_impact=6.64, fails_per_hour=22.7 |
-| GoldGrowth | first_prestige_min=47.61, ending_active_h=Infinity, ending_casual_h=Infinity, ending_idle_h=Infinity, ending_idle_vs_active=NaN, deadair_mid_min=10.02, cart_value=55.08, zone_gap_active_h=15.17, zone_gap_casual_h=12.25, biome_wall=3.47, post_ending_zones=0 | ending_active_h=2.99, ending_casual_h=4.71, ending_idle_h=7.26, post_ending_zones=156 |
-| HeroCostGrowth | ending_active_h=3.28, ending_casual_h=4.33, ending_idle_h=6.88, build_diversity=2, post_ending_zones=152 | first_prestige_min=53.13, ending_active_h=25.99, ending_casual_h=54.36, ending_idle_h=Infinity, ending_idle_vs_active=Infinity, focus_vs_greedy=0.75, cart_value=31.6, zone_gap_active_h=11.17, zone_gap_casual_h=16.67, biome_wall=13.26 |
-| MilestoneDmgMult | ending_active_h=28.42, ending_casual_h=Infinity, ending_idle_h=Infinity, ending_idle_vs_active=Infinity, build_diversity=3, focus_vs_greedy=0.97, zone_gap_active_h=11.83, zone_gap_casual_h=18.33, biome_wall=13.38 | ending_active_h=3.84, ending_casual_h=5.34, ending_idle_h=7.4, build_diversity=1, focus_vs_greedy=25.16, post_ending_zones=123 |
-| MilestoneHpMult | class_min_impact=4.41 | class_min_impact=7.09 |
-| BossHpMult | first_prestige_min=45.61, ending_active_h=4.89, build_diversity=2 | build_diversity=2 |
-| BossAtkMult | class_min_impact=6.26, biome_wall=3.28 | first_prestige_min=45.61, class_min_impact=5.86 |
-| BossTimeLimit | focus_vs_greedy=3.81 | build_diversity=3 |
-| AcornExponent | first_prestige_min=45.61, ending_active_h=24.34, ending_casual_h=48.51, ending_idle_h=59.86, deadair_mid_min=9.63, zone_gap_active_h=10.83, zone_gap_casual_h=12.01, biome_wall=13.59 | first_prestige_min=45.61, ending_active_h=4.02, ending_casual_h=6.07, ending_idle_h=9.42, idle_vs_active=0.5, focus_vs_greedy=0.94, post_ending_zones=121 |
-| AcornDmgBonus | first_prestige_min=45.61, build_diversity=3, biome_wall=3.18 | first_prestige_min=45.61, ending_active_h=4.8, class_min_impact=7.73 |
-| ItemDropChance | build_diversity=2 | first_prestige_min=46.11 |
-| ItemMainPerZonePct | ending_active_h=4.89, build_diversity=2, focus_vs_greedy=0.84 | build_diversity=2 |
-| KillsPerStage | focus_vs_greedy=0.9 | build_diversity=3 |
-| FarmRetrySeconds | first_prestige_min=47.11, class_min_impact=6.73 | OK |
-| TalentDmgPerLevel | first_prestige_min=45.61 | first_prestige_min=45.61 |
-| SlingerMarkPerMilestone | build_diversity=1, focus_vs_greedy=9 | OK |
-| EmberAuraPerMilestone | build_diversity=2, class_min_impact=6.03 | class_min_impact=6.96 |
-| HerbAuraPerMilestone | first_prestige_min=45.61, class_min_impact=5.8 | class_min_impact=5.49 |
-| HerbHastePerMilestone | focus_vs_greedy=0.89 | focus_vs_greedy=0.97 |
+| EnemyHpGrowth | ending_active_h=2.72, ending_casual_h=3.02, ending_idle_h=5.66, glance_rate_h=30.91, build_diversity=2, focus_vs_greedy=9, class_min_impact=7.08, cart_value=0.41, post_ending_zones=174 | first_prestige_min=78.72, ending_active_h=Infinity, ending_casual_h=Infinity, ending_idle_h=Infinity, ending_idle_vs_active=NaN, deadair_mid_min=8.35, class_min_impact=2.12, zone_gap_active_h=22.33, zone_gap_casual_h=17.17, biome_wall=4.61, post_ending_zones=0 |
+| EnemyAtkGrowth | class_min_impact=6.18 | build_diversity=2, focus_vs_greedy=17.71, fails_per_hour=21 |
+| GoldGrowth | first_prestige_min=57.65, ending_active_h=38, ending_casual_h=Infinity, ending_idle_h=Infinity, ending_idle_vs_active=Infinity, focus_vs_greedy=0.55, class_min_impact=7.28, zone_gap_active_h=10.67, zone_gap_casual_h=14, biome_wall=10.29, post_ending_zones=1 | ending_active_h=2.91, ending_casual_h=4.54, ending_idle_h=9.67, glance_rate_h=30.18, build_diversity=3, focus_vs_greedy=0.79, post_ending_zones=149 |
+| HeroCostGrowth | ending_active_h=3.52, ending_casual_h=4.88, ending_idle_h=7.3, build_diversity=2, roster_tag_vs_stars=0, post_ending_zones=154 | first_prestige_min=53.63, ending_casual_h=46.32, ending_idle_h=54.66, ending_idle_vs_active=4.44, deadair_early_min=5.41, build_diversity=1, focus_vs_greedy=9, roster_tag_vs_stars=0, zone_gap_active_h=1.92, zone_gap_casual_h=16.74, biome_wall=3.66, post_ending_zones=1 |
+| MilestoneDmgMult | first_prestige_min=61.16, ending_active_h=24.57, ending_casual_h=Infinity, ending_idle_h=Infinity, ending_idle_vs_active=Infinity, build_diversity=2, focus_vs_greedy=4.8, roster_tag_vs_stars=-1.59, zone_gap_active_h=12.83, zone_gap_casual_h=10.92, biome_wall=13.1 | first_prestige_min=48.62, ending_active_h=3.82, ending_casual_h=5.33, ending_idle_h=7.36, build_diversity=1, post_ending_zones=128 |
+| MilestoneHpMult | focus_vs_greedy=0.95 | class_min_impact=7.62 |
+| BossHpMult | first_prestige_min=52.13, build_diversity=2, focus_vs_greedy=4.14 | focus_vs_greedy=0.94 |
+| BossAtkMult | roster_tag_vs_stars=0 | OK |
+| BossTimeLimit | first_prestige_min=49.12, build_diversity=2, focus_vs_greedy=0, roster_tag_vs_stars=0, biome_wall=3.25 | first_prestige_min=49.62, roster_tag_vs_stars=-0.9 |
+| AcornExponent | ending_casual_h=53.49, ending_idle_h=52.21, ending_idle_vs_active=4.01, zone_gap_active_h=2.27, zone_gap_casual_h=16.08, biome_wall=6.13, post_ending_zones=2 | ending_active_h=4, ending_casual_h=5.85, ending_idle_h=8.9, idle_vs_active=0.57, focus_vs_greedy=0.47, roster_tag_vs_stars=0.48, post_ending_zones=116 |
+| AcornDmgBonus | ending_active_h=4.65, idle_vs_active=0.58, build_diversity=3 | focus_vs_greedy=6.25 |
+| ItemDropChance | ending_active_h=4.98, build_diversity=2, roster_tag_vs_stars=0.43 | first_prestige_min=51.13, build_diversity=1, focus_vs_greedy=0.98 |
+| ItemMainPerZonePct | ending_active_h=4.81, build_diversity=2, focus_vs_greedy=6.86, roster_tag_vs_stars=-0.82 | build_diversity=3 |
+| KillsPerStage | build_diversity=2, roster_tag_vs_stars=0.35, class_min_impact=6.24 | first_prestige_min=47.11, build_diversity=2 |
+| FarmRetrySeconds | build_diversity=2 | build_diversity=2, roster_tag_vs_stars=-0.86 |
+| TalentDmgPerLevel | ending_active_h=4.98, build_diversity=3 | build_diversity=3 |
+| SlingerMarkPerMilestone | OK | build_diversity=1, focus_vs_greedy=579.21, class_min_impact=7.01 |
+| EmberAuraPerMilestone | first_prestige_min=45.11, idle_vs_active=0.59, build_diversity=2, roster_tag_vs_stars=0.58 | build_diversity=2 |
+| HerbAuraPerMilestone | OK | idle_vs_active=0.58 |
+| HerbHastePerMilestone | focus_vs_greedy=3.85, roster_tag_vs_stars=-0.79 | first_prestige_min=52.63, build_diversity=3 |
