@@ -60,6 +60,35 @@ namespace RatRpg.Unity
             set { PlayerPrefs.SetInt("music_boss_layer", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
+        // rests: a loop heard for hours wears on you, so the tune steps aside now and then and lets the ambience carry on
+        private static float _playSpan = 180f, _restSpan = 120f;
+        private const float RestFadeOut = 4f, RestFadeIn = 3f;
+        private static float _restClock, _restMix = 1f;
+        private static bool _resting;
+
+        /// <summary>Let the music rest now and then (on by default). Kept per player.</summary>
+        public static bool Rests
+        {
+            get { return PlayerPrefs.GetInt("music_rests", 1) != 0; }
+            set { PlayerPrefs.SetInt("music_rests", value ? 1 : 0); PlayerPrefs.Save(); if (!value) EndRest(); }
+        }
+
+        /// <summary>True while the tune is resting (ambience only). For checks.</summary>
+        public static bool Resting { get { return _resting; } }
+        /// <summary>Current rest factor (1 = playing). For checks.</summary>
+        public static float RestLevel { get { return _restMix; } }
+
+        /// <summary>Checks only: shorten the play/rest spans (seconds).</summary>
+        public static void SetRestSpans(float play, float rest) { _playSpan = play; _restSpan = rest; _restClock = 0f; }
+
+        private static void EndRest()
+        {
+            if (!_resting) { _restClock = 0f; return; }
+            _resting = false;
+            _restClock = 0f;
+            if (_src != null && _src.clip != null) { _src.Play(); _boss.Play(); }   // back from the top of the loop, layer still locked
+        }
+
         private static float _duckTimer, _duckMix = 1f;
         private const float DuckLevel = 0.25f;
 
@@ -88,7 +117,7 @@ namespace RatRpg.Unity
 
         private static void ApplyVolume()
         {
-            float v = Volume * _switchMix * _focusMix * _duckMix;
+            float v = Volume * _switchMix * _focusMix * _duckMix * _restMix;
             if (_src != null) _src.volume = v;
             if (_boss != null) _boss.volume = v * _bossMix;
         }
@@ -137,6 +166,20 @@ namespace RatRpg.Unity
             {
                 int zone = _game.S.Zone, zpb = BiomeDef.ZonesPerBiome;
                 Ambience.SetPhase(DayNight.PhaseOf(BiomeDef.ForZone(zone).Key, (zone - 1) % zpb, zpb));
+            }
+            // rests: count only time the tune is actually heard, and never start one in the middle of a boss fight.
+            // (A boss does not end a rest: a strong party meets one every half minute late on, which would leave no rest at all.)
+            if (Rests && _src.clip != null)
+            {
+                bool boss = _game != null && Game.IsBossStage(_game.S.Stage) && _game.Enemies.Exists(u => u.IsBoss);
+                if (!_resting && !boss && _focusMix > 0.01f && _nextClip == null) { _restClock += dt; if (_restClock >= _playSpan) { _resting = true; _restClock = 0f; } }
+                else if (_resting) { _restClock += dt; if (_restClock >= _restSpan) EndRest(); }
+            }
+            float restTarget = _resting ? 0f : 1f;
+            if (_restMix != restTarget)
+            {
+                _restMix = _resting ? Math.Max(0f, _restMix - dt / RestFadeOut) : Math.Min(1f, _restMix + dt / RestFadeIn);
+                ApplyVolume();
             }
             // ducking under a long sound: quick dip, gentle return
             _duckTimer = Math.Max(0f, _duckTimer - dt);
@@ -248,6 +291,8 @@ namespace RatRpg.Unity
 
         private static void StartClips(string key)
         {
+            _resting = false;   // a new place deserves its tune: any rest ends, and the play clock starts over
+            _restClock = 0f;
             _playingKey = key;
             _nextKey = null;
             _nextClip = _nextLayer = null;
