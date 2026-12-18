@@ -28,6 +28,30 @@ namespace RatRpg.Core
             Add("roster_row_back", "뒷줄", "Back row");
             Add("roster_row_front", "앞줄", "Front row");
             Add("roster_rookie", "새내기", "Rookie");
+
+            // F2: pups, the notice board, notices, releasing
+            Add("roster_pups", "아기 쥐 {0} 자라는 중 {1}", "{0} pup(s) growing {1}");
+            Add("roster_pups_tip", "구출한 아기 쥐는 시간이 지나면 굴 식구로 자라요. 가장 먼저 온 아기가 {0} 자랐어요.", "Rescued pups grow into burrow rats over time. The oldest one is {0} grown.");
+            Add("roster_board", "게시판", "Notice board");
+            Add("roster_board_n", "게시판 {0}", "Board {0}");
+            Add("roster_board_locked_tip", "첫 이주 뒤에 캠프 게시판이 열려요: 도토리로 새 식구를 데려와요.", "The camp notice board opens after your first migration: hire new rats with acorns.");
+            Add("roster_board_tip", "캠프 게시판: 직업이 다른 새 얼굴을 도토리로 데려와요.", "Camp notice board: hire new faces of different classes with acorns.");
+            Add("roster_board_title", "캠프 게시판: 굴을 찾는 쥐들", "Camp notice board: rats looking for a burrow");
+            Add("roster_board_next", "새 얼굴까지 {0}", "New faces in {0}");
+            Add("roster_board_hire", "데려오기", "Hire");
+            Add("roster_board_short", "도토리 부족", "Not enough acorns");
+            Add("roster_board_no_room", "굴이 가득", "Burrow full");
+            Add("roster_board_cost", "도토리 {0}", "{0} acorns");
+            Add("roster_board_acorns", "가진 도토리 {0} · 데려온 쥐는 레벨 없이 굴에서 쉬어요(바꾸기로 원정에 보내요)", "Acorns: {0} · hired rats rest in the burrow untrained (send them with Swap)");
+            Add("roster_board_full", "굴이 가득 찼어요 ({0}/{1}) — 바꾸기 목록에서 쉬는 식구를 내보내면 자리가 나요", "The burrow is full ({0}/{1}) — release a resting rat from a Swap list to make room");
+            Add("roster_board_empty", "모두 데려왔어요. 새 얼굴을 기다려요.", "Everyone's hired. New faces will come.");
+            Add("roster_toast_pup", "아기 쥐가 자라 굴 식구가 됐어요: {0}", "A pup grew up and joined the burrow: {0}");
+            Add("roster_toast_join", "새 식구: {0}", "New rat in the burrow: {0}");
+            Add("roster_toast_board", "캠프 게시판에 새 얼굴 {0}", "{0} new faces on the camp notice board");
+            Add("roster_toast_full", "굴이 가득 차서 새 식구 대신 도토리 +{0} (쉬는 식구를 내보내면 자리가 나요)", "The burrow is full: +{0} acorns instead of a new rat (release a resting rat to make room)");
+            Add("roster_release", "내보내기", "Release");
+            Add("roster_release_title", "식구 내보내기", "Release a rat");
+            Add("roster_release_body", "{0}\n굴을 떠나면 다시 돌아오지 않아요.", "{0}\nOnce gone, it won't come back.");
         }
     }
 }

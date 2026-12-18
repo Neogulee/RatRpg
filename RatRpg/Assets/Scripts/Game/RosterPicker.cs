@@ -79,7 +79,7 @@ namespace RatRpg.Unity
         private void MemberRow(Game g, Member m, Member cur, bool isCur)
         {
             // a narrow list (large text): the words take the full width and the buttons drop to a line of their own
-            bool narrow = _root.rect.width - 12 - 58 - ButtonsW < 330;
+            bool narrow = _root.rect.width - 12 - 58 - ButtonsW < 230;
             float rowH = narrow && !isCur ? 124 : 72, textRight = narrow ? 8 : ButtonsW;
             var row = UiKit.Row(isCur ? "Current" : "Candidate", _list, rowH, isCur ? UiKit.WithAlpha(UiKit.Bg, 0.6f) : UiKit.PanelLight);
             row.GetComponent<Image>().raycastTarget = true;
@@ -107,6 +107,11 @@ namespace RatRpg.Unity
             UiKit.Tooltip(send, () => Loc.Get("roster_swap_hint"));
             float by = narrow ? 8 : (rowH - 44) / 2f; // buttons: vertically centred, or on the bottom line
             UiKit.PlaceAt(send.GetComponent<RectTransform>(), 1, 0, -8, by, 156, 44, 1, 0);
+            // F2: send a resting rat away for good (makes room in a full burrow), after a confirmation
+            var rel = UiKit.Button("Release", row, Loc.Get("roster_release"), () => _ui.ShowPopup(Loc.Get("roster_release_title"),
+                Loc.F("roster_release_body", MemberDef.NameOf(mm) + "  " + RosterKit.Stars(mm.Stars)), Loc.Get("roster_release"), () => g.ReleaseMember(mm), Loc.Get("cancel"), null), 11);
+            rel.GetComponent<Image>().color = UiKit.BtnOffColor;
+            UiKit.PlaceAt(rel.GetComponent<RectTransform>(), 1, 0, -254, by, 76, 44, 1, 0);
             if (cur != null && g.CanMerge(cur, m))
             {
                 var cc = cur;

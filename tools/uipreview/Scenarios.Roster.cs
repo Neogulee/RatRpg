@@ -17,6 +17,10 @@ public static partial class PreviewProgram
         var levels0 = (int[])s.HeroLevels.Clone();
         var back0 = (bool[])s.BackRow.Clone();
         long next0 = s.NextMemberId;
+        var board0 = s.Board.Select(m => m.Clone()).ToList();
+        var nursery0 = s.Nursery.ToList();
+        double acorns0 = s.Acorns, boardAt0 = s.BoardRefreshAt;
+        int prest0 = s.Prestiges;
         int w0 = Screen.width, h0 = Screen.height;
         var ui = FakeRuntime.All<UiRoot>().First();
         bool clear0 = UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground;
@@ -27,6 +31,7 @@ public static partial class PreviewProgram
             FakeRuntime.ClearBackground = true;
             Screen.width = 1920; Screen.height = 1080 - 48; // the menu window of the full-height transparent mode
             RosterParty();
+            RosterRecruit();
         }
         finally
         {
@@ -36,6 +41,10 @@ public static partial class PreviewProgram
             Array.Copy(levels0, s.HeroLevels, levels0.Length);
             Array.Copy(back0, s.BackRow, back0.Length);
             s.NextMemberId = next0;
+            s.Board.Clear(); s.Board.AddRange(board0);
+            s.Nursery.Clear(); s.Nursery.AddRange(nursery0);
+            s.Acorns = acorns0; s.BoardRefreshAt = boardAt0; s.Prestiges = prest0;
+            RosterNotices.BoardNews = false;
             G.RefreshHeroStats(false);
             ui = FakeRuntime.All<UiRoot>().First();
             ui.SetTransparent(clear0);
@@ -202,12 +211,117 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.3f);
     }
 
-    /// <summary>Let the game's queued events reach the UI the way GameRunner does (the preview usually clears them).</summary>
+    /// <summary>Let the game's queued events reach every listener the way GameRunner does (UI, sounds, roster notices).</summary>
     private static void PumpEvents(float seconds)
     {
-        foreach (var e in G.Events.ToList()) Fire(e);
-        G.Events.Clear();
+        typeof(RatRpg.Unity.GameRunner).GetMethod("FlushEvents", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(Runner, null);
         FakeRuntime.Run(seconds);
+    }
+
+    /// <summary>Step the game a little by hand (the recruit clocks), then deliver what happened.</summary>
+    private static void RosterTick()
+    {
+        G.Tick(0.05);
+        PumpEvents(0.1f);
+    }
+
+    // F2: pups growing (header), the notice board (locked, new faces, hire, short of acorns, full burrow), release,
+    // and the notices: new rat, grown pup, new faces, full burrow
+    private static void RosterRecruit()
+    {
+        var g = G; var s = g.S;
+        foreach (var m in g.Bench()) s.Members.Remove(m);
+        s.Board.Clear();
+        var ui = FakeRuntime.All<UiRoot>().First();
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.All<PanelView>().First().Select(0);
+        // two pups growing, the oldest 40% along
+        s.Nursery.Clear();
+        s.Nursery.Add(s.PlayTime - Balance.PupGrowSeconds * 0.4); s.Nursery.Add(s.PlayTime - 60);
+        // before the first migration the board is shut
+        s.Prestiges = 0;
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("roster_pups", 2, NumberFormat.Pct(g.NextPupGrowth)), "pups growing in the header");
+        if (RosterButton("Board").interactable) throw new Exception("roster: the board opens before the first migration");
+        // after it: new faces arrive (notice + warm button), the board shows three cards
+        s.Prestiges = Math.Max(1, Balance.RecruitUnlockPrestiges);
+        s.BoardRefreshAt = s.PlayTime;
+        s.Acorns = 0;
+        RosterTick();
+        if (g.Board.Count != Balance.BoardSize) throw new Exception("roster: board did not fill: " + g.Board.Count);
+        FakeRuntime.Run(0.6f);
+        ExpectText(Loc.F("roster_toast_board", g.Board.Count), "new faces notice");
+        ExpectText(Loc.F("roster_board_n", g.Board.Count), "board button count");
+        if (!RosterNotices.BoardNews) throw new Exception("roster: board news flag not set");
+        Shot("desk_clear_1920_roster_pups_board_news");
+        RosterButton("Board").onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        if (!RosterTab().BoardOpen || RosterNotices.BoardNews) throw new Exception("roster: the board did not open / news not cleared");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "BoardCard") != g.Board.Count) throw new Exception("roster: board cards != rats on the board");
+        ExpectText(Loc.Get("roster_board_short"), "no acorns: hire says so");
+        if (FakeRuntime.All<UnityEngine.UI.Button>().Any(b => b.gameObject.name == "Hire" && b.interactable)) throw new Exception("roster: hire clickable with no acorns");
+        foreach (var m in g.Board) ExpectText(MemberDef.NameOf(m), "board rat name");
+        s.Acorns = 1000;
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("roster_board_hire"), "hire button");
+        Shot("desk_clear_1920_roster_board");
+        // hire the first: it joins the burrow (notice), the board keeps the other two
+        var first = g.Board[0];
+        string firstName = MemberDef.NameOf(first);
+        int before = g.Members.Count;
+        RosterButton("Hire", 0).onClick.Invoke();
+        FakeRuntime.Run(0.8f);
+        if (g.Members.Count != before + 1) throw new Exception("roster: hire did not add a member");
+        if (s.Acorns >= 1000) throw new Exception("roster: hire was free");
+        ExpectInString(FakeRuntime.DrawList(), Loc.F("roster_toast_join", firstName).Substring(0, 4), "new rat notice");
+        ExpectText(firstName, "new rat named in the notice");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "BoardCard") != g.Board.Count) throw new Exception("roster: board not rebuilt after hiring");
+        // English board
+        Runner.SetLanguage("en");
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.All<PanelView>().First().Select(0);
+        FakeRuntime.Run(0.3f);
+        RosterButton("Board").onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        Shot("desk_clear_1920_roster_board_en");
+        Runner.SetLanguage("ko");
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.All<PanelView>().First().Select(0);
+        FakeRuntime.Run(0.3f);
+
+        // a full burrow: the board says so and hire is off; a grown pup turns into acorns with a notice
+        while (g.Members.Count < Balance.MemberCap) g.AddMember(HeroClass.Digger, 1, MemberTrait.None, null);
+        g.Events.Clear();
+        RosterButton("Board").onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("roster_board_full", g.Members.Count, Balance.MemberCap).Substring(0, 8), "full burrow line on the board");
+        ExpectText(Loc.Get("roster_board_no_room"), "hire says the burrow is full");
+        Shot("desk_clear_1920_roster_board_full");
+        FakeRuntime.Click(Loc.Get("roster_close"));
+        s.Nursery[0] = s.PlayTime - Balance.PupGrowSeconds - 1;
+        RosterTick();
+        FakeRuntime.Run(0.6f);
+        ExpectText(Prefix("roster_toast_full"), "full burrow notice");
+
+        // release a resting digger from the swap list (with a confirmation) to make room
+        RosterButton("Swap", 0).onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        int n0 = g.Members.Count;
+        RosterButton("Release", 0).onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("roster_release_title"), "release confirmation");
+        Shot("desk_clear_1920_roster_release_popup");
+        FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Ok").onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        if (g.Members.Count != n0 - 1) throw new Exception("roster: release did not remove the rat");
+        FakeRuntime.Click(Loc.Get("roster_close"));
+
+        // a pup grows up into the free spot: "a pup grew up" (not the plain "new rat" line)
+        s.Nursery.Clear(); s.Nursery.Add(s.PlayTime - Balance.PupGrowSeconds - 1);
+        RosterTick();
+        FakeRuntime.Run(0.8f);
+        ExpectText(Prefix("roster_toast_pup"), "pup grew up notice");
+        Shot("desk_clear_1920_roster_pup_grown");
     }
 
     /// <summary>All text drawn inside the list row that holds this button.</summary>

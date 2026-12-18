@@ -39,7 +39,9 @@ namespace RatRpg.Unity
         private Vector2 _laidFor = new Vector2(-1, -1);
         private Text _head, _tags;          // F1: burrow count and the party's tag counts over the cards
         private RosterPicker _picker;        // F1: the swap list, over the cards while open
-        private const float HeadH = 24;
+        private RosterBoard _board;          // F2: the camp notice board, over the cards while open
+        private Button _boardBtn;
+        private const float HeadH = 24, BoardW = 104;
         private bool _compact;
 
         /// <summary>
@@ -55,6 +57,10 @@ namespace RatRpg.Unity
             _tags = UiKit.Text("PartyTags", area, "", 12, TextAnchor.MiddleRight);
             _tags.raycastTarget = true;
             UiKit.Tooltip(_tags, () => Loc.Get("member_tag_hint"));
+            _head.raycastTarget = true;
+            UiKit.Tooltip(_head, () => _ui.Game.PupsGrowing > 0 ? Loc.F("roster_pups_tip", NumberFormat.Pct(_ui.Game.NextPupGrowth)) : "");
+            _boardBtn = UiKit.Button("Board", area, Loc.Get("roster_board"), OpenBoard, 11);
+            UiKit.Tooltip(_boardBtn, () => Loc.Get(_ui.Game.BoardUnlocked ? "roster_board_tip" : "roster_board_locked_tip"));
             foreach (var h in new[] { HeroClass.Digger, HeroClass.Slinger, HeroClass.Herbalist, HeroClass.EmberMage })
             {
                 var r = new Row { H = h };
@@ -118,9 +124,10 @@ namespace RatRpg.Unity
             _compact = (size.y - HeadH - gap * (rows - 1)) / rows < 170;
             float head = _compact ? 0 : HeadH;
             float ch = Mathf.Max(96, (size.y - head - gap * (rows - 1)) / rows);
-            UiKit.Place(_head.rectTransform, 0, 1, 0.5f, 1, 4, -HeadH, 0, 0);
-            UiKit.Place(_tags.rectTransform, 0.4f, 1, 1, 1, 0, -HeadH, 4, 0);
-            if (_picker == null) { _head.gameObject.SetActive(!_compact); _tags.gameObject.SetActive(!_compact); }
+            UiKit.Place(_head.rectTransform, 0, 1, 0.55f, 1, 4, -HeadH, 0, 0);
+            UiKit.Place(_tags.rectTransform, 0.45f, 1, 1, 1, 0, -HeadH, BoardW + 8, 0);
+            UiKit.PlaceAt(_boardBtn.GetComponent<RectTransform>(), 1, 1, 0, -1, BoardW, HeadH - 3, 1, 1);
+            if (_picker == null && _board == null) ShowHeader(!_compact);
             int order = 0;
             foreach (var h in new[] { HeroClass.Digger, HeroClass.Slinger, HeroClass.Herbalist, HeroClass.EmberMage })
             {
@@ -210,7 +217,12 @@ namespace RatRpg.Unity
             var g = _ui.Game;
             if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
             int bench = g.Bench().Count;
-            UiKit.SetText(_head, Loc.F("roster_head", g.Members.Count, Balance.MemberCap, bench));
+            string head = Loc.F("roster_head", g.Members.Count, Balance.MemberCap, bench);
+            if (g.PupsGrowing > 0) head += "  ·  " + UiKit.Rich(Loc.F("roster_pups", g.PupsGrowing, NumberFormat.Pct(g.NextPupGrowth)), UiKit.Good);
+            UiKit.SetText(_head, head);
+            UiKit.SetButton(_boardBtn, g.BoardUnlocked ? Loc.F("roster_board_n", g.Board.Count) : Loc.Get("roster_board"), g.BoardUnlocked);
+            _boardBtn.GetComponent<Image>().color = !g.BoardUnlocked ? UiKit.BtnOffColor : RosterNotices.BoardNews ? UiKit.Hex("a07a2e") : UiKit.Hex("6b5a8a"); // new faces: warm until opened
+            if (_board != null) _board.Refresh();
             UiKit.SetText(_tags, Loc.Get("roster_tags") + "  " + RosterKit.PartyTags(g));
             if (_picker != null) _picker.Refresh();
             foreach (var r in _rows)
@@ -334,6 +346,7 @@ namespace RatRpg.Unity
         private void OpenPicker(HeroClass h)
         {
             ClosePicker();
+            CloseBoard();
             ShowCards(false); // the list takes the tab's place (cards would sit, unclickable, under it)
             _picker = new RosterPicker(_ui, _area, h, ClosePicker);
             _picker.Refresh();
@@ -350,9 +363,36 @@ namespace RatRpg.Unity
         private void ShowCards(bool on)
         {
             foreach (var r in _rows) if (r != null) r.Card.gameObject.SetActive(on);
+            ShowHeader(on && !_compact);
+        }
+
+        private void ShowHeader(bool on)
+        {
             _head.gameObject.SetActive(on);
             _tags.gameObject.SetActive(on);
+            _boardBtn.gameObject.SetActive(on);
         }
+
+        private void OpenBoard()
+        {
+            ClosePicker();
+            CloseBoard();
+            RosterNotices.BoardNews = false;
+            ShowCards(false);
+            _board = new RosterBoard(_ui, _area, CloseBoard);
+            _board.Refresh();
+        }
+
+        private void CloseBoard()
+        {
+            if (_board == null) return;
+            _board.Close();
+            _board = null;
+            ShowCards(true);
+        }
+
+        /// <summary>The notice board is open (preview checks).</summary>
+        public bool BoardOpen { get { return _board != null; } }
 
         /// <summary>The swap list's class while it is open (preview checks).</summary>
         public HeroClass? PickerClass { get { return _picker == null ? (HeroClass?)null : _picker.Class; } }
