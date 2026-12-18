@@ -60,6 +60,15 @@ namespace RatRpg.Unity
             set { PlayerPrefs.SetInt("music_boss_layer", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
+        private static float _duckTimer, _duckMix = 1f;
+        private const float DuckLevel = 0.25f;
+
+        /// <summary>Dip the tune (and ambience) for a while so a long sound such as the ending fanfare sits on top.</summary>
+        public static void Duck(float seconds) { _duckTimer = Math.Max(_duckTimer, seconds); }
+
+        /// <summary>Current duck factor (1 = none). For checks.</summary>
+        public static float DuckLevelNow { get { return _duckMix; } }
+
         /// <summary>Report window focus (Unity's OnApplicationFocus reaches <see cref="MusicDriver"/>; the preview calls this directly).</summary>
         public static void SetFocused(bool focused) { Sfx.Focused = focused; }
 
@@ -79,7 +88,7 @@ namespace RatRpg.Unity
 
         private static void ApplyVolume()
         {
-            float v = Volume * _switchMix * _focusMix;
+            float v = Volume * _switchMix * _focusMix * _duckMix;
             if (_src != null) _src.volume = v;
             if (_boss != null) _boss.volume = v * _bossMix;
         }
@@ -124,7 +133,15 @@ namespace RatRpg.Unity
         {
             if (_boss == null) return;
             if (Jobs.Count > 0) Advance();
-            Ambience.Tick(dt, _focusMix, _bossMix);
+            // ducking under a long sound: quick dip, gentle return
+            _duckTimer = Math.Max(0f, _duckTimer - dt);
+            float duckTarget = _duckTimer > 0f ? DuckLevel : 1f;
+            if (_duckMix != duckTarget)
+            {
+                _duckMix = duckTarget < _duckMix ? Math.Max(duckTarget, _duckMix - dt / 0.3f) : Math.Min(duckTarget, _duckMix + dt / 1.5f);
+                ApplyVolume();
+            }
+            Ambience.Tick(dt, _focusMix * _duckMix, _bossMix);
             // another app fullscreen on our monitor (game, video, slides): stay out of its way entirely
             Sfx.Yielding = ReadYielding();
             // window focus: glide toward the background level (or back to full)
