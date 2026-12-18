@@ -552,7 +552,9 @@ namespace RatRpg.Unity
             var face = LootArt.Pic("Face", card, "hero_" + HeroDef.Get(m.Class).Key, Snap(1));
             UiKit.PlaceAt(face.rectTransform, 0, 1, p, -p, 42 * Snap(1), 49 * Snap(1), 0, 1);
             float nx = p + 42 * Snap(1) + 6, nw = cw - nx - p;
-            var nt = UiKit.Text("Name", card, MemberDef.NameOf(m), 14, TextAnchor.UpperLeft, LootArt.Ink);
+            string mname = MemberDef.NameOf(m);
+            int nsz = Mathf.Clamp((int)(nw / Mathf.Max(1f, mname.Length * 0.62f)), 10, 14); // a long English name steps down instead of wrapping [cross:B1]
+            var nt = UiKit.Text("Name", card, mname, nsz, TextAnchor.UpperLeft, LootArt.Ink);
             UiKit.PlaceAt(nt.rectTransform, 0, 1, nx, -p + 1, nw, LH(14), 0, 1);
             string stars = "";
             for (int s = 0; s < MemberDef.MaxStars; s++) stars += s < m.Stars ? "★" : "☆";

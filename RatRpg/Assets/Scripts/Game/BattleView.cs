@@ -279,8 +279,8 @@ namespace RatRpg.Unity
             foreach (var t in new[] { EnemyTrait.Armored, EnemyTrait.Poison })
             {
                 if (!u.Has(t) && u.LapEcho != t) continue; // the final lap's echo trick shows like any other
-                var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", 2);
-                UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8 - slot * 13, 0, 12, 12);
+                var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", HeroScale); // whole pixels at even zooms (2 was 2.67 at 4x)
+                UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8 - slot * 13, 0, ic.sprite != null ? ic.sprite.rect.width * HeroScale : 12, ic.sprite != null ? ic.sprite.rect.height * HeroScale : 12);
                 slot++;
             }
             return v;
