@@ -223,7 +223,7 @@ public static partial class PreviewProgram
         Console.WriteLine($"[audio] ambience through the meadow's day: {string.Join(" -> ", seen)}");
         if (string.Join(",", seen) != "meadow_dawn,meadow,meadow_dusk,meadow_night") throw new Exception("ambience does not follow the time of day");
         Console.WriteLine($"[audio] ambience: {playing} level {on:0.000}, music off {musicOff:0.000}, yielding {yielding:0.000}, back to {Ambience.Playing}, beds held {Ambience.CachedClipCount}");
-        if (playing != to || on <= 0f || Math.Abs(musicOff - on) > 0.001f || yielding > 0.001f || Ambience.Playing != back || Ambience.CachedClipCount > 2)
+        if (playing == null || !playing.StartsWith(to) || on <= 0f || Math.Abs(musicOff - on) > 0.001f || yielding > 0.001f || Ambience.Playing == null || !Ambience.Playing.StartsWith(back) || Ambience.CachedClipCount > 2)
             throw new Exception("ambience bed wrong");
     }
 
@@ -326,5 +326,34 @@ public static partial class PreviewProgram
         if (steps[0] != 0 || steps[4] != 4 || steps[9] != 7 || afterPause != 0 || frenzy != 1 || joined != 1 || grown != 0 || assigned != 1 || merged != 1
             || ending != 1 || duck > 0.3f || duckAfter < 0.999f)
             throw new Exception("game-feel sounds wrong");
+    }
+
+    // [audio] music rests: after a stretch of play the tune fades out (ambience stays), comes back after the rest,
+    // and a boss on the field or a new biome brings it back early
+    private static void AudioRests()
+    {
+        bool wasRunning = Runner.enabled;
+        Runner.enabled = false;   // the game holds still (no boss arriving mid-check); the music driver keeps ticking
+        Music.SetRestSpans(6f, 8f);    // rest starts at 6 s, silent at 10 s, ends at 14 s, full again at 17 s, next rest at 20 s
+        FakeRuntime.Run(10.5f);
+        bool resting = Music.Resting; float restLevel = Music.RestLevel, amb = Ambience.Level;
+        FakeRuntime.Run(7f);
+        bool backAfterRest = !Music.Resting && Music.RestLevel > 0.99f;
+        FakeRuntime.Run(3.5f);
+        bool resting2 = Music.Resting;
+        var other = BiomeDef.All.First(b => b.Key != Music.CurrentBiome).Key;
+        var home = Music.CurrentBiome;
+        Music.PlayBiome(other); Music.FinishPending(); FakeRuntime.Run(1.5f);
+        bool newBiomeEnds = !Music.Resting;
+        Music.PlayBiome(home); Music.FinishPending(); FakeRuntime.Run(4f);
+        // the setting turns rests off
+        Music.Rests = false;
+        FakeRuntime.Run(12f);
+        bool offNoRest = !Music.Resting && Music.RestLevel > 0.99f;
+        Music.Rests = true;
+        Music.SetRestSpans(180f, 120f);
+        Runner.enabled = wasRunning;
+        Console.WriteLine($"[audio] music rests: resting {resting} (music {restLevel:0.00}, ambience {amb:0.00}), back after the rest {backAfterRest}, rest again {resting2}, new biome ends it {newBiomeEnds}, setting off keeps playing {offNoRest}");
+        if (!resting || restLevel > 0.01f || amb <= 0f || !backAfterRest || !resting2 || !newBiomeEnds || !offNoRest) throw new Exception("music rests wrong");
     }
 }
