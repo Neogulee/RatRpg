@@ -54,6 +54,8 @@ namespace RatRpg.Sim
         public int PupsSeen, PupsRescued;
         public List<double> ChestPickTimes = new List<double>(); // hand picks (online)
         public List<double> SwapDpsRatio = new List<double>();   // party DPS after / before each roster swap (F4)
+        public List<(double t, string key)> NoveltyTimes = new List<(double, string)>(); // first sightings (G: "something new")
+        public HashSet<string> NoveltySeen = new HashSet<string>();
         public int MembersAtEnd;
         public List<(double t, int stage)> RunWalls = new List<(double, int)>(); // furthest stage of each run, at its migration
         public List<(double t, int tier, int count)> TopTag = new List<(double, int, int)>(); // per sample: best tag tier and its count
@@ -131,6 +133,48 @@ namespace RatRpg.Sim
                 longest = Math.Max(longest, b - prev);
             }
             return (gaps, online / 3600, longest, kinds);
+        }
+
+        /// <summary>
+        /// "Something I haven't seen": a key per first sighting (new species, biome, hero, skill, system, boss move,
+        /// legendary, tier...). Number milestones (awakenings, new zones) are not novelty. null = not one.
+        /// </summary>
+        public static string NoveltyKey(GameEvent e)
+        {
+            switch (e.Type)
+            {
+                case GameEventType.NewSpecies: return "species:" + e.S;
+                case GameEventType.BiomeEntered: return "biome:" + e.S;
+                case GameEventType.HeroHired: return e.V == 1 ? "hero:" + e.A : null;
+                case GameEventType.SkillUnlocked: return "skill:" + e.A + ":" + e.V;
+                case GameEventType.ItemDropped:
+                    if (e.A != (int)Rarity.Legendary) return null;
+                    int c = e.S == null ? -1 : e.S.LastIndexOf(':');
+                    return "legendary:" + (c >= 0 ? e.S.Substring(c + 1) : "?"); // a new legendary power
+                case GameEventType.HatUnlocked: return "hat:" + e.A;
+                case GameEventType.SynergyTierUp: return "tier:" + e.A + ":" + e.V;
+                case GameEventType.TraditionAvailable: return "trad:" + e.A; // each tier is a new choice
+                case GameEventType.Prestige: case GameEventType.PrestigeAvailable:
+                case GameEventType.AutoLevelUnlocked: case GameEventType.AutoMigrateUnlocked: case GameEventType.RelicFound:
+                case GameEventType.ChestReady: case GameEventType.PupAppeared: case GameEventType.MemberJoined: case GameEventType.BoardRefreshed:
+                case GameEventType.BossSummoned: case GameEventType.BossEnraged: case GameEventType.BossSlamWindup: case GameEventType.Ending: case GameEventType.WorldEnd: case GameEventType.VillageAffordable: case GameEventType.TalentUp:
+                    return e.Type.ToString(); // the first one only
+            }
+            return null;
+        }
+
+        /// <summary>Longest gap (seconds) between novelties in [0, hours], counting the tail.</summary>
+        public static double LongestNoveltyGap(RunResult r, double hours, out double at)
+        {
+            double prev = 0, best = 0; at = 0;
+            foreach (var x in r.NoveltyTimes)
+            {
+                if (x.t > hours * 3600) break;
+                if (x.t - prev > best) { best = x.t - prev; at = prev; }
+                prev = x.t;
+            }
+            if (hours * 3600 - prev > best) { best = hours * 3600 - prev; at = prev; }
+            return best;
         }
 
         public static bool IsMeaningful(GameEvent e)
@@ -262,6 +306,7 @@ namespace RatRpg.Sim
                 if (online && IsMeaningful(e)) res.MeaningfulTimes.Add(e.Time);
                 if (online) { var gk = GlanceKind(e, g); if (gk != null) res.GlanceTimes.Add((e.Time, gk)); }
                 if (e.Type == GameEventType.BossKilled) res.BossKillTimes.Add((e.Time, e.A, e.V == 1));
+                { var nk = NoveltyKey(e); if (nk != null && res.NoveltySeen.Add(nk)) res.NoveltyTimes.Add((e.Time, nk)); }
                 if (online && e.Type == GameEventType.ChestOpened && e.V == 0) res.ChestPickTimes.Add(e.Time);
                 switch (e.Type)
                 {

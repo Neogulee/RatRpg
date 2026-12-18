@@ -156,7 +156,7 @@ namespace RatRpg.Core
             CartTimer = Rng.Range(Balance.CartIntervalMin, Balance.CartIntervalMax) * 0.5;
             _pupRng = new Rng((seed ?? state.RngState) ^ 0x9E3779B97F4A7C15UL);
             _kwRng = new Rng((seed ?? state.RngState) ^ 0xC2B2AE3D27D4EB4FUL);
-            PupTimer = _pupRng.Range(Balance.PupIntervalMin, Balance.PupIntervalMax);
+            PupTimer = _pupRng.Range(Balance.PupFirstDelayMin, Balance.PupFirstDelayMax); // the first pup comes soon after the first walls
         }
 
         public static Game NewGame(ulong seed)

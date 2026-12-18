@@ -105,7 +105,11 @@ namespace RatRpg.Core
             {
                 if (!S.IsHired((HeroClass)i)) continue;
                 var m = PartyMember((HeroClass)i);
-                if (m != null && m.Tag.HasValue) tagCount[(int)m.Tag.Value]++;
+                if (m != null && m.Tag.HasValue)
+                {
+                    tagCount[(int)m.Tag.Value]++;
+                    _kw[i, (int)KeywordDef.Innate(m.Tag.Value)]++; // born with its tag's keyword (no extra tag count)
+                }
             }
         }
     }
