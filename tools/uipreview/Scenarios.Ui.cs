@@ -826,6 +826,7 @@ public static partial class PreviewProgram
         }
         DioramaWorld();
         Liveliness();
+        EndingScene();
         Screen.width = 1600; Screen.height = 300;
         FakeRuntime.ClearBackground = false;
         ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
@@ -953,5 +954,45 @@ public static partial class PreviewProgram
         if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Glow")) throw new Exception("frenzy glow stays after the frenzy");
         g.S.Stage = stageBefore; g.ResetCombat();
         FakeRuntime.Run(0.3f);
+    }
+
+    // G3: the ending is a scene on the strip (cheering party, stars, fireworks) and only then the popup; a click skips it
+    private static void EndingScene()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1);
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1032;
+        FakeRuntime.Run(0.4f);
+        Func<bool> popup = () => FakeRuntime.All<UnityEngine.UI.Text>().Any(t => t.gameObject.activeInHierarchy && t.text == Loc.Get("ending_title"));
+        var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        Fire(new GameEvent { Type = GameEventType.Ending });
+        FakeRuntime.Run(0.1f);
+        if (popup()) throw new Exception("ending: the popup came before the scene");
+        if (!battle.EndingPlaying) throw new Exception("ending: no scene");
+        FakeRuntime.Run(2.4f);
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.activeInHierarchy && im.gameObject.name == "EndingStar") < 6) throw new Exception("ending: too few stars over the party");
+        if (SpriteFactory.Get("hero_digger_happy") != null && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null && (im.sprite.name.Contains("_happy") || im.sprite.name.Contains("_cheer"))))
+            throw new Exception("ending: the party does not cheer");
+        Shot("desk_clear_1920_ending");
+        FakeRuntime.Run(RatRpg.Unity.BattleView.EndingLength);
+        if (battle.EndingPlaying || !popup()) throw new Exception("ending: no popup after the scene");
+        Shot("desk_clear_1920_ending_popup");
+        FakeRuntime.Click(Loc.Get("ok"));
+        FakeRuntime.Run(0.2f);
+        // skipping: a click on the strip goes straight to the popup
+        Fire(new GameEvent { Type = GameEventType.Ending });
+        FakeRuntime.Run(0.5f);
+        var skip = FakeRuntime.All<UnityEngine.UI.Button>().FirstOrDefault(b => b.gameObject.activeInHierarchy && b.gameObject.name == "EndingSkip");
+        if (skip == null) throw new Exception("ending: nothing to click to skip");
+        if (!ui.IsInteractiveAt(new Vector2(960, 40))) throw new Exception("ending: the strip lets the skip click through");
+        skip.onClick.Invoke();
+        FakeRuntime.Run(0.1f);
+        if (battle.EndingPlaying || !popup()) throw new Exception("ending: skip did not go to the popup");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "EndingStar")) throw new Exception("ending: stars left behind");
+        FakeRuntime.Click(Loc.Get("ok"));
+        FakeRuntime.Run(0.2f);
     }
 }

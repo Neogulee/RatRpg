@@ -94,6 +94,7 @@ namespace RatRpg.Core
             Add("tip_hero_awakens", "★ 각성! (피해 {0})", "★ Awakens! (damage {0})");
             Add("tip_kills", "처치 {0}", "{0} defeated");
             Add("tip_trad_other", "다른 쪽을 골랐어요", "You chose the other one");
+            Add("ending_skip_hint", "누르면 건너뛰기", "Click to skip");
         }
     }
 }

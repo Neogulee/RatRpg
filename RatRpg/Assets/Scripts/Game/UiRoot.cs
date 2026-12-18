@@ -543,7 +543,12 @@ namespace RatRpg.Unity
             Music.OnGameEvent(e, Game);
             if (e.Type == GameEventType.Ending) RaiseAttention("ending");
             if (e.Type == GameEventType.Ending)
-                ShowPopup(Loc.Get("ending_title"), Loc.F("ending_body", NumberFormat.Duration(Game.S.EndingPlayTime)), Loc.Get("ok"), null, null, null);
+            {
+                // G3: the scene on the strip first (the owl falls, the party cheers, stars and fireworks), then the popup
+                System.Action popup = () => ShowPopup(Loc.Get("ending_title"), Loc.F("ending_body", NumberFormat.Duration(Game.S.EndingPlayTime)), Loc.Get("ok"), null, null, null);
+                if (_battle != null && _battle.gameObject.activeInHierarchy) _battle.PlayEnding(popup);
+                else popup();
+            }
             if (_panel != null) _panel.OnGameEvent(e);
         }
 

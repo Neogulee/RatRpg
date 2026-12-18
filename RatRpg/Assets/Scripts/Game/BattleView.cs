@@ -325,6 +325,7 @@ namespace RatRpg.Unity
         /// <summary>Is this screen point on something that should take the click (header, a fighter, the cart)?</summary>
         public bool HitsInteractive(Vector2 screenPos)
         {
+            if (_endSkip != null && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_endSkip.transform, screenPos, null)) return true; // the ending scene: a click on the strip skips it
             if (RectTransformUtility.RectangleContainsScreenPoint(_actionRow, screenPos, null)) return true; // skill and advance icons
             if (_bossBar.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_bossBar, screenPos, null)) return true;
             if (SignHit(screenPos)) return true;
@@ -529,6 +530,7 @@ namespace RatRpg.Unity
             AnimateSway();
             AnimateCritters(dt, _rt.rect.width / Zoom);
             AnimateFlagPop(dt);
+            AnimateEnding(dt);
 
             // floating numbers
             for (int i = _floaters.Count - 1; i >= 0; i--)
