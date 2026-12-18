@@ -453,7 +453,7 @@ public static class FakeRuntime
             if (!first) sb.Append(',');
             first = false;
             sb.Append("{\"t\":\"txt\",\"r\":").Append(rect).Append(",\"c\":").Append(Col(txt.color, alpha)).Append(",\"clip\":").Append(clipS)
-              .Append(",\"size\":").Append(F(txt.fontSize * _scale * _textMul)).Append(",\"al\":\"").Append(txt.alignment).Append("\",\"wrap\":")
+              .Append(",\"size\":").Append(F(txt.fontSize * _scale * _textMul)).Append(",\"f\":\"").Append(Esc(txt.font != null ? txt.font.name : "")).Append('"').Append(",\"al\":\"").Append(txt.alignment).Append("\",\"wrap\":")
               .Append(txt.horizontalOverflow == HorizontalWrapMode.Wrap ? "true" : "false").Append(",\"ol\":").Append(rt.GetComponent<Shadow>() != null ? "true" : "false").Append(",\"s\":\"").Append(Esc(txt.text))
               .Append("\",\"name\":\"").Append(Esc(Path(rt))).Append("\"}");
         }

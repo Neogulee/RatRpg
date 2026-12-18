@@ -99,11 +99,11 @@ namespace RatRpg.Unity
                 ShowHat(r.Hat, r.HatShown, k);
                 r.HatScale = k;
                 r.Tall = k > 1;
-                r.Stats.fontSize = r.Tall ? 12 : 11;
+                UiKit.SetFontSize(r.Stats, r.Tall ? 12 : 11);
                 float left = 16 + 42 * k;
                 float nameH = r.Tall ? 40 : 20;
                 UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -(nameH + 6), 8, 6);
-                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 46, 8, nameH + 8);
+                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 44, 8, nameH + 4); // two lines of the pixel font [cross:B1]
                 // bottom row: the level-up button and, beside it, the auto toggle (the name gets the card's full width)
                 UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0, -8, 8, 60, 32, 1, 0);
                 UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, left, 8, 74, -40); // two lines at 12px

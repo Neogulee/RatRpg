@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using RatRpg.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -28,11 +29,14 @@ namespace RatRpg.Unity
             Hex("c8c2cc"), Hex("7fd06a"), Hex("6fb6ff"), Hex("d9a8ff"), Hex("ffb340"),
         };
 
+        /// <summary>Body font: Galmuri11 (C, OFL) — a pixel font; OS fonts only if it is missing.</summary>
         public static Font Font
         {
             get
             {
                 if (_font != null) return _font;
+                LoadFaces();
+                for (int i = 0; i < _faces.Length; i++) if (_faces[i].Px == 12 && _faces[i].Font != null) return _font = _faces[i].Font;
                 // OS fonts with Hangul coverage first; Unity's built-in font as last resort
                 try
                 {
@@ -46,6 +50,106 @@ namespace RatRpg.Unity
                 if (_font == null) _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
                 return _font;
             }
+        }
+
+        // ---- pixel font sizing (user 12-17 #7, 12-18 #1): a pixel font is only sharp at whole multiples of its design
+        // size, and what counts is the size on screen = font size x the canvas scale (UI zoom x text size). So each label
+        // remembers the size it asked for, and gets the face (Galmuri9 = 10 px, Galmuri11 = 12 px, any other Galmuri that
+        // is added) and font size whose on-screen size is a sharp one closest to it (within 25%; else the asked size).
+        private struct Face { public string Res; public int Px; public Font Font; }
+        private static Face[] _faces;
+        private static readonly Dictionary<Text, int> _asked = new Dictionary<Text, int>();
+        /// <summary>Screen px per canvas unit for the canvas a transform lives on (UiRoot sets it: the strip vs the text-size canvas).</summary>
+        public static Func<Transform, float> CanvasScaleOf = t => 1f;
+
+        private static void LoadFaces()
+        {
+            if (_faces != null) return;
+            _faces = new[]
+            {
+                new Face { Res = "Fonts/Galmuri11", Px = 12 }, new Face { Res = "Fonts/Galmuri9", Px = 10 },
+                new Face { Res = "Fonts/Galmuri7", Px = 8 }, new Face { Res = "Fonts/Galmuri14", Px = 15 },
+            };
+            for (int i = 0; i < _faces.Length; i++)
+            {
+                try { _faces[i].Font = Resources.Load<Font>(_faces[i].Res); } catch (Exception) { _faces[i].Font = null; }
+            }
+            Font.textureRebuilt += PointFilter;
+        }
+
+        /// <summary>Glyph atlases of the pixel faces are sampled without smoothing (the atlas is rebuilt as new glyphs appear).</summary>
+        private static void PointFilter(Font f)
+        {
+            if (f == null || f.material == null || f.material.mainTexture == null) return;
+            for (int i = 0; i < _faces.Length; i++)
+                if (_faces[i].Font == f) { f.material.mainTexture.filterMode = FilterMode.Point; return; }
+        }
+
+        /// <summary>Change a label's size the pixel-font way (use this instead of setting fontSize).</summary>
+        public static void SetFontSize(Text t, int size)
+        {
+            if (t == null) return;
+            Remember(t, size);
+            FitFont(t, size);
+        }
+
+        /// <summary>Pick the face and font size for a label so its on-screen size is sharp (see above).</summary>
+        public static void FitFont(Text t, int asked)
+        {
+            LoadFaces();
+            float k = CanvasScaleOf != null ? CanvasScaleOf(t.transform) : 1f;
+            if (k <= 0) k = 1;
+            float target = asked * k, bestErr = float.MaxValue;
+            Font best = null;
+            int bestSize = asked, bestPx = 0;
+            for (int i = 0; i < _faces.Length; i++)
+            {
+                if (_faces[i].Font == null) continue;
+                for (int m = 1; m <= 8; m++)
+                {
+                    int c = _faces[i].Px * m;
+                    float fs = c / k;
+                    int ifs = Mathf.RoundToInt(fs);
+                    if (ifs < 4 || Mathf.Abs(fs - ifs) > 0.02f) continue;
+                    float err = Mathf.Abs(c - target) / target;
+                    if (err < bestErr - 0.0001f || (Mathf.Abs(err - bestErr) <= 0.0001f && c > bestPx))
+                    {
+                        bestErr = err; best = _faces[i].Font; bestSize = ifs; bestPx = c;
+                    }
+                }
+            }
+            if (best != null && bestErr <= 0.25f) { t.font = best; t.fontSize = bestSize; }
+            else { t.font = Font; t.fontSize = asked; }
+        }
+
+        private static int _sincePrune;
+        private static void Remember(Text t, int size)
+        {
+            _asked[t] = size;
+            if (++_sincePrune < 400) return; // floating numbers come and go: forget destroyed labels now and then
+            _sincePrune = 0;
+            var dead = new List<Text>();
+            foreach (var kv in _asked) if (!kv.Key) dead.Add(kv.Key);
+            for (int i = 0; i < dead.Count; i++) _asked.Remove(dead[i]);
+            var deadIcons = new List<Image>();
+            foreach (var kv in _iconAsked)
+            {
+                if (!kv.Key) { deadIcons.Add(kv.Key); continue; }
+                FitIcon(kv.Key, kv.Value);
+            }
+            for (int i = 0; i < deadIcons.Count; i++) _iconAsked.Remove(deadIcons[i]);
+        }
+
+        /// <summary>After a canvas scale changed (UI zoom, text size): every label picks its face again.</summary>
+        public static void RefitFonts()
+        {
+            var dead = new List<Text>();
+            foreach (var kv in _asked)
+            {
+                if (!kv.Key) { dead.Add(kv.Key); continue; }
+                FitFont(kv.Key, kv.Value);
+            }
+            for (int i = 0; i < dead.Count; i++) _asked.Remove(dead[i]);
         }
 
         public static Color Hex(string hex)
@@ -104,9 +208,9 @@ namespace RatRpg.Unity
         {
             var rt = Rect(name, parent);
             var t = rt.gameObject.AddComponent<Text>();
-            t.font = Font;
             t.text = text;
-            t.fontSize = size;
+            Remember(t, size);
+            FitFont(t, size);
             t.alignment = align;
             t.color = color ?? TextColor;
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -190,13 +294,28 @@ namespace RatRpg.Unity
             return img.rectTransform;
         }
 
+        /// <summary>Pixel-art icon at the given art scale; on a canvas with a fractional scale (the text-size canvas at x5/3,
+        /// x2.5) it is nudged so one art pixel is a whole number of screen pixels.</summary>
         public static Image Icon(string name, Transform parent, string spriteKey, float scale)
         {
             var img = Image(name, parent, Color.white);
             var sp = SpriteFactory.Get(spriteKey);
             img.sprite = sp;
-            if (sp != null) img.rectTransform.sizeDelta = new Vector2(sp.rect.width * scale, sp.rect.height * scale);
+            _iconAsked[img] = scale;
+            FitIcon(img, scale);
             return img;
+        }
+
+        private static readonly Dictionary<Image, float> _iconAsked = new Dictionary<Image, float>();
+        private static void FitIcon(Image img, float scale)
+        {
+            var sp = img.sprite;
+            if (sp == null) return;
+            float k = CanvasScaleOf != null ? CanvasScaleOf(img.transform) : 1f;
+            if (k <= 0) k = 1;
+            // whole-number canvases (the strip, where parents add the world zoom) keep the asked scale as it is
+            float s = Mathf.Abs(k - Mathf.Round(k)) < 0.01f ? scale : Mathf.Max(1, Mathf.Round(scale * k)) / k;
+            img.rectTransform.sizeDelta = new Vector2(sp.rect.width * s, sp.rect.height * s);
         }
 
         /// <summary>Horizontal bar: returns the fill image (resize with SetFill).</summary>

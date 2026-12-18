@@ -387,9 +387,24 @@ namespace UnityEngine
     public sealed class Font : Object
     {
         public static Font CreateDynamicFontFromOSFont(string[] names, int size) { return new Font { name = names[0] }; }
+        public Material material { get; set; }
+        public static event Action<Font> textureRebuilt;
+        internal static void Touch() { if (textureRebuilt != null) textureRebuilt(null); }
     }
 
-    public static class Resources { public static T GetBuiltinResource<T>(string path) where T : Object, new() { return new T(); } }
+    public static class Resources
+    {
+        public static T GetBuiltinResource<T>(string path) where T : Object, new() { return new T(); }
+        /// <summary>Fonts only: a font that exists under Assets/Resources (run from the repo root) loads, by file name.</summary>
+        public static T Load<T>(string path) where T : Object, new()
+        {
+            if (typeof(T) == typeof(Font) && System.IO.File.Exists(System.IO.Path.Combine("RatRpg/Assets/Resources", path + ".ttf")))
+                return new T { name = System.IO.Path.GetFileName(path) };
+            return null;
+        }
+    }
+
+    public class Material : Object { public Texture mainTexture { get; set; } }
 
     public enum TextureFormat { RGBA32 }
     public enum FilterMode { Point, Bilinear }

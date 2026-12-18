@@ -51,13 +51,13 @@ namespace RatRpg.Unity
             {
                 UiKit.Place(_scroll, 0, 0, 1, 1, 0, 0, SideW + 6, 0);
                 UiKit.Place(_detailBg, 1, 0, 1, 1, -SideW, 0, 0, 0);
-                _detail.fontSize = 12;
+                UiKit.SetFontSize(_detail, 12);
             }
             else
             {
                 UiKit.Place(_scroll, 0, 0, 1, 1, 0, 98, 0, 0);
                 UiKit.Place(_detailBg, 0, 0, 1, 0, 0, 0, 0, -94);
-                _detail.fontSize = 11;
+                UiKit.SetFontSize(_detail, 11);
             }
         }
 
@@ -400,7 +400,7 @@ namespace RatRpg.Unity
             _stats = UiKit.Text("T", top, "", 11, TextAnchor.UpperLeft);
             UiKit.Place(_stats.rectTransform, 0, 0, 1, 1, 8, 4, 8, 4);
             // personal records: something to beat after a restart. Two columns so it fits the compact window too
-            var rec = UiKit.Row("Records", _list, 46, UiKit.Panel);
+            var rec = UiKit.Row("Records", _list, 50, UiKit.Panel); // two lines of the 12px pixel font [cross:B1]
             _recTitle = UiKit.Text("Title", rec, "", 11, TextAnchor.UpperLeft, UiKit.Accent);
             UiKit.Place(_recTitle.rectTransform, 0, 1, 1, 1, 8, -17, 8, 3);
             _recLeft = UiKit.Text("L", rec, "", 11, TextAnchor.UpperLeft);
