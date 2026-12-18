@@ -216,6 +216,7 @@ namespace RatRpg.Unity
             var dockRt = UiKit.Rect("Dock", battleRt);
             _dock = dockRt.gameObject.AddComponent<Dock>();
             _dock.Init(this, _battle);
+            dockRt.gameObject.AddComponent<LootChest>().Init(this, _battle); // B2: boss chest under the notice board (L1)
             _battle.DockReserve = () => _dock.Width;
             _battle.GoldAnchor = _dock.GoldAnchor;
 
