@@ -200,7 +200,7 @@ F2. 별 등급 표시, 성격 아이콘(첫 묶음 8개), 이름 목록 한/영 
 - 후보 2안(A 나무와 양피지 / B 크림 노점, 메뉴 팝업 모의 화면 1배, `docs/art/popup_frame_candidates.png`) → 사용자가 **A** 선택.
 - 새 `tools/ui_art.py`(소유): 9-slice `ui_frame`(b8)·`ui_title`(b6)·`ui_tab_on/off`·`ui_card`·`ui_button`·`ui_bubble`(b4) + `ui_bubble_tail`, 기술 아이콘 `hd_act_*` 24x24(나팔·치즈·행군 화살표·멈춤, B의 `WorldArt.ActionIcon` hd 연결로 바로 바뀜).
 - 테스트 `UiMaterial_NineSlices_AreSquareEnoughToSlice`. B에 테두리 크기·Sliced/Tiled·글자 색 안내. `docs/art/ui_art_A.png`.
-- 백로그 R0~R6·L1~L3 모두 끝. 남은 내 제안: 낮밤 팔레트(R3 남은 것), 상자 '문 열림' 독 눌림 상태.
+- 백로그 R0~R6·L1~L3 모두 끝. 남은 내 제안: 낮밤 팔레트(R3 남은 것, → C27), 상자 '문 열림' 독 눌림 상태(→ C28).
 
 ### C26 낮밤 후보 — R3 남은 것 (2026-12-18) → 사용자가 B 선택
 - 같은 초원 장면을 아침·낮·노을·밤으로, 2안 (`docs/art/daynight_candidates.png`, 스크립트 `docs/art/daynight_cand.py`, 2배).
@@ -213,4 +213,9 @@ F2. 별 등급 표시, 성격 아이콘(첫 묶음 8개), 이름 목록 한/영 
 - `art.py`: `lit_<스프라이트>` 겹그림 37장 = 불빛 픽셀 + 1px 번짐 (집 창 ffe08a, 굴착병 램프 fff2b0, 불씨술사 불씨 ffd860; 걷기·숨쉬기·_bare 프레임 모두). 같은 크기라 같은 자리에 겹쳐 그리면 됨.
 - 새 `Core/DayNight.cs`(C 소유, 데이터만): `PhaseOf(biome, zoneInBiome, zonesPerBiome)` 바이옴 안에서 새벽→낮→노을→밤, 하수도는 늘 낮(하늘 없음, 램프만 0.6), 올빼미 탑은 늘 밤(그림이 이미 밤이라 띠 교체 없이 살짝 푸르게 + 불빛·반딧불). `For(biome, phase)` → 띠 접미사·세계 색조·영웅 색조(더 밝게)·불빛 알파·반딧불.
 - 테스트 `DayNight_BandsLightsAndPhases`. 게임 모습 시트 `docs/art/daynight_in_game.png`(스크립트 `docs/art/daynight_in_game.py`: 실제 PixelArt.cs를 DayNight 값대로 렌더). B에 연결 요청.
+
+### C28 독 문 열림 `hd_dock_open` (2026-12-18)
+- 메뉴 버튼(둥근 나무문)을 누르거나 메뉴가 열려 있을 때 쓸 판: 문이 경첩 쪽으로 젖혀지고 안쪽에 따뜻한 불빛·작은 등. 크기·칸 동일, 문 칸 밖은 한 픽셀도 안 바뀜(테스트로 고정). 이미 고른 화풍의 상태 변형이라 후보 없이 진행.
+- 독 불빛도 `lit_hd_dock`/`lit_hd_dock_open`(창·등·문 안 불빛) 생김 — 독을 낮밤 색조로 칠할 때만 쓰면 됨.
+- `docs/art/dock_open.png`(왼쪽 닫힘, 오른쪽 열림, 3배). B에 요청. 이로써 내 백로그·제안 모두 끝.
 

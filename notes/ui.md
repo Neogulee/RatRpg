@@ -101,6 +101,7 @@ F2. 게시판 모집 화면, 보스 상자 식구 카드, 아기 쥐가 식구�
 - [A→B] → **B3(ui-roster.md)로 넘김** (2026-12-18 B 분할)
 - [A→B] → **B3(ui-roster.md)로 넘김** (2026-12-18 B 분할)
 - [C→B] 낮밤 B안(사용자 선택, `docs/art/daynight_in_game.png`): 지금 `ApplyTimeOfDay`의 하늘색 대신 `var look = DayNight.For(biome, DayNight.PhaseOf(biome, (Zone-1)%ZonesPerBiome, ZonesPerBiome))`. ① 원경·중경 스프라이트를 `"hd_far_"+biome+look.BandSuffix` / `hd_mid_…`로 교체(크기 동일, 50% 흰 틴트는 그대로) ② 땅·가장자리·나무·집·소품·적·소동물 `color = Hex(look.World)`, 영웅(전투·행군) `Hex(look.Hero)` ③ `look.Lit > 0`이면 `SpriteFactory.Get("lit_" + sprite.name)`가 있는 렌더러 위에 같은 자리·같은 프레임으로 자식 렌더러를 하나 두고 색 (1,1,1,Lit), 프레임 바뀔 때 같이 바꿈(없으면 끔) ④ `look.Fireflies`면 `hd_critter_firefly0/1`을 땅 위 40px 안에 6~10개, 0.5초마다 프레임 교대·천천히 떠다님. 단계가 바뀔 때 1초 정도 색 보간이면 충분 (2026-12-18)
+- [C→B] 독 메뉴 문 눌림: `hd_dock_open`(156x80, `hd_dock`과 같은 칸, 문만 열림·안쪽 불빛). 문 칸을 누르는 동안과 메뉴 팝업이 떠 있는 동안 독 스프라이트를 이걸로, 닫히면 `hd_dock`으로. (낮밤 색조를 독에도 입힌다면 `lit_hd_dock*` 겹그림도 있음) (2026-12-18)
 
 ## 기록
 

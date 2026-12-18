@@ -440,6 +440,20 @@ namespace RatRpg.Sim
             A.True(lumAt((38 + 17) * 2, (27 + 4) * 2) > 0.7, "money sign is light");
             A.True(d.Palette[d.Rows[d.Height - 1 - 4][(49 + 6) * 2]] != null, "door is drawn");
             A.True(d.Palette[d.Rows[d.Height - 1 - (13 + 10) * 2][(1 + 14) * 2]] != null, "board is drawn");
+            // pressed / menu-open state: same size, only the door cell (x 49..60, y 0..13, doubled) changes
+            var o = PixelArt.Get("hd_dock_open");
+            A.True(o != null, "hd_dock_open");
+            A.Eq(d.Width, o.Width); A.Eq(d.Height, o.Height);
+            int changed = 0;
+            for (int y = 0; y < d.Height; y++)
+                for (int x = 0; x < d.Width; x++)
+                {
+                    if (d.Palette[d.Rows[y][x]] == o.Palette[o.Rows[y][x]]) continue;
+                    changed++;
+                    int yb = d.Height - 1 - y;
+                    A.True(x >= 49 * 2 - 6 && x < 61 * 2 + 6 && yb < 14 * 2 + 4, "open door stays in the door cell at " + x + "," + y);
+                }
+            A.True(changed > 40, "door visibly opens");
         }
 
         [Test] public static void Motion_FramesSwapInPlace()
