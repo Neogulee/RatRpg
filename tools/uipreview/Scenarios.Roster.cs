@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RatRpg.Core;
+using RatRpg.Unity;
 using UnityEngine;
 
 /// <summary>Checks and shots of stream B3 (roster screens, notes/ui-roster.md). Called once from Main after the UI tour; add your scenarios here.</summary>
@@ -8,5 +10,216 @@ public static partial class PreviewProgram
 {
     private static void RosterScenarios()
     {
+        // the burrow as it was: everything here is put back at the end so later scenarios see the usual game
+        var s = G.S;
+        var members0 = s.Members.Select(m => m.Clone()).ToList();
+        var party0 = (long[])s.Party.Clone();
+        var levels0 = (int[])s.HeroLevels.Clone();
+        var back0 = (bool[])s.BackRow.Clone();
+        long next0 = s.NextMemberId;
+        int w0 = Screen.width, h0 = Screen.height;
+        var ui = FakeRuntime.All<UiRoot>().First();
+        bool clear0 = UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground;
+        string lang0 = Loc.Lang;
+        try
+        {
+            ui.SetTransparent(true);
+            FakeRuntime.ClearBackground = true;
+            Screen.width = 1920; Screen.height = 1080 - 48; // the menu window of the full-height transparent mode
+            RosterParty();
+        }
+        finally
+        {
+            Runner.SetLanguage(lang0);
+            s.Members.Clear(); s.Members.AddRange(members0);
+            Array.Copy(party0, s.Party, party0.Length);
+            Array.Copy(levels0, s.HeroLevels, levels0.Length);
+            Array.Copy(back0, s.BackRow, back0.Length);
+            s.NextMemberId = next0;
+            G.RefreshHeroStats(false);
+            ui = FakeRuntime.All<UiRoot>().First();
+            ui.SetTransparent(clear0);
+            FakeRuntime.ClearBackground = bg0;
+            Screen.width = w0; Screen.height = h0;
+            FakeRuntime.Run(0.3f);
+        }
+    }
+
+    private static PartyTab RosterTab()
+    {
+        return (PartyTab)typeof(PanelView).GetField("_tab", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(FakeRuntime.All<PanelView>().First());
+    }
+
+    /// <summary>The n-th active button with this object name (cards are built digger, slinger, herbalist, mage).</summary>
+    private static UnityEngine.UI.Button RosterButton(string name, int n = 0)
+    {
+        var b = FakeRuntime.All<UnityEngine.UI.Button>().Where(x => x.gameObject.name == name).Skip(n).FirstOrDefault();
+        if (b == null) throw new Exception("roster: no button '" + name + "' #" + n);
+        return b;
+    }
+
+    // F1: cards by member (stars, quirk, tag, row), the swap list (send / merge, arrival level, tag change), events
+    private static void RosterParty()
+    {
+        var g = G;
+        for (int i = 0; i < HeroDef.Count; i++) if (!g.S.IsHired((HeroClass)i)) throw new Exception("roster: expected every class hired by now");
+        // start from an empty burrow (pups may have grown up during the tour; put back afterwards), then
+        // a few rats in the burrow: two diggers that can merge with the founder (3 stars), one better digger, a slinger
+        foreach (var m in g.Bench()) g.S.Members.Remove(m);
+        var dig = g.PartyMember(HeroClass.Digger);
+        dig.Trait = MemberTrait.Stubborn; dig.Tag = KeywordTag.Stone;
+        g.PartyMember(HeroClass.Herbalist).Tag = KeywordTag.Cheese;
+        var best = g.AddMember(HeroClass.Digger, 4, MemberTrait.Brave, KeywordTag.Ember);
+        var twin = g.AddMember(HeroClass.Digger, 3, MemberTrait.Glutton, null);
+        g.AddMember(HeroClass.Digger, 3, MemberTrait.None, KeywordTag.Hunt);
+        g.AddMember(HeroClass.Slinger, 2, MemberTrait.Timid, KeywordTag.Swarm);
+        g.Events.Clear();
+        g.RefreshHeroStats(false);
+        var ui = FakeRuntime.All<UiRoot>().First();
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.5f);
+
+        // cards: the burrow line, party tags, each member's name and stars, quirk and tag chips, swap counts
+        ExpectText(Loc.F("roster_head", g.Members.Count, Balance.MemberCap, g.Bench().Count), "roster header");
+        ExpectText(Loc.Get("roster_tags"), "party tags line");
+        ExpectText(MemberDef.NameOf(dig), "digger card name");
+        ExpectText(Loc.Get("trait_7"), "quirk chip on the digger card");
+        ExpectText(Loc.Get("tag_2"), "tag chip on the digger card");
+        ExpectText(RosterKit.InnateName(KeywordTag.Stone), "the keyword a stone rat is born with, on its chip (A13b)");
+        ExpectText("★★★</color><color=", "stars on a card (3 gold, the rest dim)");
+        ExpectText(Loc.F("roster_swap_n", 3), "digger swap count");
+        ExpectText(Loc.F("roster_swap_n", 1), "slinger swap count");
+        Shot("desk_clear_1920_roster_party");
+
+        // hover the tag chip: the "specialist" hint (A's F4)
+        if (!FakeRuntime.HoverNamed("Tag")) throw new Exception("roster: no tag chip to hover");
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("member_tag_hint"), "tag chip tooltip");
+        ExpectText(Loc.Get(KeywordDef.DescLocKey(KeywordDef.Innate(KeywordTag.Stone))), "innate keyword description in the tag tooltip");
+        Shot("desk_clear_1920_roster_tag_tip");
+        FakeRuntime.Unhover();
+        FakeRuntime.Run(0.2f);
+
+        // swap list for the diggers: who is there now, then the three resting diggers best first
+        RosterButton("Swap", 0).onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        if (RosterTab().PickerClass != HeroClass.Digger) throw new Exception("roster: swap did not open the digger list");
+        ExpectText(Loc.F("roster_pick_title", Loc.Get("class_0")), "swap list title");
+        ExpectText(Loc.Get("roster_on_trip"), "current member row");
+        int cands = FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "Candidate");
+        if (cands != 3) throw new Exception("roster: expected 3 resting diggers in the list, got " + cands);
+        int merges = FakeRuntime.All<UnityEngine.UI.Button>().Count(b => b.gameObject.name == "Merge");
+        if (merges != 2) throw new Exception("roster: expected 2 merge buttons (the two 3-star diggers), got " + merges);
+        ExpectText(Loc.F("roster_arrive", g.ArrivalLevel(best)), "arrival level on the send button");
+        ExpectText(Loc.Get("roster_rookie"), "an untrained rat reads 'rookie', not Lv.0");
+        ExpectInString(FakeRuntime.DrawList(), "0→1", "tag change preview (ember 0→1)");
+        ExpectInString(FakeRuntime.DrawList(), "1→0", "tag change preview (stone 1→0)");
+        Shot("desk_clear_1920_roster_picker");
+        // the merge button explains itself
+        if (!FakeRuntime.Hover(Loc.Get("roster_merge"))) throw new Exception("roster: no merge button to hover");
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("roster_merge_hint").Split('\n')[0], "merge tooltip");
+        Shot("desk_clear_1920_roster_merge_tip");
+        FakeRuntime.Unhover();
+
+        // merge the glutton twin into the founder: 4 stars, a line saying so, the list stays open with two diggers left
+        int lv = g.S.HeroLevels[0];
+        FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Merge" && RowOf(b).Contains(MemberDef.NameOf(twin))).onClick.Invoke();
+        PumpEvents(0.4f);
+        if (dig.Stars != 4) throw new Exception("roster: merge did not raise the founder to 4 stars: " + dig.Stars);
+        if (g.Members.Contains(twin)) throw new Exception("roster: the merged rat is still in the burrow");
+        if (g.S.HeroLevels[0] != lv) throw new Exception("roster: merging moved the slot level");
+        ExpectText(Loc.F("roster_merged", MemberDef.NameOf(dig), 4), "merge toast");
+        if (RosterTab().PickerClass != HeroClass.Digger) throw new Exception("roster: the list closed after a merge");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "Candidate") != 2) throw new Exception("roster: list not rebuilt after merge");
+        // now 4 stars: only the 4-star ember digger can merge, not the 3-star hunt one
+        var mergesNow = FakeRuntime.All<UnityEngine.UI.Button>().Where(b => b.gameObject.name == "Merge").ToList();
+        if (mergesNow.Count != 1 || !RowOf(mergesNow[0]).Contains(MemberDef.NameOf(best))) throw new Exception("roster: after the merge only the 4-star rat should be mergeable (" + mergesNow.Count + ")");
+
+        // send the 4-star ember digger: it takes the slot at the slot's level, the founder rests, the card glows, list closes
+        FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Send" && RowOf(b).Contains(MemberDef.NameOf(best))).onClick.Invoke();
+        PumpEvents(0.2f);
+        if (g.PartyMember(HeroClass.Digger) != best) throw new Exception("roster: send did not put the rat in the slot");
+        if (g.S.HeroLevels[0] < lv) throw new Exception("roster: the slot lost levels on a swap: " + lv + " -> " + g.S.HeroLevels[0]);
+        if (RosterTab().PickerClass != null) throw new Exception("roster: the list stayed open after sending");
+        ExpectText(MemberDef.NameOf(best), "new digger on the card");
+        ExpectText(Loc.F("roster_swap_n", 2), "founder and the hunt digger now rest");
+        var card = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "Hero");
+        if (card.color.Equals(UiKit.PanelLight)) throw new Exception("roster: the card does not glow after a swap");
+        Shot("desk_clear_1920_roster_sent");
+        FakeRuntime.Run(1.5f);
+        card = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "Hero");
+        if (!card.color.Equals(UiKit.PanelLight)) throw new Exception("roster: the glow does not fade");
+
+        // a back-row slot shows a chip (F3 brings the toggle)
+        g.SetBackRow(HeroClass.Herbalist, true);
+        PumpEvents(0.2f);
+        ExpectText(Loc.Get("roster_row_back"), "back-row chip");
+
+        // a class with nobody resting: the list says where rats come from
+        RosterButton("Swap", 3).onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("roster_pick_empty", Loc.Get("class_3")).Split('\n')[0], "empty swap list");
+        Shot("desk_clear_1920_roster_empty");
+        FakeRuntime.Click(Loc.Get("roster_close"));
+        FakeRuntime.Run(0.2f);
+        if (RosterTab().PickerClass != null) throw new Exception("roster: close did not close the list");
+
+        // English: longer names ("Squeaks the Digger") and labels must fit the cards and the list
+        Runner.SetLanguage("en");
+        FakeRuntime.Run(0.4f);
+        FakeRuntime.All<PanelView>().First().Select(0);
+        FakeRuntime.Run(0.4f);
+        Shot("desk_clear_1920_roster_party_en");
+        RosterButton("Swap", 0).onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        Shot("desk_clear_1920_roster_picker_en");
+        FakeRuntime.Click(Loc.Get("roster_close"));
+        Runner.SetLanguage("ko");
+        FakeRuntime.Run(0.3f);
+        // the largest text size, cards and the list (Korean)
+        ui = FakeRuntime.All<UiRoot>().First();
+        int ts0 = ui.TextSizeIndex;
+        ui.TextSizeIndex = UiRoot.TextScales.Length - 1;
+        FakeRuntime.Run(0.4f);
+        FakeRuntime.All<PanelView>().First().Select(0);
+        FakeRuntime.Run(0.3f);
+        // chips never run past their card (a hidden one is still in the name's tooltip)
+        foreach (var chip in FakeRuntime.All<UnityEngine.UI.Image>().Where(i => i.gameObject.name == "Trait" || i.gameObject.name == "Tag" || i.gameObject.name == "Row"))
+        {
+            var cardRt = (RectTransform)RosterAncestor(chip.transform, "Hero");
+            if (cardRt == null) continue; // the battle's enemy trait icons share the name
+            var cr = chip.rectTransform.WorldRect; var kr = cardRt.WorldRect;
+            if (cr.x + cr.width > kr.x + kr.width + 0.5f) throw new Exception("roster: a chip runs past its card at the largest text size");
+        }
+        Shot("desk_clear_1920_roster_party_xl");
+        RosterButton("Swap", 0).onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        Shot("desk_clear_1920_roster_picker_xl");
+        FakeRuntime.Click(Loc.Get("roster_close"));
+        ui = FakeRuntime.All<UiRoot>().First();
+        ui.TextSizeIndex = ts0;
+        FakeRuntime.Run(0.3f);
+    }
+
+    /// <summary>Let the game's queued events reach the UI the way GameRunner does (the preview usually clears them).</summary>
+    private static void PumpEvents(float seconds)
+    {
+        foreach (var e in G.Events.ToList()) Fire(e);
+        G.Events.Clear();
+        FakeRuntime.Run(seconds);
+    }
+
+    /// <summary>All text drawn inside the list row that holds this button.</summary>
+    private static string RowOf(UnityEngine.UI.Button b)
+    {
+        var row = RosterAncestor(b.transform, "Candidate");
+        return row == null ? "" : string.Join("\n", FakeRuntime.All<UnityEngine.UI.Text>().Where(t => RosterAncestor(t.transform, "Candidate") == row).Select(t => t.text));
+    }
+
+    private static Transform RosterAncestor(Transform t, string name)
+    {
+        for (var p = t; p != null; p = p.parent) if (p.gameObject.name == name) return p;
+        return null;
     }
 }
