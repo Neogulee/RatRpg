@@ -52,6 +52,12 @@ public static partial class PreviewProgram
         MenuUi.SetPanelOpen(false, -1);
         FakeRuntime.Run(0.5f);
 
+        // the party as it was, put back at the end (the roster scenarios after this one count the party's tags)
+        var equipped0 = (Item[])g.S.Equipped.Clone();
+        var bag0 = g.S.Inventory.ToList();
+        var members0 = g.S.Members.ToList();
+        int opened0 = g.S.ChestsOpened;
+
         // a party with a direction: one Ember keyword piece on the first hired hero (the "keep building" card follows it)
         g.S.ChestZones.Clear(); g.S.ChestOffer.Clear(); g.S.ChestsOpened = 0;
         var hired = Enumerable.Range(0, HeroDef.Count).Where(i => g.S.IsHired((HeroClass)i)).Select(i => (HeroClass)i).ToList();
@@ -208,6 +214,11 @@ public static partial class PreviewProgram
         // tidy up for the scenarios after this one
         UiRoot.AttentionWanted -= listen;
         g.S.ChestOffer.Clear(); g.S.ChestZones.Clear();
+        Array.Copy(equipped0, g.S.Equipped, equipped0.Length);
+        g.S.Inventory.Clear(); g.S.Inventory.AddRange(bag0);
+        g.S.Members.Clear(); g.S.Members.AddRange(members0);
+        g.S.ChestsOpened = opened0;
+        g.RefreshHeroStats(true);
         FakeRuntime.Run(4f);
         MenuUi.SetTransparent(clear0);
         FakeRuntime.ClearBackground = bg0;
