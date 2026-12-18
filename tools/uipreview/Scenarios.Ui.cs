@@ -825,6 +825,7 @@ public static partial class PreviewProgram
             }
         }
         DioramaWorld();
+        Liveliness();
         Screen.width = 1600; Screen.height = 300;
         FakeRuntime.ClearBackground = false;
         ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
@@ -881,6 +882,76 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.4f);
         Shot("desk_opaque_1920_camp"); // the fallback: the same world in front of a sky
         Array.Copy(bldBefore, g.S.Buildings, bldBefore.Length);
+        FakeRuntime.Run(0.3f);
+    }
+
+    // G2 game feel + R6 liveliness on the transparent strip in a work-area window (1920x1032): breathing and walking
+    // frames, frenzy glow, a burning enemy's flame, big-hit numbers, the level-up arrow, kill smoke, swaying grass, critters
+    private static void Liveliness()
+    {
+        var g = G;
+        int stageBefore = g.S.Stage;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1);
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1032;
+        g.S.Stage = 4; g.ResetCombat(); // the meadow: outdoors, butterflies and birds
+        FakeRuntime.Run(0.6f);
+        Func<string, bool> heroFrame = suffix => FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null
+            && im.transform.parent != null && im.transform.parent.gameObject.name.StartsWith("Hero_") && im.sprite.name.Contains(suffix));
+        // breathing: the idle and the breathing frame take turns (0.5 s each)
+        if (SpriteFactory.Get("hero_digger_breathe") != null)
+        {
+            bool sawBreath = false, sawIdle = false;
+            for (int k = 0; k < 12; k++) { FakeRuntime.Run(0.1f); sawBreath |= heroFrame("_breathe"); sawIdle |= FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null && im.transform.parent != null && im.transform.parent.gameObject.name.StartsWith("Hero_") && (im.sprite.name.EndsWith("digger") || im.sprite.name.EndsWith("digger_bare"))); }
+            if (!sawBreath || !sawIdle) throw new Exception("heroes do not breathe (breathe frame " + sawBreath + ", idle " + sawIdle + ")");
+        }
+        // marching: the walk cycle
+        g.TransitionTimer = Balance.StageTransitionTime;
+        FakeRuntime.Run(0.3f);
+        if (SpriteFactory.Get("hero_digger_walk0") != null && !heroFrame("_walk")) throw new Exception("marching heroes do not use their walk frames");
+        g.TransitionTimer = 0;
+        FakeRuntime.Run(0.3f);
+        // swaying grass and critters
+        bool sway = false;
+        for (int k = 0; k < 14 && !sway; k++) { FakeRuntime.Run(0.1f); sway = FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Prop" && im.sprite != null && im.sprite.name.EndsWith("_b")); }
+        if (SpriteFactory.Get("hd_prop_deco_grass_b") != null && !sway) throw new Exception("grass and flowers do not sway");
+        if (SpriteFactory.Get("hd_critter_butterfly0") != null && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Critter_butterfly"))
+            throw new Exception("no butterfly over the meadow");
+        // frenzy: warm light under the party, sparkles when it starts
+        g.FrenzyTimer = 10;
+        Fire(new GameEvent { Type = GameEventType.FrenzyStarted, V = 10 });
+        FakeRuntime.Run(0.2f);
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Glow") < 1) throw new Exception("no frenzy glow under the party");
+        // a burning enemy and a big hit on it; a level-up
+        for (int k = 0; k < 40 && !g.Enemies.Any(u => u.Alive); k++) FakeRuntime.Run(0.1f);
+        var foe = g.Enemies.FirstOrDefault(u => u.Alive);
+        if (foe == null) throw new Exception("no enemy to set on fire");
+        foe.BurnTimer = 3; foe.BurnDps = 0;
+        Fire(new GameEvent { Type = GameEventType.EnemyBurning, V = 1, S = foe.SpawnId.ToString() });
+        Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 0, V = foe.MaxHp * 0.5, S = foe.SpawnId.ToString() });
+        Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 2, V = foe.MaxHp * 0.01, S = foe.SpawnId.ToString() });
+        Fire(new GameEvent { Type = GameEventType.LevelUp, A = 1, V = g.S.HeroLevels[1] });
+        Fire(new GameEvent { Type = GameEventType.LevelUp, A = 1, V = g.S.HeroLevels[1] }); // a second one inside the same second: no second arrow
+        FakeRuntime.Run(0.15f);
+        if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Flame" && im.sprite != null)) throw new Exception("no flame over the burning enemy");
+        var floats = FakeRuntime.All<UnityEngine.UI.Text>().Where(t => t.gameObject.activeInHierarchy && t.gameObject.name == "Float").ToList();
+        var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        if (!floats.Any(t => Math.Abs(t.rectTransform.localScale.x * battle.Zoom - 2f) < 0.01f && t.color.r > 0.9f && t.color.b < 0.5f)) throw new Exception("big hit is not printed big and gold");
+        if (!floats.Any(t => Math.Abs(t.rectTransform.localScale.x * battle.Zoom - 1f) < 0.01f)) throw new Exception("small hit should stay small");
+        int arrows = FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.activeInHierarchy && im.sprite != null && im.sprite.name == "cue_arrow_up" && im.gameObject.name == "Proj");
+        if (arrows != 1) throw new Exception("level-up arrows: " + arrows + " (want one a second per hero)");
+        Shot("desk_clear_1920_life");
+        // a kill: smoke puff (C frames)
+        foe.Hp = 0;
+        bool smoke = false;
+        for (int k = 0; k < 20 && !smoke; k++) { FakeRuntime.Run(0.05f); smoke = FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "FrameFx"); }
+        if (SpriteFactory.Get("hd_fx_smoke0") != null && !smoke && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "FrameFx")) throw new Exception("no smoke where the enemy fell");
+        g.FrenzyTimer = 0;
+        FakeRuntime.Run(0.3f);
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Glow")) throw new Exception("frenzy glow stays after the frenzy");
+        g.S.Stage = stageBefore; g.ResetCombat();
         FakeRuntime.Run(0.3f);
     }
 }

@@ -37,6 +37,7 @@ namespace RatRpg.Unity
         private void InitWorldFront()
         {
             _props = WorldLayer("Props");
+            _critterLayer = WorldLayer("Critters");
         }
 
         private RectTransform WorldLayer(string name)
@@ -50,7 +51,7 @@ namespace RatRpg.Unity
         private void ZoomWorld(Vector3 v)
         {
             if (_far == null) return;
-            _far.localScale = v; _mid.localScale = v; _edge.localScale = v; _props.localScale = v;
+            _far.localScale = v; _mid.localScale = v; _edge.localScale = v; _props.localScale = v; _critterLayer.localScale = v;
             _worldKey = "";
         }
 
@@ -129,6 +130,7 @@ namespace RatRpg.Unity
             FillLayer(_edge, _edgeImgs, WorldArt.Edge(_biomeKey), "GroundEdge", GroundY - 3 * U, Color.white, wUnits);
 
             _propsUsed = 0;
+            _sway.Clear();
             float feet = GroundY - U; // props stand one art pixel into the grass
             float fieldL = SceneOffset / Zoom, fieldR = fieldL + DesignWidth;
             var taken = new List<Vector2>(); // occupied [x0, x1] spans for the fillers
@@ -176,7 +178,8 @@ namespace RatRpg.Unity
                     float w = big(i) ? 44 : 22;
                     int state = i < flags.Cleared ? 2 : i == flags.Current ? 1 : 0;
                     float jitter = ((i * 37) % 7 - 3) * U * (big(i) ? 0 : 1);
-                    Prop(WorldArt.Flag(state, i == flags.Total - 1), fx + w / 2 + jitter, feet, big(i) ? 1f : 0.5f);
+                    var flagImg = Prop(WorldArt.Flag(state, i == flags.Total - 1), fx + w / 2 + jitter, feet, big(i) ? 1f : 0.5f);
+                    if (_stageCleared && i == flags.Cleared - 1) { _popFlag = flagImg; _popFlagY = feet; _popFlagT = 0.25f; } // just planted (G2)
                     taken.Add(new Vector2(fx, fx + w));
                     fx += w;
                 }
@@ -202,9 +205,13 @@ namespace RatRpg.Unity
             for (float fx = 16, k = 0; fx < wUnits - 10; fx += 44 + (float)rng.NextDouble() * 40, k++)
             {
                 var sp = SpriteFactory.Get("hd_prop_" + deco[(int)k % deco.Length]) ?? SpriteFactory.Get("prop_" + deco[(int)k % deco.Length]); // hd = content art [cross:C]
-                if (sp != null) Prop(sp, fx, feet - U).gameObject.name = "Prop";
+                if (sp == null) continue;
+                var deco1 = Prop(sp, fx, feet - U);
+                deco1.gameObject.name = "Prop";
+                AddSway(deco1, sp.name, (fx * 0.137f) % 1f); // grass and flowers rock (C "_b" frames)
             }
             for (int i = _propsUsed; i < _propImgs.Count; i++) _propImgs[i].gameObject.SetActive(false);
+            _stageCleared = false;
         }
 
         private string[] GroundDeco()

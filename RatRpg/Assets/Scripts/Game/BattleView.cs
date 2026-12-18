@@ -51,6 +51,8 @@ namespace RatRpg.Unity
             public Unit U;                // the simulated enemy (to tell a kill from a clean-up when it leaves)
             public bool ShowingAttack;
             public bool Recolored;        // lap-colored sprite (C): no extra whole-sprite tint
+            public Image Flame;           // keyword burn (G2)
+            public float BurnPop;         // the flame flares up for a moment when (re)lit
         }
 
         private sealed class Projectile
@@ -58,6 +60,8 @@ namespace RatRpg.Unity
             public Image Img;
             public Vector2 From, To;
             public float T, Dur;
+            public float Arc = 18f;
+            public bool Fade;
         }
 
         private sealed class Floater
@@ -444,25 +448,18 @@ namespace RatRpg.Unity
                 if (!hired) continue;
                 hv.Lunge = Mathf.Max(0, hv.Lunge - dt);
                 hv.Hurt = Mathf.Max(0, hv.Hurt - dt);
-                // walking: hop; standing: breathe (one art pixel up/down, each hero on its own beat — never frozen like a cutout)
-                float bob = walking ? Mathf.Abs(Mathf.Sin((_walk * 9f) + i)) * 5f
-                    : u.Alive && hv.Lunge <= 0 && Mathf.Repeat(Time.time * 0.8f + i * 0.29f, 1f) < 0.5f ? HeroScale : 0f;
+                int hat = s.HeroHats[i];
+                if (hat != hv.HatShown) { hv.HatShown = hat; PartyTab.ShowHat(hv.Hat, hat, HeroScale); LoadHeroFrames(i, hat); } // bare head under a cosmetic hat [cross:C]
                 float lunge = hv.Lunge > 0 ? Mathf.Round(10f * Mathf.Sqrt(hv.Lunge / 0.12f) / HeroScale) * HeroScale : 0f; // snap forward, ease back
                 bool atk = hv.Lunge > 0 && u.Alive;
-                if (atk != hv.ShowingAttack) { hv.ShowingAttack = atk; hv.Sprite.sprite = atk ? hv.Attack : hv.Idle; }
+                hv.ShowingAttack = atk;
+                float bob = AnimateHero(i, hv, u, walking, atk, dt); // frames: breathe / walk / happy / idle acts (R6)
                 hv.Root.anchoredPosition = new Vector2(hv.BaseX + lunge, GroundY - 4 + bob);
                 bool alive = u.Alive;
                 hv.Sprite.color = !u.Alive ? new Color(0.4f, 0.4f, 0.45f, 0.7f) : hv.Hurt > 0 ? new Color(1f, 0.55f, 0.55f)
                     : u.PoisonTimer > 0 ? new Color(0.7f, 1f, 0.6f) : Color.white;
                 hv.Sprite.rectTransform.localEulerAngles = new Vector3(0, 0, alive ? 0 : 80);
                 UiKit.SetFill(hv.Hp, (float)u.HpFrac);
-                int hat = s.HeroHats[i];
-                if (hat != hv.HatShown)
-                {
-                    hv.HatShown = hat; PartyTab.ShowHat(hv.Hat, hat, HeroScale);
-                    hv.Idle = PartyTab.HeroFrame((HeroClass)i, "", hat); hv.Attack = PartyTab.HeroFrame((HeroClass)i, "_atk", hat) ?? hv.Idle; // bare head under a cosmetic hat [cross:C]
-                    hv.Sprite.sprite = hv.ShowingAttack ? hv.Attack : hv.Idle;
-                }
                 if (hv.LevelShown != s.HeroLevels[i]) { hv.LevelShown = s.HeroLevels[i]; UiKit.SetText(hv.Level, Loc.F("level", s.HeroLevels[i])); }
             }
 
@@ -502,6 +499,7 @@ namespace RatRpg.Unity
                 ev.Sprite.color = ev.Hurt > 0 ? new Color(1f, 0.6f, 0.6f) : tint;
                 UiKit.SetFill(ev.Hp, (float)u.HpFrac);
                 UiKit.SetFill(ev.Shield, (float)(u.Shield / u.MaxHp / Balance.ShieldFraction));
+                AnimateBurn(ev, dt);
             }
             var remove = _remove;
             remove.Clear();
@@ -527,6 +525,10 @@ namespace RatRpg.Unity
                 if (d > 0.35f) { Destroy(ev.Root.gameObject); remove.Add(kv.Key); }
             }
             foreach (var id in remove) _enemies.Remove(id);
+            AnimateFrameFx(dt);
+            AnimateSway();
+            AnimateCritters(dt, _rt.rect.width / Zoom);
+            AnimateFlagPop(dt);
 
             // floating numbers
             for (int i = _floaters.Count - 1; i >= 0; i--)
@@ -550,8 +552,9 @@ namespace RatRpg.Unity
                 p.T += dt;
                 float k = Mathf.Clamp01(p.T / p.Dur);
                 var pos = Vector2.Lerp(p.From, p.To, k);
-                pos.y += Mathf.Sin(k * Mathf.PI) * 18f;
+                pos.y += Mathf.Sin(k * Mathf.PI) * p.Arc;
                 p.Img.rectTransform.anchoredPosition = pos;
+                if (p.Fade) p.Img.color = new Color(1, 1, 1, Mathf.Clamp01(2f - 2f * k));
                 if (k >= 1f) { Destroy(p.Img.gameObject); _projectiles.RemoveAt(i); }
             }
 

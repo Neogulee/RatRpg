@@ -399,7 +399,7 @@ public static class FakeRuntime
         foreach (var kv in _roots)
         {
             _textMul = kv.Value;
-            Walk((RectTransform)kv.Key.transform, 1f, ((RectTransform)kv.Key.transform).WorldRect, sb, ref first, sprites);
+            Walk((RectTransform)kv.Key.transform, 1f, ((RectTransform)kv.Key.transform).WorldRect, sb, ref first, sprites, 1f);
         }
         _textMul = 1;
         sb.Append("],\"sprites\":{");
@@ -424,9 +424,10 @@ public static class FakeRuntime
         return "[" + F(c.r) + "," + F(c.g) + "," + F(c.b) + "," + F(c.a * alpha) + "]";
     }
 
-    private static void Walk(RectTransform rt, float alpha, Rect clip, StringBuilder sb, ref bool first, Dictionary<string, Sprite> sprites)
+    private static void Walk(RectTransform rt, float alpha, Rect clip, StringBuilder sb, ref bool first, Dictionary<string, Sprite> sprites, float scl)
     {
         if (rt == null || !rt.gameObject.activeSelf) return;
+        scl *= Math.Abs(rt.localScale.y); // like Unity: a scaled parent draws its labels bigger
         var cg = rt.GetComponent<CanvasGroup>();
         if (cg != null) alpha *= cg.alpha;
         var r = rt.WorldRect;
@@ -453,12 +454,12 @@ public static class FakeRuntime
             if (!first) sb.Append(',');
             first = false;
             sb.Append("{\"t\":\"txt\",\"r\":").Append(rect).Append(",\"c\":").Append(Col(txt.color, alpha)).Append(",\"clip\":").Append(clipS)
-              .Append(",\"size\":").Append(F(txt.fontSize * _scale * _textMul)).Append(",\"f\":\"").Append(Esc(txt.font != null ? txt.font.name : "")).Append('"').Append(",\"al\":\"").Append(txt.alignment).Append("\",\"wrap\":")
+              .Append(",\"size\":").Append(F(txt.fontSize * _scale * _textMul * scl)).Append(",\"f\":\"").Append(Esc(txt.font != null ? txt.font.name : "")).Append('"').Append(",\"al\":\"").Append(txt.alignment).Append("\",\"wrap\":")
               .Append(txt.horizontalOverflow == HorizontalWrapMode.Wrap ? "true" : "false").Append(",\"ol\":").Append(rt.GetComponent<Shadow>() != null ? "true" : "false").Append(",\"s\":\"").Append(Esc(txt.text))
               .Append("\",\"name\":\"").Append(Esc(Path(rt))).Append("\"}");
         }
         if (rt.GetComponent<RectMask2D>() != null) clip = Intersect(clip, r);
-        foreach (var ch in rt.Children) Walk(ch as RectTransform, alpha, clip, sb, ref first, sprites);
+        foreach (var ch in rt.Children) Walk(ch as RectTransform, alpha, clip, sb, ref first, sprites, scl);
     }
 
     private static Rect Intersect(Rect a, Rect b)
