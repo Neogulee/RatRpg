@@ -102,6 +102,9 @@ namespace RatRpg.EditorTools
             // transparent window (E3): DWM composes the window with per-pixel alpha only from a D3D11 bit-blt swapchain,
             // so no flip model and no D3D12/Vulkan. The 2D game loses nothing by it.
             PlayerSettings.useFlipModelSwapchain = false;
+            // no splash: it draws an opaque screen-sized frame before the see-through strip exists, read by players as a
+            // black box at every launch (Unity 6 lets Personal turn it off)
+            PlayerSettings.SplashScreen.show = false;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11 });
             PlayerSettings.companyName = "Neogulee";

@@ -342,6 +342,9 @@ namespace RatRpg.Unity
         private void Awake()
         {
             MigrateWindowSettings();
+            // drop the title bar now, not two frames later after the resize (it flashed at every launch);
+            // ApplyWindow applies it again because a resolution change can bring the frame back
+            WindowTools.SetBorderless(Borderless || Transparent);
             Application.runInBackground = true;
             Application.targetFrameRate = 30;
             try { _perfCpu0 = System.Diagnostics.Process.GetCurrentProcess().TotalProcessorTime; } catch (Exception) { }
