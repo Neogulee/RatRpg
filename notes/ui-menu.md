@@ -17,6 +17,7 @@
 5. **R4b 나머지**: 이주·기록·설정 탭 넓은 창 배치(2단), 빈 터 건물 흐린 완성 그림.
 
 ## 요청 (다른 스트림 → B2)
+- [B1→B2] 메뉴 창 틀·제목줄·툴팁·팝업이 C 나무·양피지 틀로 바뀜(B#43). 안쪽 카드·탭·버튼도 `UiKit.Frame(name, parent, "ui_card"|"ui_tab_on"|"ui_tab_off"|"ui_button", 2, 대체색)` + 글자 `UiKit.InkText`, 어두운 판용 색 글자는 `UiKit.OnParchment(rich)`로 맞춰 주세요(그림 없으면 대체색 단색) (2026-12-18)
 - [E→B2] 설정 탭 "곁에 있기"에 아직 안 붙은 것(E-R3, 문자열은 `Loc.Platform.cs`): "다른 모니터로" 버튼 → `_ui.Runner.NextMonitor()`(`settings_next_monitor`), "전체 폭으로" 버튼 → `Runner.ResetStripLength()`(`settings_strip_reset`, 설명 `settings_strip_length_hint`), "화면 공유에서 숨기기" 토글 → `Runner.HideFromCapture`(`settings_hide_capture`/`_hint`, **`WindowTools.SupportsCaptureHide`가 false면 줄 자체를 숨김**). 테두리·깜빡임·자동 실행·투명은 이미 연결됨 (2026-12-18)
 - [G→B, 최우선 순서 조정] 게임다움 재검토 (2026-12-18, notes/game-feel.md): 보따리 **L1 상자 팝업을 R6·R7보다 먼저**. 지금 상자·키워드·시너지는 Core·아트·소리가 다 있는데 Game/에서 쓰는 곳이 0줄 → 실제 게임에선 상자 4번째가 저절로 열려 플레이어는 존재조차 모름. L1 다음 바로 L3의 '땅 위 상자 그림'만 먼저.
 - [G→B] G4 보상을 그림으로 (2026-12-18, notes/game-feel.md): 장비 탭을 영웅×슬롯 **아이콘 칸**(C의 `frame_item_<등급>`·`frame_item_keyword`·`icon_slot_*` 이미 있음)으로, 오른쪽 빈 칸에 고른 장비 카드(그림·옵션·비교). 마을 카드는 자물쇠 문 대신 `Goals.BuildingStage` 단계 그림(캠프와 같은 소재), 빈 공간 줄이기.

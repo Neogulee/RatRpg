@@ -30,8 +30,18 @@ namespace RatRpg.Unity
         public static string OnParchment(string rich)
         {
             if (string.IsNullOrEmpty(rich)) return rich;
-            return rich.Replace("#F2C14E", "#9A5B12").Replace("#7FD06A", "#3F7A2A").Replace("#FF8F9C", "#A8323F").Replace("#B9AEBF", "#6B5A55")
+            rich = rich.Replace("#F2C14E", "#9A5B12").Replace("#7FD06A", "#3F7A2A").Replace("#FF8F9C", "#A8323F").Replace("#B9AEBF", "#6B5A55")
                 .Replace("#F4ECE2", "#3A2420").Replace("#6FB6FF", "#2F6FA8").Replace("#C8C2CC", "#6B6570").Replace("#D9A8FF", "#7A3FB0").Replace("#FFB340", "#A35A00");
+            // any other light colour (tags, keywords from the other screens): darkened until it reads on parchment
+            return System.Text.RegularExpressions.Regex.Replace(rich, "#([0-9A-Fa-f]{6})", m =>
+            {
+                int v = Convert.ToInt32(m.Groups[1].Value, 16);
+                float r = ((v >> 16) & 255) / 255f, g = ((v >> 8) & 255) / 255f, b = (v & 255) / 255f;
+                float lum = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+                if (lum <= 0.3f) return m.Value;
+                float k = 0.3f / lum;
+                return "#" + ColorUtility.ToHtmlStringRGB(new Color(r * k, g * k, b * k));
+            });
         }
 
         public static readonly Color[] RarityColors =
