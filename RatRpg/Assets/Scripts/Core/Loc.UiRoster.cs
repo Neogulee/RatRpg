@@ -52,6 +52,31 @@ namespace RatRpg.Core
             Add("roster_release", "내보내기", "Release");
             Add("roster_release_title", "식구 내보내기", "Release a rat");
             Add("roster_release_body", "{0}\n굴을 떠나면 다시 돌아오지 않아요.", "{0}\nOnce gone, it won't come back.");
+
+            // F3: front/back row, camp jobs
+            Add("roster_row_tip", "누르면 줄을 바꿔요.\n앞줄이 먼저 맞고, 뒷줄은 받는 피해 -20%.\n굴착병이 뒷줄이면 도발이 꺼지고 주는 피해 -20%.\n겁쟁이는 뒷줄에서 받는 피해 -25%.", "Click to change rows.\nThe front row gets hit first; the back row takes 20% less.\nA digger in the back row stops taunting and deals 20% less.\nTimid rats take 25% less in the back row.");
+            Add("roster_camp", "캠프 일", "Camp jobs");
+            Add("roster_camp_n", "캠프 {0}", "Camp {0}");
+            Add("roster_camp_tip", "쉬는 식구에게 일을 맡겨요: 광석 캐기·요리·정찰 (일마다 {0}명). 결과는 숫자로만 보여요.", "Give resting rats a job: mining, cooking, scouting ({0} per job). Results show as numbers only.");
+            Add("roster_camp_title", "캠프 일: 쉬는 식구에게 맡기기", "Camp jobs for resting rats");
+            Add("roster_camp_hint", "일마다 {0}명 · 원정에 보내면 일은 끝나요 · 부지런한 쥐는 +50%", "{0} per job · going on the expedition ends the job · diligent rats +50%");
+            Add("roster_camp_empty", "굴에서 쉬는 식구가 없어요. 게시판·아기 쥐로 식구를 모아요.", "Nobody is resting in the burrow. The notice board and pups bring rats.");
+            Add("roster_job_0", "쉬기", "Rest");
+            Add("roster_job_1", "광석 캐기", "Mining");
+            Add("roster_job_2", "요리", "Cooking");
+            Add("roster_job_3", "정찰", "Scouting");
+            Add("roster_jobs_1", "광석", "Ore");
+            Add("roster_jobs_2", "요리", "Cook");
+            Add("roster_jobs_3", "정찰", "Scout");
+            Add("roster_job_res_1", "광석 +{0}/시간 · 지금까지 {1}", "Ore +{0}/h · {1} dug so far");
+            Add("roster_job_res_2", "원정대 최대 체력 +{0}", "Party max HP +{0}");
+            Add("roster_job_res_3", "상자 카드 운 +{0}", "Chest card luck +{0}");
+            Add("roster_job_desc_1", "광석이 시간마다 쌓여요(지역이 높을수록 많이). 마을 건물에 써요.", "Ore piles up over time (more in higher zones). Spend it in the village.");
+            Add("roster_job_desc_2", "요리 재료로 원정대 최대 체력이 올라요(최대 +{0}).", "Cooking raises the party's max HP (up to +{0}).");
+            Add("roster_job_desc_3", "정찰하면 보스 상자 카드가 좋아져요.", "Scouting makes boss chest cards better.");
+            Add("roster_job_full", "자리 없음 ({0}/{1})", "Full ({0}/{1})");
+            Add("roster_job_count", "{0}/{1}명", "{0}/{1}");
+            Add("roster_job_now", "지금: {0}", "Now: {0}");
         }
     }
 }

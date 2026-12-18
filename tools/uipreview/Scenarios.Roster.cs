@@ -32,6 +32,7 @@ public static partial class PreviewProgram
             Screen.width = 1920; Screen.height = 1080 - 48; // the menu window of the full-height transparent mode
             RosterParty();
             RosterRecruit();
+            RosterCampAndRows();
         }
         finally
         {
@@ -90,7 +91,7 @@ public static partial class PreviewProgram
 
         // cards: the burrow line, party tags, each member's name and stars, quirk and tag chips, swap counts
         ExpectText(Loc.F("roster_head", g.Members.Count, Balance.MemberCap, g.Bench().Count), "roster header");
-        ExpectText(Loc.Get("roster_tags"), "party tags line");
+        ExpectText(RosterKit.TagName(KeywordTag.Stone) + " 1", "party tag counts in the header");
         ExpectText(MemberDef.NameOf(dig), "digger card name");
         ExpectText(Loc.Get("trait_7"), "quirk chip on the digger card");
         ExpectText(Loc.Get("tag_2"), "tag chip on the digger card");
@@ -335,5 +336,83 @@ public static partial class PreviewProgram
     {
         for (var p = t; p != null; p = p.parent) if (p.gameObject.name == name) return p;
         return null;
+    }
+
+    // F3: front/back toggle on the cards, camp jobs (workers per job, results as numbers, full jobs grey out)
+    private static void RosterCampAndRows()
+    {
+        var g = G; var s = g.S;
+        foreach (var m in g.Bench()) s.Members.Remove(m);
+        for (int i = 0; i < HeroDef.Count; i++) s.BackRow[i] = false;
+        var ui = FakeRuntime.All<UiRoot>().First();
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.All<PanelView>().First().Select(0);
+        FakeRuntime.Run(0.3f);
+        // rows: the digger steps back, the button says so, then forward again
+        var toggle = RosterButton("RowToggle", 0);
+        ExpectInString(UiKit.Label(toggle).text, Loc.Get("roster_row_front"), "row toggle starts at the front");
+        toggle.onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        if (!g.InBackRow(HeroClass.Digger)) throw new Exception("roster: row toggle did not move the digger back");
+        ExpectInString(UiKit.Label(RosterButton("RowToggle", 0)).text, Loc.Get("roster_row_back"), "row toggle reads back");
+        RosterButton("RowToggle", 2).onClick.Invoke(); // the herbalist too
+        FakeRuntime.Run(0.3f);
+        if (!FakeRuntime.Hover(Loc.Get("roster_row_back"))) throw new Exception("roster: no row toggle to hover");
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.Get("roster_row_tip").Split('\n')[0], "row toggle tooltip");
+        Shot("desk_clear_1920_roster_rows");
+        FakeRuntime.Unhover();
+        RosterButton("RowToggle", 0).onClick.Invoke();
+        FakeRuntime.Run(0.2f);
+        if (g.InBackRow(HeroClass.Digger)) throw new Exception("roster: row toggle did not bring the digger forward");
+
+        // camp: three resting rats (one diligent); two miners fill the job, the third can't mine but can cook
+        var a = g.AddMember(HeroClass.Slinger, 3, MemberTrait.Diligent, null);
+        var b = g.AddMember(HeroClass.Digger, 2, MemberTrait.None, KeywordTag.Stone);
+        var c = g.AddMember(HeroClass.EmberMage, 4, MemberTrait.Curious, null);
+        g.Events.Clear();
+        FakeRuntime.Run(0.3f);
+        RosterButton("Camp").onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        if (!RosterTab().CampOpen) throw new Exception("roster: camp did not open");
+        ExpectText(Loc.Get("roster_camp_title"), "camp title");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "Worker") != 3) throw new Exception("roster: camp rows != resting rats");
+        Func<Member, int, UnityEngine.UI.Button> jobBtn = (m, j) => FakeRuntime.All<UnityEngine.UI.Button>().First(x => x.gameObject.name == "Job" + j && RosterAncestor(x.transform, "Worker") != null
+            && FakeRuntime.All<UnityEngine.UI.Text>().Any(t => t.gameObject.name == "Name" && RosterAncestor(t.transform, "Worker") == RosterAncestor(x.transform, "Worker") && t.text.StartsWith(MemberDef.NameOf(m))));
+        jobBtn(a, 1).onClick.Invoke(); FakeRuntime.Run(0.6f);
+        jobBtn(b, 1).onClick.Invoke(); FakeRuntime.Run(0.6f);
+        if (g.JobCount(CampJob.Ore) != 2) throw new Exception("roster: two miners expected, got " + g.JobCount(CampJob.Ore));
+        if (jobBtn(c, 1).interactable) throw new Exception("roster: a full job is still clickable for a third rat");
+        jobBtn(c, 2).onClick.Invoke(); FakeRuntime.Run(0.3f);
+        if (c.Job != CampJob.Cook) throw new Exception("roster: cooking not assigned");
+        if (g.CampOrePerHour <= 0 || g.CampCookHp <= 0) throw new Exception("roster: camp jobs bring nothing");
+        ExpectText(Loc.F("roster_job_res_1", NumberFormat.Short(g.CampOrePerHour), NumberFormat.Short(g.S.CampOreDug)), "ore per hour shown");
+        ExpectText(Loc.F("roster_job_res_2", NumberFormat.Pct(g.CampCookHp)), "cook bonus shown");
+        ExpectText(Loc.F("roster_job_count", 2, Balance.CampJobMax), "miners 2/2");
+        ExpectText(RosterKit.TraitName(a) + " +50%", "diligent rat stands out");
+        Shot("desk_clear_1920_roster_camp");
+        // back to rest frees a spot
+        jobBtn(b, 0).onClick.Invoke(); FakeRuntime.Run(0.6f);
+        if (b.Job != CampJob.None) throw new Exception("roster: rest did not end the job: " + b.Job);
+        if (!jobBtn(c, 1).interactable) throw new Exception("roster: resting did not free the mining spot (ore " + g.JobCount(CampJob.Ore) + ", can " + g.CanAssignJob(c, CampJob.Ore) + ")");
+        Runner.SetLanguage("en");
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.All<PanelView>().First().Select(0);
+        FakeRuntime.Run(0.3f);
+        RosterButton("Camp").onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        Shot("desk_clear_1920_roster_camp_en");
+        Runner.SetLanguage("ko");
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.All<PanelView>().First().Select(0);
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("roster_camp_n", 2), "camp button counts workers");
+        // going on the expedition ends a job
+        RosterButton("Swap", 1).onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        FakeRuntime.All<UnityEngine.UI.Button>().First(x => x.gameObject.name == "Send" && RowOf(x).Contains(MemberDef.NameOf(a))).onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        if (a.Job != CampJob.None) throw new Exception("roster: a miner sent on the expedition kept mining");
+        ExpectText(Loc.F("roster_camp_n", 1), "camp count after a worker left");
     }
 }

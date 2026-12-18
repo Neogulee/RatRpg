@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RatRpg.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RatRpg.Unity
+{
+    /// <summary>
+    /// Stream B3 (F3): camp jobs over the party tab. Three job boxes on top (workers n/2 and what they bring, as numbers —
+    /// nobody is drawn on the strip), then every resting rat with Rest / Mining / Cooking / Scouting buttons.
+    /// </summary>
+    public sealed class RosterCamp
+    {
+        private static readonly CampJob[] Jobs = { CampJob.Ore, CampJob.Cook, CampJob.Scout };
+        private static readonly string[] JobIcons = { "icon_ore", "icon_tag_cheese", "icon_tag_hunt" };
+
+        private readonly UiRoot _ui;
+        private readonly RectTransform _root, _list;
+        private readonly Text[] _jobCount = new Text[3], _jobResult = new Text[3];
+        private string _builtFor = "";
+        private readonly List<KeyValuePair<Member, Button[]>> _rows = new List<KeyValuePair<Member, Button[]>>();
+
+        public RosterCamp(UiRoot ui, RectTransform area, Action onClose)
+        {
+            _ui = ui;
+            var bg = UiKit.Image("RosterCamp", area, UiKit.Panel, true);
+            _root = bg.rectTransform;
+            UiKit.Place(_root, 0, 0, 1, 1);
+            var title = UiKit.Text("Title", _root, Loc.Get("roster_camp_title"), 14, TextAnchor.MiddleLeft, UiKit.Accent);
+            UiKit.Place(title.rectTransform, 0, 1, 1, 1, 10, -34, 112, 4);
+            var close = UiKit.Button("Close", _root, Loc.Get("roster_close"), onClose, 12);
+            UiKit.PlaceAt(close.GetComponent<RectTransform>(), 1, 1, -6, -5, 96, 26, 1, 1);
+            // job boxes
+            var boxes = UiKit.Rect("Jobs", _root);
+            UiKit.Place(boxes, 0, 1, 1, 1, 6, -(34 + JobBoxH), 6, 34);
+            for (int j = 0; j < 3; j++)
+            {
+                var box = UiKit.Image("Job", boxes, UiKit.PanelLight, true).rectTransform;
+                UiKit.Place(box, j / 3f, 0, (j + 1) / 3f, 1, j == 0 ? 0 : 3, 0, j == 2 ? 0 : 3, 0);
+                var job = Jobs[j];
+                UiKit.Tooltip(box.GetComponent<Image>(), () => JobDesc(job));
+                var icon = UiKit.Icon("Icon", box, JobIcons[j], 2);
+                UiKit.PlaceAt(icon.rectTransform, 0, 1, 8, -8, 24, 24, 0, 1);
+                var name = UiKit.Text("Name", box, Loc.Get("roster_job_" + (int)job), 13, TextAnchor.MiddleLeft);
+                UiKit.Place(name.rectTransform, 0, 1, 1, 1, 40, -32, 70, 8);
+                _jobCount[j] = UiKit.Text("Count", box, "", 12, TextAnchor.MiddleRight, UiKit.TextDim);
+                UiKit.Place(_jobCount[j].rectTransform, 1, 1, 1, 1, -66, -32, 8, 8);
+                _jobResult[j] = UiKit.Text("Result", box, "", 12, TextAnchor.UpperLeft, UiKit.Good);
+                UiKit.Place(_jobResult[j].rectTransform, 0, 0, 1, 1, 8, 4, 8, 36);
+            }
+            var hint = UiKit.Text("Hint", _root, Loc.F("roster_camp_hint", Balance.CampJobMax), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
+            UiKit.Place(hint.rectTransform, 0, 1, 1, 1, 10, -(34 + JobBoxH + 22), 10, 34 + JobBoxH + 2);
+            ScrollRect sr;
+            _list = UiKit.ScrollList("List", _root, out sr, 4);
+            UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1, 6, 6, 6, 34 + JobBoxH + 26);
+        }
+
+        private const float JobBoxH = 64;
+
+        public void Close() { UnityEngine.Object.Destroy(_root.gameObject); }
+
+        private static string JobDesc(CampJob j)
+        {
+            switch (j)
+            {
+                case CampJob.Ore: return Loc.Get("roster_job_desc_1");
+                case CampJob.Cook: return Loc.F("roster_job_desc_2", NumberFormat.Pct(Balance.CampCookHpCap));
+                default: return Loc.Get("roster_job_desc_3");
+            }
+        }
+
+        private static string JobResult(Game g, CampJob j)
+        {
+            switch (j)
+            {
+                case CampJob.Ore: return Loc.F("roster_job_res_1", NumberFormat.Short(g.CampOrePerHour), NumberFormat.Short(g.S.CampOreDug));
+                case CampJob.Cook: return Loc.F("roster_job_res_2", NumberFormat.Pct(g.CampCookHp));
+                default: return Loc.F("roster_job_res_3", g.CampScoutLuck.ToString("0.00"));
+            }
+        }
+
+        /// <summary>Resting rats: workers first (by job), then the idle, best first.</summary>
+        public static List<Member> Resting(Game g)
+        {
+            return g.Bench().OrderBy(m => m.Job == CampJob.None ? 1 : 0).ThenBy(m => (int)m.Job).ThenByDescending(m => m.Stars).ThenBy(m => m.Id).ToList();
+        }
+
+        public void Refresh()
+        {
+            var g = _ui.Game;
+            for (int j = 0; j < 3; j++)
+            {
+                int n = g.JobCount(Jobs[j]);
+                UiKit.SetText(_jobCount[j], Loc.F("roster_job_count", n, Balance.CampJobMax));
+                UiKit.SetText(_jobResult[j], n > 0 ? JobResult(g, Jobs[j]) : UiKit.Rich(JobResult(g, Jobs[j]), UiKit.TextDim));
+            }
+            var rest = Resting(g);
+            string sig = Loc.Lang + "|" + (int)_root.rect.width + "|" + string.Join(",", rest.Select(m => m.Id + ":" + (int)m.Job + ":" + m.Stars).ToArray());
+            if (sig != _builtFor) { _builtFor = sig; Build(g, rest); }
+            // buttons follow the job counts (a full job greys out for everyone else)
+            foreach (var kv in _rows)
+            {
+                var m = kv.Key;
+                for (int b = 0; b < kv.Value.Length; b++)
+                {
+                    var job = (CampJob)b;
+                    bool on = m.Job == job;
+                    bool can = on || g.CanAssignJob(m, job);
+                    UiKit.SetButton(kv.Value[b], Loc.Get(b == 0 ? "roster_job_0" : "roster_jobs_" + b), can && !on);
+                    kv.Value[b].GetComponent<Image>().color = on ? (b == 0 ? UiKit.Hex("6b5a8a") : UiKit.Hex("5f8a43")) : can ? UiKit.BtnColor : UiKit.BtnOffColor; // the chosen one lit, others plain buttons, full ones dark
+                }
+            }
+        }
+
+        private void Build(Game g, List<Member> rest)
+        {
+            UiKit.Clear(_list);
+            _rows.Clear();
+            if (rest.Count == 0)
+            {
+                var row = UiKit.Row("Empty", _list, 52, UiKit.WithAlpha(UiKit.Bg, 0f));
+                var t = UiKit.Text("T", row, Loc.Get("roster_camp_empty"), 12, TextAnchor.MiddleCenter, UiKit.TextDim);
+                UiKit.Place(t.rectTransform, 0, 0, 1, 1, 8, 2, 8, 2);
+                return;
+            }
+            const float buttonsW = 4 * 66 + 8;
+            bool narrow = _root.rect.width - 12 - 58 - buttonsW < 200;
+            foreach (var m in rest)
+            {
+                float h = narrow ? 96 : 58;
+                var row = UiKit.Row("Worker", _list, h, m.Job != CampJob.None ? UiKit.PanelLight : UiKit.WithAlpha(UiKit.PanelLight, 0.7f));
+                row.GetComponent<Image>().raycastTarget = true;
+                var mm = m;
+                UiKit.Tooltip(row.GetComponent<Image>(), () => m.Trait != MemberTrait.None ? RosterKit.TraitTip(mm) : RosterKit.StarsTip(mm.Stars));
+                var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1);
+                UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -4, 42, 49, 0, 1);
+                var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars), 13, TextAnchor.LowerLeft);
+                UiKit.Place(name.rectTransform, 0, 1, 1, 1, 58, -28, narrow ? 8 : buttonsW, 4);
+                string trait = m.Trait == MemberTrait.Diligent ? UiKit.Rich(RosterKit.TraitName(m) + " +50%", UiKit.Accent) : RosterKit.TraitName(m);
+                var sub = UiKit.Text("Sub", row, trait, 12, TextAnchor.UpperLeft, UiKit.TextDim);
+                UiKit.Place(sub.rectTransform, 0, 1, 1, 1, 58, -50, narrow ? 8 : buttonsW, 30);
+                var buttons = new Button[4];
+                for (int b = 0; b < 4; b++)
+                {
+                    var job = (CampJob)b;
+                    var btn = UiKit.Button("Job" + b, row, "", () => _ui.Runner.Act(() => _ui.Game.AssignJob(mm, job)), 11);
+                    UiKit.PlaceAt(btn.GetComponent<RectTransform>(), 1, 0, -8 - (3 - b) * 66, narrow ? 6 : (h - 32) / 2f, 62, 32, 1, 0);
+                    if (b > 0) { var jj = job; UiKit.Tooltip(btn, () => JobDesc(jj)); }
+                    buttons[b] = btn;
+                }
+                _rows.Add(new KeyValuePair<Member, Button[]>(m, buttons));
+            }
+        }
+    }
+}
