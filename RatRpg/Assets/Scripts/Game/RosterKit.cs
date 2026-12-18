@@ -61,7 +61,7 @@ namespace RatRpg.Unity
         }
 
         /// <summary>"◆돌 2 · ◆불씨 1" — the party's tag counts (members + gear), or a dim "none".</summary>
-        public static string PartyTags(Game g)
+        public static string PartyTags(Game g, bool sayNone = true)
         {
             var parts = new List<string>();
             for (int i = 0; i < KeywordDef.TagCount; i++)
@@ -69,7 +69,20 @@ namespace RatRpg.Unity
                 int n = g.TagCount((KeywordTag)i);
                 if (n > 0) parts.Add(TagName((KeywordTag)i) + " " + n);
             }
-            return parts.Count == 0 ? UiKit.Rich(Loc.Get("roster_tags_none"), UiKit.TextDim) : string.Join("  ", parts.ToArray());
+            if (parts.Count == 0) return sayNone ? UiKit.Rich(Loc.Get("roster_tags_none"), UiKit.TextDim) : "";
+            return string.Join("  ", parts.ToArray());
+        }
+
+        /// <summary>"◆2 ◆1" in tag colors: the party's tag counts when there is little room.</summary>
+        public static string PartyTagsShort(Game g)
+        {
+            var parts = new List<string>();
+            for (int i = 0; i < KeywordDef.TagCount; i++)
+            {
+                int n = g.TagCount((KeywordTag)i);
+                if (n > 0) parts.Add(UiKit.Rich("◆", TagColor((KeywordTag)i)) + n);
+            }
+            return string.Join(" ", parts.ToArray());
         }
 
         /// <summary>

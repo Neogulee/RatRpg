@@ -26,7 +26,7 @@ namespace RatRpg.Unity
             // F1: who is in the slot
             public Text Stars, Trait, Tag, RowTag;
             public Image TraitBox, TagBox, RowBox;
-            public Button Swap;
+            public Button Swap, RowBtn;           // F3: front/back toggle under the portrait (tall cards)
             public float FlashUntil = -1f;
             public float BadgeX, BadgeY, StatsTop;
             public string BadgeSig;
@@ -40,7 +40,8 @@ namespace RatRpg.Unity
         private Text _head, _tags;          // F1: burrow count and the party's tag counts over the cards
         private RosterPicker _picker;        // F1: the swap list, over the cards while open
         private RosterBoard _board;          // F2: the camp notice board, over the cards while open
-        private Button _boardBtn;
+        private RosterCamp _camp;            // F3: camp jobs, over the cards while open
+        private Button _boardBtn, _campBtn;
         private const float HeadH = 24, BoardW = 104;
         private bool _compact;
 
@@ -56,11 +57,13 @@ namespace RatRpg.Unity
             _head = UiKit.Text("RosterHead", area, "", 12, TextAnchor.MiddleLeft, UiKit.TextDim);
             _tags = UiKit.Text("PartyTags", area, "", 12, TextAnchor.MiddleRight);
             _tags.raycastTarget = true;
-            UiKit.Tooltip(_tags, () => Loc.Get("member_tag_hint"));
+            UiKit.Tooltip(_tags, () => UiKit.Rich(Loc.Get("roster_tags"), UiKit.Accent) + "\n" + Loc.Get("member_tag_hint"));
             _head.raycastTarget = true;
             UiKit.Tooltip(_head, () => _ui.Game.PupsGrowing > 0 ? Loc.F("roster_pups_tip", NumberFormat.Pct(_ui.Game.NextPupGrowth)) : "");
             _boardBtn = UiKit.Button("Board", area, Loc.Get("roster_board"), OpenBoard, 11);
             UiKit.Tooltip(_boardBtn, () => Loc.Get(_ui.Game.BoardUnlocked ? "roster_board_tip" : "roster_board_locked_tip"));
+            _campBtn = UiKit.Button("Camp", area, Loc.Get("roster_camp"), OpenCamp, 11);
+            UiKit.Tooltip(_campBtn, () => Loc.F("roster_camp_tip", Balance.CampJobMax));
             foreach (var h in new[] { HeroClass.Digger, HeroClass.Slinger, HeroClass.Herbalist, HeroClass.EmberMage })
             {
                 var r = new Row { H = h };
@@ -97,6 +100,8 @@ namespace RatRpg.Unity
                 r.Tag = RosterKit.Chip("Tag", card, out r.TagBox, () => { var m = _ui.Game.PartyMember(hh); return m.Tag.HasValue ? RosterKit.TagTip(m.Tag.Value) : ""; });
                 r.RowTag = RosterKit.Chip("Row", card, out r.RowBox, null);
                 r.Swap = UiKit.Button("Swap", card, Loc.Get("roster_swap"), () => OpenPicker(hh), 11);
+                r.RowBtn = UiKit.Button("RowToggle", card, "", () => _ui.Runner.Act(() => _ui.Game.SetBackRow(hh, !_ui.Game.InBackRow(hh))), 11);
+                UiKit.Tooltip(r.RowBtn, () => Loc.Get("roster_row_tip"));
                 UiKit.Tooltip(r.Swap, () => Loc.Get("roster_swap_hint"));
                 _rows[(int)h] = r;
             }
@@ -125,9 +130,10 @@ namespace RatRpg.Unity
             float head = _compact ? 0 : HeadH;
             float ch = Mathf.Max(96, (size.y - head - gap * (rows - 1)) / rows);
             UiKit.Place(_head.rectTransform, 0, 1, 0.55f, 1, 4, -HeadH, 0, 0);
-            UiKit.Place(_tags.rectTransform, 0.45f, 1, 1, 1, 0, -HeadH, BoardW + 8, 0);
+            UiKit.Place(_tags.rectTransform, 0.45f, 1, 1, 1, 0, -HeadH, 2 * BoardW + 12, 0);
             UiKit.PlaceAt(_boardBtn.GetComponent<RectTransform>(), 1, 1, 0, -1, BoardW, HeadH - 3, 1, 1);
-            if (_picker == null && _board == null) ShowHeader(!_compact);
+            UiKit.PlaceAt(_campBtn.GetComponent<RectTransform>(), 1, 1, -(BoardW + 4), -1, BoardW, HeadH - 3, 1, 1);
+            if (_picker == null && _board == null && _camp == null) ShowHeader(!_compact);
             int order = 0;
             foreach (var h in new[] { HeroClass.Digger, HeroClass.Slinger, HeroClass.Herbalist, HeroClass.EmberMage })
             {
@@ -145,6 +151,9 @@ namespace RatRpg.Unity
                 float nameH = r.Tall ? 40 : 20;
                 // swap sits under the portrait (the name keeps the card's width): words in a tall card, "↔ n" in a short one
                 UiKit.PlaceAt(r.Swap.GetComponent<RectTransform>(), 0, 0, 8, 8, 42 * k, r.Tall ? 32 : 24, 0, 0);
+                // front/back toggle over the swap button where the portrait leaves room (tall cards); else a chip says it
+                r.RowBtn.gameObject.SetActive(r.Tall && ch - (8 + 49 * k) >= 8 + 32 + 4 + 22);
+                UiKit.PlaceAt(r.RowBtn.GetComponent<RectTransform>(), 0, 0, 8, 44, 42 * k, 22, 0, 0);
                 UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -(nameH + 6), 8, 6);
                 // tall card: stars on the level line, the quirk / tag / row chips on a line just over the buttons
                 bool ownLine = !r.Tall && !_compact;
@@ -223,7 +232,14 @@ namespace RatRpg.Unity
             UiKit.SetButton(_boardBtn, g.BoardUnlocked ? Loc.F("roster_board_n", g.Board.Count) : Loc.Get("roster_board"), g.BoardUnlocked);
             _boardBtn.GetComponent<Image>().color = !g.BoardUnlocked ? UiKit.BtnOffColor : RosterNotices.BoardNews ? UiKit.Hex("a07a2e") : UiKit.Hex("6b5a8a"); // new faces: warm until opened
             if (_board != null) _board.Refresh();
-            UiKit.SetText(_tags, Loc.Get("roster_tags") + "  " + RosterKit.PartyTags(g));
+            if (_camp != null) _camp.Refresh();
+            int workers = g.JobCount(CampJob.Ore) + g.JobCount(CampJob.Cook) + g.JobCount(CampJob.Scout);
+            UiKit.SetButton(_campBtn, workers > 0 ? Loc.F("roster_camp_n", workers) : Loc.Get("roster_camp"), true);
+            _campBtn.GetComponent<Image>().color = workers > 0 ? UiKit.Hex("5f7a43") : UiKit.Hex("6b5a8a");
+            // just the counts (the tooltip says what they are), nothing when none; colored ◆ + number when the header is tight
+            string tags = RosterKit.PartyTags(g, false);
+            if (RosterKit.ChipWidth(tags, _tags.fontSize) > _tags.rectTransform.rect.width) tags = RosterKit.PartyTagsShort(g);
+            UiKit.SetText(_tags, tags);
             if (_picker != null) _picker.Refresh();
             foreach (var r in _rows)
             {
@@ -289,7 +305,14 @@ namespace RatRpg.Unity
             r.Swap.GetComponent<Image>().color = same > 0 && unlocked ? UiKit.Hex("6b5a8a") : UiKit.BtnColor;
             string trait = show && m.Trait != MemberTrait.None ? Loc.Get(MemberDef.TraitLocKey(m.Trait)) : null;
             string tag = show && m.Tag.HasValue ? RosterKit.TagWithInnate(m.Tag.Value) : null; // A13b: the keyword it is born with
-            string row = show && g.InBackRow(r.H) ? Loc.Get("roster_row_back") : null;
+            bool toggle = r.RowBtn.gameObject.activeSelf;
+            if (toggle)
+            {
+                bool back = g.InBackRow(r.H);
+                UiKit.SetButton(r.RowBtn, (back ? "◂ " : "") + Loc.Get(back ? "roster_row_back" : "roster_row_front") + (back ? "" : " ▸"), unlocked);
+                r.RowBtn.GetComponent<Image>().color = back ? UiKit.Hex("3f5a74") : UiKit.Hex("6a5a44");
+            }
+            string row = show && !toggle && g.InBackRow(r.H) ? Loc.Get("roster_row_back") : null;
             // in a tall card the badges follow the level text on the name's second line
             string lv = r.Tall && show ? Loc.F("level", g.LevelOf(m)) : "";
             // chips get their own line over the buttons when the stats still fit above it; else they follow the stars
@@ -347,6 +370,7 @@ namespace RatRpg.Unity
         {
             ClosePicker();
             CloseBoard();
+            CloseCamp();
             ShowCards(false); // the list takes the tab's place (cards would sit, unclickable, under it)
             _picker = new RosterPicker(_ui, _area, h, ClosePicker);
             _picker.Refresh();
@@ -371,12 +395,35 @@ namespace RatRpg.Unity
             _head.gameObject.SetActive(on);
             _tags.gameObject.SetActive(on);
             _boardBtn.gameObject.SetActive(on);
+            _campBtn.gameObject.SetActive(on);
         }
+
+        private void OpenCamp()
+        {
+            ClosePicker();
+            CloseBoard();
+            CloseCamp();
+            ShowCards(false);
+            _camp = new RosterCamp(_ui, _area, CloseCamp);
+            _camp.Refresh();
+        }
+
+        private void CloseCamp()
+        {
+            if (_camp == null) return;
+            _camp.Close();
+            _camp = null;
+            ShowCards(true);
+        }
+
+        /// <summary>The camp jobs view is open (preview checks).</summary>
+        public bool CampOpen { get { return _camp != null; } }
 
         private void OpenBoard()
         {
             ClosePicker();
             CloseBoard();
+            CloseCamp();
             RosterNotices.BoardNews = false;
             ShowCards(false);
             _board = new RosterBoard(_ui, _area, CloseBoard);
