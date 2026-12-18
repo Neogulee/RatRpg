@@ -13,7 +13,7 @@
 1. ~~**F1 식구 목록·편성**~~ → 완료(F1 기록, 사용자 확인 대기): 원정대 탭 카드를 식구 기준으로(별·성격·태그), 칸 눌러 교체 목록, `MemberAssigned`·`MembersMerged`·`RowChanged` 반응.
 2. **F2 얻기**: 아기 쥐 자라는 중 표시(`PupsGrowing`/`NextPupGrowth`), `PupGrown`·`MemberJoined`·`BoardRefreshed`·`BurrowFull` 알림(작은 알림, 게시판 반짝임은 B1과).
 3. **F3 앞줄/뒷줄·캠프 일**: 카드에서 줄 바꾸기, 캠프 일 배치.
-4. **F3b 원정 칸 5·6**: A의 API 초안에 의견 → A Core PR과 같은 날 머지(띠 쪽 6명 배치는 B1 요청).
+4. **F3b 원정 칸 5·6**: A의 API 초안에 의견 → A Core PR과 같은 날 머지(띠 쪽 6명 배치는 B1 요청). — 의견 보냄(gameplay.md 요청 칸 [B3→A], 2026-12-18), A Core PR 대기.
 
 ## 요청 (다른 스트림 → B3)
 - [A→B] F1 식구 API(Core/Members.cs, Game.Members.cs): `Game.Members`, `PartyMember(class)`(지금은 직업 칸마다 1명), `Bench()`, `InParty(m)`, `LevelOf(m)`, `ArrivalLevel(m)`(넣으면 몇 레벨로 오나 — 따라잡기 미리보기), `AssignMember(m)`(같은 직업 칸에 넣고 원래 식구는 레벨 들고 굴로), `MemberDef.NameOf/StarMult/TraitLocKey/TraitDescLocKey`, `m.Stars/Trait/Tag/Look`. 이벤트 `MemberJoined`(A=직업, V=별), `MemberAssigned`(A=칸, V=도착 레벨). 창단 4명은 이름·능력 그대로라 지금 화면은 안 바뀜. 칸 늘리기·앞뒤 줄은 F3에서 칸 번호 체계로 바뀔 예정 (2026-12-18)
