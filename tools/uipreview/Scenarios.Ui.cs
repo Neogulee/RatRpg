@@ -829,6 +829,7 @@ public static partial class PreviewProgram
         EndingScene();
         GuideAndBubbles();
         DayAndNight();
+        HitMaskCheck();
         Screen.width = 1600; Screen.height = 300;
         FakeRuntime.ClearBackground = false;
         ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
@@ -1066,6 +1067,60 @@ public static partial class PreviewProgram
         }
         Array.Copy(bldBefore, g.S.Buildings, bldBefore.Length);
         g.S.Stage = stageBefore; g.ResetCombat();
+        FakeRuntime.Run(0.3f);
+    }
+
+    // E-R2 / E13: the click silhouette — air passes, ground, fighters, dock and the open menu take clicks; a popup takes all
+    private static void HitMaskCheck()
+    {
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1);
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1032;
+        FakeRuntime.Run(0.4f);
+        var m = ui.Mask;
+        if (m == null || RatRpg.Unity.HitMask.Current != m) throw new Exception("hit mask: not published");
+        var c = new Vector3[4];
+        Func<RectTransform, Vector2> mid = rt => { rt.GetWorldCorners(c); return new Vector2((c[0].x + c[2].x) / 2, (c[0].y + c[2].y) / 2); };
+        if (m.Hits(960, 900)) throw new Exception("hit mask: the air over the strip takes clicks");
+        if (!m.Hits(960, 10)) throw new Exception("hit mask: the ground does not take clicks");
+        var hero = FakeRuntime.All<RectTransform>().First(r => r.gameObject.activeInHierarchy && r.gameObject.name.StartsWith("Hero_"));
+        var h = mid(hero);
+        if (!m.Hits((int)h.x, (int)h.y)) throw new Exception("hit mask: a hero does not take clicks");
+        var dock = FakeRuntime.All<RatRpg.Unity.Dock>().First();
+        var d = mid((RectTransform)dock.transform);
+        if (!m.Hits((int)d.x, (int)d.y)) throw new Exception("hit mask: the dock does not take clicks");
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.2f);
+        var menu = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Menu");
+        var mm = mid(menu);
+        if (!m.Hits((int)mm.x, (int)mm.y)) throw new Exception("hit mask: the open menu does not take clicks");
+        ui.SetPanelOpen(false, -1);
+        FakeRuntime.Run(0.2f);
+        if (m.Hits((int)mm.x, (int)mm.y)) throw new Exception("hit mask: a closed menu still takes clicks");
+        ui.AskClose();
+        FakeRuntime.Run(0.1f);
+        if (!m.Hits(960, 900)) throw new Exception("hit mask: a popup should take the whole window");
+        FakeRuntime.Click(Loc.Get("cancel"));
+        FakeRuntime.Run(0.2f);
+        // E13: a shorter strip (margins) moves the world, not the window; the menu still floats anywhere
+        bool runnerClear = ui.Runner.Transparent;
+        ui.Runner.Transparent = true; // the platform's see-through mode: full canvas, the strip is the world rect
+        Screen.width = 1920; Screen.height = 1032;
+        PlayerPrefs.SetInt("strip_margin_l", 300); PlayerPrefs.SetInt("strip_margin_r", 200);
+        FakeRuntime.Run(0.3f);
+        var brt = FakeRuntime.All<RatRpg.Unity.BattleView>().First().transform as RectTransform;
+        if (!ui.Runner.FullCanvas) throw new Exception("E13: no full canvas in see-through mode");
+        brt.GetWorldCorners(c);
+        if (Math.Abs(c[0].x - 300) > 1.5f || Math.Abs(c[2].x - (1920 - 200)) > 1.5f) throw new Exception("E13: the strip does not follow the world rect: " + c[0].x + ".." + c[2].x);
+        if (Screen.width != 1920) throw new Exception("E13: the window changed size");
+        Shot("desk_clear_1920_short_strip");
+        PlayerPrefs.DeleteKey("strip_margin_l"); PlayerPrefs.DeleteKey("strip_margin_r");
+        FakeRuntime.Run(0.3f);
+        brt.GetWorldCorners(c);
+        if (Math.Abs(c[0].x) > 1.5f) throw new Exception("E13: the strip did not come back to full width");
+        ui.Runner.Transparent = runnerClear;
         FakeRuntime.Run(0.3f);
     }
 }

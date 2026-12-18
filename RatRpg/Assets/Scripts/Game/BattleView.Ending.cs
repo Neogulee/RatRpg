@@ -42,7 +42,7 @@ namespace RatRpg.Unity
                 var r = img.rectTransform;
                 r.anchorMin = r.anchorMax = Vector2.zero;
                 r.anchoredPosition = new Vector2(Mathf.Round((20f + (float)rng.NextDouble() * (DesignWidth - 40f)) / HeroScale) * HeroScale,
-                                                 Mathf.Round((GroundY + 100f + (float)rng.NextDouble() * 110f) / HeroScale) * HeroScale);
+                                                 Mathf.Round((GroundY + 90f + (float)rng.NextDouble() * 80f) / HeroScale) * HeroScale); // inside the strip (it clips)
                 img.gameObject.SetActive(false);
                 _stars.Add(new Star { Img = img, Phase = (float)rng.NextDouble(), Born = 1.4f + k * 0.12f });
             }
@@ -80,7 +80,7 @@ namespace RatRpg.Unity
             float[] at = { 0.9f, 1.7f, 2.5f, 3.4f };
             while (_bursts < at.Length && _endT >= at[_bursts])
             {
-                var c = new Vector2(120f + _bursts * 110f, GroundY + 150f + (_bursts % 2) * 30f);
+                var c = new Vector2(120f + _bursts * 110f, GroundY + 120f + (_bursts % 2) * 16f);
                 for (int k = 0; k < 8; k++)
                 {
                     float ang = k * Mathf.PI / 4f;
