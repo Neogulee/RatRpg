@@ -152,6 +152,7 @@ namespace RatRpg.Unity
         {
             Runner = runner;
             Current = this;
+            gameObject.AddComponent<RosterNotices>().Init(this); // B3 F2: burrow notices (new rat, notice board, full burrow) [cross:B1]
             // the platform sizes the strip from these (E-R1): logical height (popup air included) x UI zoom
             WindowTools.StripHeight = () => int.MaxValue; // the whole work area (user): transparent air above the strip where the menu window floats anywhere
             WindowTools.OpaqueStripHeight = () => 180 * UiZoom;

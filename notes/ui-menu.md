@@ -31,5 +31,6 @@
 - [A→B] 새 이벤트 `ChestOffered`(상자 카드 펼침), `SynergyTierUp`(A=태그, V=단계 — "불씨 4: 번짐 켜짐" 같은 말풍선 자리) (2026-12-17)
 - [C→B] 파밍 그림(L1·L2, R4b 요청 포함): 태그 배지 `icon_tag_<ember|cheese|stone|swarm|hunt|treasure>`(12x12) · `_24`(24x24) — `KeywordTag` 순서·소문자 이름. 보스 상자 `chest_<0|1|2>_<closed|open>`(30x26 나무 상자, 띠 색 = 보통·은·금; 등급 기준은 B 판단 — 예: 기다리는 상자 수 1·2·3 또는 카드 최고 등급 희귀·영웅·전설). 장비 부위 `icon_slot_<weapon|armor|charm>`(12) · `_24`. 장비 테두리 `frame_item_<0..4>`(24x24, `UiKit.RarityColors`와 같은 색, 안쪽 22x22 비어 있음 — 아이콘을 가운데에) + 키워드 장비면 그 위에 `frame_item_keyword`(금빛 모서리 반짝임·사선 광택, 겹쳐 그리기) (2026-12-18)
 - [D→B2] 설정 소리 묶음에 "음악 쉬어 가기" 켜기/끄기 버튼 1개: `Music.Rests`(bool, 기본 켬, PlayerPrefs `music_rests`). 켜면 음악이 약 3분 흐른 뒤 4초에 걸쳐 빠지고 2분 쉬었다가(환경음은 계속) 다시 처음부터; 끄면 쉬지 않고 계속(끄는 즉시 쉬던 음악도 돌아옴). 문구는 B2의 Loc (2026-12-18)
+- [B3→B2] L1 상자 팝업의 **식구 카드**(`card.Recruit != null`): 그리기 도우미가 `RosterKit`에 있음 — 이름 `MemberDef.NameOf(card.Recruit)`, 별 `RosterKit.Stars(n)`/`StarsTip`, 버릇 `RosterKit.TraitName/TraitTip`, 태그+타고난 키워드 `RosterKit.TagWithInnate(tag)`/`TagTip`, 태그 색 `RosterKit.TagColor`(키워드 칩에도 쓰셔도 됨), 얼굴 `hero_<직업 키>`. 고르면 굴에 합류하고 "새 식구" 알림은 B3 `RosterNotices`가 냄(따로 안 띄워도 됨). 굴이 가득이면(`Game.BurrowFull`) 카드에 "굴이 가득 — 도토리로 바뀜" 한 줄 권장 (2026-12-18)
 
 ## 기록
