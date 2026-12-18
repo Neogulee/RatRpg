@@ -224,19 +224,20 @@ namespace RatRpg.Unity
             _overRoot = UiKit.Rect("Over", _overCanvas.transform);
             UiKit.Place(_overRoot, 0, 0, 1, 1);
             _menuRt = UiKit.Rect("Menu", _overRoot);
-            var frame = UiKit.Image("Frame", _menuRt, MenuFrame, true);
+            // C's wood-and-parchment kit (user's pick "A"): a wooden frame with brass nails, a plank for the title
+            var frame = UiKit.Frame("Frame", _menuRt, "ui_frame", 1, MenuFrame, true);
             UiKit.Place(frame.rectTransform, 0, 0, 1, 1);
-            var bar = UiKit.Image("TitleBar", _menuRt, MenuFrame, true);
+            var bar = UiKit.Frame("TitleBar", _menuRt, "ui_title", 1, MenuFrame, true);
             UiKit.Place(bar.rectTransform, 0, 1, 1, 1, 0, -TitleH, 0, 0);
             bar.gameObject.AddComponent<MenuDrag>().Ui = this;
-            var title = UiKit.Text("Title", bar.transform, Loc.Get("menu_title"), 12, TextAnchor.MiddleLeft, new Color(1f, 0.94f, 0.82f));
+            var title = UiKit.Text("Title", bar.transform, Loc.Get("menu_title"), 12, TextAnchor.MiddleLeft, UiKit.Hex("faf0dc")); // cream on wood (C)
             UiKit.Place(title.rectTransform, 0, 0, 1, 1, 8, 0, 30, 0);
             var fold = UiKit.Button("Fold", bar.transform, Loc.Get("mini_fold"), () => SetPanelOpen(false, -1), 13, new Color(0.62f, 0.3f, 0.24f));
             UiKit.PlaceAt(fold.GetComponent<RectTransform>(), 1, 0.5f, -3, 0, 22, TitleH - 4, 1, 0.5f);
             UiKit.Tooltip(fold, () => Loc.Get("menu_close_hint"));
 
             var panelRt = UiKit.Rect("Panel", _menuRt);
-            UiKit.Place(panelRt, 0, 0, 1, 1, 3, 3, 3, TitleH);
+            UiKit.Place(panelRt, 0, 0, 1, 1, 7, 3, 7, TitleH); // inside the frame's wood border at the sides (the window is 8 wider); the bottom keeps the cards' height
             _panel = panelRt.gameObject.AddComponent<PanelView>();
             _panel.Init(this);
 
@@ -256,10 +257,10 @@ namespace RatRpg.Unity
             _glow.Init(this);
 
             // hover help: one box in the battlefield's upper-right sky, right next to the panel's (or rail's) buttons
-            _tipBox = UiKit.Image("Tooltip", _overRoot, UiKit.WithAlpha(UiKit.Panel, 0.96f));
+            _tipBox = UiKit.Frame("Tooltip", _overRoot, "ui_card", 1, UiKit.WithAlpha(UiKit.Panel, 0.96f)); // a parchment card (C)
             _tipBox.rectTransform.anchorMin = _tipBox.rectTransform.anchorMax = Vector2.zero;
             _tipBox.rectTransform.pivot = new Vector2(0.5f, 0);
-            _tipText = UiKit.Text("T", _tipBox.transform, "", 11, TextAnchor.UpperLeft);
+            _tipText = UiKit.Text("T", _tipBox.transform, "", 11, TextAnchor.UpperLeft, _tipBox.sprite != null ? UiKit.InkText : UiKit.TextColor);
             UiKit.Place(_tipText.rectTransform, 0, 0, 1, 1, 7, 4, 7, 4);
             _tipBox.gameObject.SetActive(false);
             _tipSource = null;
@@ -328,7 +329,7 @@ namespace RatRpg.Unity
         // ---- the menu window (R4): never pushes or shrinks the battle; floats in the air above the strip
         /// <summary>Logical height of the battle strip at the bottom; the rest of the (screen-tall) window is see-through air.</summary>
         public const float BattleH = 300f;
-        public const float MenuW = 860f, MenuH = 450f, TitleH = 22f; // the references' popup size (Tiny Pasture 860x450)
+        public const float MenuW = 868f, MenuH = 450f, TitleH = 22f; // the references' popup size (Tiny Pasture 860x450)
         private static readonly Color MenuFrame = new Color(0.36f, 0.24f, 0.16f, 1f); // burrow wood, readable on light and dark desktops
         private RectTransform _battleRt, _menuRt;
         private Dock _dock;
@@ -439,7 +440,7 @@ namespace RatRpg.Unity
             if (_tipBox == null) return;
             string text = _tipSource != null && _tipSource.Text != null ? _tipSource.Text() : null;
             if (string.IsNullOrEmpty(text)) { _tipBox.gameObject.SetActive(false); return; }
-            UiKit.SetText(_tipText, text);
+            UiKit.SetText(_tipText, _tipBox.sprite != null ? UiKit.OnParchment(text) : text);
             float fs = _tipText.fontSize; // the pixel font may have picked a sharp size near 11
             int lines = TipLines(text, fs);
             float width = Math.Min(TipWidth, TipTextWidth(text, fs) + 18); // a one-word tip gets a small box
@@ -521,12 +522,13 @@ namespace RatRpg.Unity
         {
             var shade = UiKit.Image("Popup", _popupLayer, new Color(0, 0, 0, 0.55f), true);
             UiKit.Place(shade.rectTransform, 0, 0, 1, 1);
-            var box = UiKit.Image("Box", shade.transform, UiKit.Panel, true);
+            var box = UiKit.Frame("Box", shade.transform, "ui_frame", 2, UiKit.Panel, true); // wood and parchment (C)
+            bool parchment = box.sprite != null;
             UiKit.PlaceAt(box.rectTransform, 0.5f, 0.5f, 0, 0, 520, 230);
-            var tt = UiKit.Text("Title", box.transform, title, 18, TextAnchor.UpperCenter, UiKit.Accent);
-            UiKit.Place(tt.rectTransform, 0, 1, 1, 1, 12, -36, 12, 10);
-            var bt = UiKit.Text("Body", box.transform, body, 14, TextAnchor.UpperCenter);
-            UiKit.Place(bt.rectTransform, 0, 0, 1, 1, 16, 48, 16, 44);
+            var tt = UiKit.Text("Title", box.transform, title, 18, TextAnchor.UpperCenter, parchment ? UiKit.Hex("7a3b12") : UiKit.Accent);
+            UiKit.Place(tt.rectTransform, 0, 1, 1, 1, 20, -44, 20, 14);
+            var bt = UiKit.Text("Body", box.transform, parchment ? UiKit.OnParchment(body) : body, 14, TextAnchor.UpperCenter, parchment ? UiKit.InkText : UiKit.TextColor);
+            UiKit.Place(bt.rectTransform, 0, 0, 1, 1, 22, 54, 22, 46);
             Action close = () => Destroy(shade.gameObject);
             bool two = cancelLabel != null;
             var ok = UiKit.Button("Ok", box.transform, okLabel, () => { close(); if (onOk != null) Runner.Act(onOk); }, 14, UiKit.Hex("6a8f4e"));
