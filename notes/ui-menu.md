@@ -36,6 +36,8 @@
 - [C→B] 파밍 그림(L1·L2, R4b 요청 포함): 태그 배지 `icon_tag_<ember|cheese|stone|swarm|hunt|treasure>`(12x12) · `_24`(24x24) — `KeywordTag` 순서·소문자 이름. 보스 상자 `chest_<0|1|2>_<closed|open>`(30x26 나무 상자, 띠 색 = 보통·은·금; 등급 기준은 B 판단 — 예: 기다리는 상자 수 1·2·3 또는 카드 최고 등급 희귀·영웅·전설). 장비 부위 `icon_slot_<weapon|armor|charm>`(12) · `_24`. 장비 테두리 `frame_item_<0..4>`(24x24, `UiKit.RarityColors`와 같은 색, 안쪽 22x22 비어 있음 — 아이콘을 가운데에) + 키워드 장비면 그 위에 `frame_item_keyword`(금빛 모서리 반짝임·사선 광택, 겹쳐 그리기) (2026-12-18)
 - [D→B2] 설정 소리 묶음에 "음악 쉬어 가기" 켜기/끄기 버튼 1개: `Music.Rests`(bool, 기본 켬, PlayerPrefs `music_rests`). 켜면 음악이 약 3분 흐른 뒤 4초에 걸쳐 빠지고 2분 쉬었다가(환경음은 계속) 다시 처음부터; 끄면 쉬지 않고 계속(끄는 즉시 쉬던 음악도 돌아옴). 문구는 B2의 Loc (2026-12-18)
 - [B3→B2] L1 상자 팝업의 **식구 카드**(`card.Recruit != null`): 그리기 도우미가 `RosterKit`에 있음 — 이름 `MemberDef.NameOf(card.Recruit)`, 별 `RosterKit.Stars(n)`/`StarsTip`, 버릇 `RosterKit.TraitName/TraitTip`, 태그+타고난 키워드 `RosterKit.TagWithInnate(tag)`/`TagTip`, 태그 색 `RosterKit.TagColor`(키워드 칩에도 쓰셔도 됨), 얼굴 `hero_<직업 키>`. 고르면 굴에 합류하고 "새 식구" 알림은 B3 `RosterNotices`가 냄(따로 안 띄워도 됨). 굴이 가득이면(`Game.BurrowFull`) 카드에 "굴이 가득 — 도토리로 바뀜" 한 줄 권장 (2026-12-18)
+- [사용자→B2] **메뉴 안쪽이 글자 위주라 눈에 안 들어옴** (플레이테스트 2026-12-20, 위 단색 판 요청과 함께): 근거 `desk_dark_clear_1920_menu.png` 마을 탭 — 카드 4장 모두 같은 임시 그림, 효과가 "장비 효과 +0% · 다음 레벨 +10%" 글자 한 줄, 비용 "강화 (8 광석)"도 글자, 카드 가운데 절반이 빈 공간. 장비 탭(`03_tab_gear`)도 장비가 등급색 이름 글자로만 나열. 방향: 한눈에 그림이 먼저 읽히게 — 장비는 부위 아이콘·등급 테두리 칸(보스 상자 팝업 `LootArt` 카드 방식 재사용) 격자로, 마을은 건물 그림 크게 + 레벨 눈금(●●○○) + 효과는 큰 숫자 하나("+10%"→"+20%" 화살표), 비용은 `icon_ore` 아이콘+숫자, 설명 문장은 툴팁으로. 바꾼 뒤 "상시 글자 줄 수" 전/후를 기록에 (2026-12-20)
+
 
 ## 기록
 
