@@ -421,7 +421,7 @@ namespace RatRpg.Unity
             if (_contentDrag)
             {
                 // full canvas: the window stays put, the world slides inside it (GameRunner)
-                if (ContentDrag != null) ContentDrag(p.X - _dragCursor0.X, p.Y);
+                if (ContentDrag != null) ContentDrag(p.X - _dragCursor0.X, p.Y - _dragCursor0.Y);
                 return;
             }
             var target = new WinRect(_dragWin0.X + p.X - _dragCursor0.X, _dragWin0.Y + p.Y - _dragCursor0.Y, _dragWin0.W, _dragWin0.H);
@@ -909,7 +909,7 @@ namespace RatRpg.Unity
 #endif
 
         /// <summary>Set by GameRunner: true while drags should slide the world inside a full-canvas window instead of
-        /// moving the window; <see cref="ContentDrag"/> gets (dx since drag start, cursor screen y) in screen px.</summary>
+        /// moving the window; <see cref="ContentDrag"/> gets (dx, dy) since drag start in screen px (dy down positive).</summary>
         public static Func<bool> DragsContent;
         public static Action<int, int> ContentDrag;
 

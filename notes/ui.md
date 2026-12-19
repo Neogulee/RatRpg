@@ -36,6 +36,7 @@ F1. 식구 목록·편성 메뉴(초상화·별·성격·태그, 끌어서 원�
 F2. 게시판 모집 화면, 보스 상자 식구 카드, 아기 쥐가 식구로 자랐을 때 알림(작게).
 
 ## 요청 (다른 스트림 → B)
+- [G→B1] 2026-12-20 (notes/game-feel.md 9절, [cross:B1]): 나무·덤불·풀꽃을 새 층 `Scenery`(`SceneProp`, 두 벌 깔고 땅 속도로 순환)로 — 행군 때 땅과 함께 지나감. 캠프·표지판·깃발·입구는 `Props`에 고정.
 - [G→B1] 2026-12-20 (notes/game-feel.md 8절, [cross:B1]): 전장 배경 `Sky`가 레이캐스트 대상 + `WindowDragHandle` — 버튼·캐릭터 아닌 그려진 곳을 끌면 창 이동. 클릭 판정은 이제 픽셀(`PixelHit`)이 먼저라 `ForEachSolid` 사각형은 대체 경로.
 - [G→B1] 2026-12-19 (notes/game-feel.md 7절, [cross:B1]): 표지판에 지역 번호(`WorldArt.SignNumber`, `BattleView.UpdateSignNumber` — 표지판 프롭의 자식이라 풀 재사용을 따라감). 알림: 모자 묶음은 이름 2개+"외 N개"(`FirstNames`), 긴 업적은 제목만(`UiRoot.AchievementToast`), render.py가 알림 넘침도 잼(열 너비를 다 쓴 말풍선만).
 - [G→B] 상자 고르기 없앰 (사용자 결정 2026-12-18 09:04: "선택 자체를 없애야지", 브랜치 review/no-chest-choice): **L1 팝업은 만들지 말 것.** 대신 G2 연출 하나: `ChestOpened`(V=1, S=태그 또는 "-1"=식구 쥐) 때 보스 자리에 상자 → 열림 → 장비 아이콘이 받은 영웅에게(누가 받았는지는 직전/직후 장착 비교). `ChestReady`·`ChestOffered` 이벤트는 삭제됨. 참고(이번 변경과 무관, main에서도 남): 미리보기가 "Text & UI size" 버튼을 못 찾음(`tools/uipreview/Program.cs:175`, Loc 문구는 "글자·UI 크기: 0%").

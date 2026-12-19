@@ -176,7 +176,8 @@ namespace RatRpg.Unity
             {
                 if (!FullCanvas) return new WinRect(0, 0, Screen.width, Screen.height);
                 return WindowPlacement.WorldInClient(Screen.width, Screen.height, _dragL >= 0 ? _dragL : StripMarginLeft,
-                    _dragL >= 0 ? _dragR : StripMarginRight, WindowTools.WorldHeight(), _dragL >= 0 ? _dragEdge : StripEdge, WindowTools.MinWidth);
+                    _dragL >= 0 ? _dragR : StripMarginRight, WindowTools.WorldHeight(), _dragL >= 0 ? _dragEdge : StripPlace,
+                    WindowTools.MinWidth, _dragL >= 0 ? _dragY : StripY);
             }
         }
 
@@ -186,6 +187,7 @@ namespace RatRpg.Unity
         private WinRect _lastWorld;
         private int _dragL = -1, _dragR = -1, _dragL0, _dragR0;
         private WindowPlacement.DockEdge _dragEdge;
+        private int _dragY, _dragY0;
 
         private void TickWorldRect()
         {
@@ -195,15 +197,24 @@ namespace RatRpg.Unity
             if (WorldRectChanged != null) WorldRectChanged();
         }
 
-        /// <summary>WindowTools.ContentDrag: slide the world (dx since drag start) and pick the edge by cursor height.</summary>
-        private void OnContentDrag(int dx, int cursorScreenY)
+        /// <summary>
+        /// WindowTools.ContentDrag: the world follows the cursor — sideways within its margins, and up and down anywhere
+        /// on the screen, sticking to the bottom or top when it comes near (12-20: it used to move only sideways, so a
+        /// full-width strip did nothing until the cursor crossed the screen's middle and then jumped to the other edge).
+        /// </summary>
+        private void OnContentDrag(int dx, int dy)
         {
-            if (_dragL < 0) { _dragL0 = StripMarginLeft; _dragR0 = StripMarginRight; _dragEdge = StripEdge; }
+            if (_dragL < 0)
+            {
+                _dragL0 = StripMarginLeft; _dragR0 = StripMarginRight;
+                var w0 = WorldRect; _dragY0 = w0.Y;
+            }
             int l = _dragL0, r = _dragR0;
             WindowPlacement.ShiftMargins(ref l, ref r, dx);
             _dragL = l; _dragR = r;
-            WinRect area;
-            if (WindowTools.TryGetWindowRect(out area)) _dragEdge = WindowPlacement.EdgeForCursor(cursorScreenY, area);
+            int y;
+            _dragEdge = WindowPlacement.DragEdge(_dragY0, dy, Screen.height, WindowTools.WorldHeight(), out y);
+            _dragY = y;
         }
 
         private void EndContentDrag()
@@ -212,6 +223,7 @@ namespace RatRpg.Unity
             PlayerPrefs.SetInt("strip_margin_l", _dragL);
             PlayerPrefs.SetInt("strip_margin_r", _dragR);
             PlayerPrefs.SetInt("strip_edge", (int)_dragEdge);
+            PlayerPrefs.SetInt("strip_y", _dragY);
             PlayerPrefs.Save();
             _dragL = _dragR = -1;
         }
@@ -241,6 +253,19 @@ namespace RatRpg.Unity
             _menuGrown = open;
             if (open) WindowTools.GrowUp(WindowTools.MenuHeight()); else WindowTools.UnGrow();
         }
+
+        /// <summary>Where the full-canvas world sits: Bottom, Top, or None = floating at <see cref="StripY"/>.</summary>
+        public WindowPlacement.DockEdge StripPlace
+        {
+            get
+            {
+                var e = (WindowPlacement.DockEdge)PlayerPrefs.GetInt("strip_edge", (int)WindowPlacement.DockEdge.Bottom);
+                return e == WindowPlacement.DockEdge.Top || e == WindowPlacement.DockEdge.None ? e : WindowPlacement.DockEdge.Bottom;
+            }
+        }
+
+        /// <summary>A floating world's bottom, px above the client's bottom (only with <see cref="StripPlace"/> None).</summary>
+        public int StripY { get { return Math.Max(0, PlayerPrefs.GetInt("strip_y", 0)); } }
 
         /// <summary>Taskbar edge the strip sits on (bottom unless dragged to the top).</summary>
         public WindowPlacement.DockEdge StripEdge
@@ -324,7 +349,7 @@ namespace RatRpg.Unity
             // the strip's height now follows the drawing, and its spot is the taskbar edge: forget old ones
             foreach (var k in new[] { "w", "h", "ok" }) PlayerPrefs.DeleteKey("window_size_" + (int)WindowTools.SizePreset.FullWidth + "_" + k);
             foreach (var k in new[] { "x", "y", "ok", "edge" }) PlayerPrefs.DeleteKey("window_pos_" + (int)WindowTools.SizePreset.FullWidth + "_" + k);
-            foreach (var k in new[] { "strip_margin_l", "strip_margin_r", "strip_edge" }) PlayerPrefs.DeleteKey(k);
+            foreach (var k in new[] { "strip_margin_l", "strip_margin_r", "strip_edge", "strip_y" }) PlayerPrefs.DeleteKey(k);
             PlayerPrefs.SetInt("window_settings_version", WindowSettingsVersion);
             PlayerPrefs.Save();
             Debug.Log("[window] settings migrated to v" + WindowSettingsVersion + " (full-width transparent strip)");

@@ -14,6 +14,7 @@
 (L1 완료 — 아래 기록. A L2·B의 신호 연결만 남음)
 
 ## 요청 (다른 스트림 → E)
+- [G→E] 2026-12-20 (notes/game-feel.md 9절, [cross:E]): 전체 캔버스 드래그가 위아래로 커서를 따라감 — `ContentDrag(dx, dy)`, `WindowPlacement.DragEdge`(가장자리 24px 스냅, 그 밖은 `DockEdge.None`으로 떠 있음), `WorldInClient(..., floatY)`, `GameRunner.StripPlace`/`StripY`(prefs `strip_y`, 초기화 키에 추가). 창 모드(전체 캔버스 아님)의 `StripEdge`는 그대로(떠 있음 → 아래).
 - [G→E] 2026-12-20 사용자 실기 "뒷 창이 클릭 될 때와 게임 창이 클릭 되는 경우가 불명확" (notes/game-feel.md 8절, [cross:E]): 클릭 판정을 **픽셀 알파**로(`PixelHit`: 프레임 끝 백버퍼 5x5 읽기, 같은 프레임에 `TickClickThrough`), 모달은 창 전체, 실패하면 `HitMask` 실루엣. 포커스 밖이라도 커서가 그려진 것 위면 2초 30fps(`GameRunner.TickHoverFrameRate`). `WindowTools.TryCursorClient`/`IsTransparent` 추가. 실기 체크리스트 4.1·4.1b·4.3 갱신. 남은 판단: 게임 클릭이 포커스를 가져가는 것(`WS_EX_NOACTIVATE`로 안 뺏게 할지 — 단축키는 포커스가 있어야 함).
 - [G→E] 상자 고르기 없앰 (사용자 결정 2026-12-18 09:04: "선택 자체를 없애야지", 브랜치 review/no-chest-choice), [cross:E]: 상자가 쌓이지 않으니 `chest_full` 깜빡임 경로 삭제(`GameRunner.OnAttention`, `WindowPlacement.ShouldFlash`), sim의 "chest" 곁눈질 신호도 삭제.
 - [G→E] 게임다움 재검토 (2026-12-18, notes/game-feel.md): CI logic 잡에 `tools/unitycheck/check_events.py` 단계 추가함([cross:E], 화면·소리 반응 없는 새 GameEventType이면 실패). 실기 체크리스트에 한 줄 부탁: "적 처치 때 튕겨 날아가며 동전이 돈 간판으로 날아가는가, 보스 처치 때 화면 사각형이 번쩍이지 않는가". → 완료(2026-12-18): 체크리스트 10.6

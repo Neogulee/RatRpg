@@ -865,11 +865,26 @@ public static partial class PreviewProgram
         // marching slides the far layer slower than the near one (time-based)
         var far = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Far");
         var edge = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "GroundEdgeLayer");
-        float f0 = far.anchoredPosition.x, e0 = edge.anchoredPosition.x;
+        var scenery = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Scenery");
+        float f0 = far.anchoredPosition.x, e0 = edge.anchoredPosition.x, s0 = scenery.anchoredPosition.x;
         g.TransitionTimer = Balance.StageTransitionTime;
         FakeRuntime.Run(0.5f);
-        float df = f0 - far.anchoredPosition.x, de = e0 - edge.anchoredPosition.x;
+        float df = f0 - far.anchoredPosition.x, de = e0 - edge.anchoredPosition.x, ds = s0 - scenery.anchoredPosition.x;
         if (!(de > 0 && df >= 0 && df < de)) throw new Exception("diorama: marching does not slide the layers (far " + df + ", near " + de + ")");
+        // dragging the full-canvas world (12-20): it follows the cursor up and down, sticks to the bottom/top near them
+        {
+            int y;
+            var e1 = RatRpg.Unity.WindowPlacement.DragEdge(0, -300, 1032, 300, out y);
+            if (e1 != RatRpg.Unity.WindowPlacement.DockEdge.None || y != 300) throw new Exception("drag: 300 px up should float at 300, got " + e1 + " " + y);
+            var e2 = RatRpg.Unity.WindowPlacement.DragEdge(0, -720, 1032, 300, out y);
+            if (e2 != RatRpg.Unity.WindowPlacement.DockEdge.Top || y != 732) throw new Exception("drag: near the top should stick to it, got " + e2 + " " + y);
+            var e3 = RatRpg.Unity.WindowPlacement.DragEdge(400, 390, 1032, 300, out y);
+            if (e3 != RatRpg.Unity.WindowPlacement.DockEdge.Bottom || y != 0) throw new Exception("drag: near the bottom should stick to it, got " + e3 + " " + y);
+            var w = RatRpg.Unity.WindowPlacement.WorldInClient(1920, 1032, 0, 0, 300, RatRpg.Unity.WindowPlacement.DockEdge.None, 400, 300);
+            if (w.Y != 300) throw new Exception("drag: a floating world should sit where it was dropped, got y " + w.Y);
+        }
+        // trees and grass bits ride with the ground (12-20: they stood still while everything else slid)
+        if (Math.Abs(ds - de) > 0.01f) throw new Exception("diorama: the scenery (trees, bushes, grass) does not move with the ground (" + ds + " vs " + de + ")");
         Shot("desk_clear_1920_camp");
         g.TransitionTimer = 0;
         foreach (var b in BiomeDef.All)
