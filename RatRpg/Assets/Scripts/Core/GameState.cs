@@ -41,8 +41,8 @@ namespace RatRpg.Core
         public Item[] Equipped = new Item[HeroDef.Count * 3];
         public List<Item> Inventory = new List<Item>();
         public double ChestKeys;                              // toward the next boss chest (L2)
-        public List<int> ChestZones = new List<int>();        // waiting chests, oldest first (their item level)
-        public List<Item> ChestOffer = new List<Item>();      // an opened chest's cards (kept so reopening doesn't reroll)
+        public List<int> ChestZones = new List<int>();        // legacy: chests waiting on the shelf (pre 2026-12-18 saves; settled on load)
+        public List<Item> ChestOffer = new List<Item>();      // legacy: an opened chest's cards (pre 2026-12-18 saves; settled on load)
         public int ChestsOpened;
         public long HeirloomId;                               // L3: item marked to survive the next migration (0 = none)
         public Item HeirloomPending;                          // L3: heirloom waiting for its hero's hire after a migration
@@ -104,7 +104,6 @@ namespace RatRpg.Core
         // settings
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
         public bool AutoPush = true;
-        public bool AutoEquipKeywords;     // off: keyword gear is never auto-equipped or auto-replaced (the player's build stays put)
         public bool AutoMigrate;           // unlocked after AutoMigrateUnlockPrestiges migrations
         public double[] HeroAutoWeights = (double[])AutoPlayer.HeroWeights.Clone(); // 0 = auto-training skips this hero
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged

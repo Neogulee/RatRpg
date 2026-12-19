@@ -5,21 +5,20 @@ using UnityEngine.UI;
 namespace RatRpg.Unity
 {
     /// <summary>
-    /// The boss chest in the world (loot L1): it stands on the ground under the dock's notice board while chests are
-    /// waiting — plain, silver, then gold bands for 1, 2, 3 waiting, the lid open while cards are on the table — hops when
-    /// a new one arrives, and a click opens the pick-one-of-three board (<see cref="LootPopup"/>). Also the loot events'
-    /// words: the first chest, a full shelf, an overflowing chest that opened itself, a synergy tier lighting up.
-    /// Lives inside the dock's rect, so the click-through test already lets clicks reach it.
+    /// The boss chest's moment (loot L1 after 2026-12-19: no picking — "고르지 말아야지", notes/game-feel.md 5).
+    /// A chest opens by itself the moment it is earned; this shows it: the open chest pops up under the dock's notice
+    /// board for a few seconds with a hop, and a toast says what came out and who wears it. Also the synergy-tier words.
+    /// Nothing to click: it never waits for the player.
     /// </summary>
     public sealed class LootChest : MonoBehaviour
     {
+        private const float Show = 3f; // seconds the open chest stays on the ground
+
         private UiRoot _ui;
         private BattleView _battle;
         private Image _art;
-        private Text _count;
-        private RectTransform _rt, _countRt;
-        private string _shown = "";
-        private float _hop, _idle, _laidK = -1;
+        private RectTransform _rt;
+        private float _shown, _laidK = -1;
 
         public Game G { get { return _ui.Game; } }
 
@@ -29,18 +28,13 @@ namespace RatRpg.Unity
             _ui = ui;
             _battle = battle;
             _rt = UiKit.Rect("LootChest", transform);
-            var b = UiKit.Button("Chest", _rt, "", () => LootPopup.Open(_ui), 10, new Color(1, 1, 1, 0));
-            UiKit.Place(b.GetComponent<RectTransform>(), 0, 0, 1, 1);
-            _art = UiKit.Image("Art", b.transform, Color.white);
+            _art = UiKit.Image("Art", _rt, Color.white);
+            _art.raycastTarget = false;
             UiKit.Place(_art.rectTransform, 0, 0, 1, 1);
-            UiKit.Tooltip(b, ChestTip);
-            var pill = UiKit.Image("Count", _rt, LootArt.Cream);
-            _countRt = pill.rectTransform;
-            _count = UiKit.Text("N", pill.transform, "", 11, TextAnchor.MiddleCenter, LootArt.Ink);
-            UiKit.Place(_count.rectTransform, 0, 0, 1, 1);
+            _art.sprite = SpriteFactory.Get("chest_0_open");
             _ui.Runner.OnEvent += OnEvent;
             Layout();
-            Refresh();
+            _rt.gameObject.SetActive(false);
         }
 
         private void OnDestroy()
@@ -60,48 +54,18 @@ namespace RatRpg.Unity
             float w = 30 * s, h = 26 * s;
             float x = (board.x + board.width / 2f) * k - w / 2f;
             UiKit.PlaceAt(_rt, 0, 0, Mathf.Round(x), 0, w, h, 0, 0);
-            UiKit.PlaceAt(_countRt, 1, 1, 2, 2, 16, 14, 1, 1);
-        }
-
-        private string ChestTip()
-        {
-            if (G.ChestOffer.Count > 0) return Loc.Get("chest_ground_open_tip");
-            return Loc.F("chest_ground_tip", G.ChestsWaiting, Balance.ChestMax);
         }
 
         private void Update()
         {
-            if (_ui == null || _battle == null) return;
+            if (_ui == null || _battle == null || _shown <= 0) return;
             if (Mathf.Abs(K - _laidK) > 0.001f) Layout();
-            Refresh();
-            // a hop when a chest arrives, then a small one every few seconds while it waits (come and open me)
-            _idle += Time.unscaledDeltaTime;
-            if (_idle > 6f) { _idle = 0; if (_hop <= 0) _hop = 0.35f; }
-            float lift = 0;
-            if (_hop > 0)
-            {
-                _hop -= Time.unscaledDeltaTime;
-                float t = Mathf.Clamp01(_hop / 0.35f);
-                lift = Mathf.Round(Mathf.Sin(t * Mathf.PI) * 3) * (K / 2f); // whole art pixels
-            }
-            var p = _art.rectTransform;
-            if (Mathf.Abs(p.anchoredPosition.y - lift) > 0.01f) p.anchoredPosition = new Vector2(0, lift);
-        }
-
-        private void Refresh()
-        {
-            int waiting = G.ChestsWaiting;
-            bool open = G.ChestOffer.Count > 0;
-            bool on = waiting > 0 || open;
-            string key = on ? "chest_" + Mathf.Clamp(Mathf.Max(waiting, 1) - 1, 0, 2) + (open ? "_open" : "_closed") : "";
-            string shown = key + "|" + waiting;
-            if (shown == _shown) return;
-            _shown = shown;
-            _rt.gameObject.SetActive(on);
-            if (!on) return;
-            _art.sprite = SpriteFactory.Get(key);
-            _countRt.gameObject.SetActive(waiting > 1);
-            UiKit.SetText(_count, waiting.ToString());
+            _shown -= Time.unscaledDeltaTime;
+            if (_shown <= 0) { _rt.gameObject.SetActive(false); return; }
+            // one hop as it lands (first 0.35 s), then it just sits there open
+            float t = Show - _shown;
+            float lift = t < 0.35f ? Mathf.Round(Mathf.Sin(t / 0.35f * Mathf.PI) * 3) * (K / 2f) : 0f; // whole art pixels
+            _art.rectTransform.anchoredPosition = new Vector2(0, lift);
         }
 
         private void OnEvent(GameEvent e)
@@ -109,17 +73,10 @@ namespace RatRpg.Unity
             if (!this) { if (_ui != null && _ui.Runner != null) _ui.Runner.OnEvent -= OnEvent; return; } // left behind by a UI rebuild
             switch (e.Type)
             {
-                case GameEventType.ChestReady:
-                    _hop = 0.35f; _idle = 0;
-                    UiRoot.RaiseAttention("chest"); // the platform blinks only for a full shelf (GameRunner, E)
-                    if (G.S.ChestsOpened == 0 && e.A == 1) _ui.Toast(UiKit.Rich(Loc.Get("chest_toast_first"), UiKit.Accent), 8f);
-                    else if (e.A >= Balance.ChestMax) _ui.Toast(UiKit.Rich(Loc.F("chest_toast_full", Balance.ChestMax), UiKit.Accent), 6f);
-                    break;
-                case GameEventType.ChestOffered:
-                    if (LootPopup.Current != null) LootPopup.Current.Rebuild();
-                    break;
                 case GameEventType.ChestOpened:
-                    if (e.V >= 1) _ui.Toast(Loc.Get("chest_toast_auto"), 5f);
+                    _shown = Show;
+                    _rt.gameObject.SetActive(true);
+                    _ui.Toast(Opened(e), 6f);
                     break;
                 case GameEventType.SynergyTierUp:
                     {
@@ -129,6 +86,36 @@ namespace RatRpg.Unity
                         break;
                     }
             }
+        }
+
+        /// <summary>"Boss chest: Item → Hero" (or → bag), or the rat that came out of it.</summary>
+        private string Opened(GameEvent e)
+        {
+            if (e.S == "-1")
+            {
+                Member newest = null;
+                foreach (var m in G.S.Members) if (m != null && (newest == null || m.Id > newest.Id)) newest = m;
+                if (newest != null) return UiKit.Rich(Loc.Get("chest_title"), UiKit.Accent) + "  " + Loc.F("chest_toast_member", MemberDef.NameOf(newest));
+            }
+            Item it = null; HeroClass? on = null;
+            long id = G.S.NextItemId - 1;
+            for (int h = 0; h < HeroDef.Count && it == null; h++)
+                for (int sl = 0; sl < 3; sl++)
+                {
+                    var x = G.S.GetEquipped((HeroClass)h, (ItemSlot)sl);
+                    if (x != null && x.Id == id) { it = x; on = (HeroClass)h; break; }
+                }
+            if (it == null) foreach (var x in G.S.Inventory) if (x.Id == id) it = x;
+            if (it == null) return UiKit.Rich(Loc.Get("chest_title"), UiKit.Accent); // salvaged on a full bag: just say it happened
+            string who = on.HasValue ? ShortName(on.Value) : Loc.Get("chest_bag");
+            return UiKit.Rich(Loc.Get("chest_title"), UiKit.Accent) + "  " +
+                   Loc.F("chest_toast_picked", UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]), who);
+        }
+
+        private static string ShortName(HeroClass h)
+        {
+            var parts = Loc.HeroName(h).Split(' ');
+            return parts[parts.Length - 1];
         }
     }
 }

@@ -70,24 +70,23 @@ namespace RatRpg.Sim
             A.True(!fresh.BoardUnlocked && fresh.Board.Count == 0, "after the first migration");
         }
 
-        [Test] public static void Chest_RatCard_JoinsTheBurrow_NeverAutoPicked()
+        [Test] public static void Chest_SometimesARat_JoinsTheBurrow()
         {
             int seen = 0;
             for (int seed = 0; seed < 60 && seen < 3; seed++)
             {
                 var g = Migrated((ulong)(seed + 100));
-                g.GainChest(10); g.OpenChest();
-                int i = g.ChestOffer.ToList().FindIndex(c => c.Recruit != null);
-                if (i < 0) { A.True(g.ChestOffer.All(c => c.HasKeywords)); continue; }
+                int n = g.Members.Count;
+                g.Events.Clear();
+                g.GainChest(10);
+                if (!g.Events.Any(e => e.Type == GameEventType.ChestOpened && e.S == "-1")) continue;
                 seen++;
-                A.True(g.BestCard(g.ChestOffer) != i, "the auto-open takes gear");
-                int n = g.Members.Count; double ore = g.S.Ore;
-                A.True(g.PickChest(i));
-                A.Eq(n + 1, g.Members.Count);
-                A.True(g.S.Ore > ore, "the gear cards became ore");
-                A.True(g.Events.Any(e => e.Type == GameEventType.ChestOpened && e.S == "-1"));
+                A.Eq(n + 1, g.Members.Count, "the rat moved in by itself");
             }
-            A.True(seen >= 3, "rat cards show up (~20%)");
+            A.True(seen >= 3, "rats show up (~20%)");
+            var fresh = Game.NewGame(7);
+            for (int i = 0; i < 20; i++) fresh.GainChest(5);
+            A.True(!fresh.Events.Any(e => e.Type == GameEventType.ChestOpened && e.S == "-1"), "no rats before the first migration");
         }
 
         [Test] public static void FullBurrow_NewcomersBecomeAcorns_ReleaseMakesRoom()

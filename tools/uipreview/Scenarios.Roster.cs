@@ -21,6 +21,11 @@ public static partial class PreviewProgram
         var nursery0 = s.Nursery.ToList();
         double acorns0 = s.Acorns, boardAt0 = s.BoardRefreshAt;
         int prest0 = s.Prestiges;
+        // keyword gear off for the tour: chests put it on by themselves since 12-19 (notes/game-feel.md 5), and the
+        // header's tag counts below are about the members' own tags
+        var equipped0 = (Item[])s.Equipped.Clone();
+        for (int i = 0; i < s.Equipped.Length; i++) if (s.Equipped[i] != null && s.Equipped[i].HasKeywords) s.Equipped[i] = null;
+        G.RefreshHeroStats(false);
         int w0 = Screen.width, h0 = Screen.height;
         var ui = FakeRuntime.All<UiRoot>().First();
         bool clear0 = UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground;
@@ -45,6 +50,7 @@ public static partial class PreviewProgram
             s.Board.Clear(); s.Board.AddRange(board0);
             s.Nursery.Clear(); s.Nursery.AddRange(nursery0);
             s.Acorns = acorns0; s.BoardRefreshAt = boardAt0; s.Prestiges = prest0;
+            Array.Copy(equipped0, s.Equipped, equipped0.Length);
             RosterNotices.BoardNews = false;
             G.RefreshHeroStats(false);
             ui = FakeRuntime.All<UiRoot>().First();
