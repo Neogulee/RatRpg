@@ -59,6 +59,9 @@ namespace RatRpg.Unity
 
         public int RectCount { get { return _rects; } }
 
+        /// <summary>A modal popup is open (the whole window takes clicks).</summary>
+        public bool Modal { get { return _modal; } }
+
         /// <summary>Does the game want a click at (x, y)?</summary>
         public bool Hits(int x, int y)
         {

@@ -86,9 +86,17 @@ namespace RatRpg.Unity
 
         // cached so the per-frame click-through check allocates nothing
         // silhouette mask when the drawing publishes one (redesign R2), else UiRoot's rectangle test
+        // 12-20: a modal popup takes the whole window; otherwise the pixels under the cursor decide (drawn = the game,
+        // see-through = the desktop, PixelHit); the silhouette only when there is no fresh pixel sample
         private static readonly Func<Vector2, bool> HitsGame = p =>
-            HitMask.Current != null ? HitMask.Current.Hits((int)p.x, (int)p.y)
-                                    : UiRoot.Current != null && UiRoot.Current.IsInteractiveAt(p);
+        {
+            if (HitMask.Current != null && HitMask.Current.Modal) return true;
+            bool hit;
+            if (PixelHit.Current != null && PixelHit.Current.TryHits(p, out hit)) return hit;
+            return HitMask.Current != null ? HitMask.Current.Hits((int)p.x, (int)p.y)
+                                           : UiRoot.Current != null && UiRoot.Current.IsInteractiveAt(p);
+        };
+        private float _hoverUntil; // unfocused but the cursor is on the game: run at the focused frame rate for a moment
 
         private bool _transparentFailed;
 
@@ -366,6 +374,8 @@ namespace RatRpg.Unity
             Mark("sfx");
             Music.Init(gameObject);
             _ui = gameObject.AddComponent<UiRoot>();
+            gameObject.AddComponent<PixelHit>();
+            PixelHit.AfterSample = () => { if (_windowPlaced) WindowTools.TickClickThrough(HitsGame); }; // flip on the same frame
             _ui.Init(this);
             Mark("ui");
 
@@ -497,6 +507,7 @@ namespace RatRpg.Unity
             _policyTimer += Time.unscaledDeltaTime;
             if (_policyTimer >= 1f) { _policyTimer = 0; ApplyFramePolicy(); }
             if (_windowPlaced) WindowTools.TickClickThrough(HitsGame);
+            TickHoverFrameRate();
             _dockTimer += Time.unscaledDeltaTime;
             if (_dockTimer >= 2f)
             {
@@ -628,6 +639,22 @@ namespace RatRpg.Unity
         private readonly RateLimit _reapplyLimit = new RateLimit(4, 20f, 60f);
         private int _yieldFlips;
 
+        /// <summary>
+        /// The window is mostly unfocused (10 fps): a click decision made once per 100 ms lags behind a quick hand —
+        /// point at a hero and click, and the click went to the window behind. While the cursor is on something drawn,
+        /// run at the focused rate (and two seconds after), so the game answers the pointer promptly.
+        /// </summary>
+        private void TickHoverFrameRate()
+        {
+            if (_focused || PixelHit.Current == null) return;
+            int x, y;
+            bool hit;
+            if (!WindowTools.TryCursorClient(out x, out y) || !PixelHit.Current.TryHits(new Vector2(x, y), out hit) || !hit) return;
+            bool was = Time.unscaledTime < _hoverUntil;
+            _hoverUntil = Time.unscaledTime + 2f;
+            if (!was) Application.targetFrameRate = WindowPlacement.FrameRate(true, WindowTools.IsMinimized(), Yielding);
+        }
+
         private void ApplyFramePolicy()
         {
             float now = Time.unscaledTime;
@@ -641,7 +668,7 @@ namespace RatRpg.Unity
                 Debug.Log(Yielding ? "[window] fullscreen app in front: yielding" : "[window] fullscreen app gone");
             }
             bool busy = Yielding;
-            Application.targetFrameRate = WindowPlacement.FrameRate(_focused, mini, busy);
+            Application.targetFrameRate = WindowPlacement.FrameRate(_focused || Time.unscaledTime < _hoverUntil, mini, busy);
             // not before ApplyWindow has set it once (the focus event at startup ran this first: a false "re-applied", log 12-18)
             if (AlwaysOnTop && !busy && _windowPlaced && !_topmostLimit.IsBlocked(now) && WindowTools.EnsureTopmost())
             {

@@ -138,7 +138,7 @@ namespace UnityEngine
         public const float PI = 3.14159f;
     }
     public static class Random { public static float Range(float a, float b) { return a; } public static int Range(int a, int b) { return a; } }
-    public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
+    public static class Time { public static int frameCount; public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
     public enum SystemLanguage { English = 10, Korean = 23, Unknown = 43 }
     public static class Application
     {
@@ -189,7 +189,10 @@ namespace UnityEngine
         public Texture2D(int w, int h, TextureFormat f, bool mip) { }
         public void SetPixels32(Color32[] px) { }
         public void Apply(bool updateMipmaps, bool makeNoLongerReadable) { }
+        public void ReadPixels(Rect source, int destX, int destY, bool recalculateMipMaps) { }
+        public Color32[] GetPixels32() { return new Color32[0]; }
     }
+    public sealed class WaitForEndOfFrame { }
     public sealed class Sprite : Object
     {
         public static Sprite Create(Texture2D t, Rect r, Vector2 pivot, float ppu) { return null; }

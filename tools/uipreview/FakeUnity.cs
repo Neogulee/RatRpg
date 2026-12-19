@@ -349,7 +349,7 @@ namespace UnityEngine
         public static int Range(int a, int b) { return R.Next(a, b); }
     }
 
-    public static class Time { public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
+    public static class Time { public static int frameCount; public static float unscaledDeltaTime; public static float time; public static float deltaTime; public static float unscaledTime; }
 
     public enum SystemLanguage { English = 10, Korean = 23, Unknown = 43 }
     public static class Application
@@ -426,7 +426,10 @@ namespace UnityEngine
         public Texture2D(int w, int h, TextureFormat f, bool mip) { Width = w; Height = h; }
         public void SetPixels32(Color32[] px) { Pixels = (Color32[])px.Clone(); }
         public void Apply(bool updateMipmaps, bool makeNoLongerReadable) { }
+        public void ReadPixels(Rect source, int destX, int destY, bool recalculateMipMaps) { } // no back buffer here: PixelHit never samples (not see-through at window level)
+        public Color32[] GetPixels32() { return Pixels ?? new Color32[Width * Height]; }
     }
+    public sealed class WaitForEndOfFrame { }
 
     public sealed class Sprite : Object
     {

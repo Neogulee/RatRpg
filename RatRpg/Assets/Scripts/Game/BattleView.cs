@@ -111,6 +111,11 @@ namespace RatRpg.Unity
 
             _sky = UiKit.Image("Sky", _rt, Color.gray);
             UiKit.Place(_sky.rectTransform, 0, 0, 1, 1);
+            // the strip's own back (12-20): ground, trees, hills — anything drawn that is not a fighter or a button — moves
+            // the window (or slides the world in the full canvas), like the dock building already did. Behind everything,
+            // so heroes, the cart and the icons keep their clicks; air never gets here in see-through mode (PixelHit).
+            _sky.raycastTarget = true;
+            _sky.gameObject.AddComponent<WindowDragHandle>();
             InitWorldBack();
             // the ground: the biome's tile repeated (C); its 5th row is where feet stand. Both modes (no flat fill any more)
             _groundTiles = UiKit.Rect("GroundTiles", _rt);
