@@ -506,6 +506,26 @@ namespace RatRpg.Unity
         /// <summary>How often click-through flipped (cursor crossing drawn/empty areas) — for the [perf] line.</summary>
         public static int ClickThroughToggles;
 
+        /// <summary>The cursor in the game's client area, Unity screen pixels (bottom-left origin). False if outside.</summary>
+        public static bool TryCursorClient(out int x, out int y)
+        {
+            x = y = -1;
+            try
+            {
+                var h = Handle;
+                POINT p;
+                RECT c;
+                if (h == IntPtr.Zero || !GetCursorPos(out p) || !ScreenToClient(h, ref p) || !GetClientRect(h, out c)) return false;
+                if (p.X < 0 || p.Y < 0 || p.X >= c.Right || p.Y >= c.Bottom) return false;
+                x = p.X; y = c.Bottom - 1 - p.Y;
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>See-through mode is on (clicks are being decided per point).</summary>
+        public static bool IsTransparent { get { return _transparent; } }
+
         /// <summary>
         /// Let the desktop show through wherever the game draws alpha 0 (camera clear + B's transparent drawing).
         /// Needs the D3D11 bit-blt swapchain that BuildScript selects. False if it cannot work here (caller falls back
@@ -869,6 +889,8 @@ namespace RatRpg.Unity
         public static bool SetTransparentWindow(bool on) { return !on || SimulatedTransparencySupport; }
         public static void TickClickThrough(Func<Vector2, bool> isInteractive) { }
         public static int ClickThroughToggles;
+        public static bool TryCursorClient(out int x, out int y) { x = y = -1; return false; }
+        public static bool IsTransparent { get { return false; } }
         public static void SetBorderless(bool on) { }
         public static void BeginDrag() { }
         public static void Drag() { }
