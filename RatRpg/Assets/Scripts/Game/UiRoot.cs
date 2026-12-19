@@ -514,6 +514,21 @@ namespace RatRpg.Unity
             }
         }
 
+        /// <summary>"Achievement: title · condition", or just the title when the whole line would not fit the toast column.</summary>
+        public static string AchievementToast(string id)
+        {
+            string full = Loc.F("achievement", Loc.AchievementFull(id));
+            return RoughWidth(full, 11) <= 380 ? full : Loc.F("achievement", Loc.AchievementName(id));
+        }
+
+        /// <summary>A rough pixel width of one line (Hangul/CJK about a full em, the rest a bit over half).</summary>
+        public static float RoughWidth(string s, int size)
+        {
+            float w = 0;
+            foreach (char c in System.Text.RegularExpressions.Regex.Replace(s ?? "", "<[^>]+>", "")) w += c >= 0x1100 ? size * 0.95f : size * 0.6f;
+            return w;
+        }
+
         public void Toast(string text, float life = 3.2f)
         {
             if (_toastQueue.Count > 6) _toastQueue.Dequeue();
@@ -531,7 +546,7 @@ namespace RatRpg.Unity
             fit.childControlWidth = true; fit.childControlHeight = true;
             // no ContentSizeFitter here: the parent VerticalLayoutGroup already sizes us from our preferred size
             var t = UiKit.Text("T", bg.transform, parchment ? UiKit.OnParchment(text) : text, 11, TextAnchor.MiddleLeft, parchment ? UiKit.InkText : UiKit.TextColor);
-            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow; // one line; keep toasts short (preview fails a line wider than its pill)
             bg.gameObject.AddComponent<Fader>().Life = life;
         }
 
@@ -654,7 +669,7 @@ namespace RatRpg.Unity
                         if (Game.S.FailStreak >= 3) _pendingHint = WallHint(); // stuck for a while: say what actually helps
                         return Loc.Get(e.Type == GameEventType.BossFailed ? "boss_failed" : "wiped");
                     }
-                case GameEventType.Achievement: return Loc.F("achievement", Loc.AchievementFull(e.S)); // "title · condition" (C)
+                case GameEventType.Achievement: return AchievementToast(e.S); // "title · condition" (C), title alone when that is too long for one pill
                 case GameEventType.Prestige:
                 {
                     _pendingCloser = -1;

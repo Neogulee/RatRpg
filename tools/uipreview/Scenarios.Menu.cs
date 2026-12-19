@@ -61,6 +61,23 @@ public static partial class PreviewProgram
         FakeRuntime.Run(3.5f);
         if (Active("LootChest")) throw new Exception("the open chest stayed on the ground");
 
+        // the gear tab shows the build: an Ember chip (count, tier pips) on the synergy strip, keyword tiles on the heroes
+        var ember2 = ItemGen.GenerateKeyworded(rng, rng, g.S.NextItemId++, g.S.Zone, 0, Rarity.Legendary, KeywordTag.Ember, 2);
+        ember2.Slot = ItemSlot.Charm;
+        g.Equip(hired[1], ember2);
+        g.RefreshHeroStats(true);
+        MenuUi.SetPanelOpen(true, 1);
+        FakeRuntime.Run(0.5f);
+        ExpectText(Loc.Get(KeywordDef.TagLocKey(KeywordTag.Ember)) + " ", "Ember chip on the gear tab's synergy strip");
+        if (!Active("TagChip")) throw new Exception("no synergy chip on the gear tab");
+        if (FakeRuntime.All<RectTransform>().Count(r => r.gameObject.name == "Keyword") < 2) throw new Exception("keyword tiles missing their sheen");
+        var chip = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "TagChip");
+        string tip = GearTab.SynergyTip(g, KeywordTag.Ember);
+        if (!tip.Contains("★")) throw new Exception("Ember tier 1 should be on with 4 keywords: " + tip);
+        Shot("desk_clear_1920_gear_synergy");
+        MenuUi.SetPanelOpen(false, -1);
+        FakeRuntime.Run(0.3f);
+
         // a synergy tier lights up: a green toast with the tier's line
         RunnerEvent(new GameEvent { Type = GameEventType.SynergyTierUp, A = (int)KeywordTag.Ember, V = 2 });
         FakeRuntime.Run(0.5f);

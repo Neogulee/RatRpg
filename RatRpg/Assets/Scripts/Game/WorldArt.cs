@@ -312,6 +312,43 @@ namespace RatRpg.Unity
             });
         }
 
+        // 5x7 digits for the signpost's zone number, top row first
+        private static readonly string[] Digits5x7 =
+        {
+            "01110100011001110101110011000101110", "00100011000010000100001000010001110", "01110100010000100010001000100011111",
+            "11111000100010000010000011000101110", "00010001100101010010111110001000010", "11111100001111000001000011000101110",
+            "00110010001000011110100011000101110", "11111000010001000100010000100001000", "01110100011000101110100011000101110",
+            "01110100011000101111000010001001100",
+        };
+
+        /// <summary>
+        /// The zone number painted on C's signpost (hd_sign, 34x32): a plank-coloured patch over its pretend writing and
+        /// the digits in dark wood — a stage counter you read at a glance (12-19: the sign looked blank). Null without hd art.
+        /// </summary>
+        public static Sprite SignNumber(int zone)
+        {
+            var baseSp = SpriteFactory.Get("hd_sign");
+            if (baseSp == null || baseSp.rect.width != 34 || baseSp.rect.height != 32) return null;
+            zone = Mathf.Clamp(zone, 0, 999);
+            return Cached("signnum_" + zone, () =>
+            {
+                var c = new Px(34, 32);
+                Color32 plank = C("c89a6a"), ink = C("6e4428");
+                c.Box(5, 18, 22, 9, plank);                    // over the pretend writing (plank rows 15..27, highlight at 26)
+                string n = zone.ToString();
+                int w = n.Length * 5 + (n.Length - 1);
+                int x0 = 16 - w / 2;                           // centred on the plank (its arrow tip is on the right)
+                for (int d = 0; d < n.Length; d++)
+                {
+                    string g = Digits5x7[n[d] - '0'];
+                    for (int row = 0; row < 7; row++)
+                        for (int col = 0; col < 5; col++)
+                            if (g[row * 5 + col] == '1') c.Set(x0 + d * 6 + col, 25 - row, ink);
+                }
+                return c;
+            });
+        }
+
         /// <summary>A zone flag: planted (cloth up), the one being fought for (half up) or still ahead (bare pole).</summary>
         public static Sprite Flag(int state, bool boss)
         {

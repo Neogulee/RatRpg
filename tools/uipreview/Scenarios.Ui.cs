@@ -269,7 +269,7 @@ public static partial class PreviewProgram
                     FakeRuntime.Run(4f);
                 Fire(new GameEvent { Type = GameEventType.Achievement, S = longest.Id });
                 FakeRuntime.Run(1f);
-                ExpectText(Loc.AchievementFull(longest), "achievement toast with title (" + lang + ")");
+                ExpectText(UiRoot.AchievementToast(longest.Id), "achievement toast with title (" + lang + ")");
                 Shot("20f_achievement_title_" + lang);
                 if (lang == "en")
                 {
