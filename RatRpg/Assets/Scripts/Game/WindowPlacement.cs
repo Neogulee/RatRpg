@@ -175,12 +175,30 @@ namespace RatRpg.Unity
         // window by left/right margins + edge + height. Client coordinates, origin bottom-left (Unity screen space).
 
         /// <summary>The world (battlefield strip) inside a full-canvas window of <paramref name="clientW"/> x <paramref name="clientH"/>.</summary>
-        public static WinRect WorldInClient(int clientW, int clientH, int left, int right, int height, DockEdge edge, int minWidth)
+        public static WinRect WorldInClient(int clientW, int clientH, int left, int right, int height, DockEdge edge, int minWidth, int floatY = 0)
         {
             FitMargins(ref left, ref right, clientW, minWidth);
             int w = Math.Max(1, clientW - left - right);
             int h = Math.Max(1, Math.Min(height, clientH));
-            return new WinRect(left, edge == DockEdge.Top ? clientH - h : 0, w, h);
+            int y = edge == DockEdge.Top ? clientH - h : edge == DockEdge.None ? Math.Max(0, Math.Min(clientH - h, floatY)) : 0;
+            return new WinRect(left, y, w, h);
+        }
+
+        /// <summary>Within this many px of the work area's top or bottom a dragged world sticks to that edge.</summary>
+        public const int StripSnap = 24;
+
+        /// <summary>
+        /// A dragged world's height (12-20: it follows the cursor up and down instead of jumping at the screen's middle).
+        /// <paramref name="y0"/> = its bottom (from the client's bottom) when the drag began, <paramref name="dy"/> = cursor
+        /// movement since then (screen px, down positive). Near the bottom/top it snaps to that edge; elsewhere it floats.
+        /// </summary>
+        public static DockEdge DragEdge(int y0, int dy, int clientH, int h, out int y)
+        {
+            int top = Math.Max(0, clientH - h);
+            y = Math.Max(0, Math.Min(top, y0 - dy));
+            if (y <= StripSnap) { y = 0; return DockEdge.Bottom; }
+            if (y >= top - StripSnap) { y = top; return DockEdge.Top; }
+            return DockEdge.None;
         }
 
         /// <summary>Margins that centre a world of <paramref name="width"/> in <paramref name="areaW"/> (bar/compact presets).</summary>

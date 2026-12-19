@@ -68,6 +68,7 @@ namespace RatRpg.Unity
             foreach (var im in _tiles) if (im.color != t) im.color = t;
             foreach (var im in _edgeImgs) if (im.color != t) im.color = t;
             for (int i = 0; i < _propsUsed && i < _propImgs.Count; i++) if (_propImgs[i].color != t) _propImgs[i].color = t;
+            for (int i = 0; i < _sceneryUsed && i < _sceneryImgs.Count; i++) if (_sceneryImgs[i].color != t) _sceneryImgs[i].color = t;
             foreach (var c in _critters) if (c.Img.color != t && c.Kind != "firefly") c.Img.color = t;
             for (int i = 0; i < _heroes.Length; i++) if (_heroes[i] != null) SyncLit(_heroes[i].Sprite);
         }

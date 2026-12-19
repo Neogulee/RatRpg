@@ -11,7 +11,13 @@ namespace RatRpg.Unity
     // Units inside the layers: 3 per art pixel, magnified by Zoom like the fighters, so everything is whole pixels.
     public sealed partial class BattleView
     {
-        private RectTransform _far, _mid, _edge, _props;
+        private RectTransform _far, _mid, _edge, _props, _scenery;
+        // trees, bushes and grass bits ride with the ground while the party marches (12-20: they stood still while the
+        // ground and hills slid — "foreground trees don't move with the scroll"); one pattern of width _sceneryPeriod
+        // laid twice and slid round, like the repeating layers. Camp, sign, flags and gate stay put: they are the map.
+        private readonly List<Image> _sceneryImgs = new List<Image>();
+        private int _sceneryUsed;
+        private int _sceneryPeriodPx = 1;
         private readonly List<Image> _farImgs = new List<Image>(), _midImgs = new List<Image>(), _edgeImgs = new List<Image>();
         private readonly List<Image> _propImgs = new List<Image>();
         private int _propsUsed;
@@ -36,6 +42,7 @@ namespace RatRpg.Unity
 
         private void InitWorldFront()
         {
+            _scenery = WorldLayer("Scenery"); // behind the camp, sign and flags
             _props = WorldLayer("Props");
             _critterLayer = WorldLayer("Critters");
         }
@@ -51,7 +58,7 @@ namespace RatRpg.Unity
         private void ZoomWorld(Vector3 v)
         {
             if (_far == null) return;
-            _far.localScale = v; _mid.localScale = v; _edge.localScale = v; _props.localScale = v; _critterLayer.localScale = v;
+            _far.localScale = v; _mid.localScale = v; _edge.localScale = v; _props.localScale = v; _scenery.localScale = v; _critterLayer.localScale = v;
             _worldKey = "";
         }
 
@@ -93,6 +100,19 @@ namespace RatRpg.Unity
         {
             if (_sign != null && _sign.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_sign.rectTransform, screenPos, null)) return true;
             return _goalRing != null && _goalRing.gameObject.activeInHierarchy && RectTransformUtility.RectangleContainsScreenPoint(_goalRing.rectTransform, screenPos, null); // the goal badge (G6)
+        }
+
+        /// <summary>A piece of the sliding scenery (trees, bushes, grass bits): same placement as <see cref="Prop"/>.</summary>
+        private Image SceneProp(Sprite sp, float x, float y)
+        {
+            if (_sceneryUsed == _sceneryImgs.Count) _sceneryImgs.Add(UiKit.Image("Prop", _scenery, Color.white));
+            var img = _sceneryImgs[_sceneryUsed++];
+            img.gameObject.SetActive(sp != null);
+            img.sprite = sp;
+            img.color = _tintNow;
+            img.raycastTarget = false;
+            if (sp != null) UiKit.PlaceAt(img.rectTransform, 0, 0, (float)System.Math.Round(x / U) * U, y, sp.rect.width * U * WorldArt.UnitScale(sp), sp.rect.height * U * WorldArt.UnitScale(sp), 0.5f, 0);
+            return img;
         }
 
         private Image Prop(Sprite sp, float x, float y, float scale = 1f)
@@ -187,9 +207,17 @@ namespace RatRpg.Unity
                 }
             }
 
-            // fill what is left with trees and bushes so the whole width has something standing on it
+            for (int i = _propsUsed; i < _propImgs.Count; i++) _propImgs[i].gameObject.SetActive(false);
+
+            // the sliding scenery: one pattern a whole number of ground tiles wide (>= the strip), laid twice. At rest
+            // (march 0) the trees keep clear of the fighters' field and of the camp/sign/flags as before; once the party
+            // marches they ride past behind all of it, like the ground under it.
+            _sceneryUsed = 0;
+            float period = (float)System.Math.Ceiling(Mathf.Max(wUnits, 160f) / (16 * U)) * 16 * U;
+            _sceneryPeriodPx = Mathf.Max(1, Mathf.RoundToInt(period / U));
             var rng = new System.Random(_biomeKey.GetHashCode() & 0xffff);
-            for (float fx = 30; fx < wUnits - dockU - 20; fx += 70 + (float)rng.NextDouble() * 50)
+            var trees = new List<KeyValuePair<Sprite, float>>();
+            for (float fx = 30; fx < period - 20; fx += 70 + (float)rng.NextDouble() * 50)
             {
                 bool inField = fx > fieldL + 40 && fx < fieldR - 20;
                 bool tree = rng.NextDouble() < 0.55;
@@ -199,20 +227,27 @@ namespace RatRpg.Unity
                 bool clash = false;
                 foreach (var t in taken) if (fx + half > t.x && fx - half < t.y) { clash = true; break; }
                 if (clash) continue;
-                Prop(sp, fx, feet);
+                trees.Add(new KeyValuePair<Sprite, float>(sp, fx));
                 taken.Add(new Vector2(fx - half, fx + half));
             }
+            for (int copy = 0; copy < 2; copy++)
+                foreach (var t in trees) SceneProp(t.Key, t.Value + copy * period, feet);
             // small things in the grass everywhere (in front of the bumps, behind the feet): flowers, rocks, mushrooms, pipes
             string[] deco = GroundDeco();
-            for (float fx = 16, k = 0; fx < wUnits - 10; fx += 44 + (float)rng.NextDouble() * 40, k++)
+            var bits = new List<KeyValuePair<Sprite, float>>();
+            for (float fx = 16, k = 0; fx < period - 10; fx += 44 + (float)rng.NextDouble() * 40, k++)
             {
                 var sp = SpriteFactory.Get("hd_prop_" + deco[(int)k % deco.Length]) ?? SpriteFactory.Get("prop_" + deco[(int)k % deco.Length]); // hd = content art [cross:C]
-                if (sp == null) continue;
-                var deco1 = Prop(sp, fx, feet - U);
-                deco1.gameObject.name = "Prop";
-                AddSway(deco1, sp.name, (fx * 0.137f) % 1f); // grass and flowers rock (C "_b" frames)
+                if (sp != null) bits.Add(new KeyValuePair<Sprite, float>(sp, fx));
             }
-            for (int i = _propsUsed; i < _propImgs.Count; i++) _propImgs[i].gameObject.SetActive(false);
+            for (int copy = 0; copy < 2; copy++)
+                foreach (var b in bits)
+                {
+                    float bx = b.Value + copy * period;
+                    var deco1 = SceneProp(b.Key, bx, feet - U);
+                    AddSway(deco1, b.Key.name, (b.Value * 0.137f) % 1f); // grass and flowers rock (C "_b" frames)
+                }
+            for (int i = _sceneryUsed; i < _sceneryImgs.Count; i++) _sceneryImgs[i].gameObject.SetActive(false);
             _stageCleared = false;
         }
 
@@ -234,6 +269,7 @@ namespace RatRpg.Unity
             if (_far == null) return;
             if (G.Marching) _march += dt * MarchSpeed;
             Slide(_far, 0.2f); Slide(_mid, 0.45f); Slide(_edge, 1f);
+            if (_scenery != null) _scenery.anchoredPosition = new Vector2(-((int)_march % _sceneryPeriodPx) * U * Zoom, 0); // with the ground
             int t = (int)_march % 16; // the 16-px ground tile
             _groundTiles.anchoredPosition = new Vector2(-t * U * Zoom, 0);
         }
