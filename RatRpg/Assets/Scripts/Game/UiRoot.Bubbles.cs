@@ -33,13 +33,20 @@ namespace RatRpg.Unity
                 if (Time.unscaledTime < kv.Value.Due) continue;
                 var p = kv.Value;
                 string text = p.Names.Count <= 1 ? p.First
-                    : kv.Key == GameEventType.HatUnlocked ? UiKit.Rich(Loc.F("hats_unlocked_many", p.Names.Count, string.Join(", ", p.Names.ToArray())), UiKit.Accent)
+                    : kv.Key == GameEventType.HatUnlocked ? UiKit.Rich(Loc.F("hats_unlocked_many", p.Names.Count, FirstNames(p.Names)), UiKit.Accent)
                     : p.First + "  " + Loc.F("toast_and_more", p.Names.Count - 1);
                 Toast(text, kv.Key == GameEventType.HatUnlocked ? 5f : 3.2f);
                 if (done == null) done = new List<GameEventType>();
                 done.Add(kv.Key);
             }
             if (done != null) foreach (var k in done) _batches.Remove(k);
+        }
+
+        /// <summary>Two names and "+N more": a toast is one line inside its pill (12-19: five hat names ran out of it).</summary>
+        private static string FirstNames(List<string> names)
+        {
+            if (names.Count <= 2) return string.Join(", ", names.ToArray());
+            return names[0] + ", " + names[1] + " " + Loc.F("toast_and_more", names.Count - 2);
         }
 
         // ---- the first-play guide ----

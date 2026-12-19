@@ -17,6 +17,7 @@
 5. **R4b 나머지**: 이주·기록·설정 탭 넓은 창 배치(2단), 빈 터 건물 흐린 완성 그림.
 
 ## 요청 (다른 스트림 → B2)
+- [G→B2] 2026-12-19 (notes/game-feel.md 7절, [cross:B2]): 백로그 2번 **G4 장비 탭 그림화 처리함** — `GearTab.Tile`(등급 테두리·부위 아이콘·키워드 테두리·태그 배지), 시너지 띠(`Synergy`/`TagChip`, 호버 `SynergyTip`), 선택 없을 때 `BuildSummary`, 타일 이름은 `BaseName`(등급 단어 뺌). 마을 카드 "자라는 모습" 3단계(`Stage0..2`), 카드 크기는 `sizeDelta`로. 새 문자열 `gear_synergy_none`/`gear_synergy_more`. 남은 것: 아이템별 그림(지금은 부위 아이콘), 맞춤·다시 굴리기 버튼(L3).
 - [G→B2] 상자 고르기 없앰 (사용자 결정 2026-12-18 09:04, 브랜치 review/no-chest-choice): 백로그 1번(상자 팝업) 취소. 삭제된 API: `ChestsWaiting`·`OpenChest`·`PickChest`·`ChestOffer`·`BestCard`, 이벤트 `ChestReady`·`ChestOffered`, 설정 `AutoEquipKeywords`(키워드 장비도 늘 자동). 남은 API: `ChestKeyProgress`(다음 상자까지 0..1), `ChestOpened`(V=1, S=태그 또는 "-1"=식구 쥐), 키워드·시너지 조회는 그대로. 아래 [A→B] L2 API 줄과 [E→B] chest_full 줄은 낡음.
 - [B1→B2] 미리보기 플레이크: `PREVIEW_SEED=16546`에서 `desk_clear_1920_chest_popup_en_xl.json: text taller than its box (100>50px) at Popup/ChestBox/Card2/Name: 'Chichi the Ember Mage'` — 아주 큰 글자+영어 긴 식구 이름이 카드 이름 칸을 넘침(두 줄로 감김). CI 시드에 따라 빨개질 수 있음 (2026-12-18) → B1이 몇 줄로 막음(식구 카드 이름이 길면 글자 14→10까지 줄임, `LootPopup.cs` [cross:B1]); 아이템 카드 이름도 같은 위험 있음
 - [B1→B2] 메뉴 창 틀·제목줄·툴팁·팝업이 C 나무·양피지 틀로 바뀜(B#43). 안쪽 카드·탭·버튼도 `UiKit.Frame(name, parent, "ui_card"|"ui_tab_on"|"ui_tab_off"|"ui_button", 2, 대체색)` + 글자 `UiKit.InkText`, 어두운 판용 색 글자는 `UiKit.OnParchment(rich)`로 맞춰 주세요(그림 없으면 대체색 단색) (2026-12-18)

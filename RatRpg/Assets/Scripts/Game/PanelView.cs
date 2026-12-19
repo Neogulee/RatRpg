@@ -182,6 +182,10 @@ namespace RatRpg.Unity
         private readonly Text[] _names = new Text[Enums.BuildingCount];
         private readonly Text[] _texts = new Text[Enums.BuildingCount];
         private readonly Button[] _buttons = new Button[Enums.BuildingCount];
+        // the growth path (12-19): the three looks this burrow grows through, reached ones lit, the rest ghosted
+        private readonly Image[,] _path = new Image[Enums.BuildingCount, 3];
+        private readonly Text[,] _pathLv = new Text[Enums.BuildingCount, 3];
+        private readonly int[] _pathStage = { -9, -9, -9, -9 };
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -198,6 +202,13 @@ namespace RatRpg.Unity
                 _names[i] = UiKit.Text("Name", card, "", 14, TextAnchor.UpperLeft);
                 _texts[i] = UiKit.Text("T", card, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
                 _buttons[i] = UiKit.Button("Up", card, "", () => _ui.Runner.Act(() => _ui.Game.BuyBuilding((BuildingType)b)), 12);
+                for (int st = 0; st < 3; st++)
+                {
+                    _path[i, st] = UiKit.Image("Stage" + st, card, Color.white);
+                    _path[i, st].sprite = WorldArt.House((BuildingType)i, st);
+                    _path[i, st].raycastTarget = false;
+                    _pathLv[i, st] = UiKit.Text("StageLv" + st, card, Loc.F("level", Balance.CampStageLevels[st]), 11, TextAnchor.UpperCenter, UiKit.TextDim);
+                }
                 UiKit.Tooltip(_buttons[i], () => Tips.Building(_ui.Game, (BuildingType)b));
             }
         }
@@ -208,12 +219,26 @@ namespace RatRpg.Unity
             CardGrid.Place(_area, _cards, 24);
             for (int i = 0; i < _cards.Length; i++)
             {
-                bool tall = _cards[i].rect.height >= 150;
+                var size = _cards[i].sizeDelta; // what CardGrid just set (rect lags a layout pass behind)
+                bool tall = size.y >= 150;
                 float k = tall ? 3 : 2, pw = 34 * k, ph = 30 * k;
                 UiKit.PlaceAt(_pics[i].rectTransform, 0, 1, 8, -8, pw, ph, 0, 1);
                 UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -26, 8, 8);
                 UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 46, 8, 30);
                 UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, 8, 8, -36);
+                // growth path between the description and the button, only where the card has room for it
+                float tw = 34 * 1.5f, th = 30 * 1.5f, gap = 12;
+                bool room = size.y >= 52 + 16 + th + 62 && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
+                if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 52 + 16 + th + 4, 8, 30);
+                for (int st = 0; st < 3; st++)
+                {
+                    _path[i, st].gameObject.SetActive(room); _pathLv[i, st].gameObject.SetActive(room);
+                    if (!room) continue;
+                    float x = pw + 16 + st * (tw + gap);
+                    UiKit.PlaceAt(_path[i, st].rectTransform, 0, 0, x, 52 + 16, tw, th, 0, 0);
+                    UiKit.PlaceAt(_pathLv[i, st].rectTransform, 0, 0, x, 52, tw, 16, 0, 0);
+                }
+                _pathStage[i] = -9;
             }
         }
 
@@ -242,6 +267,17 @@ namespace RatRpg.Unity
                 UiKit.SetText(_texts[i], desc);
                 int stage = Goals.BuildingStage(g.S, (BuildingType)i);
                 if (stage != _picStage[i]) { _picStage[i] = stage; _pics[i].sprite = WorldArt.House((BuildingType)i, stage); }
+                if (stage != _pathStage[i])
+                {
+                    _pathStage[i] = stage;
+                    for (int st = 0; st < 3; st++)
+                    {
+                        bool got = stage >= st, next = st == stage + 1;
+                        // reached: as it stands; the next look a little dimmed; further ones in shadow (shape still readable)
+                        _path[i, st].color = got ? Color.white : next ? new Color(0.72f, 0.72f, 0.76f, 1) : new Color(0.42f, 0.42f, 0.48f, 1);
+                        _pathLv[i, st].color = got ? UiKit.Accent : UiKit.TextDim;
+                    }
+                }
                 double cost = Game.BuildingCost(lv);
                 bool can = g.S.Ore >= cost;
                 UiKit.SetButton(_buttons[i], Loc.F("upgrade_cost", NumberFormat.Short(cost)), can);

@@ -322,8 +322,37 @@ namespace RatRpg.Unity
         private Image _goalRing, _goalIcon;
         private int _goalShown = -1;
 
+        private Image _signNum;
+        private int _signNumZone = -1;
+
+        /// <summary>The zone number on the signpost: a child of whichever pooled prop is the sign right now, filling it.</summary>
+        private void UpdateSignNumber()
+        {
+            bool show = _sign != null && _sign.gameObject.activeInHierarchy && _sign.sprite != null && _sign.sprite.name.StartsWith("hd_sign");
+            if (!show) { if (_signNum != null) _signNum.gameObject.SetActive(false); return; }
+            if (_signNum == null)
+            {
+                _signNum = UiKit.Image("SignNumber", _sign.transform, Color.white);
+                _signNum.raycastTarget = false;
+            }
+            if (_signNum.transform.parent != _sign.transform)
+            {
+                _signNum.transform.SetParent(_sign.transform, false);
+                _signNumZone = -1;
+            }
+            if (G.S.Zone != _signNumZone)
+            {
+                _signNumZone = G.S.Zone;
+                _signNum.sprite = WorldArt.SignNumber(_signNumZone);
+                UiKit.Place(_signNum.rectTransform, 0, 0, 1, 1);
+            }
+            _signNum.gameObject.SetActive(_signNum.sprite != null);
+            _signNum.color = _sign.color; // dusk and night tint like the sign itself
+        }
+
         private void UpdateGoalBadge()
         {
+            UpdateSignNumber();
             if (_sign == null || !_sign.gameObject.activeInHierarchy || _props == null) { if (_goalRing != null) _goalRing.gameObject.SetActive(false); return; }
             var goal = Goals.Next(G);
             bool any = goal.Cost < double.MaxValue && !double.IsNaN(goal.Cost);

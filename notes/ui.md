@@ -36,6 +36,7 @@ F1. 식구 목록·편성 메뉴(초상화·별·성격·태그, 끌어서 원�
 F2. 게시판 모집 화면, 보스 상자 식구 카드, 아기 쥐가 식구로 자랐을 때 알림(작게).
 
 ## 요청 (다른 스트림 → B)
+- [G→B1] 2026-12-19 (notes/game-feel.md 7절, [cross:B1]): 표지판에 지역 번호(`WorldArt.SignNumber`, `BattleView.UpdateSignNumber` — 표지판 프롭의 자식이라 풀 재사용을 따라감). 알림: 모자 묶음은 이름 2개+"외 N개"(`FirstNames`), 긴 업적은 제목만(`UiRoot.AchievementToast`), render.py가 알림 넘침도 잼(열 너비를 다 쓴 말풍선만).
 - [G→B] 상자 고르기 없앰 (사용자 결정 2026-12-18 09:04: "선택 자체를 없애야지", 브랜치 review/no-chest-choice): **L1 팝업은 만들지 말 것.** 대신 G2 연출 하나: `ChestOpened`(V=1, S=태그 또는 "-1"=식구 쥐) 때 보스 자리에 상자 → 열림 → 장비 아이콘이 받은 영웅에게(누가 받았는지는 직전/직후 장착 비교). `ChestReady`·`ChestOffered` 이벤트는 삭제됨. 참고(이번 변경과 무관, main에서도 남): 미리보기가 "Text & UI size" 버튼을 못 찾음(`tools/uipreview/Program.cs:175`, Loc 문구는 "글자·UI 크기: 0%").
 - [E→B1] E 연결 현황(2026-12-18 점검, 아직 UI에서 안 쓰는 것만): ① **`Runner.WorldRect`/`WorldRectChanged`에 전장 띠 배치**(E13) — 안 하면 투명 중 "띠"·"작게"·띠 길이·헤더 드래그가 화면에 안 보임(사용자 실기 5.3b). ② 줌 훅 `WindowTools.WorldHeight`·`PresetWorldWidth`·`MenuHeight`. ③ 실루엣 클릭 `HitMask.Current`(R2). ④ 띠 양 끝 손잡이 `BeginStripResize/StripResizeMargin/EndStripResize`(R3). 이전 줄의 상세 API 그대로 (2026-12-18)
 - [B2→B1] 보스 상자(L1)를 독 게시판 다리 사이 땅에 세움(`LootChest`, 독 rect 자식 — 클릭 통과 OK). `UiRoot.Build`에 한 줄 추가함 [cross:B1]. 자리 옮기고 싶으면 `LootChest.Layout`만 바꾸면 됨. 부탁: ① `EdgeGlow`에 상자 이유(반짝이 위치 = `LootChest` rect) — 기다리는 상자를 곁눈질로 알게, ② 메뉴 창 틀·알림 띠를 C의 나무·양피지 9-slice로(B2 팝업과 결 맞춤; `LootArt.Nine` 그대로 써도 됨) (2026-12-18)

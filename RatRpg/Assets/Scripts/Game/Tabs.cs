@@ -87,21 +87,27 @@ namespace RatRpg.Unity
         {
             UiKit.Clear(_list);
             var g = _ui.Game;
+            SynergyStrip(g);
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 var h = (HeroClass)i;
                 if (!g.S.IsHired(h)) continue;
-                var row = UiKit.Row("Hero", _list, 26, UiKit.PanelLight);
+                var row = UiKit.Row("Hero", _list, 42, UiKit.PanelLight);
                 var name = UiKit.Text("Name", row, Loc.HeroName(h), 11);
-                UiKit.Place(name.rectTransform, 0, 0, 0.34f, 1, 6, 0, 0, 0);
+                UiKit.Place(name.rectTransform, 0, 0, 0.25f, 1, 6, 0, 0, 0);
                 for (int s = 0; s < 3; s++)
                 {
                     var it = g.S.GetEquipped(h, (ItemSlot)s);
                     var item = it;
-                    string label = it == null ? Loc.Get("slot_" + s) : UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]);
-                    var b = UiKit.Button("Slot", row, label, () => Select(item, false), 10, it == null ? UiKit.BtnOffColor : UiKit.BtnColor);
+                    // the slot as a tile: rarity frame, the part's icon, keyword sheen and tag badge, the name beside it (12-19)
+                    var b = UiKit.Button("Slot", row, "", () => Select(item, false), 10, UiKit.WithAlpha(UiKit.Bg, 0f));
+                    UiKit.Place(b.GetComponent<RectTransform>(), 0.25f + s * 0.25f, 0, 0.25f + (s + 1) * 0.25f, 1, 2, 2, 2, 2);
+                    Tile(b.transform, it, (ItemSlot)s, 34, 3);
+                    var nt = UiKit.Text("ItemName", b.transform, it == null ? UiKit.Rich(Loc.Get("slot_" + s), UiKit.TextDim)
+                        : UiKit.Rich(BaseName(it), UiKit.RarityColors[(int)it.Rarity]), 10, TextAnchor.MiddleLeft); // the frame says the rarity
+                    UiKit.Place(nt.rectTransform, 0, 0, 1, 1, 34 + 8, 0, 2, 0);
+                    nt.horizontalOverflow = HorizontalWrapMode.Wrap;
                     if (it != null) UiKit.Tooltip(b, () => UiKit.Rich(Loc.ItemDescription(item, _ui.Game.ForgeMult), UiKit.TextColor));
-                    UiKit.Place(b.GetComponent<RectTransform>(), 0.34f + s * 0.22f, 0, 0.34f + (s + 1) * 0.22f, 1, 1, 2, 1, 2);
                 }
             }
             var head = UiKit.Row("StashHead", _list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
@@ -111,12 +117,116 @@ namespace RatRpg.Unity
             foreach (var it in g.S.Inventory)
             {
                 var item = it;
-                var row = UiKit.Row("Item", _list, 22, UiKit.Panel);
+                var row = UiKit.Row("Item", _list, 26, UiKit.Panel);
                 var b = UiKit.Button("Item", row, UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]) + "  " +
                     UiKit.Rich(Loc.F("item_zone", it.Zone), UiKit.TextDim), () => Select(item, true), 11);
                 UiKit.Place(b.GetComponent<RectTransform>(), 0, 0, 1, 1);
-                UiKit.Label(b).alignment = TextAnchor.MiddleLeft;
+                var lab = UiKit.Label(b);
+                lab.alignment = TextAnchor.MiddleLeft;
+                UiKit.Place(lab.rectTransform, 0, 0, 1, 1, 30, 0, 4, 0);
+                Tile(b.transform, it, it.Slot, 22, 2);
             }
+        }
+
+        /// <summary>The item's name without its rarity word ("약초 지팡이"): the tile's frame colour already says the rarity.</summary>
+        public static string BaseName(Item it)
+        {
+            var names = Loc.Get("wname_" + (int)it.Slot).Split('|');
+            return names[it.NameSeed % names.Length];
+        }
+
+        /// <summary>
+        /// An item tile at the left of <paramref name="parent"/>, vertically centred: the rarity frame (C's frame_item_N),
+        /// the slot's icon inside, a gold sheen if it has keywords and the badge of its first keyword's tag. Empty = a dim frame.
+        /// </summary>
+        public static void Tile(Transform parent, Item it, ItemSlot slot, float size, float left)
+        {
+            var frame = UiKit.Image("Tile", parent, it == null ? new Color(1, 1, 1, 0.35f) : Color.white);
+            frame.raycastTarget = false;
+            frame.sprite = SpriteFactory.Get("frame_item_" + (it == null ? 0 : (int)it.Rarity));
+            UiKit.PlaceAt(frame.rectTransform, 0, 0.5f, left, 0, size, size, 0, 0.5f);
+            var icon = UiKit.Image("Part", frame.transform, it == null ? new Color(1, 1, 1, 0.4f) : Color.white);
+            icon.raycastTarget = false;
+            icon.sprite = SpriteFactory.Get(LootArt.SlotIcon(slot) + "_24");
+            UiKit.Place(icon.rectTransform, 0, 0, 1, 1, size * 0.17f, size * 0.17f, size * 0.17f, size * 0.17f);
+            if (it == null || !it.HasKeywords) return;
+            var sheen = UiKit.Image("Keyword", frame.transform, Color.white);
+            sheen.raycastTarget = false;
+            sheen.sprite = SpriteFactory.Get("frame_item_keyword");
+            UiKit.Place(sheen.rectTransform, 0, 0, 1, 1);
+            var badge = UiKit.Image("Tag", frame.transform, Color.white);
+            badge.raycastTarget = false;
+            badge.sprite = SpriteFactory.Get(LootArt.TagIcon(KeywordDef.TagOf(it.Keywords[0])));
+            float bs = Mathf.Round(size * 0.45f);
+            UiKit.PlaceAt(badge.rectTransform, 1, 1, 3, 3, bs, bs, 1, 1);
+        }
+
+        /// <summary>
+        /// The party's build at a glance (12-19, chests fill it by themselves now): each tag the party has, its count and
+        /// three pips for the tiers; hover = what each tier does. Nothing yet = one dim line saying where keywords come from.
+        /// </summary>
+        private void SynergyStrip(Game g)
+        {
+            var row = UiKit.Row("Synergy", _list, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var tags = new List<KeywordTag>();
+            for (int t = 0; t < KeywordDef.TagCount; t++) if (g.TagCount((KeywordTag)t) > 0) tags.Add((KeywordTag)t);
+            tags.Sort((a, b) => g.TagCount(b).CompareTo(g.TagCount(a)));
+            if (tags.Count == 0)
+            {
+                var none = UiKit.Text("None", row, Loc.Get("gear_synergy_none"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
+                UiKit.Place(none.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
+                return;
+            }
+            float x = 4;
+            foreach (var tag in tags)
+            {
+                var tg = tag;
+                int n = g.TagCount(tag), tier = g.TagTier(tag);
+                var chip = UiKit.Image("TagChip", row, tier > 0 ? UiKit.WithAlpha(UiKit.Good, 0.18f) : UiKit.WithAlpha(UiKit.Bg, 0.5f));
+                float w = 24 + 4 + LootArt.Width(Loc.Get(KeywordDef.TagLocKey(tag)) + " " + n, 11) + 6 + 3 * 7 + 6;
+                UiKit.PlaceAt(chip.rectTransform, 0, 0.5f, x, 0, w, 22, 0, 0.5f);
+                var icon = UiKit.Image("Icon", chip.transform, Color.white);
+                icon.sprite = SpriteFactory.Get(LootArt.TagIcon(tag));
+                icon.raycastTarget = false;
+                UiKit.PlaceAt(icon.rectTransform, 0, 0.5f, 3, 0, 18, 18, 0, 0.5f);
+                var lt = UiKit.Text("Count", chip.transform, Loc.Get(KeywordDef.TagLocKey(tag)) + " " + UiKit.Rich(n.ToString(), UiKit.Accent), 11, TextAnchor.MiddleLeft);
+                UiKit.Place(lt.rectTransform, 0, 0, 1, 1, 25, 0, 3 * 7 + 6, 0);
+                for (int p = 0; p < 3; p++)
+                {
+                    var pip = UiKit.Image("Pip", chip.transform, p < tier ? UiKit.Good : UiKit.WithAlpha(UiKit.TextDim, 0.45f));
+                    pip.raycastTarget = false;
+                    UiKit.PlaceAt(pip.rectTransform, 1, 0.5f, -(6 + (2 - p) * 7), 0, 5, 5, 1, 0.5f);
+                }
+                UiKit.Tooltip(chip, () => SynergyTip(_ui.Game, tg));
+                x += w + 4;
+            }
+        }
+
+        /// <summary>The detail column with nothing selected: every tag the party has, with its tiers (12-19).</summary>
+        public static string BuildSummary(Game g)
+        {
+            var sb = new StringBuilder();
+            for (int t = 0; t < KeywordDef.TagCount; t++)
+            {
+                if (g.TagCount((KeywordTag)t) == 0) continue;
+                if (sb.Length > 0) sb.Append("\n\n");
+                sb.Append(SynergyTip(g, (KeywordTag)t));
+            }
+            return sb.Length > 0 ? sb.ToString() : UiKit.Rich(Loc.Get("gear_synergy_none"), UiKit.TextDim);
+        }
+
+        /// <summary>"Ember 3 — ★ 2: Burns x1.5 / 4: … (1 more) / 6: …"</summary>
+        public static string SynergyTip(Game g, KeywordTag tag)
+        {
+            int n = g.TagCount(tag);
+            var sb = new StringBuilder(UiKit.Rich(Loc.Get(KeywordDef.TagLocKey(tag)) + " " + n, UiKit.Accent));
+            for (int tier = 1; tier <= 3; tier++)
+            {
+                int need = Balance.SynergyThresholds[tier - 1];
+                string line = Loc.Get(KeywordDef.TierLocKey(tag, tier));
+                sb.Append('\n').Append(n >= need ? UiKit.Rich("★ " + line, UiKit.Good) : UiKit.Rich("☆ " + line + "  " + Loc.F("gear_synergy_more", need - n), UiKit.TextDim));
+            }
+            return sb.ToString();
         }
 
         private void Select(Item it, bool inStash)
@@ -134,7 +244,7 @@ namespace RatRpg.Unity
             if (_selected == null || (_selectedInStash && !g.S.Inventory.Contains(_selected)))
             {
                 _selected = null;
-                UiKit.SetText(_detail, UiKit.Rich(Loc.Get("tab_gear"), UiKit.TextDim));
+                UiKit.SetText(_detail, BuildSummary(g)); // nothing picked: the party's build (what each tag does, what is next)
                 return;
             }
             string desc = UiKit.Rich(Loc.ItemDescription(_selected, g.ForgeMult), UiKit.TextColor);

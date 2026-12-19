@@ -385,7 +385,8 @@ def render_one(d, path, issues, img, check):
                 header_text.append((op["name"], hx, ty, maxw, total_h, op["s"][:30]))
             if visible and op["wrap"] and total_h > h + 2:
                 issues.append(f"{os.path.basename(path)}: text taller than its box ({total_h:.0f}>{h:.0f}px) at {op['name']}: {op['s'][:40]!r}")
-            if visible and not op["wrap"] and maxw > w + 2 and "Float" not in op["name"] and "Toast" not in op["name"]:
+            if visible and not op["wrap"] and maxw > w + 2 and "Float" not in op["name"] \
+                    and not ("/Toast/" in op["name"] and w < 380):  # a pill grows to its text in Unity; only a full-width one can spill (12-19)
                 issues.append(f"{os.path.basename(path)}: text wider than its box ({maxw:.0f}>{w:.0f}px) at {op['name']}: {op['s'][:40]!r}")
         # clip
         mask = Image.new("L", (W, H), 0)
