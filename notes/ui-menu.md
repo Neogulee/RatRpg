@@ -10,6 +10,9 @@
 - 새 Core 시스템의 이벤트는 반응이 있어야 함(CI `tools/unitycheck/check_events.py`, 연결하면 KNOWN 줄 삭제).
 
 ## 백로그 (위에서부터)
+### 2026-12-23 사용자 실기 지적 (체크리스트 1회차)
+- P1. **환경음 크기 옵션이 설정에 없음**: 비 같은 소리가 들리는데 조절할 수 없음 → 설정 소리 칸에 환경음 크기(0이면 끔) 버튼 추가. `Ambience.Volume`(prefs `ambience_volume`, 기본 5)은 있고 부르는 UI만 없음. 아래 4번의 환경음 부분을 먼저 처리.
+
 1. ~~**L1 상자 팝업**~~ → 구현·머지(B2#1) 뒤 **사용자 결정으로 걷어냄 (2026-12-19 19:26 "고르지 말아야지. 랜덤으로 고르는 거면 사람이 수동으로 조작하기를 강요하는 거잖아")**. 상자는 즉시 열려 자동 장착(loot.md 3·game-feel.md 5절), `LootChest.cs`·`LootPopup.cs`·미리보기 상자 장면 삭제(브랜치 review/no-chest-choice). 열림 순간 연출은 B1(ui.md 요청 칸). B2에 남는 것: 장비 탭에서 키워드·태그 시너지를 **보여 주기**(고르기 아님).
 2. **G4 장비 탭을 그림으로**: 영웅×슬롯 아이콘 칸(C `frame_item`·태그 배지), 아이템 타일 격자 + 오른쪽 상세(지금 B#35), 장착 이득 숫자.
 3. **L2·L3 화면**: 맞춤(`Refit`)·재굴림·가보, `ItemRefit`/`ItemRerolled`/`HeirloomReturned`/`ItemEquipped` 반응(check_events KNOWN 정리).
