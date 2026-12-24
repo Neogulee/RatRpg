@@ -159,7 +159,7 @@ namespace RatRpg.Core
             ["slot_0"] = new[] { "무기", "Weapon" },
             ["slot_1"] = new[] { "방어구", "Armor" },
             ["slot_2"] = new[] { "부적", "Charm" },
-            ["wname_0"] = new[] { "삽|곡괭이|새총|약초 지팡이|불씨 지팡이|도토리 망치|가시 단검", "Shovel|Pickaxe|Slingshot|Herb Staff|Ember Rod|Acorn Mallet|Thorn Dagger" },
+            ["wname_0"] = new[] { "바늘 검|이쑤시개 창|포크 삼지창|도토리 망치|가시 단검|못 곡괭이|성냥 횃불", "Needle Sword|Toothpick Spear|Fork Trident|Acorn Mallet|Thorn Dagger|Bent-Nail Pick|Match Torch" }, // 12-25 [cross:C]: no job's own tool (a digger wore a "herb staff"); order = tools/loot_art.py icon_item_weapon_N
             ["wname_1"] = new[] { "가죽 조끼|누비옷|치즈 갑옷|나뭇잎 망토|호두 투구|이끼 외투", "Leather Vest|Quilted Coat|Cheese Plate|Leaf Cloak|Walnut Helm|Moss Mantle" },
             ["wname_2"] = new[] { "도토리 부적|방울|행운의 단추|치즈 목걸이|깃털 장식|반짝이 구슬", "Acorn Charm|Little Bell|Lucky Button|Cheese Pendant|Feather Pin|Shiny Marble" },
             ["item_main_0"] = new[] { "피해 +{0}%", "Damage +{0}%" },

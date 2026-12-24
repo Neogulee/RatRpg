@@ -134,6 +134,40 @@ namespace RatRpg.Core
             Add("hat_tiara", "신화의 별관", "Mythic Star Tiara");
 
             Add("quip_boss_meet_great_owl", "드디어 꼭대기다!|굴의 평화를 위해!", "The top at last!|For the burrow!");
+
+            // ---- more burrow family names (12-25): the list was 16 for a burrow of 24, so late joiners showed as "#17"; keys continue Loc.Gameplay's rat_name_0..15
+            Add("rat_name_16", "감자", "Spud");
+            Add("rat_name_17", "꿀떡", "Honey");
+            Add("rat_name_18", "토리", "Tori");
+            Add("rat_name_19", "모찌", "Mochi");
+            Add("rat_name_20", "단추", "Button");
+            Add("rat_name_21", "솔방울", "Cone");
+            Add("rat_name_22", "이끼", "Moss");
+            Add("rat_name_23", "조약돌", "Pebble");
+            Add("rat_name_24", "완두", "Pea");
+            Add("rat_name_25", "들깨", "Perry");
+            Add("rat_name_26", "메밀", "Buck");
+            Add("rat_name_27", "살구", "Apri");
+            Add("rat_name_28", "오디", "Berry");
+            Add("rat_name_29", "호빵", "Bun");
+            Add("rat_name_30", "꽈배기", "Twist");
+            Add("rat_name_31", "누리", "Nuri");
+            Add("rat_name_32", "달래", "Chive");
+            Add("rat_name_33", "냉이", "Cress");
+            Add("rat_name_34", "고사리", "Fern");
+            Add("rat_name_35", "도라지", "Bloom");
+            Add("rat_name_36", "은행", "Ginkgo");
+            Add("rat_name_37", "대추", "Jujube");
+            Add("rat_name_38", "곶감", "Plum");
+            Add("rat_name_39", "약과", "Cookie");
+            Add("rat_name_40", "인절미", "Mallow");
+            Add("rat_name_41", "찹쌀", "Sticky");
+            Add("rat_name_42", "팥알", "Adzuki");
+            Add("rat_name_43", "옥수수", "Corny");
+            Add("rat_name_44", "귀리", "Oat");
+            Add("rat_name_45", "수염", "Whisker");
+            Add("rat_name_46", "솜털", "Downy");
+            Add("rat_name_47", "콩고물", "Crumb");
         }
     }
 }

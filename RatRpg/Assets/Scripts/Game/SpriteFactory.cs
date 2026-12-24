@@ -9,15 +9,35 @@ namespace RatRpg.Unity
     public static class SpriteFactory
     {
         private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+        private static readonly HashSet<string> Missing = new HashSet<string>();
 
         public static Sprite Get(string key)
         {
             Sprite s;
             if (Cache.TryGetValue(key, out s)) return s;
             var ps = PixelArt.Get(key);
-            if (ps == null) { Debug.LogWarning("Missing sprite " + key); return null; }
+            if (ps == null)
+            {
+                // once per key: an optional frame asked for every frame filled the log (12-23 playtest: 765 lines of rock_b/puddle_b/grate_b)
+                if (Missing.Add(key)) Debug.LogWarning("Missing sprite " + key);
+                return null;
+            }
             s = Build(ps);
             Cache[key] = s;
+            return s;
+        }
+
+        /// <summary>A hero frame in one burrow rat's own colours (fur, hair, eyes from Member.Look); the founding four as drawn.</summary>
+        public static Sprite Get(string key, Member m)
+        {
+            if (MemberLook.IsPlain(m)) return Get(key);
+            string k = key + MemberLook.Suffix(m);
+            Sprite s;
+            if (Cache.TryGetValue(k, out s)) return s;
+            var ps = PixelArt.Get(key);
+            if (ps == null) return null; // optional frames (_cheer, _blink) are asked for with a fallback
+            s = Build(MemberLook.Apply(ps, m));
+            Cache[k] = s;
             return s;
         }
 

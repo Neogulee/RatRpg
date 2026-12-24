@@ -80,7 +80,7 @@ namespace RatRpg.Unity
                 if (value) _transparentFailed = false; // the user asks again: try again
                 ApplyTransparentWindow(value);
                 // full canvas <-> strip window: the window size itself changes (off: otherwise a screen-sized opaque box)
-                if (FullCanvas != wasCanvas) RequestReapply(FullCanvas ? "see-through on: whole work area" : "see-through off: back to the strip");
+                if (FullCanvas != wasCanvas) RequestReapply(FullCanvas ? "see-through on: whole work area" : "see-through off: back to the strip", true);
             }
         }
 
@@ -282,7 +282,7 @@ namespace RatRpg.Unity
             PlayerPrefs.SetInt("strip_margin_l", Math.Max(0, left));
             PlayerPrefs.SetInt("strip_margin_r", Math.Max(0, right));
             PlayerPrefs.Save();
-            if (!FullCanvas) RequestReapply("strip margins"); // full canvas: only the world moves (WorldRectChanged)
+            if (!FullCanvas) RequestReapply("strip margins", true); // full canvas: only the world moves (WorldRectChanged)
         }
 
         /// <summary>Full width again (settings "reset strip length").</summary>
@@ -314,7 +314,7 @@ namespace RatRpg.Unity
         public bool NextMonitor()
         {
             if (!WindowTools.MoveToNextMonitor()) return false;
-            if (FullCanvas || WindowPreset == WindowTools.SizePreset.FullWidth) RequestReapply("next monitor"); // that monitor's width
+            if (FullCanvas || WindowPreset == WindowTools.SizePreset.FullWidth) RequestReapply("next monitor", true); // that monitor's width
             else RememberWindow(true);
             return true;
         }
@@ -356,19 +356,24 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Re-size and re-place the window, e.g. after B changes the zoom (strip height).</summary>
-        public void ReapplyWindow() { RequestReapply("api"); }
+        public void ReapplyWindow() { RequestReapply("api", true); }
 
         /// <summary>Every automatic re-size goes through here: logged with its reason and rate-limited (4 per 20 s),
         /// so an unforeseen loop shows up in Player.log instead of flickering forever.</summary>
-        private void RequestReapply(string reason)
+        /// <param name="byUser">The player just pressed a switch (see-through, strip length, next monitor): never held
+        /// back. 12-23 playtest P3: see-through off-on-off-on inside 20 s used up the four allowed re-sizes, the fifth was
+        /// dropped, and the see-through UI sat in the small strip window ("the window got small and trapped").</param>
+        private void RequestReapply(string reason, bool byUser = false)
         {
             float now = Time.unscaledTime;
-            if (!_reapplyLimit.Allow(now))
+            if (!byUser && !_reapplyLimit.Allow(now))
             {
-                if (_reapplyLimit.Blocked == 1) Debug.LogWarning("[window] re-apply loop? (" + reason + ") — pausing automatic re-applies for 60 s");
+                if (_reapplyLimit.Blocked == 1) Debug.LogWarning("[window] " + Clock() + " re-apply loop? (" + reason + ") — pausing automatic re-applies for 60 s");
+                _heldReapply = reason; // done once the pause is over, so the window never stays in the wrong size
                 return;
             }
-            Debug.Log("[window] re-apply: " + reason);
+            _heldReapply = null;
+            Debug.Log("[window] " + Clock() + " re-apply: " + reason);
             StartCoroutine(ApplyWindow());
         }
 
@@ -521,8 +526,29 @@ namespace RatRpg.Unity
             foreach (var e in notable) Dispatch(e);
         }
 
+        // ---- hitches (12-23 playtest P0: the game froze for about a minute and the log said nothing) ------------------
+        private const float HitchSeconds = 2f; // the slowest intended frame is 0.5 s (2 fps while yielding or minimized)
+        private readonly System.Diagnostics.Stopwatch _work = new System.Diagnostics.Stopwatch();
+        private long _msWindow, _msSim, _msSave;
+        private int _lastSteps;
+        /// <summary>Wall clock for log lines (Player.log has no times of its own).</summary>
+        public static string Clock() { return DateTime.Now.ToString("HH:mm:ss"); }
+
+        /// <summary>A frame took far longer than any intended one: say when, and how long this script's own parts of
+        /// the previous frame took (small numbers = the time went somewhere else: drawing, UI, the OS).</summary>
+        private void NoteHitch(float gap)
+        {
+            if (gap <= HitchSeconds || _perfFrames < 5) return;
+            Debug.LogWarning("[hitch] " + Clock() + " " + gap.ToString("0.0") + "s since the last frame (" + (gap > 10f ? "counted as sleep: offline catch-up" : "caught up in steps")
+                + "); the frame before: window " + _msWindow + "ms, sim " + _msSim + "ms in " + _lastSteps + " steps, save " + _msSave + "ms; "
+                + (_focused ? "focused" : "unfocused") + (Yielding ? ", yielding" : "") + (WindowTools.IsMinimized() ? ", minimized" : "") + (FullCanvas ? ", full canvas" : "")
+                + ", target " + Application.targetFrameRate + "fps, zone " + Game.S.Zone + ", managed heap " + ManagedMb());
+        }
+
         private void Update()
         {
+            NoteHitch(Time.unscaledDeltaTime);
+            _work.Reset(); _work.Start();
             // window moves: Alt+drag fallback here, UI-forwarded drags end in WindowTools; remember where it landed
             if (WindowTools.TickAltDrag() || (_wasDragging && !WindowTools.IsDragging)) RememberWindow(true);
             _wasDragging = WindowTools.IsDragging;
@@ -543,6 +569,7 @@ namespace RatRpg.Unity
                 // the full-width strip must also take the new width (taskbar moved to a side, other monitor...)
                 if (areaChanged && (FullCanvas || WindowPreset == WindowTools.SizePreset.FullWidth)) RequestReapply("dock area changed");
             }
+            _msWindow = _work.ElapsedMilliseconds;
             float dt = Time.unscaledDeltaTime;
             if (dt > 10f)
             {
@@ -560,14 +587,17 @@ namespace RatRpg.Unity
                 steps++;
                 if (Game.Events.Count > 0) FlushEvents();
             }
+            _lastSteps = steps;
+            _msSim = _work.ElapsedMilliseconds - _msWindow;
 
             _saveTimer += dt;
             if (_saveTimer >= AutosaveEvery) { _saveTimer = 0; SaveAll(); }
+            _msSave = _work.ElapsedMilliseconds - _msWindow - _msSim;
             _perfTimer += dt;
             if (_perfTimer >= PerfLogEvery)
             {
                 _perfTimer = 0;
-                Debug.Log("[perf] managed heap " + ManagedMb() + ", " + PerfLine() + ", zone " + Game.S.Zone);
+                Debug.Log("[perf] " + Clock() + " managed heap " + ManagedMb() + ", " + PerfLine() + ", zone " + Game.S.Zone);
             }
         }
 
@@ -680,9 +710,12 @@ namespace RatRpg.Unity
             if (!was) Application.targetFrameRate = WindowPlacement.FrameRate(true, WindowTools.IsMinimized(), Yielding);
         }
 
+        private string _heldReapply; // an automatic re-size refused by the rate limit, waiting for the pause to end
+
         private void ApplyFramePolicy()
         {
             float now = Time.unscaledTime;
+            if (_heldReapply != null && !_reapplyLimit.IsBlocked(now)) { string r = _heldReapply; _heldReapply = null; RequestReapply(r + " (held back earlier)"); }
             bool mini = WindowTools.IsMinimized();
             if (_yieldState.Update(WindowTools.OtherAppFullscreen(), now))
             {
@@ -690,14 +723,14 @@ namespace RatRpg.Unity
                 _yieldFlips++;
                 // an always-on-top strip would sit over the fullscreen game: step back, come back afterwards
                 if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(!Yielding);
-                Debug.Log(Yielding ? "[window] fullscreen app in front: yielding" : "[window] fullscreen app gone");
+                Debug.Log("[window] " + Clock() + (Yielding ? " fullscreen app in front (" + WindowTools.LastFullscreenClass + "): yielding" : " fullscreen app gone"));
             }
             bool busy = Yielding;
             Application.targetFrameRate = WindowPlacement.FrameRate(_focused || Time.unscaledTime < _hoverUntil, mini, busy);
             // not before ApplyWindow has set it once (the focus event at startup ran this first: a false "re-applied", log 12-18)
             if (AlwaysOnTop && !busy && _windowPlaced && !_topmostLimit.IsBlocked(now) && WindowTools.EnsureTopmost())
             {
-                if (_topmostLimit.Allow(now)) Debug.Log("[window] always-on-top re-applied");
+                if (_topmostLimit.Allow(now)) Debug.Log("[window] " + Clock() + " always-on-top re-applied");
                 else Debug.LogWarning("[window] always-on-top keeps getting lost: pausing the guard for 60 s");
             }
             if (Transparent && !_transparentFailed && _windowPlaced) TransparentUi.Apply(true); // UI built since the last pass

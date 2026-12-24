@@ -66,12 +66,22 @@ namespace RatRpg.Core
                 var h = (HeroClass)i;
                 if (!S.IsHired(h)) continue;
                 var cur = S.GetEquipped(h, it.Slot);
-                double gain = it.Score(h) - (cur == null ? 0 : cur.Score(h));
+                double gain = EquipScore(it, h) - (cur == null ? 0 : EquipScore(cur, h));
                 if (gain > bestGain) { bestGain = gain; best = i; }
             }
             if (best < 0) return false;
             Equip((HeroClass)best, it);
             return true;
+        }
+
+        /// <summary>Item.Score as auto-equip sees it: keywords of the player's focus tag count extra.</summary>
+        public double EquipScore(Item it, HeroClass h)
+        {
+            double s = it.Score(h);
+            if (S.FocusTag < 0 || it.Recruit != null) return s;
+            foreach (var k in it.Keywords)
+                if (k != Keyword.None && (int)KeywordDef.TagOf(k) == S.FocusTag) s += KeywordDef.ScoreOf(k, it.Zone) * Balance.FocusTagScoreBonus;
+            return s;
         }
 
         public void Equip(HeroClass h, Item it)

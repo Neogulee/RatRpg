@@ -367,7 +367,7 @@ public static partial class PreviewProgram
                 FakeRuntime.Run(1.5f);
                 ExpectOnScreen(Loc.Get("hint_wait").Substring(0, 3), "wall hint in quiet mode");
                 ExpectNotOnScreen(Loc.Get("boss_failed"), "failure toast in quiet mode");
-                Fire(new GameEvent { Type = GameEventType.HeroMilestone, A = 0, V = 50 });
+                Fire(new GameEvent { Type = GameEventType.HeroMilestone, A = 0, V = 50, S = "first" });
                 Fire(new GameEvent { Type = GameEventType.NewSpecies, S = "beetle" });
                 FakeRuntime.Run(1.5f);
                 ExpectOnScreen(Loc.F("new_species", Loc.EnemyName("beetle")), "discovery in quiet mode");
@@ -932,6 +932,25 @@ public static partial class PreviewProgram
         if (SpriteFactory.Get("hero_digger_walk0") != null && !heroFrame("_walk")) throw new Exception("marching heroes do not use their walk frames");
         g.TransitionTimer = 0;
         FakeRuntime.Run(0.3f);
+        // 12-25: a blink now and then, a wind-up before the strike, and the rats notice the cursor
+        if (SpriteFactory.Get("hero_digger_blink") != null)
+        {
+            bool blink = false, windup = false;
+            for (int k = 0; k < 240 && !(blink && windup); k++) { FakeRuntime.Run(0.05f); blink |= heroFrame("_blink"); windup |= heroFrame("_windup"); }
+            if (!blink) throw new Exception("heroes never blink");
+            if (!windup) throw new Exception("heroes strike without a wind-up frame");
+            var battle0 = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+            var digger = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.transform.parent != null && im.transform.parent.gameObject.name == "Hero_Digger");
+            var corners = new Vector3[4];
+            digger.rectTransform.GetWorldCorners(corners);
+            RatRpg.Unity.BattleView.CursorOverride = new Vector2((corners[0].x + corners[2].x) / 2f, (corners[0].y + corners[2].y) / 2f);
+            bool pleased = false;
+            g.Heroes[0].Hp = g.Heroes[0].MaxHp; // a fallen digger notices nothing
+            for (int k = 0; k < 120 && !pleased; k++) { if (!g.Heroes[0].Alive) g.Heroes[0].Hp = g.Heroes[0].MaxHp; FakeRuntime.Run(0.05f); pleased = digger.sprite != null && (digger.sprite.name.Contains("_happy") || digger.sprite.name.Contains("_cheer")); }
+            RatRpg.Unity.BattleView.CursorOverride = null;
+            if (!pleased) throw new Exception("the digger does not notice the cursor on it");
+            FakeRuntime.Run(1.0f);
+        }
         // swaying grass and critters
         bool sway = false;
         for (int k = 0; k < 14 && !sway; k++) { FakeRuntime.Run(0.1f); sway = FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Prop" && im.sprite != null && im.sprite.name.EndsWith("_b")); }

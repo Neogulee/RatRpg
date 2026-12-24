@@ -67,6 +67,7 @@ namespace RatRpg.Unity
             foreach (var it in _ui.Game.S.Equipped) sb.Append(it == null ? 0 : it.Id).Append(',');
             sb.Append('|');
             foreach (var it in _ui.Game.S.Inventory) sb.Append(it.Id).Append(',');
+            sb.Append('f').Append(_ui.Game.S.FocusTag).Append(_ui.Game.S.ChestsOpened > 0 ? 'c' : '-');
             for (int i = 0; i < HeroDef.Count; i++) sb.Append(_ui.Game.S.IsHired((HeroClass)i) ? 'h' : '-');
             return sb.ToString();
         }
@@ -88,6 +89,7 @@ namespace RatRpg.Unity
             UiKit.Clear(_list);
             var g = _ui.Game;
             SynergyStrip(g);
+            FocusRow(g);
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 var h = (HeroClass)i;
@@ -147,7 +149,7 @@ namespace RatRpg.Unity
             UiKit.PlaceAt(frame.rectTransform, 0, 0.5f, left, 0, size, size, 0, 0.5f);
             var icon = UiKit.Image("Part", frame.transform, it == null ? new Color(1, 1, 1, 0.4f) : Color.white);
             icon.raycastTarget = false;
-            icon.sprite = SpriteFactory.Get(LootArt.SlotIcon(slot) + "_24");
+            icon.sprite = SpriteFactory.Get(it != null ? LootArt.ItemIcon(it) : LootArt.SlotIcon(slot) + "_24"); // the item's own picture; an empty slot shows the part
             UiKit.Place(icon.rectTransform, 0, 0, 1, 1, size * 0.17f, size * 0.17f, size * 0.17f, size * 0.17f);
             if (it == null || !it.HasKeywords) return;
             var sheen = UiKit.Image("Keyword", frame.transform, Color.white);
@@ -199,6 +201,43 @@ namespace RatRpg.Unity
                 }
                 UiKit.Tooltip(chip, () => SynergyTip(_ui.Game, tg));
                 x += w + 4;
+            }
+        }
+
+        /// <summary>
+        /// 12-25: "Chest tag: [Auto] (six tag badges)" — the build is the player's to steer (a visit here, not a pick the
+        /// game holds out). Shown once chests or keywords exist. The chosen one is lit; Auto follows the party's main tag.
+        /// </summary>
+        private void FocusRow(Game g)
+        {
+            bool any = g.S.ChestsOpened > 0 || g.S.FocusTag >= 0;
+            for (int t = 0; t < KeywordDef.TagCount && !any; t++) any = g.TagCount((KeywordTag)t) > 0;
+            if (!any) return;
+            var row = UiKit.Row("Focus", _list, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
+            string label = Loc.Get("gear_focus");
+            var lt = UiKit.Text("Label", row, label, 11, TextAnchor.MiddleLeft, UiKit.TextDim);
+            float x = 6, lw = LootArt.Width(label, 11) + 6;
+            UiKit.PlaceAt(lt.rectTransform, 0, 0.5f, x, 0, lw, 22, 0, 0.5f);
+            x += lw;
+            string auto = Loc.Get("gear_focus_auto");
+            float aw = LootArt.Width(auto, 11) + 14;
+            bool isAuto = !g.FocusTag.HasValue;
+            var ab = UiKit.Button("FocusAuto", row, auto, () => { _ui.Game.SetFocusTag(null); _signature = null; }, 11, isAuto ? UiKit.WithAlpha(UiKit.Good, 0.45f) : UiKit.WithAlpha(UiKit.Bg, 0.5f));
+            UiKit.PlaceAt((RectTransform)ab.transform, 0, 0.5f, x, 0, aw, 22, 0, 0.5f);
+            UiKit.Tooltip(ab.targetGraphic, () => Loc.Get("gear_focus_auto_tip"));
+            x += aw + 4;
+            for (int t = 0; t < KeywordDef.TagCount; t++)
+            {
+                var tag = (KeywordTag)t;
+                bool on = g.FocusTag.HasValue && g.FocusTag.Value == tag;
+                var b = UiKit.Button("Focus_" + LootArt.TagKeys[t], row, "", () => { _ui.Game.SetFocusTag(tag); _signature = null; }, 11, on ? UiKit.WithAlpha(UiKit.Good, 0.45f) : UiKit.WithAlpha(UiKit.Bg, 0.5f));
+                UiKit.PlaceAt((RectTransform)b.transform, 0, 0.5f, x, 0, 24, 22, 0, 0.5f);
+                var icon = UiKit.Image("Icon", b.transform, on || isAuto && g.MainTag() == tag ? Color.white : new Color(1, 1, 1, 0.8f));
+                icon.sprite = SpriteFactory.Get(LootArt.TagIcon(tag));
+                icon.raycastTarget = false;
+                UiKit.PlaceAt(icon.rectTransform, 0.5f, 0.5f, 0, 0, 18, 18, 0.5f, 0.5f);
+                UiKit.Tooltip(b.targetGraphic, () => Loc.F("gear_focus_tip", Loc.Get(KeywordDef.TagLocKey(tag))) + "\n\n" + SynergyTip(_ui.Game, tag));
+                x += 24 + 3;
             }
         }
 
@@ -595,7 +634,8 @@ namespace RatRpg.Unity
     public sealed class SettingsTab : ITab
     {
         private UiRoot _ui;
-        private Button _text, _zoom, _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart;
+        private Button _text, _zoom, _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart, _ambience, _strip, _capture;
+        private static readonly int[] StripPercents = { 100, 80, 60, 40 };
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -619,6 +659,21 @@ namespace RatRpg.Unity
                 _autostart = Option(list, () => WindowTools.AutoStart = !WindowTools.AutoStart);
                 UiKit.Tooltip(_autostart, () => Loc.Get("settings_autostart_hint"));
             }
+            // 12-25 playtest P4: strip length, next monitor, hide from screen sharing had code (E R3) but no button
+            _strip = Option(list, () =>
+            {
+                int next = StripPercents[(Array.IndexOf(StripPercents, StripPercent()) + 1) % StripPercents.Length];
+                int m = Mathf.RoundToInt(Screen.width * (100 - next) / 200f); // centred; drag the strip sideways to move it
+                _ui.Runner.SetStripMargins(m, m);
+            });
+            UiKit.Tooltip(_strip, () => Loc.Get("settings_strip_length_hint"));
+            var monitor = Option(list, () => { if (!_ui.Runner.NextMonitor()) _ui.Toast(Loc.Get("settings_one_monitor")); });
+            UiKit.SetButton(monitor, Loc.Get("settings_next_monitor"), true);
+            if (WindowTools.SupportsCaptureHide)
+            {
+                _capture = Option(list, () => _ui.Runner.HideFromCapture = !_ui.Runner.HideFromCapture);
+                UiKit.Tooltip(_capture, () => Loc.Get("settings_hide_capture_hint"));
+            }
             // sound while working in another window (D): same / quieter / off
             _bgMusic = Option(list, () => Music.BackgroundMode = Music.BackgroundMode + 1);
             _bgSfx = Option(list, () => Sfx.BackgroundMode = Sfx.BackgroundMode + 1);
@@ -626,6 +681,8 @@ namespace RatRpg.Unity
             _quiet = Option(list, () => UiRoot.QuietToasts = !UiRoot.QuietToasts);
             _vol = Option(list, () => { Sfx.Volume = Sfx.Volume >= 0.95f ? 0f : Sfx.Volume + 0.1f; Sfx.Play("coin"); });
             _music = Option(list, () => Music.Volume = Music.Volume >= 0.95f ? 0f : Music.Volume + 0.1f);
+            _ambience = Option(list, () => Ambience.Volume = Ambience.Volume >= 0.95f ? 0f : Ambience.Volume + 0.1f); // playtest 12-23: it could not be turned down
+            UiKit.Tooltip(_ambience, () => Loc.Get("set_ambience_hint"));
             Section(list, "set_sec_display");
             _text = Option(list, () => _ui.TextSizeIndex = (_ui.TextSizeIndex + 1) % UiRoot.TextScales.Length); // user 12-18: first in "display"
             UiKit.Tooltip(_text, () => Loc.Get("set_textsize_hint"));
@@ -674,6 +731,16 @@ namespace RatRpg.Unity
                 last ? null : Loc.Get("close"), null);
         }
 
+        /// <summary>The strip's length as the nearest of the offered percents (margins are kept in screen pixels).</summary>
+        private int StripPercent()
+        {
+            float w = Mathf.Max(1, Screen.width);
+            float p = 100f * (1f - (_ui.Runner.StripMarginLeft + _ui.Runner.StripMarginRight) / w);
+            int best = StripPercents[0];
+            foreach (int s in StripPercents) if (Mathf.Abs(s - p) < Mathf.Abs(best - p)) best = s;
+            return best;
+        }
+
         private static void Section(RectTransform list, string key)
         {
             var row = UiKit.Row("Section", list, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
@@ -706,6 +773,9 @@ namespace RatRpg.Unity
             UiKit.SetButton(_zoom, Loc.F("set_worldzoom", BattleView.WorldZoom + "x"), true);
             UiKit.SetButton(_vol, Loc.F("set_volume", Mathf.RoundToInt(Sfx.Volume * 10)), true);
             UiKit.SetButton(_music, Loc.F("set_music", Mathf.RoundToInt(Music.Volume * 10)), true);
+            UiKit.SetButton(_ambience, Loc.F("set_ambience", Mathf.RoundToInt(Ambience.Volume * 10)), true);
+            UiKit.SetButton(_strip, Loc.F("set_strip_length", StripPercent()), true);
+            if (_capture != null) UiKit.SetButton(_capture, Loc.Get("settings_hide_capture") + ": " + OnOff(_ui.Runner.HideFromCapture), true);
             UiKit.SetButton(_quiet, Loc.Get(UiRoot.QuietToasts ? "set_toasts_quiet" : "set_toasts_all"), true);
             UiKit.SetButton(_bgMusic, Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), true);
             UiKit.SetButton(_bgSfx, Loc.F("set_bg_sfx", Loc.Get("bgmode_" + Sfx.BackgroundMode)), true);

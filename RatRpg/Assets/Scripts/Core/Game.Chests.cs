@@ -33,7 +33,7 @@ namespace RatRpg.Core
                 Emit(GameEventType.ChestOpened, 0, 1, "-1");
                 return;
             }
-            var main = MainTag();
+            var main = ChestTag();
             var tag = main ?? (KeywordTag)_kwRng.Range(0, KeywordDef.TagCount);
             var it = ItemGen.GenerateKeyworded(_kwRng, _kwRng, S.NextItemId++, Math.Max(Math.Max(1, zone), S.Zone),
                 Luck + Balance.ChestLuck + CampScoutLuck, null, tag, main.HasValue ? Balance.ChestMainTagKeywords : 0);
@@ -70,6 +70,24 @@ namespace RatRpg.Core
             S.ChestZones.Clear();
             foreach (var z in zones) GainChest(z);
         }
+
+        /// <summary>
+        /// The build tag the player chose (12-25, a visit to the gear tab — not a pick the game holds out), or null = follow
+        /// the party. Chests bring gear of it and auto-equip values its keywords more (Balance.FocusTagScoreBonus).
+        /// </summary>
+        public KeywordTag? FocusTag { get { return S.FocusTag >= 0 && S.FocusTag < KeywordDef.TagCount ? (KeywordTag)S.FocusTag : (KeywordTag?)null; } }
+
+        /// <summary>Choose the build tag (null = back to following the party). The bag is looked through again with the new taste.</summary>
+        public void SetFocusTag(KeywordTag? tag)
+        {
+            int v = tag.HasValue ? (int)tag.Value : -1;
+            if (v == S.FocusTag) return;
+            S.FocusTag = v;
+            AutoEquipFromInventory();
+        }
+
+        /// <summary>The tag the next boss chest brings: the chosen one, else the party's main tag (null = any).</summary>
+        public KeywordTag? ChestTag() { return FocusTag ?? MainTag(); }
 
         /// <summary>The party's main tag (most keywords; ties go to the lower tag). Null if the party has none.</summary>
         public KeywordTag? MainTag()

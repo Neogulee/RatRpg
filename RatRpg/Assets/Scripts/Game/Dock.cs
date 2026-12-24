@@ -123,6 +123,8 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Puts the building on the ground line at the right end, everything inside at the world's zoom.</summary>
+        private string _artBiome;
+
         private void Layout()
         {
             float k = K;
@@ -147,6 +149,7 @@ namespace RatRpg.Unity
         {
             if (_battle == null) return;
             if (Mathf.Abs(K - _laidK) > 0.001f || _laidWin != (_ui.Runner != null && _ui.Runner.Borderless)) Layout();
+            if (_battle.BiomeKey != _artBiome) { _artBiome = _battle.BiomeKey; _art.sprite = WorldArt.Dock(_artBiome); } // the HQ's roof wears the biome
             var tint = Color.Lerp(Color.white, _battle.WorldTint, 0.35f); // day and night (C B plan), lightly: its money sign must stay readable
             if (_art.color != tint) _art.color = tint;
             _battle.LightUp(_art); // lamp and windows at dusk and night

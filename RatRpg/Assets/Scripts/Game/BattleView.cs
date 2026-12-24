@@ -26,6 +26,7 @@ namespace RatRpg.Unity
             public float Hurt;
             public Image Hat;
             public int HatShown = -2;
+            public long MemberShown = -1;   // whose colours the frames wear (MemberLook)
             public int LevelShown = -1;
             public Sprite Idle, Attack;
             public bool ShowingAttack;
@@ -92,6 +93,8 @@ namespace RatRpg.Unity
         private readonly Stack<Text> _floaterPool = new Stack<Text>();
         private RectTransform _actors, _fx;
         private string _biomeKey;
+        /// <summary>The biome on the strip right now ("meadow", "sewer", ...): the dock building wears it too.</summary>
+        public string BiomeKey { get { return _biomeKey; } }
         private float _walk;
         private float _uiTimer;
         private float _shake;
@@ -460,6 +463,7 @@ namespace RatRpg.Unity
             LayoutWorld();
 
             // heroes
+            ReadCursor();
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 var hv = _heroes[i];
@@ -470,7 +474,9 @@ namespace RatRpg.Unity
                 hv.Lunge = Mathf.Max(0, hv.Lunge - dt);
                 hv.Hurt = Mathf.Max(0, hv.Hurt - dt);
                 int hat = s.HeroHats[i];
-                if (hat != hv.HatShown) { hv.HatShown = hat; PartyTab.ShowHat(hv.Hat, hat, HeroScale); LoadHeroFrames(i, hat); } // bare head under a cosmetic hat [cross:C]
+                var who = G.PartyMember((HeroClass)i);
+                long whoId = who != null ? who.Id : 0;
+                if (hat != hv.HatShown || whoId != hv.MemberShown) { hv.HatShown = hat; hv.MemberShown = whoId; PartyTab.ShowHat(hv.Hat, hat, HeroScale); LoadHeroFrames(i, hat); } // bare head under a cosmetic hat [cross:C]
                 float lunge = hv.Lunge > 0 ? Mathf.Round(10f * Mathf.Sqrt(hv.Lunge / 0.12f) / HeroScale) * HeroScale : 0f; // snap forward, ease back
                 bool atk = hv.Lunge > 0 && u.Alive;
                 hv.ShowingAttack = atk;

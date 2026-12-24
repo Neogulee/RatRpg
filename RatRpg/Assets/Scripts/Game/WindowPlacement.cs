@@ -132,12 +132,15 @@ namespace RatRpg.Unity
         /// <summary>
         /// Frame rate for the window's situation: idle games mostly sit in the background, so render little; the
         /// simulation runs on a fixed step regardless (GameRunner catches up whatever the frame rate).
-        /// Minimized or under someone's fullscreen game/video → 2 fps, unfocused → 10, focused → 30.
+        /// Minimized or under someone's fullscreen game/video → 2 fps, unfocused → 20, focused → 30.
+        /// (Unfocused was 10 until the 12-23 playtest: the game is watched beside other work, i.e. mostly unfocused,
+        /// and 10 looked choppy; the same run measured 0.4% CPU, so there is room.)
         /// </summary>
+        public const int UnfocusedFps = 20;
         public static int FrameRate(bool focused, bool minimized, bool otherFullscreen)
         {
             if (minimized || otherFullscreen) return 2;
-            return focused ? 30 : 10;
+            return focused ? 30 : UnfocusedFps;
         }
 
         /// <summary>Minimum seconds between two taskbar flashes, so a signal that flickers on and off cannot nag.</summary>

@@ -135,6 +135,7 @@ namespace RatRpg.Unity
                 var mm = m;
                 UiKit.Tooltip(row.GetComponent<Image>(), () => m.Trait != MemberTrait.None ? RosterKit.TraitTip(mm) : RosterKit.StarsTip(mm.Stars));
                 var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1);
+                face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
                 UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -4, 42, 49, 0, 1);
                 var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars), 13, TextAnchor.LowerLeft);
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, 58, -28, narrow ? 8 : buttonsW, 4);

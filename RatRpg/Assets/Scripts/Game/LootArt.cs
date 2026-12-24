@@ -32,6 +32,15 @@ namespace RatRpg.Unity
         public static string TagIcon(KeywordTag t, bool big = false) { return "icon_tag_" + TagKeys[(int)t] + (big ? "_24" : ""); }
         public static string SlotIcon(ItemSlot s) { return "icon_slot_" + s.ToString().ToLowerInvariant(); }
 
+        /// <summary>The picture of this item (one per name, C's icon_item_&lt;slot&gt;_&lt;n&gt;, 24 px); the slot's icon if that art is missing.</summary>
+        public static string ItemIcon(Item it)
+        {
+            if (it == null) return null;
+            int n = Loc.Get("wname_" + (int)it.Slot).Split('|').Length;
+            string key = "icon_item_" + it.Slot.ToString().ToLowerInvariant() + "_" + (n > 0 ? it.NameSeed % n : 0);
+            return PixelArt.Get(key) != null ? key : SlotIcon(it.Slot) + "_24";
+        }
+
         /// <summary>A rectangle cut out of a pixel-art sprite, registered once under "key#x,y,w,h" (y from the top row).</summary>
         public static string Crop(string key, int x, int y, int w, int h)
         {

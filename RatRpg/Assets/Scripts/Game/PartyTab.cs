@@ -20,6 +20,7 @@ namespace RatRpg.Unity
             public Image Portrait;
             public Image Hat;
             public int HatShown = -2;
+            public long MemberShown = -1;   // whose colours the portrait wears (MemberLook)
             public Sprite Face, Happy, Hurt;   // expression portraits
             public float HappyUntil = -1f;
             public int Mood;                   // 0 normal, 1 happy, 2 hurt
@@ -193,10 +194,16 @@ namespace RatRpg.Unity
         }
 
         /// <summary>A hero frame ("", "_atk", "_happy", "_hurt"); with a cosmetic hat on, the bare-head version (job headwear off). [cross:C]</summary>
-        public static Sprite HeroFrame(HeroClass h, string frame, int hatIndex)
+        public static Sprite HeroFrame(HeroClass h, string frame, int hatIndex, Member m = null)
         {
             string name = "hero_" + HeroDef.Get(h).Key + frame;
-            return (hatIndex >= 0 ? SpriteFactory.Get(name + "_bare") : null) ?? SpriteFactory.Get(name);
+            return (hatIndex >= 0 ? SpriteFactory.Get(name + "_bare", m) : null) ?? SpriteFactory.Get(name, m); // m: that rat's own fur, hair and eyes (MemberLook)
+        }
+
+        /// <summary>The face of one burrow rat (lists, the notice board): its class sprite in its own colours.</summary>
+        public static Sprite MemberFace(Member m, string frame = "")
+        {
+            return SpriteFactory.Get("hero_" + HeroDef.Get(m.Class).Key + frame, m);
         }
 
         public static void ShowHat(Image hat, int hatIndex, float scale)
@@ -269,10 +276,12 @@ namespace RatRpg.Unity
                 int mood = L <= 0 || unit == null ? 0 : (!unit.Alive || unit.HpFrac < 0.3) ? 2 : Time.unscaledTime < r.HappyUntil ? 1 : 0;
                 if (mood != r.Mood) { r.Mood = mood; r.Portrait.sprite = mood == 2 ? r.Hurt : mood == 1 ? r.Happy : r.Face; }
                 int hatNow = g.S.HeroHats[(int)r.H];
-                if (hatNow != r.HatShown)
+                var who = g.PartyMember(r.H);
+                long whoId = who != null ? who.Id : 0;
+                if (hatNow != r.HatShown || whoId != r.MemberShown)
                 {
-                    r.HatShown = hatNow; ShowHat(r.Hat, hatNow, r.HatScale);
-                    r.Face = HeroFrame(r.H, "", hatNow); r.Happy = HeroFrame(r.H, "_happy", hatNow) ?? r.Face; r.Hurt = HeroFrame(r.H, "_hurt", hatNow) ?? r.Face; // [cross:C]
+                    r.HatShown = hatNow; r.MemberShown = whoId; ShowHat(r.Hat, hatNow, r.HatScale);
+                    r.Face = HeroFrame(r.H, "", hatNow, who); r.Happy = HeroFrame(r.H, "_happy", hatNow, who) ?? r.Face; r.Hurt = HeroFrame(r.H, "_hurt", hatNow, who) ?? r.Face; // [cross:C]
                     r.Portrait.sprite = r.Mood == 2 ? r.Hurt : r.Mood == 1 ? r.Happy : r.Face;
                 }
 

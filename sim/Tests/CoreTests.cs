@@ -208,7 +208,8 @@ namespace RatRpg.Sim
             g.S.AutoMigrate = true;
             int before = g.S.Prestiges;
             // stall for a long while at the wall
-            for (int i = 0; i < 20 * 60 * 10 && g.S.Prestiges == before; i++) { g.Tick(0.1); g.Events.Clear(); }
+            // 45 min: the rule that always fires is "no progress for 30 min" (the earlier ones depend on this seed's gain; 12-25 cart retune moved it)
+            for (int i = 0; i < 45 * 60 * 10 && g.S.Prestiges == before; i++) { g.Tick(0.1); g.Events.Clear(); }
             A.True(g.S.Prestiges > before, "auto-migrated when stuck");
             A.True(!SaveCodec.Deserialize(SaveCodec.Serialize(new GameState { AutoMigrate = false })).AutoMigrate);
             A.True(SaveCodec.Deserialize(SaveCodec.Serialize(new GameState { AutoMigrate = true })).AutoMigrate);
@@ -613,6 +614,29 @@ namespace RatRpg.Sim
             g.Events.Clear();
             for (int i = 0; i < Balance.SkillCooldown[0] * 10; i++) g.Tick(0.1);
             A.True(g.SkillReady(0) && g.Events.Exists(e => e.Type == GameEventType.SkillReady && e.A == 0), "recharged with an event");
+        }
+
+        [Test] public static void Awakening_IsNewsOnlyTheFirstTimeEver()
+        {
+            var g = Game.NewGame(41);
+            g.S.Gold = 1e200;
+            for (int i = 0; i < Balance.MilestoneEvery * 2; i++) g.LevelUp(HeroClass.Digger);
+            var first = g.Events.FindAll(e => e.Type == GameEventType.HeroMilestone && e.A == 0);
+            A.Eq(2, first.Count); A.True(first.TrueForAll(e => e.S == "first"), "a level never reached before is news");
+            A.Eq(g.S.HeroLevels[0], g.S.BestHeroLevels[0]);
+            // the record survives a save, and a re-climb (as after a migration) is quiet
+            var s2 = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Eq(g.S.BestHeroLevels[0], s2.BestHeroLevels[0]);
+            int best = g.S.BestHeroLevels[0];
+            g.S.HeroLevels[0] = 1; g.Events.Clear(); g.S.Gold = 1e200;
+            for (int i = 0; i < Balance.MilestoneEvery * 3; i++) g.LevelUp(HeroClass.Digger);
+            var again = g.Events.FindAll(e => e.Type == GameEventType.HeroMilestone && e.A == 0);
+            A.Eq(3, again.Count);
+            A.Eq(1, again.FindAll(e => e.S == "first").Count); // only the one past the old best
+            A.True(g.S.BestHeroLevels[0] > best);
+            // and of the first times, only the round ones are announced once levels run high
+            A.True(Game.AwakeningIsNews(25) && Game.AwakeningIsNews(100) && Game.AwakeningIsNews(250) && Game.AwakeningIsNews(1000) && Game.AwakeningIsNews(2500));
+            A.True(!Game.AwakeningIsNews(125) && !Game.AwakeningIsNews(750) && !Game.AwakeningIsNews(1175) && !Game.AwakeningIsNews(30));
         }
     }
 }

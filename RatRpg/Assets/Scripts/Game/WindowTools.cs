@@ -591,6 +591,9 @@ namespace RatRpg.Unity
         /// Another app is fullscreen (game, video, slideshow) on the monitor this window is on. Uses the shell's own
         /// "don't disturb" state plus a check that the foreground window really covers our monitor (multi-monitor).
         /// </summary>
+        /// <summary>Window class of the foreground window last judged (for the log: what made the strip step back).</summary>
+        public static string LastFullscreenClass = "";
+
         public static bool OtherAppFullscreen()
         {
             try
@@ -603,6 +606,11 @@ namespace RatRpg.Unity
                 // the desktop and the taskbar are monitor-sized too: clicking the desktop must not read as
                 // "a fullscreen app came to front" (suspected cause of the 1 s yield/topmost flicker, user 12-18)
                 if (IsShellWindow(fg)) return false;
+                // 12-23 playtest P5 (always-on-top came and went; the log showed 8 yields in 30 min): an ordinary window
+                // with a title bar, maximised over an auto-hidden taskbar, covers the monitor too but is not a fullscreen
+                // app. Only a real D3D fullscreen state overrides the title-bar test.
+                LastFullscreenClass = _cls.ToString();
+                if (state != QUNS_RUNNING_D3D_FULL_SCREEN && ((uint)GetWindowLongPtr(fg, GWL_STYLE).ToInt64() & WS_CAPTION) == WS_CAPTION) return false;
                 RECT fr;
                 WinRect win, work, full;
                 if (!GetWindowRect(fg, out fr) || !TryGetWindowRect(out win) || !TryMonitor(win, out work, out full)) return state == QUNS_RUNNING_D3D_FULL_SCREEN;
@@ -881,6 +889,7 @@ namespace RatRpg.Unity
         public static bool AutoStart { get { return false; } set { } }
         public static void RepairAutoStart() { }
         public static void FlashTaskbar() { }
+        public static string LastFullscreenClass = "";
         public static bool OtherAppFullscreen() { return false; }
         public static bool IsMinimized() { return false; }
         /// <summary>Not a Windows player (editor, fake preview runtime): nothing to do at window level, so it "works" —

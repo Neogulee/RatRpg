@@ -68,6 +68,7 @@ namespace RatRpg.Core
         public int CartsSeen;
         public int HeroesEverHired;   // bitmask: rejoining after a migration is not news
         public int[] LegendaryPowers = new int[HeroDef.Count]; // per hero: bitmask of legendary effects ever equipped (codex)
+        public int[] BestHeroLevels = new int[HeroDef.Count];  // per class slot: highest level ever (an awakening below it is a re-climb, not news)
         public const int LegendaryPowerKinds = 6;
         public int LegendaryCodexCount()
         {
@@ -107,6 +108,7 @@ namespace RatRpg.Core
         public bool AutoMigrate;           // unlocked after AutoMigrateUnlockPrestiges migrations
         public double[] HeroAutoWeights = (double[])AutoPlayer.HeroWeights.Clone(); // 0 = auto-training skips this hero
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged
+        public int FocusTag = -1;          // 12-25: the build tag the player asked for (KeywordTag index); -1 = follow the party's main tag
         public string Language = "ko";
 
         // bookkeeping
@@ -132,6 +134,7 @@ namespace RatRpg.Core
             WallBestHpFrac = Math.Min(1, Num(WallBestHpFrac)); WallStage = Clamp(WallStage, 0, MaxStageAllowed);
             Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, 30);
             KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
+            if (FocusTag < -1 || FocusTag >= KeywordDef.TagCount) FocusTag = -1;
             for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);
             EnsureFamily();
             for (int i = 0; i < Buildings.Length; i++) Buildings[i] = Clamp(Buildings[i], 0, 10000);
@@ -148,6 +151,8 @@ namespace RatRpg.Core
             }
             if (LegendaryPowers == null || LegendaryPowers.Length != HeroDef.Count) LegendaryPowers = new int[HeroDef.Count];
             for (int i = 0; i < LegendaryPowers.Length; i++) LegendaryPowers[i] &= 0x7E; // bits 1..6
+            if (BestHeroLevels == null || BestHeroLevels.Length != HeroDef.Count) BestHeroLevels = new int[HeroDef.Count];
+            for (int i = 0; i < BestHeroLevels.Length; i++) BestHeroLevels[i] = Math.Max(0, Math.Max(BestHeroLevels[i], i < HeroLevels.Length ? HeroLevels[i] : 0));
             for (int i = 0; i < Equipped.Length; i++)
             {
                 var it = Equipped[i];

@@ -85,11 +85,38 @@ namespace RatRpg.Unity
         {
             Sprite s;
             if (Cache.TryGetValue(key, out s)) return s;
-            s = SpriteFactory.Get("hd_" + key); // the content stream's art (tools/world_hd.py), at the heroes' pixel density [cross:C]
+            s = PixelArt.Get("hd_" + key) != null ? SpriteFactory.Get("hd_" + key) : null; // the content stream's art (tools/world_hd.py) when there is any [cross:C]; drawn here otherwise (not a "missing sprite")
             if (s != null) { Cache[key] = s; return s; }
             s = draw().Done("world_" + key);
             Cache[key] = s;
             return s;
+        }
+
+        // 12-25: the camp and the burrow HQ wear the biome (the meadow's green domes sat in the sewer and the owl tower).
+        // The art's two turf colours (tools/world_hd.py house/dock: 8fd06a, a8dc80) swapped per biome; meadow = as drawn.
+        private static readonly Dictionary<string, string[]> Turf = new Dictionary<string, string[]>
+        {
+            { "mushroom", new[] { "cf6f7f", "e79aa4" } },   // a red mushroom cap
+            { "sewer", new[] { "7f9c92", "a0bcb0" } },      // mossy stone
+            { "catcastle", new[] { "c4a880", "dcc6a2" } },  // thatch
+            { "owltower", new[] { "5e6c9c", "7e8ebc" } },   // night slate
+        };
+
+        /// <summary>The content art "hd_&lt;key&gt;" with its turf in this biome's colours; null if there is nothing to change.</summary>
+        private static Sprite Biomed(string key, string biome)
+        {
+            string[] turf;
+            if (biome == null || !Turf.TryGetValue(biome, out turf)) return null;
+            string name = "hd_" + key + "~" + biome; // "~": BattleView.LitOf reads the lit_ overlay of the plain sprite
+            if (!PixelArt.All.ContainsKey(name))
+            {
+                var src = PixelArt.Get("hd_" + key);
+                if (src == null) return null;
+                var pal = new Dictionary<char, string>();
+                foreach (var kv in src.Palette) pal[kv.Key] = kv.Value == "8fd06a" ? turf[0] : kv.Value == "a8dc80" ? turf[1] : kv.Value;
+                PixelArt.All[name] = new PixelSprite { Name = name, Rows = src.Rows, Palette = pal };
+            }
+            return SpriteFactory.Get(name);
         }
 
         private static float Wave(int x, int cycles, float phase) { return (float)Math.Sin(2 * Math.PI * cycles * x / Period + phase); }
@@ -258,8 +285,10 @@ namespace RatRpg.Unity
         }
 
         /// <summary>A camp burrow for a village building: stage -1 = a staked-out plot, 0..2 = bigger and fancier.</summary>
-        public static Sprite House(BuildingType b, int stage)
+        public static Sprite House(BuildingType b, int stage, string biome = null)
         {
+            var worn = stage >= 0 ? Biomed("house_" + (int)b + "_" + stage, biome) : null;
+            if (worn != null) return worn;
             return Cached("house_" + (int)b + "_" + stage, () =>
             {
                 var c = new Px(34, 30);
@@ -431,6 +460,8 @@ namespace RatRpg.Unity
 
         public static Sprite Dock(string biome)
         {
+            var worn = Biomed("dock", biome);
+            if (worn != null) return worn;
             return Cached("dock", () =>
             {
                 var c = new Px(DockW, DockH);

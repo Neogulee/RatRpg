@@ -29,7 +29,10 @@ namespace RatRpg.Unity
         private Sprite LitOf(Sprite sp)
         {
             if (sp == null || _look.Lit <= 0) return null;
-            string key = "lit_" + sp.name;
+            string name = sp.name;
+            int look = name.IndexOf('~'); // a burrow rat's own colours (MemberLook): the lamp is the class sprite's
+            if (look >= 0) name = name.Substring(0, look);
+            string key = "lit_" + name;
             return PixelArt.Get(key) != null ? SpriteFactory.Get(key) : null;
         }
 
