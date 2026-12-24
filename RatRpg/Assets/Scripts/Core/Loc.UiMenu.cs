@@ -7,6 +7,11 @@ namespace RatRpg.Core
         static partial void AddUiMenu()
         {
             // L1 boss chest: the chest under the notice board and the pick-one-of-three pop-up
+            // 12-25 playtest P4 / P1: window and sound switches that had code but no button
+            Add("set_ambience", "환경음 크기: {0}", "Ambience volume: {0}");
+            Add("set_ambience_hint", "바람·물소리 같은 바탕 소리. 0이면 꺼져요.", "The wind-and-water bed under the music. 0 turns it off.");
+            Add("set_strip_length", "띠 길이: {0}%", "Strip length: {0}%");
+            Add("settings_one_monitor", "모니터가 하나뿐이에요", "Only one monitor found");
             // 12-25 focus tag: the player's own build choice on the gear tab
             Add("gear_focus", "상자 태그", "Chest tag");
             Add("gear_focus_auto", "자동", "Auto");

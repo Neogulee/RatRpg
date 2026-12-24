@@ -85,7 +85,7 @@ namespace RatRpg.Unity
         {
             Sprite s;
             if (Cache.TryGetValue(key, out s)) return s;
-            s = SpriteFactory.Get("hd_" + key); // the content stream's art (tools/world_hd.py), at the heroes' pixel density [cross:C]
+            s = PixelArt.Get("hd_" + key) != null ? SpriteFactory.Get("hd_" + key) : null; // the content stream's art (tools/world_hd.py) when there is any [cross:C]; drawn here otherwise (not a "missing sprite")
             if (s != null) { Cache[key] = s; return s; }
             s = draw().Done("world_" + key);
             Cache[key] = s;

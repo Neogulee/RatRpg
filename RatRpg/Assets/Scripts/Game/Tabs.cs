@@ -634,7 +634,8 @@ namespace RatRpg.Unity
     public sealed class SettingsTab : ITab
     {
         private UiRoot _ui;
-        private Button _text, _zoom, _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart;
+        private Button _text, _zoom, _lang, _top, _size, _keep, _vol, _scale, _music, _quiet, _bgMusic, _bgSfx, _frame, _clear, _flash, _autostart, _ambience, _strip, _capture;
+        private static readonly int[] StripPercents = { 100, 80, 60, 40 };
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -658,6 +659,21 @@ namespace RatRpg.Unity
                 _autostart = Option(list, () => WindowTools.AutoStart = !WindowTools.AutoStart);
                 UiKit.Tooltip(_autostart, () => Loc.Get("settings_autostart_hint"));
             }
+            // 12-25 playtest P4: strip length, next monitor, hide from screen sharing had code (E R3) but no button
+            _strip = Option(list, () =>
+            {
+                int next = StripPercents[(Array.IndexOf(StripPercents, StripPercent()) + 1) % StripPercents.Length];
+                int m = Mathf.RoundToInt(Screen.width * (100 - next) / 200f); // centred; drag the strip sideways to move it
+                _ui.Runner.SetStripMargins(m, m);
+            });
+            UiKit.Tooltip(_strip, () => Loc.Get("settings_strip_length_hint"));
+            var monitor = Option(list, () => { if (!_ui.Runner.NextMonitor()) _ui.Toast(Loc.Get("settings_one_monitor")); });
+            UiKit.SetButton(monitor, Loc.Get("settings_next_monitor"), true);
+            if (WindowTools.SupportsCaptureHide)
+            {
+                _capture = Option(list, () => _ui.Runner.HideFromCapture = !_ui.Runner.HideFromCapture);
+                UiKit.Tooltip(_capture, () => Loc.Get("settings_hide_capture_hint"));
+            }
             // sound while working in another window (D): same / quieter / off
             _bgMusic = Option(list, () => Music.BackgroundMode = Music.BackgroundMode + 1);
             _bgSfx = Option(list, () => Sfx.BackgroundMode = Sfx.BackgroundMode + 1);
@@ -665,6 +681,8 @@ namespace RatRpg.Unity
             _quiet = Option(list, () => UiRoot.QuietToasts = !UiRoot.QuietToasts);
             _vol = Option(list, () => { Sfx.Volume = Sfx.Volume >= 0.95f ? 0f : Sfx.Volume + 0.1f; Sfx.Play("coin"); });
             _music = Option(list, () => Music.Volume = Music.Volume >= 0.95f ? 0f : Music.Volume + 0.1f);
+            _ambience = Option(list, () => Ambience.Volume = Ambience.Volume >= 0.95f ? 0f : Ambience.Volume + 0.1f); // playtest 12-23: it could not be turned down
+            UiKit.Tooltip(_ambience, () => Loc.Get("set_ambience_hint"));
             Section(list, "set_sec_display");
             _text = Option(list, () => _ui.TextSizeIndex = (_ui.TextSizeIndex + 1) % UiRoot.TextScales.Length); // user 12-18: first in "display"
             UiKit.Tooltip(_text, () => Loc.Get("set_textsize_hint"));
@@ -713,6 +731,16 @@ namespace RatRpg.Unity
                 last ? null : Loc.Get("close"), null);
         }
 
+        /// <summary>The strip's length as the nearest of the offered percents (margins are kept in screen pixels).</summary>
+        private int StripPercent()
+        {
+            float w = Mathf.Max(1, Screen.width);
+            float p = 100f * (1f - (_ui.Runner.StripMarginLeft + _ui.Runner.StripMarginRight) / w);
+            int best = StripPercents[0];
+            foreach (int s in StripPercents) if (Mathf.Abs(s - p) < Mathf.Abs(best - p)) best = s;
+            return best;
+        }
+
         private static void Section(RectTransform list, string key)
         {
             var row = UiKit.Row("Section", list, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
@@ -745,6 +773,9 @@ namespace RatRpg.Unity
             UiKit.SetButton(_zoom, Loc.F("set_worldzoom", BattleView.WorldZoom + "x"), true);
             UiKit.SetButton(_vol, Loc.F("set_volume", Mathf.RoundToInt(Sfx.Volume * 10)), true);
             UiKit.SetButton(_music, Loc.F("set_music", Mathf.RoundToInt(Music.Volume * 10)), true);
+            UiKit.SetButton(_ambience, Loc.F("set_ambience", Mathf.RoundToInt(Ambience.Volume * 10)), true);
+            UiKit.SetButton(_strip, Loc.F("set_strip_length", StripPercent()), true);
+            if (_capture != null) UiKit.SetButton(_capture, Loc.Get("settings_hide_capture") + ": " + OnOff(_ui.Runner.HideFromCapture), true);
             UiKit.SetButton(_quiet, Loc.Get(UiRoot.QuietToasts ? "set_toasts_quiet" : "set_toasts_all"), true);
             UiKit.SetButton(_bgMusic, Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), true);
             UiKit.SetButton(_bgSfx, Loc.F("set_bg_sfx", Loc.Get("bgmode_" + Sfx.BackgroundMode)), true);

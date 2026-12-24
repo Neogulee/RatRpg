@@ -248,7 +248,7 @@ namespace RatRpg.Unity
         /// <summary>A ground decoration with a second frame (C "_b") rocks between the two, each on its own beat.</summary>
         private void AddSway(Image img, string key, float phase)
         {
-            var b = SpriteFactory.Get(key + "_b");
+            var b = PixelArt.Get(key + "_b") != null ? SpriteFactory.Get(key + "_b") : null; // rocks, puddles and grates have no second frame: not a missing sprite
             if (b == null || img.sprite == null) return;
             _sway.Add(new Sway { Img = img, A = img.sprite, B = b, Phase = phase });
         }

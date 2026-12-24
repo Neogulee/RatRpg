@@ -9,13 +9,19 @@ namespace RatRpg.Unity
     public static class SpriteFactory
     {
         private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+        private static readonly HashSet<string> Missing = new HashSet<string>();
 
         public static Sprite Get(string key)
         {
             Sprite s;
             if (Cache.TryGetValue(key, out s)) return s;
             var ps = PixelArt.Get(key);
-            if (ps == null) { Debug.LogWarning("Missing sprite " + key); return null; }
+            if (ps == null)
+            {
+                // once per key: an optional frame asked for every frame filled the log (12-23 playtest: 765 lines of rock_b/puddle_b/grate_b)
+                if (Missing.Add(key)) Debug.LogWarning("Missing sprite " + key);
+                return null;
+            }
             s = Build(ps);
             Cache[key] = s;
             return s;
