@@ -89,7 +89,7 @@ namespace RatRpg.Core
         private double TreasureGoldMult { get { return TagTier(KeywordTag.Treasure) >= 2 ? 1 + Balance.TreasureGoldTier2 : 1; } }
         private double TreasureDropMult { get { return TagTier(KeywordTag.Treasure) >= 3 ? 1 + Balance.TreasureDropTier3 : 1; } }
         /// <summary>Boss time limit, longer with a hunting party.</summary>
-        public double BossTimeLimitNow { get { return Balance.BossTimeLimit * (TagTier(KeywordTag.Hunt) >= 2 ? 1 + Balance.HuntTimerTier2 : 1); } }
+        public double BossTimeLimitNow { get { return Balance.BossTimeLimit * (TagTier(KeywordTag.Hunt) >= 2 ? 1 + Balance.HuntTimerTier2 : 1) + TrophyBossSeconds; } }
 
         // ---------------------------------------------------------- hooks
 

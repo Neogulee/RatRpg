@@ -424,6 +424,7 @@ namespace RatRpg.Core
             if (!chained) dmg *= KwDamageMult(attacker, target) * TraitDmgMult(attacker) * RowDmgMult(attacker);
             if (target.Has(EnemyTrait.Armored) && attacker.Class != HeroClass.EmberMage && !S.HasTradition(1, 0)) dmg *= 1 - Balance.ArmorReduction;
             if (target.IsBoss && S.HasTradition(0, 0)) dmg *= Balance.TradBossHunter;
+            if (target.Has(EnemyTrait.Armored)) dmg *= TrophyArmoredMult;
             if (target.Shield > 0)
             {
                 double absorbed = Math.Min(target.Shield, dmg);
@@ -483,6 +484,7 @@ namespace RatRpg.Core
                 S.BossKills++;
                 Emit(GameEventType.BossKilled, S.Stage, S.Stage >= S.BestStageEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
                 OnBossKilledForChest(S.Stage >= S.BestStageEver);
+                if (e.Named) OnNamedBossKilledForTrophy(S.Zone);
 
                 if (!S.EndingReached && S.Zone >= Balance.FinalZone)
                 {
@@ -553,13 +555,14 @@ namespace RatRpg.Core
                 if (target == null) return;
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
                 if (e.Has(EnemyTrait.BackRow) && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
+                if (e.Has(EnemyTrait.BackRow)) dmg *= TrophyBackRowMult;
                 dmg = KwHeroHurt(target, e, dmg * TraitHurtMult(target) * RowHurtMult(target));
                 target.Hp -= dmg;
                 KwAfterHurt(target);
                 EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg, e.SpawnId.ToString()); // S = attacker (for its attack frame)
                 if (e.Has(EnemyTrait.Poison) && target.Alive && !S.HasTradition(1, 1))
                 {
-                    target.PoisonDps = Math.Max(target.PoisonDps, dmg * Balance.PoisonFraction / Balance.PoisonDuration);
+                    target.PoisonDps = Math.Max(target.PoisonDps, dmg * Balance.PoisonFraction * TrophyPoisonMult / Balance.PoisonDuration);
                     target.PoisonTimer = Balance.PoisonDuration;
                     EmitCombat(GameEventType.HeroPoisoned, (int)target.Class);
                 }

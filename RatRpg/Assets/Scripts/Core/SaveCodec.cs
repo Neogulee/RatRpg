@@ -47,6 +47,7 @@ namespace RatRpg.Core
                 ["skillOn"] = new List<object>(Array.ConvertAll(s.SkillActive, x => (object)x)),
                 ["legPowers"] = new List<object>(Array.ConvertAll(s.LegendaryPowers, x => (object)(double)x)),
                 ["bestLv"] = new List<object>(Array.ConvertAll(s.BestHeroLevels, x => (object)(double)x)),
+                ["trophies"] = new List<object>(Array.ConvertAll(s.Trophies, x => (object)(double)x)),
                 ["rares"] = s.RaresCaught, ["elites"] = s.ElitesSeen, ["guest1"] = s.FirstGuestCame, ["focusTag"] = s.FocusTag, ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
@@ -118,6 +119,9 @@ namespace RatRpg.Core
                 for (int i = 0; i < lpl.Count && i < s.LegendaryPowers.Length; i++) if (lpl[i] is double d) s.LegendaryPowers[i] = (int)d;
             if (o.TryGetValue("bestLv", out var blv) && blv is List<object> bll)
                 for (int i = 0; i < bll.Count && i < s.BestHeroLevels.Length; i++) if (bll[i] is double d3) s.BestHeroLevels[i] = (int)d3;
+            if (o.TryGetValue("trophies", out var tro) && tro is List<object> trl)
+                for (int i = 0; i < trl.Count && i < s.Trophies.Length; i++) { if (trl[i] is double d4) s.Trophies[i] = Math.Max(0, Math.Min(TrophyDef.MaxTier, (int)d4)); }
+            else Game.SettleTrophies(s); // an older save: the bosses it has passed have left theirs
             s.FocusTag = I(o, "focusTag", -1);
             s.RaresCaught = I(o, "rares", 0); s.ElitesSeen = I(o, "elites", 0); s.FirstGuestCame = B(o, "guest1", s.Prestiges > 0 && s.Members.Count > HeroDef.Count); // old saves: a family already = no first guest
             s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);

@@ -51,6 +51,12 @@ namespace RatRpg.Core
         public static double BossSlamWindup = 1.6;
         public static double BossSlamMult = 0.6;   // per hero, x boss attack
         public static double SummonAtHpFraction = 0.5;    // named bosses call two minions once
+        // boss trophies (12-25, Game.Trophies.cs): per tier (tier = lap + 1, up to 5)
+        public static double TrophyDrumHp = 0.08;           // Toad Drum: party max hp
+        public static double TrophySilkPoison = 0.15;       // Queen's Silk: poison damage taken (cut, capped at 90 %)
+        public static double TrophyToothArmored = 0.12;     // Croc Tooth: damage to armored enemies
+        public static double TrophyBellBackRow = 0.10;      // Captain's Bell: damage from back-row hunters (cut, capped at 90 %)
+        public static double TrophyFeatherSeconds = 2.0;    // Owl Feather: seconds on every boss's clock
         // zone-boss temperaments (12-25, Game.Elites.cs): which zone each one joins at (Swift, Giant, Caller, Thorned, Mending, Warded)
         public static int[] EliteAffixZones = { 5, 9, 16, 27, 38, 45 };
         public static double EliteSwiftInterval = 0.55, EliteSwiftAtk = 0.8;

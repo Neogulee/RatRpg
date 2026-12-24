@@ -74,6 +74,8 @@ namespace RatRpg.Unity
                 case GameEventType.PupRescued:
                 // a golden runaway caught: rare, and it paid
                 case GameEventType.RareCaught:
+                // a boss trophy: five in the whole first trip
+                case GameEventType.TrophyGained:
                     return true;
                 case GameEventType.NewZone:
                     return BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0; // a new lap brings a new enemy trick
@@ -718,6 +720,8 @@ namespace RatRpg.Unity
                 case GameEventType.NewSpecies: return Loc.F("new_species", Loc.EnemyName(e.S));
                 case GameEventType.BossEnraged: return UiKit.Rich(Loc.F("boss_enraged", Loc.EnemyName(e.S)), UiKit.BadText);
                 case GameEventType.BossSummoned: return e.V >= 1 ? null : Loc.F("boss_summoned", Loc.EnemyName(e.S)); // a calling boss: only its first call
+                case GameEventType.TrophyGained:
+                    return UiKit.Rich(Loc.F("trophy_gained", Loc.Get(TrophyDef.LocKey(e.A)), TrophyDef.Roman((int)e.V), Game.TrophyEffectText(e.A, (int)e.V)), UiKit.RarityColors[4]);
                 case GameEventType.EliteAppeared: // the first meeting explains the temperament; after that the badge and the sign say it
                     return e.V >= 1 ? UiKit.Rich(Loc.F("elite_new", Loc.Get(EliteDef.LocKey((EliteAffix)e.A)), Loc.Get(EliteDef.DescLocKey((EliteAffix)e.A))), UiKit.Accent) : null;
                 case GameEventType.AutoLevelUnlocked: return UiKit.Rich(Loc.Get("tip_auto"), UiKit.Accent);

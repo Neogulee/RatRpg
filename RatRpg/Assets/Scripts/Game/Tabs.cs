@@ -590,10 +590,33 @@ namespace RatRpg.Unity
                 RecordLine("rec_gain", s.BestMigrationGain > 0, "x" + NumberFormat.Short(s.BestMigrationGain)) + "\n" +
                 Loc.Get("rec_lap") + ": " + Loc.Get("rec_lap_" + Math.Max(0, Math.Min(4, s.BestLap))));
 
-            if (_achCount == s.Achievements.Count + s.Bestiary.Count * 1000) return;
-            _achCount = s.Achievements.Count + s.Bestiary.Count * 1000;
+            int trophySum = 0; for (int i = 0; i < TrophyDef.Count; i++) trophySum += s.Trophies[i];
+            int stamp = s.Achievements.Count + s.Bestiary.Count * 1000 + trophySum * 1000000 + Game.ZoneOf(s.BestStageEver) / BiomeDef.ZonesPerBiome * 100000000;
+            if (_achCount == stamp) return;
+            _achCount = stamp;
             for (int i = _list.childCount - 1; i >= FixedRows; i--) UnityEngine.Object.Destroy(_list.GetChild(i).gameObject);
 
+            // boss trophies (12-25): five keepsakes, the tier under each; hover for what it does and where the next one waits
+            {
+                int nt, ntier, nzone;
+                g.NextTrophy(out nt, out ntier, out nzone);
+                string next = nzone > 0 ? Loc.F("trophy_next", nzone, TrophyBossName(nt, ntier)) : Loc.Get("trophy_all");
+                var thead = UiKit.Row("TrophyHead", _list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
+                var tt = UiKit.Text("T", thead, Loc.F("trophy_title", g.TrophyCount, TrophyDef.Count) + "   " + UiKit.Rich(next, UiKit.TextDim), 11, TextAnchor.MiddleLeft, UiKit.Accent);
+                UiKit.Place(tt.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
+                var trow = UiKit.Row("Trophies", _list, 44, UiKit.Panel);
+                for (int i = 0; i < TrophyDef.Count; i++)
+                {
+                    int tier = s.Trophies[i], idx = i;
+                    var ic = UiKit.Icon("Trophy", trow, TrophyDef.IconKey(i), 2);
+                    UiKit.PlaceAt(ic.rectTransform, 0, 0, 30 + i * 56, 14, 24, 24, 0.5f, 0);
+                    ic.color = tier > 0 ? Color.white : new Color(0, 0, 0, 0.5f);
+                    ic.raycastTarget = true;
+                    UiKit.Tooltip(ic, () => TrophyTip(_ui.Game, idx));
+                    var lbl = UiKit.Text("N", trow, tier > 0 ? TrophyDef.Roman(tier) : Loc.Get("bestiary_unknown"), 9, TextAnchor.LowerCenter, tier > 0 ? UiKit.Accent : UiKit.TextDim);
+                    UiKit.PlaceAt(lbl.rectTransform, 0, 0, 30 + i * 56, 0, 56, 12, 0.5f, 0);
+                }
+            }
             // bestiary: a row of portraits, unknown ones as silhouettes
             var head = UiKit.Row("BestiaryHead", _list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
             var htxt = UiKit.Text("T", head, Loc.F("bestiary_title", s.Bestiary.Count, BiomeDef.EnemyKindCount, Math.Round(Balance.BestiaryGoldBonus * 100 * s.Bestiary.Count)), 11, TextAnchor.MiddleLeft, UiKit.Accent);
@@ -626,6 +649,25 @@ namespace RatRpg.Unity
                 var t = UiKit.Text("T", row, (done ? "★ " : "☆ ") + Loc.AchievementFull(a), 11, TextAnchor.MiddleLeft, done ? UiKit.Accent : UiKit.TextDim);
                 UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
             }
+        }
+
+        /// <summary>"Ancient Toad Chief": the boss that holds a trophy's tier (later laps wear their lap's name).</summary>
+        public static string TrophyBossName(int trophy, int tier)
+        {
+            string name = Loc.EnemyName(BiomeDef.All[trophy].Boss.Key);
+            return tier > 1 ? Loc.F("lap_" + Math.Min(4, tier - 1), name) : name;
+        }
+
+        /// <summary>Name and tier, what it does now, and where the next tier waits.</summary>
+        public static string TrophyTip(Game g, int trophy)
+        {
+            int tier = g.TrophyTier(trophy);
+            var sb = new StringBuilder(UiKit.Rich(Loc.Get(TrophyDef.LocKey(trophy)) + (tier > 0 ? " " + TrophyDef.Roman(tier) : ""), UiKit.Accent));
+            if (tier > 0) sb.Append('\n').Append(Game.TrophyEffectText(trophy, tier));
+            else sb.Append('\n').Append(UiKit.Rich(Loc.F("trophy_locked", TrophyDef.ZoneOf(trophy, 1), TrophyBossName(trophy, 1)), UiKit.TextDim));
+            if (tier > 0 && tier < TrophyDef.MaxTier && TrophyDef.ZoneOf(trophy, tier + 1) <= Balance.WorldEndZone)
+                sb.Append('\n').Append(UiKit.Rich(Loc.F("trophy_better", TrophyDef.ZoneOf(trophy, tier + 1), TrophyDef.Roman(tier + 1), Game.TrophyEffectText(trophy, tier + 1)), UiKit.TextDim));
+            return sb.ToString();
         }
 
         public void OnGameEvent(GameEvent e) { }
