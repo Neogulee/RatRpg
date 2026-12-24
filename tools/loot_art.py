@@ -3,6 +3,7 @@
 icon_tag_<tag> (12x12) / icon_tag_<tag>_24 (24x24): badge in the tag's colour + its symbol (Core KeywordTag order).
 chest_<0|1|2>_<closed|open> (30x26): wooden chest, metal bands by grade (plain / silver / gold).
 icon_slot_<weapon|armor|charm> (12x12) / _24: equipment part icons (B request R4b).
+icon_item_<slot>_<n> (24x24): one picture per item name, in the order of Loc "wname_<slot>" (12-25).
 frame_item_<0..4> (24x24): item border in the UI's rarity colours; frame_item_keyword (24x24): gold sheen + corner
 sparkles laid over a keyword item.
 build_all() -> list of (name, rows, palette)
@@ -92,6 +93,103 @@ def slot_icon(slot, size):
     return c
 
 
+# ---- one picture per item name (12-25: every drop wore one of three slot icons). Order = Loc "wname_<slot>" lists.
+ITEM_COUNTS = {'weapon': 7, 'armor': 6, 'charm': 6}
+
+
+def item_icon(slot, i, size=24):
+    c = Canvas(size, size)
+    s = (size - 2) / 10.0
+    def X(v): return int(round(1 + v * s))
+    def E(x, y, rx, ry, col): c.ell(1 + x * s, 1 + y * s, max(.6, rx * s), max(.6, ry * s), hx(col) if col else None)
+    def R(x0, y0, x1, y1, col): c.rect(X(x0), X(y0), X(x1) - 1, X(y1) - 1, hx(col))
+    def D(x, y, col): c.put(X(x), X(y), hx(col))
+    def L(x0, y0, x1, y1, col, w=1.0):
+        n = int(max(abs(x1 - x0), abs(y1 - y0)) * s) * 2 + 1
+        ww = max(1, int(round(w * s / 2.2)))
+        for k in range(n + 1):
+            t = k / n
+            for dx in range(ww):
+                for dy in range(ww): c.put(X(x0 + (x1 - x0) * t) + dx, X(y0 + (y1 - y0) * t) + dy, hx(col))
+    def body(col, shade, neck=True):                       # a torso piece: shoulders, waist
+        y0, y1 = X(1.6), X(9)
+        for yy in range(y0, y1 + 1):
+            t = (yy - y0) / max(1, y1 - y0)
+            half = (4.4 if t < .28 else 3.5 - (t - .28) * .9) * s
+            c.rect(int(1 + 5 * s - half), yy, int(1 + 5 * s + half) - 1, yy, hx(col))
+            c.rect(int(1 + 5 * s + half * .45), yy, int(1 + 5 * s + half) - 1, yy, hx(shade))
+        if neck: E(5, 1.5, 1.7, 1.5, None)
+    def cord(): L(2, 0.6, 5, 3.6, 'c8a070'); L(8, 0.6, 5, 3.6, 'c8a070')
+    if slot == 'weapon':
+        if i == 0:      # needle sword: a sewing needle with a thread-wrapped grip
+            L(2.6, 7.4, 8.8, 1.2, 'e8e8f0', 1.2); L(3.4, 7.6, 8.8, 2.2, 'a8acbc')
+            L(1.2, 8.8, 3.0, 7.0, 'd9475a', 1.6); D(1.6, 8.6, 'f07a84'); L(2.2, 5.8, 4.2, 7.8, 'c8962a', 1.2)
+        elif i == 1:    # toothpick spear with a red ribbon
+            L(1.2, 8.8, 8.6, 1.4, 'e6c88a', 1.2); L(2.0, 8.8, 8.6, 2.2, 'b8965a'); D(8.8, 1.0, 'fff2d0')
+            L(6.2, 4.6, 5.0, 6.4, 'd9475a', 1.2); L(6.4, 4.8, 7.6, 6.2, 'd9475a')
+        elif i == 2:    # fork trident
+            L(1.2, 8.8, 5.2, 4.8, 'b8bcc8', 1.3); L(3.8, 3.6, 6.6, 6.4, 'e8e8f0', 1.2)
+            L(3.8, 3.6, 5.8, 0.8, 'e8e8f0', 1.1); L(5.2, 5.0, 7.6, 2.2, 'e8e8f0', 1.1); L(6.6, 6.4, 9.2, 4.2, 'e8e8f0', 1.1)
+        elif i == 3:    # acorn mallet
+            L(1.2, 8.8, 5.6, 4.4, '8a5a34', 1.4); E(6.8, 3.4, 2.6, 2.6, 'c8904c'); E(6.0, 4.0, 1.0, 1.0, 'e6b878')
+            E(7.6, 2.4, 2.5, 1.7, '6b4423'); D(8.6, 1.0, '6b4423')
+        elif i == 4:    # thorn dagger
+            L(3.8, 6.2, 8.4, 1.6, '6ab060', 1.8); L(4.6, 6.2, 8.4, 2.4, 'a8e090'); D(8.8, 1.0, 'd8f8c0')
+            L(2.6, 4.8, 5.2, 7.4, 'c8962a', 1.3); L(1.2, 8.8, 3.2, 6.8, '8a5a34', 1.4)
+        elif i == 5:    # nail pick: a bent nail on a stick
+            L(1.2, 8.8, 6.4, 3.6, '8a5a34', 1.3); L(4.2, 1.8, 8.4, 6.0, 'c8ccd8', 1.3); L(4.0, 2.6, 7.6, 6.2, '80849a')
+            L(3.2, 1.0, 5.0, 2.8, 'e8e8f0', 1.5); D(8.8, 6.6, 'e8e8f0')
+        else:           # match torch
+            L(1.2, 8.8, 6.2, 3.8, 'e6c88a', 1.3); E(7.0, 3.2, 1.7, 1.7, 'd9475a')
+            E(7.6, 1.8, 1.5, 1.9, 'f08a3a'); E(7.6, 2.2, .7, 1.0, 'ffd860')
+    elif slot == 'armor':
+        if i == 0:      # leather vest
+            body('a8744a', '86583a'); R(4.7, 3.0, 5.3, 9.0, '6b4423'); D(4.0, 4.6, 'e6c88a'); D(4.0, 6.6, 'e6c88a')
+        elif i == 1:    # quilted coat
+            body('c8cce0', 'a0a4c0')
+            for k in range(4): L(2.4, 3.4 + k * 1.6, 7.6, 4.6 + k * 1.6 - 1.2, '8088a8')
+            R(4.7, 3.0, 5.3, 9.0, '8088a8')
+        elif i == 2:    # cheese plate
+            body('f2c84a', 'd09a2a'); E(3.8, 4.6, .9, .9, 'c8902a'); E(6.2, 6.4, 1.1, 1.1, 'c8902a'); E(4.4, 7.6, .7, .7, 'c8902a')
+        elif i == 3:    # leaf cloak
+            E(5, 5.6, 3.8, 4.3, '6ab060'); E(6.4, 6.0, 2.2, 3.6, '468a44'); L(5, 2.0, 5, 9.4, 'a8e090')
+            L(5, 4.4, 3.0, 3.4, 'a8e090'); L(5, 6.4, 3.0, 5.4, 'a8e090'); L(5, 5.4, 7.0, 4.4, '8ad078'); D(5, 1.0, '8a5a34')
+        elif i == 4:    # walnut helm
+            E(5, 5.4, 4.2, 3.8, 'b0804a'); E(6.6, 5.8, 2.4, 3.2, '8a5e34')
+            for yy in range(X(6.8), size):               # a dome: cut the lower half away
+                for xx in range(size): c.g[yy][xx] = None
+            R(1.0, 6.2, 9.0, 7.2, '6b4423'); L(5, 1.8, 5, 6.0, '6b4423'); L(3.0, 2.6, 3.4, 6.0, '9a6a3c'); L(7.0, 2.6, 6.8, 6.0, '6b4423')
+        else:           # moss mantle
+            body('5e9a5e', '3e7448', neck=False)
+            for (x, y) in ((2.4, 3.0), (4.0, 4.4), (6.2, 3.4), (3.0, 6.2), (5.4, 6.8), (7.0, 5.6), (4.2, 8.2), (6.4, 8.4)): D(x, y, 'a8e090')
+            L(3.6, 1.8, 6.4, 1.8, 'c8a070', 1.2); D(5, 2.6, 'f2c040')
+    else:
+        if i == 0:      # acorn charm
+            cord(); E(5, 6.6, 2.4, 2.6, 'c8904c'); E(4.3, 6.4, .8, 1.0, 'e6b878'); E(5, 4.6, 2.7, 1.5, '6b4423')
+        elif i == 1:    # little bell
+            cord(); E(5, 6.4, 2.9, 2.9, 'f2c040'); E(6.2, 6.8, 1.5, 2.2, 'c8962a'); E(4.0, 5.4, .9, .9, 'fff2b0')
+            L(3.6, 7.6, 6.4, 7.6, '6b4423'); D(5, 8.2, '6b4423')
+        elif i == 2:    # lucky button
+            E(5, 5, 4.0, 4.0, 'd9475a'); E(5, 5, 3.0, 3.0, 'f07a84'); E(5.6, 5.6, 2.6, 2.6, 'd9475a')
+            for (x, y) in ((4.0, 4.0), (5.8, 4.0), (4.0, 5.8), (5.8, 5.8)): D(x, y, '6a1a2a')
+        elif i == 3:    # cheese pendant
+            cord()
+            for k in range(X(4.0), X(9.0)):
+                t = (k - X(4.0)) / max(1, X(9.0) - X(4.0))
+                c.rect(int(1 + (5 - 3.4 * t) * s), k, int(1 + (5 + 3.4 * t) * s), k, hx('f2c84a'))
+            E(4.2, 7.4, .8, .8, 'c8902a'); E(6.2, 8.0, .7, .7, 'c8902a'); D(5.2, 5.8, 'fff2b0')
+        elif i == 4:    # feather pin
+            for k in range(0, 30):
+                t = k / 29.0
+                wv = 1.7 * (1 - abs(t - .45) * 1.6)
+                if wv > 0: E(2.2 + 6.0 * t, 8.0 - 6.4 * t, max(.5, wv), max(.5, wv), '6fc8d8' if t > .62 else 'f0f0f8')
+            L(1.2, 9.0, 8.4, 1.4, '9aa0b8')
+        else:           # shiny marble
+            E(5, 5.2, 3.8, 3.8, '6fb6ff'); E(5.8, 6.0, 2.6, 2.6, '4a8ad8'); E(4.6, 5.0, 1.6, 2.4, 'a8d8ff'); E(3.6, 3.6, .9, .9, 'ffffff')
+    c.outline()
+    return c
+
+
 def item_frame(rarity):
     c = Canvas(24, 24)
     col, dark = hx(RARITY[rarity]), hx('3a2a30')
@@ -122,6 +220,8 @@ def build_all():
         add('chest_%d_closed' % g, chest(g, False)); add('chest_%d_open' % g, chest(g, True))
     for sl in ('weapon', 'armor', 'charm'):
         add('icon_slot_' + sl, slot_icon(sl, 12)); add('icon_slot_' + sl + '_24', slot_icon(sl, 24))
+    for sl in ('weapon', 'armor', 'charm'):
+        for i in range(ITEM_COUNTS[sl]): add('icon_item_%s_%d' % (sl, i), item_icon(sl, i))
     for r in range(5): add('frame_item_%d' % r, item_frame(r))
     add('frame_item_keyword', keyword_overlay())
     return out

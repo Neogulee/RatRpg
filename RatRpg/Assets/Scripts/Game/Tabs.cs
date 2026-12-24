@@ -147,7 +147,7 @@ namespace RatRpg.Unity
             UiKit.PlaceAt(frame.rectTransform, 0, 0.5f, left, 0, size, size, 0, 0.5f);
             var icon = UiKit.Image("Part", frame.transform, it == null ? new Color(1, 1, 1, 0.4f) : Color.white);
             icon.raycastTarget = false;
-            icon.sprite = SpriteFactory.Get(LootArt.SlotIcon(slot) + "_24");
+            icon.sprite = SpriteFactory.Get(it != null ? LootArt.ItemIcon(it) : LootArt.SlotIcon(slot) + "_24"); // the item's own picture; an empty slot shows the part
             UiKit.Place(icon.rectTransform, 0, 0, 1, 1, size * 0.17f, size * 0.17f, size * 0.17f, size * 0.17f);
             if (it == null || !it.HasKeywords) return;
             var sheen = UiKit.Image("Keyword", frame.transform, Color.white);

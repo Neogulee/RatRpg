@@ -169,7 +169,7 @@ namespace RatRpg.Unity
             int[] order = { (int)BuildingType.Forge, (int)BuildingType.TrainingHall, (int)BuildingType.Granary, (int)BuildingType.Treasury };
             foreach (int b in order)
             {
-                var sp = WorldArt.House((BuildingType)b, camp[b]);
+                var sp = WorldArt.House((BuildingType)b, camp[b], _biomeKey); // the camp wears the biome
                 float half = sp.rect.width * U * WorldArt.UnitScale(sp) / 2;
                 if (x - 2 * half < 0) break; // the whole burrow on screen
                 Prop(sp, x - half, feet);

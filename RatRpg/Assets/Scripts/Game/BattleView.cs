@@ -93,6 +93,8 @@ namespace RatRpg.Unity
         private readonly Stack<Text> _floaterPool = new Stack<Text>();
         private RectTransform _actors, _fx;
         private string _biomeKey;
+        /// <summary>The biome on the strip right now ("meadow", "sewer", ...): the dock building wears it too.</summary>
+        public string BiomeKey { get { return _biomeKey; } }
         private float _walk;
         private float _uiTimer;
         private float _shake;
