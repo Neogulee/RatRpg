@@ -832,6 +832,21 @@ namespace RatRpg.Sim
             A.True(!Game.AwakeningIsNews(125) && !Game.AwakeningIsNews(750) && !Game.AwakeningIsNews(1175) && !Game.AwakeningIsNews(30));
         }
 
+        [Test] public static void GoldenRunaway_WaitsOutTheFirstMinutesOfANewBurrow()
+        {
+            // 12-25: one stepped out two seconds after a migration (zone 1, a level-2 digger) and paid 390 gold
+            var g = Game.NewGame(15);
+            g.S.BestStageEver = Balance.RareFirstZone * Balance.StagesPerZone;
+            g.S.Prestiges = 1; g.S.RunTime = 0;
+            g.S.Stage = 3; g.ResetCombat();
+            g.RareTimer = 0;
+            for (int i = 0; i < 300; i++) { g.Tick(0.1); g.S.Stage = 3; }
+            A.True(!g.Events.Exists(e => e.Type == GameEventType.RareAppeared), "none in the first half minute after a migration");
+            g.S.RunTime = Balance.RareMinRunSeconds; g.S.Stage = 3; g.ResetCombat();
+            for (int i = 0; i < 100 && !g.RareOnField; i++) g.Tick(0.1);
+            A.True(g.RareOnField, "after that they come as usual");
+        }
+
         [Test] public static void GoldenRunaway_Appears_Flees_AndPaysWhenCaught()
         {
             var g = Game.NewGame(15);

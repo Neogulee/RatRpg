@@ -29,6 +29,8 @@ namespace RatRpg.Core
         {
             if (Offline || RareTimer > 0 || IsBossStage(S.Stage) || RareOnField) return false;
             if (ZoneOf(S.BestStageEver) < Balance.RareFirstZone) return false;
+            // not in the first minutes of a new burrow: one stepped out two seconds after a migration and paid 390 gold
+            if (S.Prestiges > 0 && S.RunTime < Balance.RareMinRunSeconds) return false;
             var def = BiomeDef.ForZone(S.Zone).Rare;
             if (def == null) return false;
             RareTimer = _rareRng.Range(Balance.RareIntervalMin, Balance.RareIntervalMax);

@@ -273,6 +273,7 @@ namespace RatRpg.Core
         public static double RareIntervalMin = 420, RareIntervalMax = 780; // online seconds between runaways
         public static double RareHpMult = 8;             // x a regular enemy of the stage: a few seconds of everyone's damage at the frontier
         public static double RareFleeSeconds = 14;
+        public static double RareMinRunSeconds = 180;      // after a migration, none in the first minutes (the re-climb pays next to nothing)
         public static double RareGoldSeconds = 60;       // gold = this many seconds of income
         public static double RareChestKeys = 2;          // toward the next boss chest
         public static double FirstGuestDelay = 480;      // run seconds after the first migration until a rat hears of the burrow and moves in

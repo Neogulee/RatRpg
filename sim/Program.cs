@@ -93,6 +93,12 @@ namespace RatRpg.Sim
                                 case GameEventType.HatUnlocked: text = Loc.F("hat_unlocked", Loc.Get("hat_" + e.S)); break;
                                 case GameEventType.BossKilled: if (e.V >= 1 && BiomeDef.IsNamedBossZone(Game.ZoneOf(e.A))) text = Loc.F("boss_down", Loc.EnemyName(e.S)); break;
                                 case GameEventType.Ending: text = Loc.Get("ending_title"); break;
+                                // 12-25: what the later additions say on screen
+                                case GameEventType.RareAppeared: text = Loc.F("rare_appeared", Loc.EnemyName(e.S)); break;
+                                case GameEventType.RareCaught: text = Loc.F("rare_caught", Loc.EnemyName(e.S), NumberFormat.Short(e.V), (int)Balance.RareChestKeys); break;
+                                case GameEventType.RareEscaped: text = Loc.F("rare_escaped", Loc.EnemyName(e.S)); break;
+                                case GameEventType.EliteAppeared: if (e.V >= 1) text = Loc.F("elite_new", Loc.Get(EliteDef.LocKey((EliteAffix)e.A)), Loc.Get(EliteDef.DescLocKey((EliteAffix)e.A))); break;
+                                case GameEventType.TrophyGained: text = Loc.F("trophy_gained", Loc.Get(TrophyDef.LocKey(e.A)), TrophyDef.Roman((int)e.V), Game.TrophyEffectText(e.A, (int)e.V)); break;
                             }
                             if (text == null || e.Time < fromH * 3600) continue;
                             sb.AppendLine($"| {NumberFormat.Duration(e.Time)} | {text.Replace("|", "/")} | 지역 {g.S.Zone}, 영웅 Lv {string.Join("/", g.S.HeroLevels)} |");
