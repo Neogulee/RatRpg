@@ -1012,6 +1012,7 @@ public static partial class PreviewProgram
         for (int k = 0; k < 40 && !g.Enemies.Any(u => u.Alive); k++) FakeRuntime.Run(0.1f);
         var foe = g.Enemies.FirstOrDefault(u => u.Alive);
         if (foe == null) throw new Exception("no enemy to set on fire");
+        foe.Shield = 1e300; // it must outlive the next frames whatever the party hits for (seed 8703: it fell before its flame was drawn)
         foe.BurnTimer = 3; foe.BurnDps = 0;
         Fire(new GameEvent { Type = GameEventType.EnemyBurning, V = 1, S = foe.SpawnId.ToString() });
         Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 0, V = foe.MaxHp * 0.5, S = foe.SpawnId.ToString() });
