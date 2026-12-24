@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using RatRpg.Core;
 
@@ -176,6 +177,108 @@ namespace RatRpg.Sim
                 // a ramp, not a cliff: one zone adds less than two stages' worth of enemy hp growth
                 A.True(step < Balance.EnemyHpGrowth * Balance.EnemyHpGrowth, "smooth at zone " + z + ": x" + step);
             }
+        }
+
+        [Test] public static void EliteTemperaments_AreDealtByZone_NewOnesIntroduceThemselves()
+        {
+            int[] join = Balance.EliteAffixZones;
+            A.Eq(EliteDef.Count, join.Length);
+            for (int z = 1; z < join[0]; z++) A.Eq(EliteAffix.None, EliteDef.ForZone(z), "none before the first joins, zone " + z);
+            for (int i = 0; i < join.Length; i++) A.Eq((EliteAffix)(i + 1), EliteDef.ForZone(join[i]), "the newcomer shows at its own zone");
+            var seen = new HashSet<EliteAffix>();
+            EliteAffix prev = EliteAffix.None;
+            for (int z = 1; z <= Balance.FinalZone * 2; z++)
+            {
+                var a = EliteDef.ForZone(z);
+                A.Eq(a, EliteDef.ForZone(z), "same zone, same temperament");
+                if (BiomeDef.IsNamedBossZone(z)) { A.Eq(EliteAffix.None, a, "named bosses keep their own tricks, zone " + z); continue; }
+                if (a == EliteAffix.None) continue;
+                A.True((int)a <= EliteDef.Open(z), "only ones that have joined, zone " + z);
+                if (EliteDef.Open(z) > 1 && z != join[EliteDef.Open(z) - 1]) A.True(a != prev, "never the same twice in a row, zone " + z);
+                prev = a; seen.Add(a);
+            }
+            A.Eq(EliteDef.Count, seen.Count, "every temperament turns up");
+            foreach (EliteAffix a in Enum.GetValues(typeof(EliteAffix)))
+            {
+                if (a == EliteAffix.None) continue;
+                A.True(Loc.Has(EliteDef.LocKey(a)) && Loc.Has(EliteDef.DescLocKey(a)), "text for " + a);
+                A.True(PixelArt.Get(EliteDef.IconKey(a)) != null, "badge for " + a);
+            }
+        }
+
+        private static Unit EliteBoss(Game g, EliteAffix want, int levels = 400)
+        {
+            int zone = 0;
+            for (int z = 1; z < Balance.FinalZone && zone == 0; z++) if (EliteDef.ForZone(z) == want) zone = z;
+            A.True(zone > 0, "a zone with " + want);
+            g.RecordCombatEvents = true;
+            g.S.HeroLevels[0] = levels; g.S.HeroLevels[1] = levels;
+            g.S.Stage = zone * Balance.StagesPerZone; g.S.MaxStage = g.S.Stage; g.S.AutoLevel = false;
+            g.ResetCombat();
+            for (int i = 0; i < 50 && !g.BossSpawned; i++) g.Tick(0.1);
+            var boss = g.Enemies.First(u => u.IsBoss);
+            A.Eq(want, boss.Affix);
+            return boss;
+        }
+
+        [Test] public static void EliteTemperaments_EachDoesWhatItSays()
+        {
+            // the first meeting is news, the second is not; it is remembered in the save
+            var g = Game.NewGame(5);
+            var swift = EliteBoss(g, EliteAffix.Swift);
+            A.True(g.Events.Any(e => e.Type == GameEventType.EliteAppeared && e.A == (int)EliteAffix.Swift && e.V == 1), "first meeting");
+            A.True(swift.Interval < Balance.EnemyAtkInterval * 0.8, "swift hits more often");
+            A.True(g.EliteSeen(EliteAffix.Swift)); A.Eq(1, g.ElitesSeenCount);
+            A.True(SaveCodec.Deserialize(SaveCodec.Serialize(g.S)).ElitesSeen == g.S.ElitesSeen, "saved");
+            g.Events.Clear(); g.ResetCombat();
+            for (int i = 0; i < 50 && !g.BossSpawned; i++) g.Tick(0.1);
+            A.True(g.Events.Any(e => e.Type == GameEventType.EliteAppeared && e.V == 0), "met before: no longer news");
+
+            // giant: more hp than the same zone's boss would have
+            g = Game.NewGame(5);
+            var giant = EliteBoss(g, EliteAffix.Giant);
+            double plainHp = Game.EnemyHp(g.S.Stage) * Game.BossHpMultAt(g.S.Zone);
+            A.True(giant.MaxHp > plainHp * 0.6 * Balance.EliteGiantHp, "giant carries more hp");
+
+            // caller: helpers keep coming, never more than the cap at once
+            g = Game.NewGame(5);
+            var caller = EliteBoss(g, EliteAffix.Caller, 1);
+            caller.Hp = caller.MaxHp = 1e300; caller.Atk = 0;
+            int most = 0, calls = 0;
+            for (int i = 0; i < 250; i++)
+            {
+                foreach (var m in g.Enemies) if (m.IsMinion) { m.Atk = 0; }
+                g.Tick(0.1);
+                calls += g.Events.Count(e => e.Type == GameEventType.BossSummoned);
+                g.Events.Clear();
+                most = Math.Max(most, g.Enemies.Count(u => u.IsMinion && u.Alive));
+            }
+            A.True(calls >= 2, "called more than once: " + calls);
+            A.True(most >= 1 && most <= Balance.EliteCallMax, "helpers within the cap: " + most);
+
+            // thorned: landing hits costs the hitter hp, but a prick never kills
+            g = Game.NewGame(5);
+            var thorn = EliteBoss(g, EliteAffix.Thorned);
+            thorn.Hp = thorn.MaxHp = 1e300; thorn.Atk = 0;
+            for (int i = 0; i < 250 && g.BossSpawned; i++) { g.Tick(0.1); g.Events.Clear(); } // inside the boss's clock
+            A.True(g.Heroes[0].Alive, "pricks alone never kill");
+            A.True(g.Heroes[0].HpFrac < 0.9, "but they hurt: " + g.Heroes[0].HpFrac);
+
+            // mending: left alone its wounds close
+            g = Game.NewGame(5);
+            var mend = EliteBoss(g, EliteAffix.Mending, 1);
+            mend.MaxHp = 1e300; mend.Hp = 0.5e300; mend.Atk = 0;
+            for (int i = 0; i < 50; i++) g.Tick(0.1);
+            A.True(mend.Hp > 0.55e300, "mended over five seconds");
+            A.True(g.Events.Any(e => e.Type == GameEventType.BossMended), "and says so");
+
+            // warded: a shield comes up by itself
+            g = Game.NewGame(5);
+            var ward = EliteBoss(g, EliteAffix.Warded, 1);
+            ward.Hp = ward.MaxHp = 1e300; ward.Atk = 0;
+            bool shielded = false;
+            for (int i = 0; i < 80 && !shielded; i++) { g.Tick(0.1); shielded = ward.Shield > 0; }
+            A.True(shielded, "a ward within eight seconds");
         }
 
         [Test] public static void AdvanceOff_StaysOnStage_AndResumes()

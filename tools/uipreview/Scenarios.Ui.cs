@@ -827,6 +827,7 @@ public static partial class PreviewProgram
         DioramaWorld();
         Liveliness();
         GoldenRunaway();
+        EliteTemperaments();
         EndingScene();
         GuideAndBubbles();
         DayAndNight();
@@ -903,6 +904,71 @@ public static partial class PreviewProgram
         Shot("desk_opaque_1920_camp"); // the fallback: the same world in front of a sky
         Array.Copy(bldBefore, g.S.Buildings, bldBefore.Length);
         FakeRuntime.Run(0.3f);
+    }
+
+    // 12-25: zone bosses with a temperament — the badge on the hp bar, the word on the signpost, the first-meeting toast,
+    // a giant drawn a zoom step bigger, a mending boss's green numbers
+    private static void EliteTemperaments()
+    {
+        var g = G;
+        int stageBefore = g.S.Stage, seenBefore = g.S.ElitesSeen;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        ui.SetPanelOpen(false, -1);
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1032;
+        FakeRuntime.Run(46f); // earlier toasts fade
+        g.S.ElitesSeen = 0;
+        float plainBossW = 0;
+        foreach (EliteAffix a in Enum.GetValues(typeof(EliteAffix)))
+        {
+            if (a == EliteAffix.None) continue;
+            int zone = 0;
+            for (int z = 1; z < Balance.FinalZone && zone == 0; z++) if (EliteDef.ForZone(z) == a) zone = z;
+            if (zone == 0) throw new Exception("no zone deals " + a);
+            g.S.Stage = zone * Balance.StagesPerZone; g.ResetCombat();
+            foreach (var h in g.Heroes) if (g.S.IsHired(h.Class)) h.Hp = h.MaxHp; // whoever fell to the last boss's helpers is back
+            for (int k = 0; k < 60 && !g.Enemies.Any(u => u.IsBoss); k++) FakeRuntime.Run(0.1f);
+            var boss = g.Enemies.FirstOrDefault(u => u.IsBoss);
+            if (boss == null || boss.Affix != a) throw new Exception("zone " + zone + " should bring a " + a + " boss (stage " + g.S.Stage + ", boss " + (boss == null ? "none" : boss.Affix.ToString()) + ", respawn " + g.RespawnTimer + ", enemies " + g.Enemies.Count + ")");
+            boss.MaxHp = 1e300; boss.Hp = 0.6e300; boss.Atk = 0; // stays for the picture, hurts nobody, has wounds to close
+            FakeRuntime.Run(a == EliteAffix.Mending ? 1.4f : 0.5f);
+            string badge = EliteDef.IconKey(a);
+            var badgeImg = FakeRuntime.All<UnityEngine.UI.Image>().FirstOrDefault(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Elite" && im.sprite != null && im.sprite.name == badge);
+            if (badgeImg == null) throw new Exception("no " + a + " badge on the boss's hp bar");
+            string word = Loc.Get(EliteDef.LocKey(a));
+            if (!battle.SignText().Contains(word)) throw new Exception("the signpost does not say " + word);
+            ExpectOnScreen(Loc.F("elite_new", word, Loc.Get(EliteDef.DescLocKey(a))), "first-meeting toast for " + a);
+            var body = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null && im.sprite.name.StartsWith("enemy_" + boss.SpriteKey));
+            if (a == EliteAffix.Swift) plainBossW = body.rectTransform.rect.width;
+            if (a == EliteAffix.Giant && plainBossW > 0 && body.rectTransform.rect.width <= plainBossW * 1.05f && boss.SpriteKey != null)
+                throw new Exception("a giant is drawn no bigger than another boss (" + body.rectTransform.rect.width + " vs " + plainBossW + ")");
+            if (a == EliteAffix.Mending && !FakeRuntime.All<UnityEngine.UI.Text>().Any(t => t.gameObject.activeInHierarchy && t.gameObject.name == "Float" && t.text.StartsWith("+")))
+                throw new Exception("a mending boss shows no green numbers");
+            if (a == EliteAffix.Warded) { for (int k = 0; k < 60 && boss.Shield <= 0; k++) FakeRuntime.Run(0.1f); if (boss.Shield <= 0) throw new Exception("a warded boss never raised its shield"); FakeRuntime.Run(0.2f); }
+            if (a == EliteAffix.Caller) { for (int k = 0; k < 80 && !g.Enemies.Any(u => u.IsMinion); k++) FakeRuntime.Run(0.1f); if (!g.Enemies.Any(u => u.IsMinion)) throw new Exception("a calling boss called nobody"); foreach (var m in g.Enemies) m.Atk = 0; FakeRuntime.Run(0.3f); }
+            Shot("desk_clear_1920_elite_" + a.ToString().ToLowerInvariant());
+            FakeRuntime.Run(8f); // the toast column empties before the next one explains itself
+        }
+        // met before: the badge and the sign still say it, the toast does not come again
+        g.S.Stage = 4; g.ResetCombat();
+        foreach (var h in g.Heroes) if (g.S.IsHired(h.Class)) h.Hp = h.MaxHp;
+        FakeRuntime.Run(46f);
+        g.S.Stage = EliteDef_FirstZone(EliteAffix.Swift) * Balance.StagesPerZone; g.ResetCombat();
+        for (int k = 0; k < 60 && !g.Enemies.Any(u => u.IsBoss); k++) FakeRuntime.Run(0.1f);
+        FakeRuntime.Run(0.6f);
+        string again = Loc.F("elite_new", Loc.Get(EliteDef.LocKey(EliteAffix.Swift)), Loc.Get(EliteDef.DescLocKey(EliteAffix.Swift)));
+        if (FakeRuntime.DrawList().Contains(again.Substring(0, 10))) throw new Exception("a temperament met before is explained again");
+        g.S.ElitesSeen |= seenBefore;
+        g.S.Stage = stageBefore; g.ResetCombat();
+        FakeRuntime.Run(46f);
+    }
+
+    private static int EliteDef_FirstZone(EliteAffix a)
+    {
+        for (int z = 1; z < Balance.FinalZone; z++) if (EliteDef.ForZone(z) == a) return z;
+        return 1;
     }
 
     // G2 game feel + R6 liveliness on the transparent strip in a work-area window (1920x1032): breathing and walking

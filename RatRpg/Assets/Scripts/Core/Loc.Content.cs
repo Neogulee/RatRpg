@@ -196,6 +196,16 @@ namespace RatRpg.Core
             Add("rare_escaped", "{0}이(가) 달아났어요", "The {0} got away");
             Add("stat_rares", "황금 손님 {0}", "Golden runaways {0}");
             Add("rare_gone", "달아났다…", "Got away...");
+            // zone-boss temperaments (12-25): a word in front of "boss", one line the first time it is met
+            Add("elite_1", "날쌘", "Swift"); Add("elited_1", "훨씬 자주 때려요", "Hits much more often");
+            Add("elite_2", "거대한", "Giant"); Add("elited_2", "크고 질기고, 느리지만 묵직해요", "Bigger and tougher: slow, heavy hits");
+            Add("elite_3", "부르는", "Calling"); Add("elited_3", "싸우는 내내 부하를 불러요", "Keeps calling helpers");
+            Add("elite_4", "가시 돋친", "Thorned"); Add("elited_4", "때린 영웅이 가시에 찔려요", "Pricks every hero who hits it");
+            Add("elite_5", "아무는", "Mending"); Add("elited_5", "싸우는 동안 상처가 아물어요", "Its wounds close while it fights");
+            Add("elite_6", "방패 두른", "Warded"); Add("elited_6", "방패를 거듭 둘러요", "Raises a shield again and again");
+            Add("elite_new", "새 보스 기질 — {0}: {1}", "A new boss temperament — {0}: {1}");
+            Add("elite_boss", "{0} 보스", "{0} boss");
+            Add("stat_elites", "보스 기질 {0}/{1}", "Boss temperaments {0}/{1}");
         }
     }
 }

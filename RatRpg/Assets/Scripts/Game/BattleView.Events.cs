@@ -120,6 +120,22 @@ namespace RatRpg.Unity
                     }
                     break;
                 }
+                case GameEventType.EliteAppeared:
+                {
+                    // its temperament, said once over its head as it steps out
+                    EnemyView bv = null;
+                    foreach (var kv in _enemies) if (kv.Value.Boss && kv.Value.Dying <= 0) bv = kv.Value;
+                    float taller = (EliteAffix)e.A == EliteAffix.Giant ? BossScale * 0.5f * EnemyArtH : 0; // its view may not exist yet this frame
+                    Float(Loc.Get(EliteDef.LocKey((EliteAffix)e.A)) + "!", new Vector2(bv != null ? bv.X : BossX, GroundY + 122 + taller), UiKit.BadText, 2); // above its clock
+                    break;
+                }
+                case GameEventType.BossMended:
+                {
+                    EnemyView bv = null;
+                    foreach (var kv in _enemies) if (kv.Value.Boss && kv.Value.Dying <= 0) bv = kv.Value;
+                    if (bv != null) Float("+" + NumberFormat.Short(e.V), new Vector2(bv.X + 18, GroundY + 70), UiKit.Good);
+                    break;
+                }
                 case GameEventType.RareAppeared:
                 case GameEventType.RareCaught:
                 case GameEventType.RareEscaped:

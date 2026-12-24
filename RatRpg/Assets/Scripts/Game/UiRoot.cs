@@ -717,7 +717,9 @@ namespace RatRpg.Unity
                 case GameEventType.HatUnlocked: return UiKit.Rich(Loc.F("hat_unlocked", Loc.Get("hat_" + e.S)), UiKit.Accent);
                 case GameEventType.NewSpecies: return Loc.F("new_species", Loc.EnemyName(e.S));
                 case GameEventType.BossEnraged: return UiKit.Rich(Loc.F("boss_enraged", Loc.EnemyName(e.S)), UiKit.BadText);
-                case GameEventType.BossSummoned: return Loc.F("boss_summoned", Loc.EnemyName(e.S));
+                case GameEventType.BossSummoned: return e.V >= 1 ? null : Loc.F("boss_summoned", Loc.EnemyName(e.S)); // a calling boss: only its first call
+                case GameEventType.EliteAppeared: // the first meeting explains the temperament; after that the badge and the sign say it
+                    return e.V >= 1 ? UiKit.Rich(Loc.F("elite_new", Loc.Get(EliteDef.LocKey((EliteAffix)e.A)), Loc.Get(EliteDef.DescLocKey((EliteAffix)e.A))), UiKit.Accent) : null;
                 case GameEventType.AutoLevelUnlocked: return UiKit.Rich(Loc.Get("tip_auto"), UiKit.Accent);
                 case GameEventType.PrestigeAvailable:
                     if (e.A >= 2) return null; // after a couple of migrations the tab badge is enough

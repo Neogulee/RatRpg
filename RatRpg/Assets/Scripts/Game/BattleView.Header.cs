@@ -46,7 +46,11 @@ namespace RatRpg.Unity
             var s = G.S;
             int zone = s.Zone, sub = (s.Stage - 1) % Balance.StagesPerZone + 1;
             string head = Loc.F("zone_stage", zone, sub) + "  " + Loc.BiomeName(zone);
-            if (Game.IsBossStage(s.Stage)) head += "  " + UiKit.Rich(Loc.Get("boss"), UiKit.BadText);
+            if (Game.IsBossStage(s.Stage))
+            {
+                var affix = G.BossAffixNow; // the zone boss's temperament in front of the word (12-25)
+                head += "  " + UiKit.Rich(affix != EliteAffix.None ? Loc.F("elite_boss", Loc.Get(EliteDef.LocKey(affix))) : Loc.Get("boss"), UiKit.BadText);
+            }
             string sub2 = s.Farming && s.AutoPush ? Loc.F("farming", NumberFormat.Duration(s.FarmTimer)) : "";
             if (!s.AutoPush) sub2 = Loc.Get("push_off");
             if (sub2 == "" && G.Rushing) sub2 = UiKit.Rich(Loc.Get("rushing"), UiKit.Hex("bdf5ab"));
@@ -73,7 +77,8 @@ namespace RatRpg.Unity
             if (_bossBar.gameObject.activeSelf != showBoss) _bossBar.gameObject.SetActive(showBoss);
             if (showBoss)
             {
-                UiKit.PlaceAt(_bossBar, 0, 0, SceneOffset + boss.X * k, (GroundY + 104) * k, 96 * k, 6, 0.5f, 0);
+                float taller = Mathf.Max(0, boss.Scale - BossScale) * EnemyArtH; // a giant's head is higher
+                UiKit.PlaceAt(_bossBar, 0, 0, SceneOffset + boss.X * k, (GroundY + 104 + taller) * k, 96 * k, 6, 0.5f, 0);
                 UiKit.SetFill(_bossFill, (float)(G.BossTimer / G.BossTimeLimitNow)); // hunt tier 2 lengthens it (A L1)
             }
 

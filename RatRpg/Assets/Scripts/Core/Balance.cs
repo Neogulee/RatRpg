@@ -51,6 +51,15 @@ namespace RatRpg.Core
         public static double BossSlamWindup = 1.6;
         public static double BossSlamMult = 0.6;   // per hero, x boss attack
         public static double SummonAtHpFraction = 0.5;    // named bosses call two minions once
+        // zone-boss temperaments (12-25, Game.Elites.cs): which zone each one joins at (Swift, Giant, Caller, Thorned, Mending, Warded)
+        public static int[] EliteAffixZones = { 5, 9, 16, 27, 38, 45 };
+        public static double EliteSwiftInterval = 0.55, EliteSwiftAtk = 0.8;
+        public static double EliteGiantHp = 1.5, EliteGiantAtk = 1.35, EliteGiantInterval = 1.3;
+        public static double EliteCallFirst = 3.0, EliteCallInterval = 5.5; public static int EliteCallMax = 2;
+        public static double EliteThornPct = 0.06;          // of the hitting hero's max hp, per hit landed
+        public static double EliteMendPctPerSec = 0.02;     // of its max hp
+        public static double EliteMendBurnCut = 0.5;        // a burning boss mends this much less
+        public static double EliteWardFirst = 3.0;          // seconds to its first shield (then ShieldInterval)
 
         // ---------- Rewards ----------
         public static double GoldBase = 3.0;

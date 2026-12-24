@@ -42,6 +42,7 @@ namespace RatRpg.Unity
             public float Dying;
             public float X;
             public bool Boss;
+            public float Scale = 1.5f;    // units per art pixel it is drawn at (a giant boss is taller: the clock sits higher)
             public int Slot;
             public Image Shield;
             public float LastBlocked = -9f;
@@ -255,6 +256,8 @@ namespace RatRpg.Unity
             v.X = u.IsBoss ? BossX : SlotX(v.Slot);
             v.Root = UiKit.Rect("Enemy", _actors);
             float scale = u.IsBoss ? BossScale : EnemyScale; // minions were 0.8x (blurry); same pixel size now
+            if (u.Affix == EliteAffix.Giant) scale = BossScale * 1.5f; // a giant: half again as big (a multiple of 1.5 keeps art pixels whole)
+            v.Scale = scale;
             UiKit.PlaceAt(v.Root, 0, 0, v.X, GroundY + 36, EnemyArtH * scale, EnemyArtH * scale + 20, 0.5f, 0);
             // post-ending laps: body recolored per lap by PixelArt ("@lap<n>"); falls back to the plain sprite + tint
             int lap = BiomeDef.Lap(G.S.Zone);
@@ -290,6 +293,12 @@ namespace RatRpg.Unity
                 var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", HeroScale); // whole pixels at even zooms (2 was 2.67 at 4x)
                 UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8 - slot * 13, 0, ic.sprite != null ? ic.sprite.rect.width * HeroScale : 12, ic.sprite != null ? ic.sprite.rect.height * HeroScale : 12);
                 slot++;
+            }
+            if (u.Affix != EliteAffix.None)
+            {
+                // the temperament's badge at the right end of the hp bar (traits sit at the left)
+                var badge = UiKit.Icon("Elite", hpBg.transform, EliteDef.IconKey(u.Affix), BossScale); // 7 px art at 3 units: readable at a glance
+                UiKit.PlaceAt(badge.rectTransform, 1, 0.5f, 14, 0, badge.sprite != null ? badge.sprite.rect.width * BossScale : 21, badge.sprite != null ? badge.sprite.rect.height * BossScale : 21);
             }
             return v;
         }
