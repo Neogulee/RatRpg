@@ -2,9 +2,9 @@
 
 작은 쥐 수인족 원정대가 화면 아래 띠에서 알아서 싸우는 **데스크탑 방치형 RPG** (Unity 6).
 
-![바 모드](docs/preview/02_party_after_25min.png)
+![작업표시줄 위 투명 띠](docs/preview/desk_light_clear_1920.png)
 
-> 위 이미지는 실제 Unity 화면이 아니라, 게임 UI 코드를 가짜 Unity 런타임(`tools/uipreview`)에서 실행해 그린 **근사 렌더링**입니다. 글꼴·간격은 실제와 조금 다를 수 있어요. 다른 화면: [docs/preview](docs/preview)
+> 작업표시줄 바로 위, 화면 너비의 **투명 띠**로 떠 있습니다(땅과 그 위의 것만 보이고 빈 곳 클릭은 뒤 창으로 통과). 위 이미지는 가짜 바탕화면 위에 합성한 것으로, 실제 Unity 화면이 아니라 게임 UI 코드를 가짜 Unity 런타임(`tools/uipreview`)에서 실행해 그린 **근사 렌더링**입니다. 글꼴·간격은 실제와 조금 다를 수 있어요. 다른 화면: [docs/preview](docs/preview)
 
 ## 게임 소개
 화면 아래에 띄워 두는 방치형 RPG. 쥐 귀와 꼬리를 가진 작은 수인족 원정대 4명이 알아서 싸우고, 플레이어는 가끔 들여다보며 성장 방향을 골라요.
@@ -13,6 +13,8 @@
 - **5개 바이옴 · 60지역**: 햇살 들판 → 버섯 숲(독) → 낡은 하수도(갑옷) → 고양이 성(궁수) → 부엉이 탑(보호막). 지역마다 정예, 바이옴 끝엔 이름 있는 보스(분노·소환·예고 후 파티 전체 내려찍기).
 - **성장**: 장비 5등급 + 전설 효과, 이주(프레스티지)와 유산 도토리, 재능, 굴 전통(영구 양자택일), 마을 건물, 자동 훈련·자동 이주.
 - **손으로 할 것**: 기술 2종(돌격 나팔·치즈 냄새, 키 1·2), 치즈 수레, "지금이 이주 적기" 안내. 이주 후 기록 아래 구간은 '질주'.
+- **굴 식구**: 별·성격·태그가 있는 쥐들을 모아(아기 쥐 구출·보스 상자·캠프 게시판) 원정 칸에 편성, 쉬는 식구는 캠프 일. 식구마다 털·머리·눈 색이 달라요(이름 48개).
+- **보따리**: 키워드 장비와 태그 시너지(불씨·치즈·돌·떼·사냥·보물). 보스 상자는 저절로 열려 장착되고, 장비 탭에서 **상자 태그**를 직접 고르면 그 태그로 빌드를 몰 수 있어요.
 - **수집**: 도감 20종, 전설 능력 도감 24칸, 업적(이름 붙은 46개), 모자 13종(꾸미기, 엔딩 후 바퀴마다 하나씩).
 - **분위기**: 쥐들의 말풍선(바이옴마다 영웅별 혼잣말, 보스는 등장하며 한마디), 적의 공격 자세, 바이옴 안에서 아침→저녁으로 바뀌는 하늘, 지평선 언덕·구름, 엔딩 후 "고대의/전설의…" 바퀴.
 - **방치**: 오프라인 진행, 치즈 수레(클릭 보상), 백그라운드 저전력.
@@ -21,8 +23,9 @@
 
 | | |
 |---|---|
-| ![](docs/preview/05_tab_migrate.png) | ![](docs/preview/06_tab_records.png) |
-| ![](docs/preview/15_sewer.png) | ![](docs/preview/21_offline_popup.png) |
+| ![원정대·식구](docs/preview/desk_dark_clear_1920_roster_party.png) | ![장비와 태그 시너지](docs/preview/desk_dark_clear_1920_gear_synergy.png) |
+| ![캠프 게시판](docs/preview/desk_dark_clear_1920_roster_board.png) | ![버섯 숲](docs/preview/desk_light_clear_1920_mushroom.png) |
+| ![부엉이 탑](docs/preview/desk_dark_clear_1920_owltower.png) | ![노을](docs/preview/desk_light_clear_1920_dusk.png) |
 
 - 기획: [DESIGN.md](DESIGN.md) · 플레이 일지: [처음 3시간](reports/story.md) · [4~12시간](reports/story_mid.md) · 작업 메모: [NOTES.md](NOTES.md) · 최신 밸런스 리포트: [reports/latest.md](reports/latest.md)
 
