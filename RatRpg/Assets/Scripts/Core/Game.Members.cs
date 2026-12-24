@@ -56,11 +56,11 @@ namespace RatRpg.Core
         }
 
         /// <summary>A new rat joins the burrow (F2 sources: grown pup, chest card, notice board).</summary>
-        public Member AddMember(HeroClass c, int stars, MemberTrait trait, KeywordTag? tag, int nameIndex = -2)
+        public Member AddMember(HeroClass c, int stars, MemberTrait trait, KeywordTag? tag, int nameIndex = -2, int look = -1)
         {
             var m = new Member { Id = S.NextMemberId++, Class = c, Stars = Math.Max(1, Math.Min(MemberDef.MaxStars, stars)), Trait = trait, Tag = tag };
             m.NameIndex = nameIndex >= -1 ? nameIndex : FreeName();
-            m.Look = (int)(m.Id * 2654435761L % 100000);
+            m.Look = look >= 0 ? look : (int)(m.Id * 2654435761L % 100000); // look given: the face the notice board showed
             S.Members.Add(m);
             Emit(GameEventType.MemberJoined, (int)c, m.Stars, m.Id.ToString());
             return m;

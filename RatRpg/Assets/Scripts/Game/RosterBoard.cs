@@ -84,6 +84,7 @@ namespace RatRpg.Unity
                 bool tall = cols > 1 && ch >= 230;
                 float k = tall ? 2 : 1;
                 var face = UiKit.Icon("Face", card, "hero_" + HeroDef.Get(m.Class).Key, k);
+                face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
                 if (tall) UiKit.PlaceAt(face.rectTransform, 0.5f, 1, 0, -8, 42 * k, 49 * k, 0.5f, 1);
                 else UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -8, 42, 49, 0, 1);
                 float top = tall ? 8 + 49 * k + 4 : 8, left = tall ? 8 : 58;

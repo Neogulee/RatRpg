@@ -847,6 +847,9 @@ for k in HEROES:
         rows, pal = heroes48.build(k, 'breathe', 'open', bare=bare).to_rows(); sprites.append(('hero_' + k + '_breathe' + tail, rows, pal))
         for st in range(4):
             rows, pal = heroes48.build(k, 'idle', 'open', bare=bare, step=st).to_rows(); sprites.append(('hero_' + k + '_walk%d' % st + tail, rows, pal))
+        # 12-25 liveliness: a blink (on both breathing frames), a wind-up before the strike, a cheer with the tool held high
+        for suffix, pose, mood in (('_blink', 'idle', 'blink'), ('_breathe_blink', 'breathe', 'blink'), ('_windup', 'windup', 'open'), ('_cheer', 'cheer', 'happy')):
+            rows, pal = heroes48.build(k, pose, mood, bare=bare).to_rows(); sprites.append(('hero_' + k + suffix + tail, rows, pal))
 # world art for the diorama strip (style A pastel, chosen by the user 2026-12-17), drawn in tools/world_hd.py
 import world_hd
 sprites.extend(world_hd.build_all())

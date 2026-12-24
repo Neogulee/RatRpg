@@ -27,7 +27,9 @@ namespace RatRpg.Core
             for (int i = 0; i < starWeights.Length; i++) { r -= starWeights[i]; if (r <= 0) { stars = i + 1; break; } }
             var trait = _kwRng.Chance(Balance.RecruitTraitChance) ? (MemberTrait)_kwRng.Range(1, MemberDef.TraitCount) : MemberTrait.None;
             var tag = _kwRng.Chance(Balance.RecruitTagChance) ? (KeywordTag?)_kwRng.Range(0, KeywordDef.TagCount) : null;
-            return new Member { Class = c, Stars = stars, Trait = trait, Tag = tag, NameIndex = FreeName() }; // named now so cards can show it
+            var card = new Member { Class = c, Stars = stars, Trait = trait, Tag = tag, NameIndex = FreeName() }; // named now so cards can show it
+            card.Look = (int)(((long)card.NameIndex * 7919 + (int)c * 131 + stars * 17 + 5) * 2654435761L % 100000); // a face now too (no extra dice: the roll order stays)
+            return card;
         }
 
         /// <summary>Let a rolled recruit into the burrow (a name is picked now). Full burrow: acorns instead.</summary>
@@ -42,7 +44,7 @@ namespace RatRpg.Core
                 return null;
             }
             bool taken = card.NameIndex < 0 || S.Members.Exists(x => x.NameIndex == card.NameIndex);
-            return AddMember(card.Class, card.Stars, card.Trait, card.Tag, taken ? -2 : card.NameIndex);
+            return AddMember(card.Class, card.Stars, card.Trait, card.Tag, taken ? -2 : card.NameIndex, card.Look);
         }
 
         /// <summary>Send a bench rat away (makes room). Party members can't be released.</summary>

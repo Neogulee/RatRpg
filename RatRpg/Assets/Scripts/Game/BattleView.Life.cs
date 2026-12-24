@@ -12,7 +12,11 @@ namespace RatRpg.Unity
     {
         private sealed class HeroLife
         {
-            public Sprite Breathe, Happy, Cheer;
+            public Sprite Breathe, Happy, Cheer, Windup, Blink, BreatheBlink;
+            public float NextBlink = 2f, BlinkT; // eyes shut for a moment every few seconds (12-25)
+            public float AtkShow;                // the strike frame stays a beat longer than the lunge
+            public bool CursorOn;                // the cursor is on this hero right now
+            public float PetT, PetRest;          // a pleased little hop when the cursor arrives, then a rest before the next
             public Sprite[] Walk;
             public Image Glow;
             public float SinceAttack = 9f;   // seconds since this hero last struck (idle acts only in a lull)
@@ -31,18 +35,46 @@ namespace RatRpg.Unity
             var hv = _heroes[i];
             var l = Life(i);
             var h = (HeroClass)i;
-            hv.Idle = PartyTab.HeroFrame(h, "", hat);
-            hv.Attack = PartyTab.HeroFrame(h, "_atk", hat) ?? hv.Idle;
-            l.Breathe = PartyTab.HeroFrame(h, "_breathe", hat);
-            l.Happy = PartyTab.HeroFrame(h, "_happy", hat);
-            l.Cheer = PartyTab.HeroFrame(h, "_cheer", hat) ?? l.Happy; // C: arms up (G3), else the happy face
-            var w0 = PartyTab.HeroFrame(h, "_walk0", hat);
-            l.Walk = w0 == null ? null : new[] { w0, PartyTab.HeroFrame(h, "_walk1", hat) ?? w0, PartyTab.HeroFrame(h, "_walk2", hat) ?? w0, PartyTab.HeroFrame(h, "_walk3", hat) ?? w0 };
+            var m = G.PartyMember(h); // the rat in this slot: its own fur, hair and eyes
+            hv.Idle = PartyTab.HeroFrame(h, "", hat, m);
+            hv.Attack = PartyTab.HeroFrame(h, "_atk", hat, m) ?? hv.Idle;
+            l.Windup = PartyTab.HeroFrame(h, "_windup", hat, m);
+            l.Blink = PartyTab.HeroFrame(h, "_blink", hat, m);
+            l.Breathe = PartyTab.HeroFrame(h, "_breathe", hat, m);
+            l.BreatheBlink = PartyTab.HeroFrame(h, "_breathe_blink", hat, m) ?? l.Blink;
+            l.Happy = PartyTab.HeroFrame(h, "_happy", hat, m);
+            l.Cheer = PartyTab.HeroFrame(h, "_cheer", hat, m) ?? l.Happy; // C: arms up (G3), else the happy face
+            var w0 = PartyTab.HeroFrame(h, "_walk0", hat, m);
+            l.Walk = w0 == null ? null : new[] { w0, PartyTab.HeroFrame(h, "_walk1", hat, m) ?? w0, PartyTab.HeroFrame(h, "_walk2", hat, m) ?? w0, PartyTab.HeroFrame(h, "_walk3", hat, m) ?? w0 };
+        }
+
+        /// <summary>Preview and tests: pretend the cursor is here (screen pixels, y up). Null = ask the window.</summary>
+        public static Vector2? CursorOverride;
+        private readonly Vector3[] _petCorners = new Vector3[4];
+        private bool _cursorKnown;
+        private float _cursorX, _cursorY;
+
+        /// <summary>Where the cursor is this frame (once a frame, before the heroes are animated). Read from the window,
+        /// so it works while another app has the focus (the game sits beside your work).</summary>
+        private void ReadCursor()
+        {
+            int cx, cy;
+            if (CursorOverride.HasValue) { _cursorKnown = true; _cursorX = CursorOverride.Value.x; _cursorY = CursorOverride.Value.y; }
+            else if (WindowTools.TryCursorClient(out cx, out cy)) { _cursorKnown = true; _cursorX = cx; _cursorY = cy; }
+            else _cursorKnown = false;
+        }
+
+        /// <summary>Is the cursor on this rectangle? (12-25: the rats notice the cursor — a happy face and a small hop.)</summary>
+        private bool CursorOver(RectTransform rt)
+        {
+            if (!_cursorKnown || rt == null) return false;
+            rt.GetWorldCorners(_petCorners);
+            return _cursorX >= _petCorners[0].x && _cursorX <= _petCorners[2].x && _cursorY >= _petCorners[0].y && _cursorY <= _petCorners[2].y;
         }
 
         private HeroLife Life(int i)
         {
-            if (_life[i] == null) _life[i] = new HeroLife { NextIdle = 4f + i * 2.3f };
+            if (_life[i] == null) _life[i] = new HeroLife { NextIdle = 4f + i * 2.3f, NextBlink = 1.5f + i * 0.9f };
             return _life[i];
         }
 
@@ -59,8 +91,12 @@ namespace RatRpg.Unity
             bool frenzy = G.FrenzyTimer > 0;
             float lift = 0f, face = 1f;
             Sprite frame = hv.Idle;
+            float beat = (float)System.Math.Max(0.2, u.Interval);
+            l.AtkShow = atk ? Mathf.Min(0.2f, beat * 0.4f) : Mathf.Max(0, l.AtkShow - dt);
+            // wind-up: the tool goes back just before the blow lands (12-25: a strike was one frame for 0.12 s)
+            bool windup = l.Windup != null && u.Alive && !walking && _enemies.Count > 0 && u.Cooldown > 0 && u.Cooldown < System.Math.Min(0.16, beat * 0.3);
             if (!u.Alive) { l.IdleKind = 0; frame = hv.Idle; }
-            else if (atk) { l.IdleKind = 0; frame = hv.Attack; }
+            else if (atk || (l.AtkShow > 0 && !walking)) { l.IdleKind = 0; frame = hv.Attack; } // the strike stays a beat after the lunge
             else if (walking)
             {
                 l.IdleKind = 0;
@@ -68,6 +104,7 @@ namespace RatRpg.Unity
                 else lift = Mathf.Abs(Mathf.Sin((_walk * 9f) + i)) * 5f;
             }
             else if (CheerLift(i) >= 0f) { l.IdleKind = 0; lift = CheerLift(i); frame = l.Cheer ?? hv.Idle; } // the ending scene
+            else if (windup) { l.IdleKind = 0; frame = l.Windup; }
             else
             {
                 // idle acts in a lull
@@ -91,9 +128,21 @@ namespace RatRpg.Unity
                     else { l.HappyT = Mathf.Max(l.HappyT, 0.05f); lift = k < 0.5f ? Mathf.Round(Mathf.Sin(k * 2f * Mathf.PI) * 3f) * HeroScale : 0f; } // cheer
                     if (l.IdleT >= l.IdleDur) l.IdleKind = 0;
                 }
+                // the cursor came to say hello: a happy face and one small hop, then a rest
+                bool over = CursorOver(hv.Sprite.rectTransform);
+                l.PetRest = Mathf.Max(0, l.PetRest - dt);
+                if (over && !l.CursorOn && l.PetRest <= 0) { l.PetT = 0.4f; l.PetRest = 2.5f; l.IdleKind = 0; }
+                l.CursorOn = over;
+                if (over) l.HappyT = Mathf.Max(l.HappyT, 0.6f);
+                if (l.PetT > 0) { l.PetT = Mathf.Max(0, l.PetT - dt); lift = Mathf.Round(Mathf.Sin((1f - l.PetT / 0.4f) * Mathf.PI) * 4f) * HeroScale; }
                 if (frenzy) lift = Mathf.Round(Mathf.Abs(Mathf.Sin(Time.time * 12f + i * 0.9f)) * 4f) * HeroScale; // the cheese smell: bouncy
                 bool breathIn = Mathf.Repeat(Time.time * 1f + i * 0.29f, 1f) < 0.5f; // 0.5 s each (C)
-                if (l.HappyT > 0 && l.Happy != null) frame = l.Happy;
+                // a blink every few seconds, each hero on its own clock
+                l.BlinkT = Mathf.Max(0, l.BlinkT - dt);
+                l.NextBlink -= dt;
+                if (l.NextBlink <= 0) { l.BlinkT = 0.13f; l.NextBlink = Random.Range(2.5f, 6f); }
+                if (l.HappyT > 0 && l.Happy != null) frame = l.IdleKind == 3 && l.Cheer != null ? l.Cheer : l.Happy; // idle cheer: tool held high
+                else if (l.BlinkT > 0 && l.Blink != null) frame = breathIn && l.Breathe != null ? (l.BreatheBlink ?? l.Blink) : l.Blink;
                 else if (l.Breathe != null) frame = breathIn ? l.Breathe : hv.Idle;
                 else if (breathIn && lift == 0) lift = HeroScale; // no breathing frame: one art pixel up
             }

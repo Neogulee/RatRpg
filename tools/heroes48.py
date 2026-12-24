@@ -113,6 +113,11 @@ def eyes(c, mood):
                 c.put(x, y, EYE_D); c.put(x, y + 1, EYE_D)
             c.put(ex + 1, 22, EYE_M)
         return
+    if mood == 'blink':                                  # shut for a moment: a soft downward curve
+        for ex in (13, 25):
+            c.rect(ex, 23, ex + 2, 23, EYE_D); c.put(ex + 1, 24, EYE_D)
+            c.put(ex - 1 if ex < 20 else ex + 3, 22, EYE_D)
+        return
     if mood == 'hurt':                                   # >  <
         for (a, d) in ((12, 1), (28, -1)):              # > <, two pixels thick
             for (x, y) in ((a, 19), (a + d, 20), (a + 2 * d, 21), (a + 3 * d, 22), (a + 2 * d, 23), (a + d, 24), (a, 25)):
@@ -222,6 +227,12 @@ def d_clothes(c):
 
 def d_weapon(c, pose):
     metal, metal_s, wood = hexc('b8bcc8'), hexc('80849a'), hexc('8a5a34')
+    if pose in ('windup', 'cheer'):                      # pick raised overhead, about to come down
+        c.line(30, 38, 34, 14, wood, 2)
+        c.poly([(27, 13), (33, 10), (39, 14), (38, 16), (33, 13), (28, 16)], metal_s)
+        c.poly([(27, 12), (33, 9), (38, 13), (37, 14), (33, 12), (28, 15)], metal)
+        c.ell(30.5, 33.5, 2.4, 2.2, SKIN)
+        return
     if pose == 'atk':                                    # swung down in front, sparks
         c.line(28, 35, 36, 39, wood, 2)
         c.poly([(33, 32), (38, 36), (37, 46), (35, 45), (36, 38), (32, 35)], metal_s)
@@ -267,6 +278,17 @@ def s_clothes(c):
 
 def s_weapon(c, pose):
     wood, band = hexc('8a5a34'), hexc('c8a070')
+    if pose == 'windup':                                 # band pulled back to the cheek, stone in the pouch
+        c.line(32, 40, 34, 31, wood, 2); c.line(34, 31, 32, 26, wood, 2); c.line(34, 31, 38, 27, wood, 2)
+        c.line(32, 26, 27, 31, band); c.line(38, 27, 27, 31, band)
+        c.ell(27.5, 31.5, 1.6, 1.6, hexc('9a96a0'))
+        c.ell(32.5, 37.5, 2.4, 2.2, SKIN)
+        return
+    if pose == 'cheer':                                  # slingshot held high
+        c.line(31, 34, 33, 24, wood, 2); c.line(33, 24, 31, 19, wood, 2); c.line(33, 24, 37, 20, wood, 2)
+        c.line(31, 19, 34, 22, band); c.line(37, 20, 34, 22, band)
+        c.ell(31.5, 31.5, 2.4, 2.2, SKIN)
+        return
     if pose == 'atk':                                    # slingshot raised, stone flying
         c.line(30, 33, 34, 26, wood, 2); c.line(34, 26, 33, 21, wood, 2); c.line(34, 26, 38, 23, wood, 2)
         c.line(33, 21, 29, 27, band); c.line(38, 23, 29, 27, band)
@@ -315,6 +337,17 @@ def h_clothes(c):
 
 def h_weapon(c, pose):
     wood = hexc('8a6a44')
+    if pose == 'windup':                                 # staff dipped forward, gathering
+        c.line(29, 40, 37, 26, wood, 2)
+        c.ell(37.5, 24.5, 2.6, 2.0, H_GREEN); c.ell(39, 23.5, 1.4, 1.1, H_GREEN_S)
+        c.put(35, 21, hexc('c8f0b0')); c.put(39, 20, hexc('c8f0b0'))
+        c.ell(30, 37, 2.4, 2.2, SKIN)
+        return
+    if pose == 'cheer':                                  # staff lifted, no spell
+        c.line(29, 38, 33, 15, wood, 2)
+        c.ell(33.5, 13, 2.6, 2.0, H_GREEN); c.ell(35, 12, 1.4, 1.1, H_GREEN_S)
+        c.ell(29.5, 34.5, 2.4, 2.2, SKIN)
+        return
     if pose == 'atk':                                    # staff raised, healing glow
         c.line(29, 38, 33, 15, wood, 2)
         c.ell(33.5, 13, 3, 2.4, H_GREEN); c.ell(35, 12, 1.6, 1.2, H_GREEN_S)
@@ -355,6 +388,17 @@ def m_clothes(c):
 
 def m_weapon(c, pose):
     wood = hexc('5a4038')
+    if pose == 'windup':                                 # staff drawn in, the ember flaring up
+        c.line(31, 46, 32, 23, wood, 2)
+        c.ell(32.5, 19.5, 3.0, 3.4, M_ORANGE); c.ell(32.5, 20.2, 1.6, 1.9, hexc('ffd860'))
+        c.put(30, 14, M_ORANGE); c.put(35, 15, M_ORANGE_S); c.put(33, 13, hexc('ffd860'))
+        c.ell(31, 36, 2.4, 2.2, SKIN)
+        return
+    if pose == 'cheer':                                  # staff lifted high
+        c.line(30, 38, 34, 14, wood, 2)
+        c.ell(34.5, 12, 2.2, 2.6, M_ORANGE); c.ell(34.5, 12.6, 1.1, 1.3, hexc('ffd860'))
+        c.ell(30, 34.5, 2.4, 2.2, SKIN)
+        return
     if pose == 'atk':                                    # staff thrust forward, fireball
         c.line(27, 36, 35, 28, wood, 2)
         c.ell(37, 24, 2.8, 2.8, M_ORANGE); c.ell(37.5, 23.5, 1.4, 1.4, hexc('ffd860'))
@@ -375,11 +419,12 @@ HEROES = {
 
 if __name__ == '__main__':
     keys = list(HEROES)
-    variants = [('idle', 'open'), ('atk', 'open'), ('idle', 'happy'), ('idle', 'hurt')]
+    variants = [('idle', 'open'), ('idle', 'blink'), ('windup', 'open'), ('atk', 'open'), ('cheer', 'happy'), ('idle', 'hurt')]
     sheet = Image.new('RGBA', (len(variants) * 4 * 44 + 10, 2 * 110), (0, 0, 0, 255))
+    big_w = len(variants) * 205 + 20
     for b, bg in enumerate([(236, 238, 242), (40, 44, 54)]):
         sheet.paste(bg + (255,), (0, b * 110, sheet.size[0], (b + 1) * 110))
-    big = Image.new('RGBA', (4 * 210, 4 * 250), (236, 238, 242, 255))
+    big = Image.new('RGBA', (big_w, 4 * 250), (236, 238, 242, 255))
     for i, k in enumerate(keys):
         for j, (pose, mood) in enumerate(variants):
             cv = build(k, pose, mood)

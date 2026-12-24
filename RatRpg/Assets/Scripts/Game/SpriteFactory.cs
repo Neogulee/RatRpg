@@ -21,6 +21,20 @@ namespace RatRpg.Unity
             return s;
         }
 
+        /// <summary>A hero frame in one burrow rat's own colours (fur, hair, eyes from Member.Look); the founding four as drawn.</summary>
+        public static Sprite Get(string key, Member m)
+        {
+            if (MemberLook.IsPlain(m)) return Get(key);
+            string k = key + MemberLook.Suffix(m);
+            Sprite s;
+            if (Cache.TryGetValue(k, out s)) return s;
+            var ps = PixelArt.Get(key);
+            if (ps == null) return null; // optional frames (_cheer, _blink) are asked for with a fallback
+            s = Build(MemberLook.Apply(ps, m));
+            Cache[k] = s;
+            return s;
+        }
+
         private static Sprite Build(PixelSprite ps)
         {
             int w = ps.Width, h = ps.Height;
