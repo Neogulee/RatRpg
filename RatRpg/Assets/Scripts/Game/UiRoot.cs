@@ -508,7 +508,7 @@ namespace RatRpg.Unity
             FlushBatches();
             UpdateGuide();
             UpdateHitMask(); // the see-through window's click silhouette (E-R2)
-            if (_toastQueue.Count > 0 && _toastCooldown <= 0)
+            if (_toastQueue.Count > 0 && _toastCooldown <= 0 && ToastSlotFree())
             {
                 var tq = _toastQueue.Dequeue();
                 ShowToastNow(tq.Key, tq.Value);
@@ -535,6 +535,20 @@ namespace RatRpg.Unity
         {
             if (_toastQueue.Count > 6) _toastQueue.Dequeue();
             _toastQueue.Enqueue(new KeyValuePair<string, float>(text, life));
+        }
+
+        /// <summary>Shortest time a toast stays up before a newer one may push it off (12-25).</summary>
+        public const float ToastMinRead = 1.6f;
+
+        /// <summary>
+        /// Three toasts fit. In a burst (a chest opening right after a catch: four or five lines in two seconds) the oldest
+        /// used to be pushed off after ~1 s, before it could be read; now the next one waits until the oldest has had its time.
+        /// </summary>
+        private bool ToastSlotFree()
+        {
+            if (_toastArea == null || _toastArea.childCount < 3) return true;
+            var oldest = _toastArea.GetChild(0).GetComponent<Fader>();
+            return oldest == null || oldest.Age >= ToastMinRead;
         }
 
         private void ShowToastNow(string text, float life)
@@ -740,6 +754,7 @@ namespace RatRpg.Unity
     {
         public float Life = 3f;
         private float _t;
+        public float Age { get { return _t; } }
         private CanvasGroup _g;
 
         private void Start() { _g = gameObject.AddComponent<CanvasGroup>(); _g.blocksRaycasts = false; }

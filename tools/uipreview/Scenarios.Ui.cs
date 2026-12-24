@@ -937,6 +937,7 @@ public static partial class PreviewProgram
         ExpectOnScreen(caughtHead, "caught toast");
         // the other ending: it gets away
         FakeRuntime.Run(46f);
+        g.S.Stage = 4; g.ResetCombat(); // 46 s on, the party may stand at a boss (no runaways there): back to a plain stage
         g.RareTimer = 0;
         for (int k = 0; k < 100 && !g.RareOnField; k++) FakeRuntime.Run(0.1f);
         var second = g.Enemies.FirstOrDefault(u => u.Rare);
