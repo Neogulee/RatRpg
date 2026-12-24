@@ -127,6 +127,7 @@ namespace RatRpg.Core
             Add("achtitle_codex_24", "완전한 도감", "Complete Codex");
             Add("achtitle_bestiary_10", "관찰 일지", "Field Notes");
             Add("achtitle_bestiary_20", "동물 박사", "Naturalist");
+            Add("achtitle_bestiary_30", "황금 사냥꾼", "Gold Chaser"); // 12-25: every kind, the golden runaways included
 
             // ---- hats for reaching each lap after the ending
             Add("hat_laurel", "고대의 월계관", "Ancient Laurel");
@@ -168,6 +169,33 @@ namespace RatRpg.Core
             Add("rat_name_45", "수염", "Whisker");
             Add("rat_name_46", "솜털", "Downy");
             Add("rat_name_47", "콩고물", "Crumb");
+
+            // ---- 12-25: a fourth species per biome and each biome's golden runaway
+            Add("enemy_hopper", "메뚜기", "Grasshopper");
+            Add("enemy_puffball", "포자 뭉치", "Puffball");
+            Add("enemy_piranha", "하수구 물고기", "Drain Fish");
+            Add("enemy_empty_armor", "빈 갑옷", "Empty Armour");
+            Add("enemy_wisp", "도깨비불", "Wisp");
+            Add("enemy_gold_beetle", "황금 풍뎅이", "Golden Beetle");
+            Add("enemy_gold_shroom", "황금 버섯", "Golden Shroom");
+            Add("enemy_gold_fish", "황금 물고기", "Golden Fish");
+            Add("enemy_lucky_cat", "복고양이", "Lucky Cat");
+            Add("enemy_gold_bat", "황금 박쥐", "Golden Bat");
+            Add("enemylore_hopper", "풀숲에서 튀어나와 걷어찬다. 아프지만 한 방에 눕는다.", "Springs from the grass and kicks. Hits hard, falls fast.");
+            Add("enemylore_puffball", "숲 위를 떠다니는 포자 덩어리. 건드리면 독 가루를 뿜는다.", "A ball of spores adrift. Touch it and it puffs poison.");
+            Add("enemylore_piranha", "물웅덩이에서 뛰어올라 문다. 이빨은 악어 못지않다.", "Leaps from puddles to bite. Its teeth rival the croc's.");
+            Add("enemylore_empty_armor", "성 복도를 혼자 걷는 갑옷. 안에는 아무도 없다.", "Armour that walks the castle halls alone. Nobody is inside.");
+            Add("enemylore_wisp", "탑 계단을 떠도는 푸른 불. 앞줄을 지나 뒤를 태운다.", "A blue flame on the tower stairs. Slips past the front line.");
+            Add("enemylore_gold_beetle", "들판의 보물. 싸우지 않고 달아나기만 한다.", "The meadow's treasure. It never fights, only runs.");
+            Add("enemylore_gold_shroom", "백 년에 한 번 핀다는 버섯. 발이 달렸을 줄이야.", "Sprouts once a century. Nobody mentioned the legs.");
+            Add("enemylore_gold_fish", "삼킨 동전이 배 속에서 짤랑거리는 물고기.", "A fish that jingles with the coins it swallowed.");
+            Add("enemylore_lucky_cat", "앞발을 흔드는 금빛 고양이. 쥐에게도 복을 줄까?", "A golden cat waving a paw. Does its luck reach rats?");
+            Add("enemylore_gold_bat", "보물 더미에서 자는 박쥐. 깨면 곧장 날아간다.", "Sleeps on the tower's hoard. Wakes, and is gone.");
+            Add("rare_appeared", "{0}! 달아나기 전에 잡아요", "{0}! Catch it before it runs");
+            Add("rare_caught", "{0} 잡았다! 골드 +{1}, 상자 열쇠 +{2}", "Caught the {0}! +{1} gold, +{2} chest keys");
+            Add("rare_escaped", "{0}이(가) 달아났어요", "The {0} got away");
+            Add("stat_rares", "황금 손님 {0}", "Golden runaways {0}");
+            Add("rare_gone", "달아났다…", "Got away...");
         }
     }
 }

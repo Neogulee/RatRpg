@@ -120,6 +120,24 @@ namespace RatRpg.Unity
                     }
                     break;
                 }
+                case GameEventType.RareAppeared:
+                case GameEventType.RareCaught:
+                case GameEventType.RareEscaped:
+                {
+                    // a ring of sparkles where it stands (caught: twice as many, plus the gold it carried)
+                    EnemyView rv = null;
+                    foreach (var kv in _enemies) if (kv.Value.U != null && kv.Value.U.Rare) rv = kv.Value;
+                    var at = new Vector2(rv != null ? rv.X : 560f, GroundY + 20);
+                    if (e.Type == GameEventType.RareEscaped) { Float(Loc.Get("rare_gone"), at + new Vector2(0, 26), UiKit.TextDim); break; }
+                    int n = e.Type == GameEventType.RareCaught ? 12 : 6;
+                    for (int k = 0; k < n; k++)
+                    {
+                        float ang = k * 2f * Mathf.PI / n;
+                        Shoot("prop_sparkle", at, at + new Vector2(Mathf.Cos(ang) * 46f, 14f + Mathf.Sin(ang) * 30f), 0.55f);
+                    }
+                    if (e.Type == GameEventType.RareCaught) Float("+" + NumberFormat.Short(e.V), at + new Vector2(0, 30), UiKit.Accent, 2);
+                    break;
+                }
                 case GameEventType.HeroMilestone:
                 {
                     var hv = _heroes[e.A];

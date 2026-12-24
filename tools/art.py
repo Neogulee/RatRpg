@@ -416,6 +416,18 @@ ENEMIES = {
  'snake':       ('snake', '8a9a3a', '5a6a1a', 'f0e060'),
  'owl_sage':    ('owl',  '9a7a5a', '6a4a2a', '6fb6ff'),
  'great_owl':   ('owl',  'c8b8a0', '8a7a60', 'ffd75e'),
+ # 12-25: a fourth species per biome, each on a new silhouette (tools/enemies36.py)
+ 'hopper':      ('hopper', '8ab84a', '5a8a2a', 'e8d080'),
+ 'puffball':    ('puff',  'c8a0d8', '8a6aa0', 'fff2b0'),
+ 'piranha':     ('fish',  '5a8ab0', '3a5a80', 'f0f0d0'),
+ 'empty_armor': ('armor', '9aa0b0', '6a7080', 'd9475a'),
+ 'wisp':        ('wisp',  '8ad8f0', '4a9ac0', 'ffffff'),
+ # 12-25: each biome's golden runaway (BiomeDef.Rare)
+ 'gold_beetle': ('bug',   'f2c040', 'c8962a', 'fff2b0'),
+ 'gold_shroom': ('blob',  'f2c040', 'c8962a', 'ffffff'),
+ 'gold_fish':   ('fish',  'f2c040', 'c8962a', 'fff2b0'),
+ 'lucky_cat':   ('beast', 'f2c040', 'c8962a', 'd9475a'),
+ 'gold_bat':    ('bat',   'f2c040', 'c8962a', 'fff2b0'),
 }
 
 # props

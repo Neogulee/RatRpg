@@ -28,7 +28,7 @@ namespace RatRpg.Sim
             foreach (var b in BiomeDef.All)
             {
                 A.True(Loc.Has("biome_" + b.Key), b.Key);
-                foreach (var e in b.Enemies.Concat(new[] { b.Boss })) A.True(Loc.Has("enemy_" + e.Key), e.Key);
+                foreach (var e in b.Enemies.Concat(new[] { b.Boss, b.Rare })) A.True(Loc.Has("enemy_" + e.Key), e.Key);
             }
             for (int i = 0; i < 5; i++) A.True(Loc.Has("rarity_" + i));
             for (int i = 0; i < 6; i++) A.True(Loc.Has("affix_" + i));
@@ -93,7 +93,7 @@ namespace RatRpg.Sim
             foreach (var k in g.S.Bestiary.Keys) A.True(BiomeDef.IsKnownEnemy(k), k);
             var back = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
             A.Eq(g.S.Bestiary.Count, back.Bestiary.Count);
-            A.Eq(20, BiomeDef.EnemyKindCount);
+            A.Eq(30, BiomeDef.EnemyKindCount); // 4 regulars + the boss + the golden runaway, in 5 biomes
         }
 
         [Test] public static void Hats_UnlockByAchievements_AndCycle()
@@ -134,7 +134,7 @@ namespace RatRpg.Sim
         {
             foreach (var h in HeroDef.All) A.True(PixelArt.Get("hero_" + h.Key) != null, h.Key);
             foreach (var b in BiomeDef.All)
-                foreach (var e in b.Enemies.Concat(new[] { b.Boss })) A.True(PixelArt.Get("enemy_" + e.SpriteKey) != null, e.Key);
+                foreach (var e in b.Enemies.Concat(new[] { b.Boss, b.Rare })) A.True(PixelArt.Get("enemy_" + e.SpriteKey) != null, e.Key);
             foreach (var p in new[] { "cart", "crown", "acorn", "coin", "ore" }) A.True(PixelArt.Get("prop_" + p) != null, p);
         }
 
@@ -228,7 +228,7 @@ namespace RatRpg.Sim
             {
                 foreach (var h in HeroDef.All) A.True(Loc.Has("quip_idle_" + b.Key + "_" + h.Key), b.Key + "/" + h.Key);
                 A.True(Loc.Has("bossline_" + b.Boss.SpriteKey), "boss line " + b.Boss.Key);
-                foreach (var e in b.Enemies.Concat(new[] { b.Boss })) A.True(Loc.Has("enemylore_" + e.Key), "lore " + e.Key);
+                foreach (var e in b.Enemies.Concat(new[] { b.Boss, b.Rare })) A.True(Loc.Has("enemylore_" + e.Key), "lore " + e.Key);
             }
         }
 

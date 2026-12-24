@@ -72,6 +72,8 @@ namespace RatRpg.Unity
                 // the lost pup: rare, and worth a click
                 case GameEventType.PupAppeared:
                 case GameEventType.PupRescued:
+                // a golden runaway caught: rare, and it paid
+                case GameEventType.RareCaught:
                     return true;
                 case GameEventType.NewZone:
                     return BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0; // a new lap brings a new enemy trick
@@ -691,6 +693,9 @@ namespace RatRpg.Unity
                 case GameEventType.RelicFound: return UiKit.Rich(Loc.F("relic_found", (int)e.V, NumberFormat.Short(Game.RelicPower)), UiKit.RarityColors[4]);
                 case GameEventType.AutoMigrateUnlocked: return UiKit.Rich(Loc.Get("auto_migrate_unlocked_on"), UiKit.Accent); // now switches itself on (A)
                 case GameEventType.PupAppeared: return UiKit.Rich(Loc.Get("pup_appeared"), UiKit.Accent);
+                case GameEventType.RareAppeared: return UiKit.Rich(Loc.F("rare_appeared", Loc.EnemyName(e.S)), UiKit.Accent);
+                case GameEventType.RareCaught: return UiKit.Rich(Loc.F("rare_caught", Loc.EnemyName(e.S), NumberFormat.Short(e.V), (int)Balance.RareChestKeys), UiKit.Good);
+                case GameEventType.RareEscaped: return Loc.F("rare_escaped", Loc.EnemyName(e.S));
                 case GameEventType.PupRescued: return UiKit.Rich(Loc.F("pup_rescued", NumberFormat.Short(e.V)), UiKit.Good);
                 case GameEventType.PupMissed: return UiKit.Rich(Loc.Get("pup_missed"), UiKit.TextDim);
                 case GameEventType.TraditionAvailable: return UiKit.Rich(Loc.Get("trad_available"), UiKit.Accent);

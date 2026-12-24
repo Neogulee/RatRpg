@@ -85,6 +85,8 @@ namespace RatRpg.Core
         public double FastestMigration;    // shortest run (seconds) that ended in a migration, 0 = none yet
         public double BestMigrationGain;   // largest single-migration damage multiplier gain (after/before), 0 = none yet
         public int PupsRescued;
+        public int RaresCaught;            // golden runaways caught (12-25)
+        public bool FirstGuestCame;        // the rat that moves in by itself after the first migration (12-25)
         public double FastestEnding;       // shortest PlayTime to the ending over every save (kept through a data reset)
         public int RecordStage;            // best stage reached before the last data reset (0 = never reset)
         public int Restarts;               // data resets so far

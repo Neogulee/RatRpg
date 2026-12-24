@@ -638,5 +638,58 @@ namespace RatRpg.Sim
             A.True(Game.AwakeningIsNews(25) && Game.AwakeningIsNews(100) && Game.AwakeningIsNews(250) && Game.AwakeningIsNews(1000) && Game.AwakeningIsNews(2500));
             A.True(!Game.AwakeningIsNews(125) && !Game.AwakeningIsNews(750) && !Game.AwakeningIsNews(1175) && !Game.AwakeningIsNews(30));
         }
+
+        [Test] public static void GoldenRunaway_Appears_Flees_AndPaysWhenCaught()
+        {
+            var g = Game.NewGame(15);
+            g.S.Gold = 1e30;
+            g.S.BestStageEver = Balance.RareFirstZone * Balance.StagesPerZone; // far enough for runaways
+            g.S.Stage = 3; g.ResetCombat();
+            // too weak to kill it: it shows up, never hurts anyone, and leaves on time
+            g.RareTimer = 0;
+            for (int i = 0; i < 100 && !g.RareOnField; i++) g.Tick(0.1);
+            A.True(g.RareOnField && g.Events.Exists(e => e.Type == GameEventType.RareAppeared && e.S == "gold_beetle"), "the meadow's runaway stepped out");
+            var rare = g.Enemies.Find(u => u.Rare);
+            rare.Hp = rare.MaxHp = 1e300;
+            double keys = g.S.ChestKeys;
+            for (int i = 0; i < (int)(Balance.RareFleeSeconds * 10) + 20 && g.RareOnField; i++) g.Tick(0.1);
+            A.True(!g.RareOnField && g.Events.Exists(e => e.Type == GameEventType.RareEscaped), "it got away");
+            A.Eq(0, g.S.RaresCaught); A.Near(keys, g.S.ChestKeys, 1e-9);
+            A.True(g.RareTimer >= Balance.RareIntervalMin, "the next one is a while off");
+            // strong enough: caught, pays gold and chest keys, enters the bestiary
+            for (int i = 0; i < 300; i++) g.LevelUp(HeroClass.Digger);
+            g.RareTimer = 0; g.Events.Clear();
+            double gold = g.S.Gold;
+            for (int i = 0; i < 300 && g.S.RaresCaught == 0; i++) g.Tick(0.1);
+            A.Eq(1, g.S.RaresCaught);
+            var caught = g.Events.Find(e => e.Type == GameEventType.RareCaught);
+            A.True(caught.V > 0 && g.S.Bestiary.ContainsKey("gold_beetle") && g.Events.Exists(e => e.Type == GameEventType.NewSpecies && e.S == "gold_beetle"));
+            var s2 = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Eq(1, s2.RaresCaught);
+            // none before the party has been far enough, none on a boss stage
+            var early = Game.NewGame(16);
+            early.RareTimer = 0;
+            for (int i = 0; i < 300; i++) early.Tick(0.1);
+            A.True(!early.Events.Exists(e => e.Type == GameEventType.RareAppeared), "no runaway in the first zones");
+        }
+
+        [Test] public static void FirstGuest_MovesIn_OnceAfterTheFirstMigration()
+        {
+            var g = Game.NewGame(21);
+            int before = g.S.Members.Count;
+            g.S.RunTime = Balance.FirstGuestDelay + 1;
+            g.Tick(0.1);
+            A.Eq(before, g.S.Members.Count); // not before a migration
+            g.S.Prestiges = 1; g.S.RunTime = 10;
+            g.Tick(0.1);
+            A.Eq(before, g.S.Members.Count); // and not right away
+            g.S.RunTime = Balance.FirstGuestDelay + 1;
+            g.Tick(0.1);
+            A.Eq(before + 1, g.S.Members.Count);
+            A.True(g.S.FirstGuestCame && g.S.Members[g.S.Members.Count - 1].Stars >= 2 && g.Events.Exists(e => e.Type == GameEventType.MemberJoined));
+            for (int i = 0; i < 50; i++) g.Tick(0.1);
+            A.Eq(before + 1, g.S.Members.Count); // once
+            A.True(SaveCodec.Deserialize(SaveCodec.Serialize(g.S)).FirstGuestCame);
+        }
     }
 }

@@ -578,6 +578,7 @@ namespace RatRpg.Unity
               .Append(Loc.F("stat_legcodex", s.LegendaryCodexCount(), HeroDef.Count * GameState.LegendaryPowerKinds)).Append(")\n");
             sb.Append(Loc.F("stat_achievements", s.Achievements.Count, AchievementDef.All.Length, Math.Round(Balance.AchievementGoldBonus * 100 * s.Achievements.Count)));
             if (s.PupsRescued > 0) sb.Append("    ").Append(Loc.F("stat_pups", s.PupsRescued));
+            if (s.RaresCaught > 0) sb.Append("    ").Append(Loc.F("stat_rares", s.RaresCaught));
             UiKit.SetText(_stats, sb.ToString());
             // records survive a data reset (A): the title says how many restarts they span
             UiKit.SetText(_recTitle, Loc.Get("rec_title") + (s.Restarts > 0 ? "  " + UiKit.Rich(Loc.F("rec_restarts", s.Restarts), UiKit.TextDim) : ""));
@@ -597,14 +598,14 @@ namespace RatRpg.Unity
             var htxt = UiKit.Text("T", head, Loc.F("bestiary_title", s.Bestiary.Count, BiomeDef.EnemyKindCount, Math.Round(Balance.BestiaryGoldBonus * 100 * s.Bestiary.Count)), 11, TextAnchor.MiddleLeft, UiKit.Accent);
             UiKit.Place(htxt.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
             RectTransform strip = null;
-            int n = 0;
+            int n = 0, perRow = BiomeDef.KindsPerBiome; // a row per biome: its regulars, the boss, the golden runaway (12-25)
             foreach (var def in BiomeDef.AllEnemies())
             {
-                if (n % 10 == 0) strip = UiKit.Row("Bestiary", _list, 52, UiKit.Panel); // 36px enemies need the room [cross:C]
+                if (n % perRow == 0) strip = UiKit.Row("Bestiary", _list, 52, UiKit.Panel); // 36px enemies need the room [cross:C]
                 double kills;
                 bool known = s.Bestiary.TryGetValue(def.Key, out kills);
                 var ic = UiKit.Icon("E", strip, "enemy_" + def.SpriteKey, 1); // 36px enemies: 1x keeps the old 2x footprint [cross:C]
-                UiKit.PlaceAt(ic.rectTransform, 0, 0, 24 + (n % 10) * 46, 12, 42, 37, 0.5f, 0); // native size, above the count
+                UiKit.PlaceAt(ic.rectTransform, 0, 0, 24 + (n % perRow) * 46, 12, 42, 37, 0.5f, 0); // native size, above the count
                 ic.color = known ? Color.white : new Color(0, 0, 0, 0.55f);
                 if (known)
                 {
@@ -614,7 +615,7 @@ namespace RatRpg.Unity
                     UiKit.Tooltip(ic, () => Tips.Species(_ui.Game, d));
                 }
                 var lbl = UiKit.Text("N", strip, known ? NumberFormat.Short(kills) : Loc.Get("bestiary_unknown"), 9, TextAnchor.LowerCenter, UiKit.TextDim);
-                UiKit.PlaceAt(lbl.rectTransform, 0, 0, 24 + (n % 10) * 46, 0, 46, 12, 0.5f, 0);
+                UiKit.PlaceAt(lbl.rectTransform, 0, 0, 24 + (n % perRow) * 46, 0, 46, 12, 0.5f, 0);
                 n++;
             }
             foreach (var a in AchievementDef.All)

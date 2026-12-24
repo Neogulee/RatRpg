@@ -182,7 +182,7 @@ namespace RatRpg.Core
         public static double BotTagValue = 0.25;          // F4 tag-matching bot: a rat with the build's tag is worth +25% over its stars // F4 bots hire board rats costing at most this share of held acorns
 
         // ---- pacing of "something new" (G request): a biome's species join one by one
-        public static int[] SpeciesJoinZones = { 0, 0, 6 }; // 0-based zone of the biome where its 1st/2nd/3rd species start roaming
+        public static int[] SpeciesJoinZones = { 0, 0, 6, 9 }; // 0-based zone of the biome where its 1st/2nd/3rd species start roaming
 
         // camp art / burrow rooms (R2): a built building is drawn at stage 0, grows at these levels.
         // `village` sim: casual reaches ~5 at 2h and ~15 at 8h, idle at 2-4h / 8h, active at 2h / 6h.
@@ -237,6 +237,17 @@ namespace RatRpg.Core
         public static double CartIntervalMin = 170;
         public static double CartIntervalMax = 430;
         public static double CartVisibleTime = 15;
+        // 12-25 golden runaways: each biome's rare creature. It never attacks, runs off after RareFleeSeconds, and pays
+        // gold + chest keys when caught (the party goes for it first). Own dice. Fills the long "nothing new" stretches
+        // of re-climbs (the second run sat 27 min in the meadow with nothing unseen) and gives the bestiary a chase.
+        public static int RareFirstZone = 6;             // best zone ever before the first one shows
+        public static double RareFirstDelayMin = 240, RareFirstDelayMax = 360;
+        public static double RareIntervalMin = 420, RareIntervalMax = 780; // online seconds between runaways
+        public static double RareHpMult = 8;             // x a regular enemy of the stage: a few seconds of everyone's damage at the frontier
+        public static double RareFleeSeconds = 14;
+        public static double RareGoldSeconds = 60;       // gold = this many seconds of income
+        public static double RareChestKeys = 2;          // toward the next boss chest
+        public static double FirstGuestDelay = 480;      // run seconds after the first migration until a rat hears of the burrow and moves in
         // lost pup: rare "look up" moment (A12). Separate dice from the fight.
         public static int PupFirstZone = 8;              // after the first walls: acorns already mean something
         public static double PupIntervalMin = 1800;      // online seconds between pups

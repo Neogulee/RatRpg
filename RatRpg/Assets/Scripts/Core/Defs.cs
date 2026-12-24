@@ -51,24 +51,25 @@ namespace RatRpg.Core
         public string Key;
         public EnemyDef[] Enemies;
         public EnemyDef Boss;
+        public EnemyDef Rare;   // 12-25: the biome's golden runaway (no attack, flees, pays well when caught)
 
         public static readonly BiomeDef[] All =
         {
             new BiomeDef { Key = "meadow",
-                Enemies = new[] { E("beetle", 1.0, 0.9), E("slug", 1.3, 0.7), E("sparrow", 0.8, 1.2) },
-                Boss = E("toad_chief", 1, 1) },
+                Enemies = new[] { E("beetle", 1.0, 0.9), E("slug", 1.3, 0.7), E("sparrow", 0.8, 1.2), E("hopper", 0.7, 1.3) },
+                Boss = E("toad_chief", 1, 1), Rare = E("gold_beetle", 1, 0) },
             new BiomeDef { Key = "mushroom",
-                Enemies = new[] { E("shroomling", 1.1, 0.9, EnemyTrait.Poison), E("spider", 0.9, 1.2, EnemyTrait.Poison), E("mole_bandit", 1.2, 1.0) },
-                Boss = E("spider_queen", 1, 1, EnemyTrait.Poison) },
+                Enemies = new[] { E("shroomling", 1.1, 0.9, EnemyTrait.Poison), E("spider", 0.9, 1.2, EnemyTrait.Poison), E("mole_bandit", 1.2, 1.0), E("puffball", 0.9, 1.0, EnemyTrait.Poison) },
+                Boss = E("spider_queen", 1, 1, EnemyTrait.Poison), Rare = E("gold_shroom", 1, 0) },
             new BiomeDef { Key = "sewer",
-                Enemies = new[] { E("roach", 0.8, 1.1), E("sludge", 1.4, 0.8, EnemyTrait.Armored), E("trap_golem", 1.2, 1.1, EnemyTrait.Armored) },
-                Boss = E("sewer_croc", 1, 1, EnemyTrait.Armored) },
+                Enemies = new[] { E("roach", 0.8, 1.1), E("sludge", 1.4, 0.8, EnemyTrait.Armored), E("trap_golem", 1.2, 1.1, EnemyTrait.Armored), E("piranha", 0.7, 1.4) },
+                Boss = E("sewer_croc", 1, 1, EnemyTrait.Armored), Rare = E("gold_fish", 1, 0) },
             new BiomeDef { Key = "catcastle",
-                Enemies = new[] { E("cat_soldier", 1.1, 1.1), E("cat_archer", 0.85, 1.3, EnemyTrait.BackRow), E("furball", 1.3, 0.8) },
-                Boss = E("cat_captain", 1, 1, EnemyTrait.BackRow) },
+                Enemies = new[] { E("cat_soldier", 1.1, 1.1), E("cat_archer", 0.85, 1.3, EnemyTrait.BackRow), E("furball", 1.3, 0.8), E("empty_armor", 1.3, 0.9, EnemyTrait.Armored) },
+                Boss = E("cat_captain", 1, 1, EnemyTrait.BackRow), Rare = E("lucky_cat", 1, 0) },
             new BiomeDef { Key = "owltower",
-                Enemies = new[] { E("bat", 0.8, 1.2, EnemyTrait.BackRow), E("snake", 1.1, 1.1, EnemyTrait.Poison), E("owl_sage", 1.2, 1.0, EnemyTrait.Shielder) },
-                Boss = E("great_owl", 1, 1, EnemyTrait.Shielder) },
+                Enemies = new[] { E("bat", 0.8, 1.2, EnemyTrait.BackRow), E("snake", 1.1, 1.1, EnemyTrait.Poison), E("owl_sage", 1.2, 1.0, EnemyTrait.Shielder), E("wisp", 0.8, 1.2, EnemyTrait.BackRow) },
+                Boss = E("great_owl", 1, 1, EnemyTrait.Shielder), Rare = E("gold_bat", 1, 0) },
         };
 
         private static EnemyDef E(string key, double hp, double atk, EnemyTrait trait = EnemyTrait.None)
@@ -76,17 +77,20 @@ namespace RatRpg.Core
             return new EnemyDef { Key = key, SpriteKey = key, HpMult = hp, AtkMult = atk, Trait = trait };
         }
 
-        /// <summary>Every enemy kind in biome order (regulars then boss), for the bestiary.</summary>
+        /// <summary>Every enemy kind in biome order (regulars, the boss, then the golden runaway), for the bestiary.</summary>
         public static IEnumerable<EnemyDef> AllEnemies()
         {
             foreach (var b in All)
             {
                 foreach (var e in b.Enemies) yield return e;
                 yield return b.Boss;
+                if (b.Rare != null) yield return b.Rare;
             }
         }
 
-        public static int EnemyKindCount { get { return All.Length * 4; } }
+        /// <summary>Kinds per biome (a bestiary row).</summary>
+        public static int KindsPerBiome { get { return All[0].Enemies.Length + 1 + (All[0].Rare != null ? 1 : 0); } }
+        public static int EnemyKindCount { get { int n = 0; foreach (var b in All) n += b.Enemies.Length + 1 + (b.Rare != null ? 1 : 0); return n; } }
 
         public static bool IsKnownEnemy(string key)
         {
@@ -199,7 +203,7 @@ namespace RatRpg.Core
                 list.Add(new AchievementDef { Id = "lap_" + lap, Kind = AchievementKind.Lap, Threshold = lap });
             foreach (var c in new[] { 6, 12, 24 })
                 list.Add(new AchievementDef { Id = "codex_" + c, Kind = AchievementKind.LegendaryCodex, Threshold = c });
-            foreach (var n in new[] { 10, BiomeDef.EnemyKindCount })
+            foreach (var n in new[] { 10, 20, BiomeDef.EnemyKindCount }) // 20 was "all of them" until 12-25 (saves hold its id)
                 list.Add(new AchievementDef { Id = "bestiary_" + n, Kind = AchievementKind.Bestiary, Threshold = n });
             return list.ToArray();
         }
