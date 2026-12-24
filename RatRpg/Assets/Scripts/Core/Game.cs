@@ -35,6 +35,7 @@ namespace RatRpg.Core
         EliteAppeared,         // a zone boss with a temperament stepped out (A = EliteAffix, V = 1 the first time ever, S = spawn id)
         BossMended,            // a mending boss closed some wounds (V = hp, S = spawn id)
         TrophyGained,          // a named boss left its keepsake (A = trophy 0..4, V = tier 1..5, S = boss key)
+        EliteActed,            // a temperament's one-off move (A = EliteAffix: Splitting = a twin stepped out, Stubborn = it got up; S = spawn id)
     }
 
     public struct GameEvent
@@ -72,6 +73,7 @@ namespace RatRpg.Core
         public bool IsMinion;        // summoned: does not count toward stage kills
         public EliteAffix Affix;     // a zone boss's temperament (12-25)
         public double AffixTimer;    // caller: next call; mending: next tick
+        public bool AffixUsed;       // splitting: has split; stubborn: has stood up
         public EnemyTrait Trait2;    // a second trick a temperament adds (warded = shielder)
         public bool Rare;            // a golden runaway: no attack, gone when FleeTimer runs out
         public double FleeTimer;

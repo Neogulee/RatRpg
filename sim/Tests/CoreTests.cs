@@ -139,6 +139,8 @@ namespace RatRpg.Sim
                 failed = g.Events.Any(e => e.Type == GameEventType.BossFailed || e.Type == GameEventType.PartyWiped);
             }
             A.True(failed, "boss should beat a level-1 party");
+            var fail = g.Events.FirstOrDefault(e => e.Type == GameEventType.BossFailed);
+            if (fail.Type == GameEventType.BossFailed) A.True(fail.V > 0.5 && fail.V <= 1 && fail.S != null, "the failure says how much of the boss was left: " + fail.V);
             A.Eq(Balance.StagesPerZone * 3 - 1, g.S.Stage);
             A.True(g.S.Farming);
         }
@@ -185,6 +187,7 @@ namespace RatRpg.Sim
             A.Eq(EliteDef.Count, join.Length);
             for (int z = 1; z < join[0]; z++) A.Eq(EliteAffix.None, EliteDef.ForZone(z), "none before the first joins, zone " + z);
             for (int i = 0; i < join.Length; i++) A.Eq((EliteAffix)(i + 1), EliteDef.ForZone(join[i]), "the newcomer shows at its own zone");
+            A.Eq(6, EliteDef.CountBeforeEnding, "six on the first trip, the rest on the laps");
             var seen = new HashSet<EliteAffix>();
             EliteAffix prev = EliteAffix.None;
             for (int z = 1; z <= Balance.FinalZone * 2; z++)
@@ -209,7 +212,7 @@ namespace RatRpg.Sim
         private static Unit EliteBoss(Game g, EliteAffix want, int levels = 400)
         {
             int zone = 0;
-            for (int z = 1; z < Balance.FinalZone && zone == 0; z++) if (EliteDef.ForZone(z) == want) zone = z;
+            for (int z = 1; z < Balance.FinalZone * 2 && zone == 0; z++) if (EliteDef.ForZone(z) == want) zone = z;
             A.True(zone > 0, "a zone with " + want);
             g.RecordCombatEvents = true;
             g.S.HeroLevels[0] = levels; g.S.HeroLevels[1] = levels;
@@ -271,6 +274,59 @@ namespace RatRpg.Sim
             for (int i = 0; i < 50; i++) g.Tick(0.1);
             A.True(mend.Hp > 0.55e300, "mended over five seconds");
             A.True(g.Events.Any(e => e.Type == GameEventType.BossMended), "and says so");
+
+            // splitting: at half health a twin steps out, once; when the boss falls the twin runs and the stage is cleared
+            g = Game.NewGame(5);
+            var split = EliteBoss(g, EliteAffix.Splitting, 2000);
+            int splitStage = g.S.Stage;
+            split.MaxHp = 1e300; split.Hp = 0.45e300; split.Atk = 0;
+            for (int i = 0; i < 30 && g.Enemies.Count < 2; i++) g.Tick(0.1);
+            A.Eq(2, g.Enemies.Count, "a twin beside it");
+            var twin = g.Enemies.First(u => !u.IsBoss);
+            A.True(twin.IsMinion && twin.MaxHp < split.Hp, "the twin carries part of what the boss had left");
+            A.True(g.Events.Any(e => e.Type == GameEventType.EliteActed && e.A == (int)EliteAffix.Splitting), "and the screen is told");
+            twin.Atk = 0; twin.Hp = twin.MaxHp = 1e300;
+            for (int i = 0; i < 30; i++) g.Tick(0.1);
+            A.Eq(2, g.Enemies.Count, "it splits only once");
+            split.Hp = 1;
+            for (int i = 0; i < 60 && g.S.Stage == splitStage; i++) g.Tick(0.1);
+            A.Eq(splitStage + 1, g.S.Stage, "the boss fell: its twin ran and the stage is cleared");
+
+            // frenzied: nearly dead, it swings about twice as often
+            g = Game.NewGame(5);
+            var frenzy = EliteBoss(g, EliteAffix.Frenzied, 1);
+            Func<double, int> swings = frac =>
+            {
+                var h = Game.NewGame(5);
+                var b = EliteBoss(h, EliteAffix.Frenzied, 1);
+                b.MaxHp = 1e300; b.Hp = frac * 1e300; b.Atk = 1e-12;
+                int n = 0;
+                for (int i = 0; i < 200; i++) { h.Tick(0.1); n += h.Events.Count(e => e.Type == GameEventType.HeroHurt); h.Events.Clear(); if (!h.BossSpawned) break; }
+                return n;
+            };
+            int calm = swings(1.0), wild = swings(0.1);
+            A.True(wild >= calm * 1.6, "frenzied swings: " + calm + " healthy, " + wild + " nearly dead");
+
+            // draining: a hit it lands closes its wounds
+            g = Game.NewGame(5);
+            var drain = EliteBoss(g, EliteAffix.Draining, 1);
+            drain.MaxHp = 1e300; drain.Hp = 0.5e300; drain.Atk = 1e-12;
+            for (int i = 0; i < 60; i++) g.Tick(0.1);
+            A.True(drain.Hp > 0.5e300 * 1.05, "it fed on its hits");
+
+            // stubborn: falls, gets up once at part of its health, then falls for good
+            g = Game.NewGame(5);
+            var stub = EliteBoss(g, EliteAffix.Stubborn, 2000);
+            int stubStage = g.S.Stage;
+            stub.Atk = 0; stub.Hp = 1;
+            for (int i = 0; i < 20 && !g.Events.Any(e => e.Type == GameEventType.EliteActed); i++) g.Tick(0.1);
+            A.True(g.Events.Any(e => e.Type == GameEventType.EliteActed && e.A == (int)EliteAffix.Stubborn), "it got up");
+            A.True(stub.Alive && g.S.Stage == stubStage, "and the fight goes on");
+            A.True(!g.Events.Any(e => e.Type == GameEventType.BossKilled), "no reward for the first fall");
+            stub.Hp = 1;
+            for (int i = 0; i < 60 && g.S.Stage == stubStage; i++) g.Tick(0.1);
+            A.Eq(stubStage + 1, g.S.Stage, "the second fall is final");
+            A.Eq(1, g.Events.Count(e => e.Type == GameEventType.BossKilled), "one reward");
 
             // warded: a shield comes up by itself
             g = Game.NewGame(5);
@@ -776,6 +832,21 @@ namespace RatRpg.Sim
             // and of the first times, only the round ones are announced once levels run high
             A.True(Game.AwakeningIsNews(25) && Game.AwakeningIsNews(100) && Game.AwakeningIsNews(250) && Game.AwakeningIsNews(1000) && Game.AwakeningIsNews(2500));
             A.True(!Game.AwakeningIsNews(125) && !Game.AwakeningIsNews(750) && !Game.AwakeningIsNews(1175) && !Game.AwakeningIsNews(30));
+        }
+
+        [Test] public static void GoldenRunaway_WaitsOutTheFirstMinutesOfANewBurrow()
+        {
+            // 12-25: one stepped out two seconds after a migration (zone 1, a level-2 digger) and paid 390 gold
+            var g = Game.NewGame(15);
+            g.S.BestStageEver = Balance.RareFirstZone * Balance.StagesPerZone;
+            g.S.Prestiges = 1; g.S.RunTime = 0;
+            g.S.Stage = 3; g.ResetCombat();
+            g.RareTimer = 0;
+            for (int i = 0; i < 300; i++) { g.Tick(0.1); g.S.Stage = 3; }
+            A.True(!g.Events.Exists(e => e.Type == GameEventType.RareAppeared), "none in the first half minute after a migration");
+            g.S.RunTime = Balance.RareMinRunSeconds; g.S.Stage = 3; g.ResetCombat();
+            for (int i = 0; i < 100 && !g.RareOnField; i++) g.Tick(0.1);
+            A.True(g.RareOnField, "after that they come as usual");
         }
 
         [Test] public static void GoldenRunaway_Appears_Flees_AndPaysWhenCaught()

@@ -83,7 +83,7 @@ namespace RatRpg.Sim
                                     else if (e.V >= 1) text = Loc.F("new_zone", Loc.BiomeTitle(e.A) + " " + e.A);
                                     break;
                                 case GameEventType.BiomeEntered: if (e.V >= 1 && Loc.Has("biome_tip_" + e.S)) text = Loc.Get("biome_tip_" + e.S); break;
-                                case GameEventType.BossFailed: text = Loc.Get("boss_failed"); break;
+                                case GameEventType.BossFailed: text = e.V > 0 ? Loc.F("boss_failed_left", NumberFormat.Pct(e.V)) : Loc.Get("boss_failed"); break;
                                 case GameEventType.WallCloser: text = Loc.F("wall_closer", NumberFormat.Pct(e.V)); break;
                                 case GameEventType.Prestige: text = Loc.F("migrated", NumberFormat.Short(e.V)); break;
                                 case GameEventType.PrestigeAvailable: if (e.A < 2) text = Loc.Get("tip_prestige"); break;
@@ -93,6 +93,12 @@ namespace RatRpg.Sim
                                 case GameEventType.HatUnlocked: text = Loc.F("hat_unlocked", Loc.Get("hat_" + e.S)); break;
                                 case GameEventType.BossKilled: if (e.V >= 1 && BiomeDef.IsNamedBossZone(Game.ZoneOf(e.A))) text = Loc.F("boss_down", Loc.EnemyName(e.S)); break;
                                 case GameEventType.Ending: text = Loc.Get("ending_title"); break;
+                                // 12-25: what the later additions say on screen
+                                case GameEventType.RareAppeared: text = Loc.F("rare_appeared", Loc.EnemyName(e.S)); break;
+                                case GameEventType.RareCaught: text = Loc.F("rare_caught", Loc.EnemyName(e.S), NumberFormat.Short(e.V), (int)Balance.RareChestKeys); break;
+                                case GameEventType.RareEscaped: text = Loc.F("rare_escaped", Loc.EnemyName(e.S)); break;
+                                case GameEventType.EliteAppeared: if (e.V >= 1) text = Loc.F("elite_new", Loc.Get(EliteDef.LocKey((EliteAffix)e.A)), Loc.Get(EliteDef.DescLocKey((EliteAffix)e.A))); break;
+                                case GameEventType.TrophyGained: text = Loc.F("trophy_gained", Loc.Get(TrophyDef.LocKey(e.A)), TrophyDef.Roman((int)e.V), Game.TrophyEffectText(e.A, (int)e.V)); break;
                             }
                             if (text == null || e.Time < fromH * 3600) continue;
                             sb.AppendLine($"| {NumberFormat.Duration(e.Time)} | {text.Replace("|", "/")} | 지역 {g.S.Zone}, 영웅 Lv {string.Join("/", g.S.HeroLevels)} |");

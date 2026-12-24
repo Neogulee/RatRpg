@@ -410,6 +410,9 @@ public static partial class PreviewProgram
     private static void ExpectOnScreen(string text, string what)
     {
         string probe = text.Length > 10 ? text.Substring(0, 10) : text;
+        // a toast may wait its turn: with three lines up, the next one comes when the oldest has had UiRoot.ToastMinRead
+        // (CI seed 8722: the chest line came 1 s later than this check looked). Present at once = no time passes.
+        for (int k = 0; k < 30 && !FakeRuntime.DrawList().Contains(probe); k++) FakeRuntime.Run(0.1f);
         if (!FakeRuntime.DrawList().Contains(probe)) throw new Exception(what + ": expected to see \"" + probe + "\"");
     }
 

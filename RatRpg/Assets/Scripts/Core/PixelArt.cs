@@ -15482,6 +15482,46 @@ namespace RatRpg.Core
                 "..klk..",
                 "..kkk..",
             });
+            Add("prop_elite_splitting", new Dictionary<char, string> { {'.', null}, {'L', "3e8f4a"}, {'k', "2b1d24"}, {'l', "7fd06a"} }, new[]
+            {
+                ".kk.kk.",
+                "kllkllk",
+                "klLkLlk",
+                ".kk.kk.",
+                "..k.k..",
+                ".kLkLk.",
+                ".kk.kk.",
+            });
+            Add("prop_elite_frenzied", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'r', "d9475a"}, {'w', "ffffff"} }, new[]
+            {
+                "k.....k",
+                "rk...kr",
+                "krk.krk",
+                "krrkrrk",
+                ".kwrwk.",
+                ".krrrk.",
+                "..kkk..",
+            });
+            Add("prop_elite_draining", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'r', "d9475a"}, {'w', "ffffff"} }, new[]
+            {
+                "...k...",
+                "..krk..",
+                "..krk..",
+                ".krrrk.",
+                "krwrrrk",
+                "krrrrrk",
+                ".kkkkk.",
+            });
+            Add("prop_elite_stubborn", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'r', "d9475a"}, {'w', "ffffff"} }, new[]
+            {
+                ".kk.kk.",
+                "krrkrrk",
+                "krrwrrk",
+                "krwkwrk",
+                ".krwrk.",
+                "..krk..",
+                "...k...",
+            });
             Add("prop_elite_warded", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'u', "6fb6ff"}, {'w', "ffffff"} }, new[]
             {
                 "kkkkkkk",

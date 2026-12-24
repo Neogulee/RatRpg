@@ -203,6 +203,11 @@ namespace RatRpg.Core
             Add("elite_4", "가시 돋친", "Thorned"); Add("elited_4", "때린 영웅이 가시에 찔려요", "Pricks every hero who hits it");
             Add("elite_5", "아무는", "Mending"); Add("elited_5", "싸우는 동안 상처가 아물어요", "Its wounds close while it fights");
             Add("elite_6", "방패 두른", "Warded"); Add("elited_6", "방패를 거듭 둘러요", "Raises a shield again and again");
+            Add("elite_7", "갈라지는", "Splitting"); Add("elited_7", "체력이 반이 되면 분신이 나와요", "At half health a twin steps out");
+            Add("elite_8", "사나운", "Frenzied"); Add("elited_8", "다칠수록 더 빨리 때려요", "The more it bleeds the faster it hits");
+            Add("elite_9", "빨아먹는", "Draining"); Add("elited_9", "때릴 때마다 상처가 아물어요", "Every hit it lands closes its wounds");
+            Add("elite_10", "끈질긴", "Stubborn"); Add("elited_10", "쓰러져도 한 번은 다시 일어나요", "Falls, and gets up once");
+            Add("elite_split", "갈라졌다!", "It split!"); Add("elite_stood", "아직 안 끝났다!", "Not done yet!");
             Add("elite_new", "새 보스 기질 — {0}: {1}", "A new boss temperament — {0}: {1}");
             Add("elite_boss", "{0} 보스", "{0} boss");
             Add("stat_elites", "보스 기질 {0}/{1}", "Boss temperaments {0}/{1}");
