@@ -256,6 +256,7 @@ namespace RatRpg.Core
             };
             Enemies.Add(u);
             SpawnedThisStage++;
+            if (boss && !named) ApplyEliteAffix(u, zone);
         }
 
         /// <summary>
@@ -431,6 +432,7 @@ namespace RatRpg.Core
             }
             target.Hp -= dmg;
             EmitCombat(GameEventType.HeroAttack, (int)attacker.Class, dmg, target.SpawnId.ToString());
+            if (target.Affix == EliteAffix.Thorned && !chained) EliteThorns(attacker, target);
             if (!chained) KwAfterHit(attacker, target, dmg, _lastCrit && !_inFollowUp);
             var h = attacker.Class;
             double ls = GearSum(h, AffixType.LifeSteal);
@@ -508,6 +510,7 @@ namespace RatRpg.Core
                     continue;
                 }
                 if (e.WeakenTimer > 0) e.WeakenTimer -= dt;
+                if (e.Affix != EliteAffix.None) TickEliteAffix(e, dt);
                 if (e.Has(EnemyTrait.Shielder))
                 {
                     e.ShieldTimer -= dt;

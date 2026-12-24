@@ -302,6 +302,7 @@ namespace RatRpg.Sim
                     double hours = args.Length > 2 ? double.Parse(args[2]) : 10;
                     double timeouts = 0, bossWipes = 0, fieldWipes = 0;
                     var slots = new double[Balance.StagesPerZone];
+                    var byAffix = new double[EliteDef.Count + 2]; var killsByAffix = new double[EliteDef.Count + 2]; // [0] none, [1..6], [7] named
                     double[] segEdge = { 0, 2, 5, 10, 20, 40, 1e9 }; var segBoss = new double[6]; var segAll = new double[6];
                     var clock = new System.Collections.Generic.List<double>();
                     var gapsFirst = new System.Collections.Generic.List<double>(); var gapsOther = new System.Collections.Generic.List<double>();   // seconds between back-to-back failures at one stage
@@ -311,6 +312,18 @@ namespace RatRpg.Sim
                         var r = Runner.Run(Persona.Active(), hours, (ulong)(5200 + i));
                         lock (lk) { timeouts += r.BossFails; bossWipes += r.WipesAtBoss; fieldWipes += r.Wipes - r.WipesAtBoss; for (int k = 0; k < slots.Length; k++) slots[k] += r.WipeBySlot[k];
                             clock.AddRange(r.FrontierBossClockUsed);
+                            for (int k = 0; k < r.FailTimes.Count; k++)
+                                if (r.FailStages[k] % Balance.StagesPerZone == 0)
+                                {
+                                    int fz = Game.ZoneOf(r.FailStages[k]);
+                                    byAffix[BiomeDef.IsNamedBossZone(fz) ? EliteDef.Count + 1 : (int)EliteDef.ForZone(fz)]++;
+                                }
+                            foreach (var bk in r.BossKillTimes)
+                                if (bk.firstEver || true)
+                                {
+                                    int kz = Game.ZoneOf(bk.stage);
+                                    killsByAffix[BiomeDef.IsNamedBossZone(kz) ? EliteDef.Count + 1 : (int)EliteDef.ForZone(kz)]++;
+                                }
                             for (int k = 0; k < r.FailTimes.Count; k++)
                                 for (int sgi = 0; sgi < 6; sgi++)
                                     if (r.FailTimes[k] >= segEdge[sgi] * 3600 && r.FailTimes[k] < segEdge[sgi + 1] * 3600) { segAll[sgi]++; if (r.FailStages[k] % Balance.StagesPerZone == 0) segBoss[sgi]++; }
@@ -326,6 +339,10 @@ namespace RatRpg.Sim
                     Console.WriteLine(sb.ToString());
                     gapsFirst.Sort(); gapsOther.Sort();
                     Func<System.Collections.Generic.List<double>, string> med = l => l.Count == 0 ? "-" : $"{l[l.Count / 2]:0} s (n={l.Count})";
+                    var af = new System.Text.StringBuilder("boss failures per 100 boss kills, by temperament: ");
+                    for (int a = 0; a < byAffix.Length; a++)
+                        af.Append($"{(a == 0 ? "plain" : a == EliteDef.Count + 1 ? "named" : ((EliteAffix)a).ToString())} {100 * byAffix[a] / Math.Max(1, killsByAffix[a]):0.0} (n={byAffix[a]})  ");
+                    Console.WriteLine(af.ToString());
                     var sg = new System.Text.StringBuilder("share of failures at a boss, by play time: ");
                     for (int sgi = 0; sgi < 6; sgi++) if (segAll[sgi] > 0) sg.Append($"{segEdge[sgi]}-{(segEdge[sgi + 1] > 1e8 ? "" : segEdge[sgi + 1].ToString())}h {segBoss[sgi] / segAll[sgi]:P0} (n={segAll[sgi]})  ");
                     Console.WriteLine(sg.ToString());

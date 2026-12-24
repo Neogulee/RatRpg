@@ -232,3 +232,6 @@ F2. 별 등급 표시, 성격 아이콘(첫 묶음 8개), 이름 목록 한/영 
 - `tools/enemies36.py`에 hopper·puff·fish·armor·wisp 모양(대기/공격), `tools/art.py` ENEMIES에 새 종 5 + 황금 5(기존 모양을 금색으로: 풍뎅이·버섯·물고기·복고양이·박쥐). 이름·도감 글(`Loc.Content.cs`), 도감 글 길이 제한(한 40·영 72자) 맞춤.
 - 띠 위 황금 손님: 제자리 깡충, 반짝이, 달아나기 3초 전 깜빡임(B1 `AnimateRare`). 나타남·잡음·놓침 알림, 잡으면 금액이 크게 뜸. 기록 탭 도감은 바이옴마다 한 줄(6칸).
 - 아쉬운 점: 메뚜기 뒷다리가 어색함, 황금 풍뎅이 얼굴이 크림색 그대로. 손볼 가치 있음.
+
+### C 기질 배지 6개 (review/elites, 2026-12-25) — 사용자 확인 대기 [cross]
+- `tools/art.py` PROPS에 `elite_swift`(번개)·`elite_giant`(큰 얼굴)·`elite_caller`(나팔)·`elite_thorned`(붉은 가시)·`elite_mending`(초록 십자)·`elite_warded`(파란 방패), 7x7. 임시 그림에 가까움 — 날쌘·부르는은 작게 보면 뜻이 덜 분명.

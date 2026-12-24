@@ -15357,6 +15357,66 @@ namespace RatRpg.Core
                 "..kggk..",
                 "...kk...",
             });
+            Add("prop_elite_swift", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'y', "ffd75e"} }, new[]
+            {
+                "..kkk..",
+                ".kyyk..",
+                "kyykkk.",
+                "kyyyyyk",
+                ".kkkyyk",
+                "..kyyk.",
+                "..kkk..",
+            });
+            Add("prop_elite_giant", new Dictionary<char, string> { {'.', null}, {'M', "7d8a99"}, {'k', "2b1d24"}, {'m', "b8c4d0"}, {'w', "ffffff"} }, new[]
+            {
+                ".kkkkk.",
+                "kMmmmMk",
+                "kmwmwmk",
+                "kmmmmmk",
+                "kmkkkmk",
+                "kMmmmMk",
+                ".kkkkk.",
+            });
+            Add("prop_elite_caller", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'y', "ffd75e"} }, new[]
+            {
+                "k....kk",
+                "kk.kkyk",
+                "kykyyyk",
+                "kyyyyok",
+                "kykyyyk",
+                "kk.kkyk",
+                "k....kk",
+            });
+            Add("prop_elite_thorned", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'r', "d9475a"}, {'w', "ffffff"} }, new[]
+            {
+                "k..k..k",
+                ".krkrk.",
+                ".krrrk.",
+                "krrwrrk",
+                ".krrrk.",
+                ".krkrk.",
+                "k..k..k",
+            });
+            Add("prop_elite_mending", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'l', "7fd06a"} }, new[]
+            {
+                "..kkk..",
+                "..klk..",
+                "kkklkkk",
+                "klllllk",
+                "kkklkkk",
+                "..klk..",
+                "..kkk..",
+            });
+            Add("prop_elite_warded", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'u', "6fb6ff"}, {'w', "ffffff"} }, new[]
+            {
+                "kkkkkkk",
+                "kuuwuuk",
+                "kuwwwuk",
+                "kuuwuuk",
+                ".kuuuk.",
+                "..kuk..",
+                "...k...",
+            });
             Add("prop_armor", new Dictionary<char, string> { {'.', null}, {'M', "7d8a99"}, {'k', "2b1d24"}, {'m', "b8c4d0"}, {'w', "ffffff"} }, new[]
             {
                 "kkkkkk",

@@ -32,6 +32,8 @@ namespace RatRpg.Core
         RareAppeared,          // a golden runaway is on the field (A = zone, S = species key)
         RareCaught,            // ...and was caught (A = zone, V = gold, S = species key)
         RareEscaped,           // ...or got away (S = species key)
+        EliteAppeared,         // a zone boss with a temperament stepped out (A = EliteAffix, V = 1 the first time ever, S = spawn id)
+        BossMended,            // a mending boss closed some wounds (V = hp, S = spawn id)
     }
 
     public struct GameEvent
@@ -61,12 +63,15 @@ namespace RatRpg.Core
         public EnemyTrait Trait;
         public EnemyTrait LapTrait;   // extra trick from post-ending laps
         public EnemyTrait LapEcho;    // the final lap's second trick (see BiomeDef.LapEchoTrait)
-        public bool Has(EnemyTrait t) { return t != EnemyTrait.None && (Trait == t || LapTrait == t || LapEcho == t); }
+        public bool Has(EnemyTrait t) { return t != EnemyTrait.None && (Trait == t || Trait2 == t || LapTrait == t || LapEcho == t); }
         public double Shield;        // absorbs damage first
         public double ShieldTimer;
         public bool Enraged;
         public bool Summoned;        // boss already called minions
         public bool IsMinion;        // summoned: does not count toward stage kills
+        public EliteAffix Affix;     // a zone boss's temperament (12-25)
+        public double AffixTimer;    // caller: next call; mending: next tick
+        public EnemyTrait Trait2;    // a second trick a temperament adds (warded = shielder)
         public bool Rare;            // a golden runaway: no attack, gone when FleeTimer runs out
         public double FleeTimer;
         public bool Named;           // biome's named boss: has a signature slam
