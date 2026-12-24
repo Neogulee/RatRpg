@@ -481,4 +481,5 @@ Ratkin 2장(캐릭터 컨셉)은 C 몫(benchmark 7.3). B는 캐릭터 화면 키
 ### B#49 엔딩 뒤 기질 표시 (review/late-elites, 2026-12-25) — 사용자 확인 대기 [cross]
 - 배지 4개(`prop_elite_splitting`·`frenzied`·`draining`·`stubborn`), 분신이 나올 때 "갈라졌다!", 다시 일어날 때 "아직 안 끝났다!"(`EliteActed`) + 반짝이. 빨아먹는 보스는 아무는 보스와 같은 초록 숫자.
 - 미리보기 `EliteTemperaments`가 열 가지를 다 돎(엔딩 뒤 지역은 바퀴 색 적). 샷 `desk_clear_1920_elite_*` 10장.
+- 보스 실패 알림이 남은 체력을 말함: "보스 실패 — 체력 13.4% 남김. 잠시 훈련 후 재도전"(`BossFailed` V = 남은 비율, 모르면 예전 문구). 일지 3시간에 같은 문장이 23번 나오던 줄.
 

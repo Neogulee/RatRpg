@@ -316,6 +316,11 @@ public static partial class PreviewProgram
                 FakeRuntime.Run(1.5f); // toasts come out of a queue one by one
                 ExpectOnScreen(Loc.Get("boss_failed"), "failure toast");
                 ExpectOnScreen(Loc.Get("hint_wait").Substring(0, 3), "wall hint toast");
+                // with the boss's remaining health known, the line says how close it was
+                FakeRuntime.Run(46f);
+                Fire(new GameEvent { Type = GameEventType.BossFailed, V = 0.32, S = "elite:beetle" });
+                FakeRuntime.Run(1.5f);
+                ExpectOnScreen(Loc.F("boss_failed_left", NumberFormat.Pct(0.32)), "failure toast with the health left");
                 Shot("20b_wall_hint");
                 g.S.FailStreak = streak;
             }

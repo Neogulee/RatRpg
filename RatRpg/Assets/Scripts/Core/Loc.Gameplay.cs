@@ -82,6 +82,7 @@ namespace RatRpg.Core
             Add("tag_5_1", "2: 보물 효과 x{0}", "2: Treasure effects x{0}");
             Add("tag_5_2", "4: 효과 x{0} · 원정대 골드 +{1}%", "4: Effects x{0} · party gold +{1}%");
             Add("tag_5_3", "6: 효과 x{0} · 장비가 더 자주 떨어져요", "6: Effects x{0} · gear drops more often");
+            Add("boss_failed_left", "보스 실패 — 체력 {0} 남김. 잠시 훈련 후 재도전", "Boss failed with {0} health left. Training before retrying");
             Add("pup_appeared", "길 잃은 아기 쥐가 헤매고 있어요! 눌러서 데려다주기", "A lost pup is wandering by! Click to walk it home");
             Add("pup_rescued", "아기 쥐를 데려다줬어요! 고마움의 도토리 +{0}", "Pup walked home! Thank-you acorns +{0}");
             Add("pup_missed", "아기 쥐는 혼자 굴로 돌아갔어요", "The pup found its own way home");

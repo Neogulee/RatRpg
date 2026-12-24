@@ -747,8 +747,11 @@ namespace RatRpg.Core
 
         private void FailBoss()
         {
-            if (Enemies.Count > 0) RecordWallAttempt(Enemies[0].HpFrac);
-            Emit(GameEventType.BossFailed, S.Stage);
+            Unit boss = null;
+            for (int i = 0; i < Enemies.Count; i++) if (Enemies[i].IsBoss) { boss = Enemies[i]; break; }
+            if (Enemies.Count > 0) RecordWallAttempt((boss ?? Enemies[0]).HpFrac);
+            // V = how much of the boss was left (0 = unknown): the failure line says how close it was
+            Emit(GameEventType.BossFailed, S.Stage, boss != null ? Math.Max(0, Math.Min(1, boss.HpFrac)) : 0, boss != null ? boss.Key : null);
             StartFarming();
             GoToStage(S.Stage - 1);
             TransitionTimer = Balance.StageTransitionTime;

@@ -139,6 +139,8 @@ namespace RatRpg.Sim
                 failed = g.Events.Any(e => e.Type == GameEventType.BossFailed || e.Type == GameEventType.PartyWiped);
             }
             A.True(failed, "boss should beat a level-1 party");
+            var fail = g.Events.FirstOrDefault(e => e.Type == GameEventType.BossFailed);
+            if (fail.Type == GameEventType.BossFailed) A.True(fail.V > 0.5 && fail.V <= 1 && fail.S != null, "the failure says how much of the boss was left: " + fail.V);
             A.Eq(Balance.StagesPerZone * 3 - 1, g.S.Stage);
             A.True(g.S.Farming);
         }

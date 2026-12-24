@@ -685,6 +685,7 @@ namespace RatRpg.Unity
                     _lastFailToast = Time.unscaledTime;
                     {
                         if (Game.S.FailStreak >= 3) _pendingHint = WallHint(); // stuck for a while: say what actually helps
+                        if (e.Type == GameEventType.BossFailed && e.V > 0) return Loc.F("boss_failed_left", NumberFormat.Pct(e.V)); // how close it was (12-25)
                         return Loc.Get(e.Type == GameEventType.BossFailed ? "boss_failed" : "wiped");
                     }
                 case GameEventType.Achievement: return AchievementToast(e.S); // "title · condition" (C), title alone when that is too long for one pill
