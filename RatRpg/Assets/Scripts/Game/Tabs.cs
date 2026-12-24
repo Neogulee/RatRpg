@@ -67,6 +67,7 @@ namespace RatRpg.Unity
             foreach (var it in _ui.Game.S.Equipped) sb.Append(it == null ? 0 : it.Id).Append(',');
             sb.Append('|');
             foreach (var it in _ui.Game.S.Inventory) sb.Append(it.Id).Append(',');
+            sb.Append('f').Append(_ui.Game.S.FocusTag).Append(_ui.Game.S.ChestsOpened > 0 ? 'c' : '-');
             for (int i = 0; i < HeroDef.Count; i++) sb.Append(_ui.Game.S.IsHired((HeroClass)i) ? 'h' : '-');
             return sb.ToString();
         }
@@ -88,6 +89,7 @@ namespace RatRpg.Unity
             UiKit.Clear(_list);
             var g = _ui.Game;
             SynergyStrip(g);
+            FocusRow(g);
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 var h = (HeroClass)i;
@@ -199,6 +201,43 @@ namespace RatRpg.Unity
                 }
                 UiKit.Tooltip(chip, () => SynergyTip(_ui.Game, tg));
                 x += w + 4;
+            }
+        }
+
+        /// <summary>
+        /// 12-25: "Chest tag: [Auto] (six tag badges)" — the build is the player's to steer (a visit here, not a pick the
+        /// game holds out). Shown once chests or keywords exist. The chosen one is lit; Auto follows the party's main tag.
+        /// </summary>
+        private void FocusRow(Game g)
+        {
+            bool any = g.S.ChestsOpened > 0 || g.S.FocusTag >= 0;
+            for (int t = 0; t < KeywordDef.TagCount && !any; t++) any = g.TagCount((KeywordTag)t) > 0;
+            if (!any) return;
+            var row = UiKit.Row("Focus", _list, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
+            string label = Loc.Get("gear_focus");
+            var lt = UiKit.Text("Label", row, label, 11, TextAnchor.MiddleLeft, UiKit.TextDim);
+            float x = 6, lw = LootArt.Width(label, 11) + 6;
+            UiKit.PlaceAt(lt.rectTransform, 0, 0.5f, x, 0, lw, 22, 0, 0.5f);
+            x += lw;
+            string auto = Loc.Get("gear_focus_auto");
+            float aw = LootArt.Width(auto, 11) + 14;
+            bool isAuto = !g.FocusTag.HasValue;
+            var ab = UiKit.Button("FocusAuto", row, auto, () => { _ui.Game.SetFocusTag(null); _signature = null; }, 11, isAuto ? UiKit.WithAlpha(UiKit.Good, 0.45f) : UiKit.WithAlpha(UiKit.Bg, 0.5f));
+            UiKit.PlaceAt((RectTransform)ab.transform, 0, 0.5f, x, 0, aw, 22, 0, 0.5f);
+            UiKit.Tooltip(ab.targetGraphic, () => Loc.Get("gear_focus_auto_tip"));
+            x += aw + 4;
+            for (int t = 0; t < KeywordDef.TagCount; t++)
+            {
+                var tag = (KeywordTag)t;
+                bool on = g.FocusTag.HasValue && g.FocusTag.Value == tag;
+                var b = UiKit.Button("Focus_" + LootArt.TagKeys[t], row, "", () => { _ui.Game.SetFocusTag(tag); _signature = null; }, 11, on ? UiKit.WithAlpha(UiKit.Good, 0.45f) : UiKit.WithAlpha(UiKit.Bg, 0.5f));
+                UiKit.PlaceAt((RectTransform)b.transform, 0, 0.5f, x, 0, 24, 22, 0, 0.5f);
+                var icon = UiKit.Image("Icon", b.transform, on || isAuto && g.MainTag() == tag ? Color.white : new Color(1, 1, 1, 0.8f));
+                icon.sprite = SpriteFactory.Get(LootArt.TagIcon(tag));
+                icon.raycastTarget = false;
+                UiKit.PlaceAt(icon.rectTransform, 0.5f, 0.5f, 0, 0, 18, 18, 0.5f, 0.5f);
+                UiKit.Tooltip(b.targetGraphic, () => Loc.F("gear_focus_tip", Loc.Get(KeywordDef.TagLocKey(tag))) + "\n\n" + SynergyTip(_ui.Game, tag));
+                x += 24 + 3;
             }
         }
 

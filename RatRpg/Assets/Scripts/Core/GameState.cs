@@ -108,6 +108,7 @@ namespace RatRpg.Core
         public bool AutoMigrate;           // unlocked after AutoMigrateUnlockPrestiges migrations
         public double[] HeroAutoWeights = (double[])AutoPlayer.HeroWeights.Clone(); // 0 = auto-training skips this hero
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged
+        public int FocusTag = -1;          // 12-25: the build tag the player asked for (KeywordTag index); -1 = follow the party's main tag
         public string Language = "ko";
 
         // bookkeeping
@@ -133,6 +134,7 @@ namespace RatRpg.Core
             WallBestHpFrac = Math.Min(1, Num(WallBestHpFrac)); WallStage = Clamp(WallStage, 0, MaxStageAllowed);
             Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, 30);
             KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
+            if (FocusTag < -1 || FocusTag >= KeywordDef.TagCount) FocusTag = -1;
             for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);
             EnsureFamily();
             for (int i = 0; i < Buildings.Length; i++) Buildings[i] = Clamp(Buildings[i], 0, 10000);

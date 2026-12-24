@@ -74,7 +74,19 @@ public static partial class PreviewProgram
         var chip = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "TagChip");
         string tip = GearTab.SynergyTip(g, KeywordTag.Ember);
         if (!tip.Contains("★")) throw new Exception("Ember tier 1 should be on with 4 keywords: " + tip);
+        // 12-25 focus tag: the "Chest tag" row — Auto is lit until the player picks one; the pick steers chests and is lit instead
+        ExpectText(Loc.Get("gear_focus"), "chest tag row on the gear tab");
+        var focusStone = FakeRuntime.All<UnityEngine.UI.Button>().FirstOrDefault(b => b.gameObject.activeInHierarchy && b.gameObject.name == "Focus_stone");
+        if (focusStone == null) throw new Exception("no tag buttons on the chest tag row");
+        if (g.FocusTag.HasValue) throw new Exception("focus tag should start on Auto");
+        focusStone.onClick.Invoke();
+        FakeRuntime.Run(0.5f);
+        if (g.FocusTag != KeywordTag.Stone || g.ChestTag() != KeywordTag.Stone) throw new Exception("clicking the stone badge did not set the chest tag");
         Shot("desk_clear_1920_gear_synergy");
+        var focusAuto = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.activeInHierarchy && b.gameObject.name == "FocusAuto");
+        focusAuto.onClick.Invoke();
+        FakeRuntime.Run(0.5f);
+        if (g.FocusTag.HasValue) throw new Exception("Auto did not clear the chest tag");
         MenuUi.SetPanelOpen(false, -1);
         FakeRuntime.Run(0.3f);
 

@@ -95,6 +95,7 @@ namespace RatRpg.Core
         public static double[] SynergyTagMult = { 1.0, 1.75, 2.5, 3.5 }; // that tag's keyword effects x this per tier (0..3)
         public static double EpicSecondKeywordChance = 0.35;
         public static double KeywordScoreBase = 10, KeywordScorePerZone = 2; // auto-equip "value" of one keyword
+        public static double FocusTagScoreBonus = 1.0; // 12-25 focus tag: auto-equip values a keyword of the chosen tag this much more (x2)
         // ember
         public static double BurnFraction = 1.2;     // of the hit that lit it, dealt over BurnDuration
         public static double BurnDuration = 3.0;
@@ -231,8 +232,10 @@ namespace RatRpg.Core
         public static double TradSturdyTailsHp = 3.0;   // T2-B: party hp
 
         // ---------- Cheese cart (attention reward) ----------
-        public static double CartIntervalMin = 120;
-        public static double CartIntervalMax = 300;
+        // 12-25 (user): fewer, richer carts. Was 120~300 s / 90 s of gold / 30 s frenzy: ~22 of the 26 "look up" moments an hour
+        // were carts, close to nagging someone at work. Interval x1.43, reward x1.43: the same output per hour.
+        public static double CartIntervalMin = 170;
+        public static double CartIntervalMax = 430;
         public static double CartVisibleTime = 15;
         // lost pup: rare "look up" moment (A12). Separate dice from the fight.
         public static int PupFirstZone = 8;              // after the first walls: acorns already mean something
@@ -246,7 +249,7 @@ namespace RatRpg.Core
         public static double CartRegularFreqMax = 1.4;       // ...up to this (glance rhythm: an uncapped cart nagged every ~70s late game);
                                                              // frequency past the cap turns into a richer cart (gold, frenzy length), same output per hour
         public static double CartRegularValuePerLevel = 0.5; // cart gold / frenzy length +50% per level
-        public static double CartGoldSeconds = 90;       // gold burst = this many seconds of income
+        public static double CartGoldSeconds = 130;      // gold burst = this many seconds of income
         public static double CartFrenzyMult = 3.0;
         // Active skills (click to use). 0 = Rally Horn (damage), 1 = Cheese Sniffer (gold).
         public static int[] SkillUnlockZone = { 5, 10 };
@@ -254,7 +257,7 @@ namespace RatRpg.Core
         public static double[] SkillDuration = { 30, 45 };
         public static double[] SkillCooldown = { 240, 420 };
         public static int AutoSkillUnlockPrestiges = 6;   // veteran brigade: skills fire on their own (Rally still waits for bosses)
-        public static double CartFrenzyTime = 30;
+        public static double CartFrenzyTime = 43;
 
         // ---------- Achievements ----------
         public static double AchievementGoldBonus = 0.02;

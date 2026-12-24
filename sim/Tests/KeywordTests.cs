@@ -400,6 +400,33 @@ namespace RatRpg.Sim
             A.Eq(a.S.BestStageEver, b.S.BestStageEver);
             A.Eq(a.S.TotalKills, b.S.TotalKills);
         }
+
+        [Test] public static void FocusTag_SteersChestsAndAutoEquip_AndIsSaved()
+        {
+            var g = Game.NewGame(77);
+            A.True(!g.FocusTag.HasValue, "no focus at the start: chests follow the party");
+            g.SetFocusTag(KeywordTag.Stone);
+            for (int i = 0; i < 8; i++) g.GainChest(5);
+            var all = new List<Item>(g.S.Inventory);
+            foreach (var it in g.S.Equipped) if (it != null) all.Add(it);
+            var keyed = all.FindAll(it => it.HasKeywords);
+            A.True(keyed.Count > 0, "chests gave keyword gear");
+            foreach (var it in keyed) foreach (var k in it.Keywords) A.Eq(KeywordTag.Stone, KeywordDef.TagOf(k));
+            A.Eq(KeywordTag.Stone, g.ChestTag().Value);
+            // auto-equip values the chosen tag's keywords more; other gear scores as before
+            var stone = keyed[0];
+            A.True(g.EquipScore(stone, HeroClass.Digger) > stone.Score(HeroClass.Digger), "focus keywords count extra");
+            g.SetFocusTag(KeywordTag.Ember);
+            A.Near(stone.Score(HeroClass.Digger), g.EquipScore(stone, HeroClass.Digger), 1e-9);
+            // saved, and "auto" goes back to the party's main tag
+            var s2 = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Eq((int)KeywordTag.Ember, s2.FocusTag);
+            g.SetFocusTag(null);
+            A.True(!g.FocusTag.HasValue);
+            A.Eq(g.MainTag(), g.ChestTag());
+            var junk = SaveCodec.Deserialize("{\"focusTag\":99}");
+            A.Eq(-1, junk.FocusTag);
+        }
     }
 
 }

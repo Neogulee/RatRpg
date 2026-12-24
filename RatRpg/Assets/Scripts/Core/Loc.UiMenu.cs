@@ -7,6 +7,11 @@ namespace RatRpg.Core
         static partial void AddUiMenu()
         {
             // L1 boss chest: the chest under the notice board and the pick-one-of-three pop-up
+            // 12-25 focus tag: the player's own build choice on the gear tab
+            Add("gear_focus", "상자 태그", "Chest tag");
+            Add("gear_focus_auto", "자동", "Auto");
+            Add("gear_focus_tip", "{0}: 보스 상자가 이 태그의 장비를 주고, 자동 장착도 이 태그 키워드를 더 쳐줘요.", "{0}: boss chests bring gear of this tag, and auto-equip values its keywords more.");
+            Add("gear_focus_auto_tip", "자동: 지금 원정대에 가장 많은 태그를 따라가요.", "Auto: follows the tag your party has most of.");
             Add("chest_title", "보스 상자", "Boss Chest");
             Add("chest_bag", "가방", "Bag");
             Add("chest_toast_picked", "{0} → {1}", "{0} → {1}");
