@@ -31,7 +31,9 @@ namespace RatRpg.Core
                 PlaceHeirloom();
             }
             else EmitCombat(GameEventType.LevelUp, i, L);
-            if (L % Balance.MilestoneEvery == 0) Emit(GameEventType.HeroMilestone, i, L);
+            bool bestEver = L > S.BestHeroLevels[i];
+            if (bestEver) S.BestHeroLevels[i] = L;
+            if (L % Balance.MilestoneEvery == 0) Emit(GameEventType.HeroMilestone, i, L, bestEver ? "first" : null); // S="first": never been this high (re-climbs after a migration stay quiet)
             if (L == Balance.SkillUnlockLevel || L == Balance.Skill2UnlockLevel) Emit(GameEventType.SkillUnlocked, i, L);
             RefreshHeroStats(false);
             return true;

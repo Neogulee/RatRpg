@@ -633,7 +633,7 @@ namespace RatRpg.Unity
             {
                 case GameEventType.HeroHired: return e.V >= 1 ? Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A)) : null;
                 case GameEventType.HeroUnlocked: return Loc.F("hero_available", Loc.HeroName((HeroClass)e.A));
-                case GameEventType.HeroMilestone: return Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V);
+                case GameEventType.HeroMilestone: return e.S == "first" ? Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V) : null; // re-climbing after a migration is routine (12-25: 55% of all toasts were this)
                 case GameEventType.SkillUnlocked: return Loc.F("skill_unlocked", Loc.HeroName((HeroClass)e.A));
                 case GameEventType.SkillReady:
                     if (e.V >= 2) return UiKit.Rich(Loc.Get("auto_skill_unlocked"), UiKit.Accent);

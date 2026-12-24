@@ -614,5 +614,25 @@ namespace RatRpg.Sim
             for (int i = 0; i < Balance.SkillCooldown[0] * 10; i++) g.Tick(0.1);
             A.True(g.SkillReady(0) && g.Events.Exists(e => e.Type == GameEventType.SkillReady && e.A == 0), "recharged with an event");
         }
+
+        [Test] public static void Awakening_IsNewsOnlyTheFirstTimeEver()
+        {
+            var g = Game.NewGame(41);
+            g.S.Gold = 1e200;
+            for (int i = 0; i < Balance.MilestoneEvery * 2; i++) g.LevelUp(HeroClass.Digger);
+            var first = g.Events.FindAll(e => e.Type == GameEventType.HeroMilestone && e.A == 0);
+            A.Eq(2, first.Count); A.True(first.TrueForAll(e => e.S == "first"), "a level never reached before is news");
+            A.Eq(g.S.HeroLevels[0], g.S.BestHeroLevels[0]);
+            // the record survives a save, and a re-climb (as after a migration) is quiet
+            var s2 = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
+            A.Eq(g.S.BestHeroLevels[0], s2.BestHeroLevels[0]);
+            int best = g.S.BestHeroLevels[0];
+            g.S.HeroLevels[0] = 1; g.Events.Clear(); g.S.Gold = 1e200;
+            for (int i = 0; i < Balance.MilestoneEvery * 3; i++) g.LevelUp(HeroClass.Digger);
+            var again = g.Events.FindAll(e => e.Type == GameEventType.HeroMilestone && e.A == 0);
+            A.Eq(3, again.Count);
+            A.Eq(1, again.FindAll(e => e.S == "first").Count); // only the one past the old best
+            A.True(g.S.BestHeroLevels[0] > best);
+        }
     }
 }

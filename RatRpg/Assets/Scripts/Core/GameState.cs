@@ -68,6 +68,7 @@ namespace RatRpg.Core
         public int CartsSeen;
         public int HeroesEverHired;   // bitmask: rejoining after a migration is not news
         public int[] LegendaryPowers = new int[HeroDef.Count]; // per hero: bitmask of legendary effects ever equipped (codex)
+        public int[] BestHeroLevels = new int[HeroDef.Count];  // per class slot: highest level ever (an awakening below it is a re-climb, not news)
         public const int LegendaryPowerKinds = 6;
         public int LegendaryCodexCount()
         {
@@ -148,6 +149,8 @@ namespace RatRpg.Core
             }
             if (LegendaryPowers == null || LegendaryPowers.Length != HeroDef.Count) LegendaryPowers = new int[HeroDef.Count];
             for (int i = 0; i < LegendaryPowers.Length; i++) LegendaryPowers[i] &= 0x7E; // bits 1..6
+            if (BestHeroLevels == null || BestHeroLevels.Length != HeroDef.Count) BestHeroLevels = new int[HeroDef.Count];
+            for (int i = 0; i < BestHeroLevels.Length; i++) BestHeroLevels[i] = Math.Max(0, Math.Max(BestHeroLevels[i], i < HeroLevels.Length ? HeroLevels[i] : 0));
             for (int i = 0; i < Equipped.Length; i++)
             {
                 var it = Equipped[i];

@@ -46,6 +46,7 @@ namespace RatRpg.Core
                 ["skillCd"] = new List<object>(Array.ConvertAll(s.SkillCooldown, x => (object)x)),
                 ["skillOn"] = new List<object>(Array.ConvertAll(s.SkillActive, x => (object)x)),
                 ["legPowers"] = new List<object>(Array.ConvertAll(s.LegendaryPowers, x => (object)(double)x)),
+                ["bestLv"] = new List<object>(Array.ConvertAll(s.BestHeroLevels, x => (object)(double)x)),
                 ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
@@ -115,6 +116,8 @@ namespace RatRpg.Core
                 for (int i = 0; i < sol.Count && i < s.SkillActive.Length; i++) if (sol[i] is double d2) s.SkillActive[i] = d2;
             if (o.TryGetValue("legPowers", out var lp) && lp is List<object> lpl)
                 for (int i = 0; i < lpl.Count && i < s.LegendaryPowers.Length; i++) if (lpl[i] is double d) s.LegendaryPowers[i] = (int)d;
+            if (o.TryGetValue("bestLv", out var blv) && blv is List<object> bll)
+                for (int i = 0; i < bll.Count && i < s.BestHeroLevels.Length; i++) if (bll[i] is double d3) s.BestHeroLevels[i] = (int)d3;
             s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
             s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
             if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;
