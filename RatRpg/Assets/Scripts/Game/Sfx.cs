@@ -297,6 +297,7 @@ namespace RatRpg.Unity
                 case GameEventType.SynergyTierUp: Play("synergy", 0.5f + 0.1f * Math.Min(3, Math.Max(1, (int)e.V))); break;   // tier 1..3: a little louder each step
                 case GameEventType.PupRescued: Play("rescue", 0.8f); break;   // PupMissed stays silent: no point nagging
                 case GameEventType.NewSpecies: case GameEventType.RelicFound: Play("discover", 0.7f); break;
+                case GameEventType.TrophyGained: Play("discover"); break;
                 case GameEventType.ItemDropped:
                     if (e.V >= 2) Play("legend"); // fanfare only for upgrades
                     break;

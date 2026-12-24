@@ -15357,6 +15357,81 @@ namespace RatRpg.Core
                 "..kggk..",
                 "...kk...",
             });
+            Add("prop_trophy_drum", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'f', "f6dcc8"}, {'g', "9a6a3c"}, {'k', "2b1d24"}, {'r', "d9475a"} }, new[]
+            {
+                "............",
+                ".kkkkkkkkkk.",
+                "kffffffffffk",
+                "kkkkkkkkkkkk",
+                "krgrgrgrgrgk",
+                "kgrgrgrgrgrk",
+                "krgrgrgrgrgk",
+                "kgrgrgrgrgrk",
+                "kkkkkkkkkkkk",
+                "kGGGGGGGGGGk",
+                ".kkkkkkkkkk.",
+                "............",
+            });
+            Add("prop_trophy_silk", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'e', "b8aeb8"}, {'k', "2b1d24"}, {'w', "ffffff"} }, new[]
+            {
+                "...kkkkkk...",
+                "..kGGGGGGk..",
+                "..kkkkkkkk..",
+                ".kwewewewek.",
+                ".kewewewewk.",
+                ".kwewewewek.",
+                ".kewewewewk.",
+                ".kwewewewek.",
+                "..kkkkkkkk..",
+                "..kGGGGGGk..",
+                "...kkkkkk.kw",
+                "..........wk",
+            });
+            Add("prop_trophy_tooth", new Dictionary<char, string> { {'.', null}, {'f', "f6dcc8"}, {'k', "2b1d24"}, {'s', "e2b9a0"}, {'w', "ffffff"} }, new[]
+            {
+                "............",
+                ".kkkkkkkkkk.",
+                ".kffffffffk.",
+                ".kfwwwwwwsk.",
+                "..kfwwwwsk..",
+                "..kfwwwwsk..",
+                "...kfwwsk...",
+                "...kfwwsk...",
+                "....kfsk....",
+                "....kfsk....",
+                ".....kk.....",
+                "............",
+            });
+            Add("prop_trophy_bell", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'o', "f08a3c"}, {'w', "ffffff"}, {'y', "ffd75e"} }, new[]
+            {
+                ".....kk.....",
+                "....kyyk....",
+                "...kkkkkk...",
+                "..kyyyyyyk..",
+                ".kyywyyyyok.",
+                ".kywyyyyyok.",
+                ".kyyyyyyyok.",
+                ".kyyyyyyook.",
+                "kkkkkkkkkkkk",
+                "kyyyykkyyyok",
+                ".kkkkkkkkkk.",
+                "............",
+            });
+            Add("prop_trophy_feather", new Dictionary<char, string> { {'.', null}, {'G', "6b4423"}, {'g', "9a6a3c"}, {'k', "2b1d24"}, {'w', "ffffff"} }, new[]
+            {
+                ".........kk.",
+                ".......kkGgk",
+                "......kGgwgk",
+                ".....kGgwggk",
+                "....kGgwggk.",
+                "...kGgwggk..",
+                "..kGgwggk...",
+                "..kgwggk....",
+                ".kkgggk.....",
+                ".kwkkk......",
+                "kwk.........",
+                "kk..........",
+            });
             Add("prop_elite_swift", new Dictionary<char, string> { {'.', null}, {'k', "2b1d24"}, {'y', "ffd75e"} }, new[]
             {
                 "..kkk..",

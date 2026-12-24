@@ -87,6 +87,7 @@ namespace RatRpg.Core
         public int PupsRescued;
         public int RaresCaught;            // golden runaways caught (12-25)
         public int ElitesSeen;             // bit per EliteAffix ever met (12-25)
+        public int[] Trophies = new int[TrophyDef.Count]; // tier of each boss trophy, 0 = not yet (12-25; kept through migrations)
         public bool FirstGuestCame;        // the rat that moves in by itself after the first migration (12-25)
         public double FastestEnding;       // shortest PlayTime to the ending over every save (kept through a data reset)
         public int RecordStage;            // best stage reached before the last data reset (0 = never reset)

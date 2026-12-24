@@ -235,3 +235,7 @@ F2. 별 등급 표시, 성격 아이콘(첫 묶음 8개), 이름 목록 한/영 
 
 ### C 기질 배지 6개 (review/elites, 2026-12-25) — 사용자 확인 대기 [cross]
 - `tools/art.py` PROPS에 `elite_swift`(번개)·`elite_giant`(큰 얼굴)·`elite_caller`(나팔)·`elite_thorned`(붉은 가시)·`elite_mending`(초록 십자)·`elite_warded`(파란 방패), 7x7. 임시 그림에 가까움 — 날쌘·부르는은 작게 보면 뜻이 덜 분명.
+
+### C 전리품 그림 5개 (review/trophies, 2026-12-25) — 사용자 확인 대기 [cross]
+- `tools/art.py` PROPS `trophy_drum`·`trophy_silk`·`trophy_tooth`·`trophy_bell`·`trophy_feather`, 12x12. 깃털은 어두운 바탕에서 잘 안 보임(갈색) — 밝은 테두리가 필요할 수 있음.
+

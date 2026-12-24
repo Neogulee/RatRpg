@@ -70,6 +70,29 @@ public static partial class PreviewProgram
                     FakeRuntime.Unhover();
                     FakeRuntime.Run(0.2f);
                 }
+                // boss trophies (12-25): the row of five, tiers under them, where the next one waits, what one does on hover
+                {
+                    var keep = (int[])s0.Trophies.Clone();
+                    s0.Trophies[0] = 3; s0.Trophies[1] = 2; s0.Trophies[2] = 2; s0.Trophies[3] = 1; s0.Trophies[4] = 0;
+                    FakeRuntime.Click(Loc.Get("tab_records"));
+                    FakeRuntime.Run(0.5f);
+                    ExpectText(Loc.F("trophy_title", 4, TrophyDef.Count), "trophy count");
+                    ExpectText(Loc.F("trophy_next", TrophyDef.ZoneOf(4, 1), Loc.EnemyName("great_owl")), "where the next trophy waits");
+                    int icons = FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Trophy" && im.sprite != null);
+                    if (icons != TrophyDef.Count) throw new Exception("trophy icons drawn: " + icons);
+                    if (!FakeRuntime.HoverNamed("Trophy")) throw new Exception("no trophy to hover");
+                    FakeRuntime.Run(0.3f);
+                    ExpectText(Game.TrophyEffectText(0, 3), "trophy tooltip: what it does now");
+                    ExpectText(Loc.F("trophy_better", TrophyDef.ZoneOf(0, 4), TrophyDef.Roman(4), Game.TrophyEffectText(0, 4)).Substring(0, 10), "trophy tooltip: the next tier");
+                    Shot("06f_trophies");
+                    FakeRuntime.Unhover();
+                    if (!FakeRuntime.HoverNamed("Trophy", 4)) throw new Exception("no fifth trophy to hover");
+                    FakeRuntime.Run(0.3f);
+                    ExpectText(Loc.F("trophy_locked", TrophyDef.ZoneOf(4, 1), Loc.EnemyName("great_owl")).Substring(0, 8), "a missing trophy says where it is");
+                    FakeRuntime.Unhover();
+                    Array.Copy(keep, s0.Trophies, keep.Length);
+                    FakeRuntime.Run(0.2f);
+                }
                 FakeRuntime.Click(Loc.Get("tab_settings"));
                 FakeRuntime.Run(0.3f);
                 FakeRuntime.Click(Loc.Get("set_language"));
@@ -963,6 +986,13 @@ public static partial class PreviewProgram
         g.S.ElitesSeen |= seenBefore;
         g.S.Stage = stageBefore; g.ResetCombat();
         FakeRuntime.Run(46f);
+        // a boss trophy: the keepsake pops out, one line says what it is and does
+        Fire(new GameEvent { Type = GameEventType.TrophyGained, A = 0, V = 2, S = "toad_chief" });
+        FakeRuntime.Run(0.5f);
+        ExpectOnScreen(Loc.F("trophy_gained", Loc.Get(TrophyDef.LocKey(0)), TrophyDef.Roman(2), Game.TrophyEffectText(0, 2)), "trophy toast");
+        if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.sprite != null && im.sprite.name == TrophyDef.IconKey(0))) throw new Exception("the trophy is not shown over the field");
+        Shot("desk_clear_1920_trophy");
+        FakeRuntime.Run(8f);
     }
 
     private static int EliteDef_FirstZone(EliteAffix a)

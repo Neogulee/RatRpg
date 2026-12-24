@@ -120,6 +120,18 @@ namespace RatRpg.Unity
                     }
                     break;
                 }
+                case GameEventType.TrophyGained:
+                {
+                    // the keepsake pops out where the boss fell and the party gets a ring of sparkles
+                    var at = new Vector2(BossX, GroundY + 40);
+                    Shoot(TrophyDef.IconKey(e.A), at, at + new Vector2(0, 70), 1.1f);
+                    for (int k = 0; k < 10; k++)
+                    {
+                        float ang = k * 2f * Mathf.PI / 10;
+                        Shoot("prop_sparkle", at + new Vector2(0, 40), at + new Vector2(Mathf.Cos(ang) * 54f, 40f + Mathf.Sin(ang) * 34f), 0.7f);
+                    }
+                    break;
+                }
                 case GameEventType.EliteAppeared:
                 {
                     // its temperament, said once over its head as it steps out

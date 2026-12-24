@@ -206,6 +206,18 @@ namespace RatRpg.Core
             Add("elite_new", "새 보스 기질 — {0}: {1}", "A new boss temperament — {0}: {1}");
             Add("elite_boss", "{0} 보스", "{0} boss");
             Add("stat_elites", "보스 기질 {0}/{1}", "Boss temperaments {0}/{1}");
+            // boss trophies (12-25): a keepsake from each biome's named boss, better each lap ({0} = today's number)
+            Add("trophy_0", "두꺼비 북", "Toad Drum"); Add("trophyd_0", "원정대 최대 체력 +{0}%", "Party max HP +{0}%");
+            Add("trophy_1", "여왕의 실타래", "Queen's Silk"); Add("trophyd_1", "독 피해 -{0}%", "Poison hurts {0}% less");
+            Add("trophy_2", "악어 이빨", "Croc Tooth"); Add("trophyd_2", "갑옷 두른 적에게 피해 +{0}%", "+{0}% damage to armored enemies");
+            Add("trophy_3", "대장의 방울", "Captain's Bell"); Add("trophyd_3", "뒷줄을 노리는 적의 피해 -{0}%", "Back-row hunters hit {0}% softer");
+            Add("trophy_4", "부엉이 깃털", "Owl Feather"); Add("trophyd_4", "보스 제한 시간 +{0}초", "+{0} s on every boss's clock");
+            Add("trophy_gained", "전리품! {0} {1} — {2}", "Trophy! {0} {1} — {2}");
+            Add("trophy_title", "전리품 {0}/{1}", "Trophies {0}/{1}");
+            Add("trophy_next", "다음: 지역 {0}의 {1}", "Next: {1} in zone {0}");
+            Add("trophy_all", "모두 모았어요", "All collected");
+            Add("trophy_locked", "아직 없음 — 지역 {0}의 {1}를 꺾으면 얻어요", "Not yet — beat {1} in zone {0}");
+            Add("trophy_better", "지역 {0}에서 {1}: {2}", "Zone {0} makes it {1}: {2}");
         }
     }
 }

@@ -34,6 +34,7 @@ namespace RatRpg.Core
         RareEscaped,           // ...or got away (S = species key)
         EliteAppeared,         // a zone boss with a temperament stepped out (A = EliteAffix, V = 1 the first time ever, S = spawn id)
         BossMended,            // a mending boss closed some wounds (V = hp, S = spawn id)
+        TrophyGained,          // a named boss left its keepsake (A = trophy 0..4, V = tier 1..5, S = boss key)
     }
 
     public struct GameEvent
@@ -167,7 +168,7 @@ namespace RatRpg.Core
             _pupRng = new Rng((seed ?? state.RngState) ^ 0x9E3779B97F4A7C15UL);
             _kwRng = new Rng((seed ?? state.RngState) ^ 0xC2B2AE3D27D4EB4FUL);
             PupTimer = _pupRng.Range(Balance.PupFirstDelayMin, Balance.PupFirstDelayMax); // the first pup comes soon after the first walls
-            _rareRng = new Rng((seed ?? state.RngState) ^ 0xC2B2AE3D27D4EB4FUL);
+            _rareRng = new Rng((seed ?? state.RngState) ^ 0x165667B19E3779F9UL); // its own stream (it shared the keyword stream's seed until 12-25)
             RareTimer = _rareRng.Range(Balance.RareFirstDelayMin, Balance.RareFirstDelayMax);
             SettleLegacyChests();
         }
@@ -309,7 +310,8 @@ namespace RatRpg.Core
             get
             {
                 return (1 + Balance.TalentHpPerLevel * S.Talents[(int)TalentType.ThickFur])
-                     * (S.HasTradition(2, 1) ? Balance.TradSturdyTailsHp : 1);
+                     * (S.HasTradition(2, 1) ? Balance.TradSturdyTailsHp : 1)
+                     * TrophyHpMult;
             }
         }
 

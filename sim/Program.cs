@@ -253,6 +253,40 @@ namespace RatRpg.Sim
                     Console.WriteLine(string.Join(" | ", r.RunLog));
                     return 0;
                 }
+                case "deadtime":
+                {
+                    // 12-25: how much of the time is each hero lying on the ground? (all play, and only while the party pushes its best stage)
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 6;
+                    double hoursD = args.Length > 2 ? double.Parse(args[2]) : 8;
+                    var dead = new double[HeroDef.Count]; var hired = new double[HeroDef.Count];
+                    var deadF = new double[HeroDef.Count]; var hiredF = new double[HeroDef.Count];
+                    var lkD = new object();
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var g = Game.NewGame((ulong)(9100 + i));
+                        g.RecordCombatEvents = false;
+                        double next = 0, lastProgress = 0; int lastMax = 0;
+                        var d = new double[HeroDef.Count]; var h = new double[HeroDef.Count]; var dF = new double[HeroDef.Count]; var hF = new double[HeroDef.Count];
+                        while (g.S.PlayTime < hoursD * 3600)
+                        {
+                            g.Tick(0.2);
+                            if (g.S.MaxStage != lastMax) { lastMax = g.S.MaxStage; lastProgress = g.S.PlayTime; }
+                            if (g.S.PlayTime >= next) { next += 60; AutoPlayer.SpendGold(g); AutoPlayer.SpendOre(g); AutoPlayer.TidyInventory(g); if (AutoPlayer.ShouldPrestige(g, g.S.PlayTime - lastProgress)) { g.Prestige(); AutoPlayer.SpendAcorns(g); lastMax = 0; } }
+                            g.Events.Clear();
+                            bool frontier = g.S.Stage >= g.S.MaxStage - 1 && g.S.PlayTime - lastProgress > 20; // pushing a stage it has not cleared for a while
+                            for (int k = 0; k < HeroDef.Count; k++)
+                            {
+                                if (!g.S.IsHired((HeroClass)k)) continue;
+                                h[k] += 0.2; if (!g.Heroes[k].Alive) d[k] += 0.2;
+                                if (frontier) { hF[k] += 0.2; if (!g.Heroes[k].Alive) dF[k] += 0.2; }
+                            }
+                        }
+                        lock (lkD) for (int k = 0; k < HeroDef.Count; k++) { dead[k] += d[k]; hired[k] += h[k]; deadF[k] += dF[k]; hiredF[k] += hF[k]; }
+                    });
+                    for (int k = 0; k < HeroDef.Count; k++)
+                        Console.WriteLine($"{(HeroClass)k,-10} down {dead[k] / Math.Max(1, hired[k]):P0} of all play, {deadF[k] / Math.Max(1, hiredF[k]):P0} while stuck at the front ({hiredF[k] / Math.Max(1, hired[k]):P0} of play is there)");
+                    return 0;
+                }
                 case "wallprobe":
                 {
                     // 12-25: at each failure, how lopsided is the fight? seconds for the party to kill one regular enemy of that stage,
