@@ -72,6 +72,8 @@ namespace RatRpg.Unity
                 // the lost pup: rare, and worth a click
                 case GameEventType.PupAppeared:
                 case GameEventType.PupRescued:
+                // a golden runaway caught: rare, and it paid
+                case GameEventType.RareCaught:
                     return true;
                 case GameEventType.NewZone:
                     return BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0; // a new lap brings a new enemy trick
@@ -506,7 +508,7 @@ namespace RatRpg.Unity
             FlushBatches();
             UpdateGuide();
             UpdateHitMask(); // the see-through window's click silhouette (E-R2)
-            if (_toastQueue.Count > 0 && _toastCooldown <= 0)
+            if (_toastQueue.Count > 0 && _toastCooldown <= 0 && ToastSlotFree())
             {
                 var tq = _toastQueue.Dequeue();
                 ShowToastNow(tq.Key, tq.Value);
@@ -533,6 +535,20 @@ namespace RatRpg.Unity
         {
             if (_toastQueue.Count > 6) _toastQueue.Dequeue();
             _toastQueue.Enqueue(new KeyValuePair<string, float>(text, life));
+        }
+
+        /// <summary>Shortest time a toast stays up before a newer one may push it off (12-25).</summary>
+        public const float ToastMinRead = 1.6f;
+
+        /// <summary>
+        /// Three toasts fit. In a burst (a chest opening right after a catch: four or five lines in two seconds) the oldest
+        /// used to be pushed off after ~1 s, before it could be read; now the next one waits until the oldest has had its time.
+        /// </summary>
+        private bool ToastSlotFree()
+        {
+            if (_toastArea == null || _toastArea.childCount < 3) return true;
+            var oldest = _toastArea.GetChild(0).GetComponent<Fader>();
+            return oldest == null || oldest.Age >= ToastMinRead;
         }
 
         private void ShowToastNow(string text, float life)
@@ -691,6 +707,9 @@ namespace RatRpg.Unity
                 case GameEventType.RelicFound: return UiKit.Rich(Loc.F("relic_found", (int)e.V, NumberFormat.Short(Game.RelicPower)), UiKit.RarityColors[4]);
                 case GameEventType.AutoMigrateUnlocked: return UiKit.Rich(Loc.Get("auto_migrate_unlocked_on"), UiKit.Accent); // now switches itself on (A)
                 case GameEventType.PupAppeared: return UiKit.Rich(Loc.Get("pup_appeared"), UiKit.Accent);
+                case GameEventType.RareAppeared: return UiKit.Rich(Loc.F("rare_appeared", Loc.EnemyName(e.S)), UiKit.Accent);
+                case GameEventType.RareCaught: return UiKit.Rich(Loc.F("rare_caught", Loc.EnemyName(e.S), NumberFormat.Short(e.V), (int)Balance.RareChestKeys), UiKit.Good);
+                case GameEventType.RareEscaped: return Loc.F("rare_escaped", Loc.EnemyName(e.S));
                 case GameEventType.PupRescued: return UiKit.Rich(Loc.F("pup_rescued", NumberFormat.Short(e.V)), UiKit.Good);
                 case GameEventType.PupMissed: return UiKit.Rich(Loc.Get("pup_missed"), UiKit.TextDim);
                 case GameEventType.TraditionAvailable: return UiKit.Rich(Loc.Get("trad_available"), UiKit.Accent);
@@ -735,6 +754,7 @@ namespace RatRpg.Unity
     {
         public float Life = 3f;
         private float _t;
+        public float Age { get { return _t; } }
         private CanvasGroup _g;
 
         private void Start() { _g = gameObject.AddComponent<CanvasGroup>(); _g.blocksRaycasts = false; }

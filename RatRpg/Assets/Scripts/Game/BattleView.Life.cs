@@ -48,6 +48,22 @@ namespace RatRpg.Unity
             l.Walk = w0 == null ? null : new[] { w0, PartyTab.HeroFrame(h, "_walk1", hat, m) ?? w0, PartyTab.HeroFrame(h, "_walk2", hat, m) ?? w0, PartyTab.HeroFrame(h, "_walk3", hat, m) ?? w0 };
         }
 
+        private float _rareSparkle;
+
+        /// <summary>A golden runaway (12-25): skips on the spot, throws sparkles, and flickers in its last three seconds.</summary>
+        private void AnimateRare(EnemyView ev, Unit u, float dt)
+        {
+            var p = ev.Root.anchoredPosition;
+            p.y = GroundY - 4 + Mathf.Round(Mathf.Abs(Mathf.Sin(Time.time * 7f)) * 3f) * EnemyScale;
+            ev.Root.anchoredPosition = p;
+            if (u.FleeTimer < 3.0) { var c = ev.Sprite.color; c.a = Mathf.Repeat(Time.time * 6f, 1f) < 0.5f ? 1f : 0.45f; ev.Sprite.color = c; }
+            _rareSparkle -= dt;
+            if (_rareSparkle > 0) return;
+            _rareSparkle = 0.22f;
+            var at = new Vector2(p.x + Random.Range(-14f, 14f), GroundY + Random.Range(8f, 34f));
+            Shoot("prop_sparkle", at, at + new Vector2(Random.Range(-10f, 10f), 16f), 0.45f);
+        }
+
         /// <summary>Preview and tests: pretend the cursor is here (screen pixels, y up). Null = ask the window.</summary>
         public static Vector2? CursorOverride;
         private readonly Vector3[] _petCorners = new Vector3[4];

@@ -149,6 +149,7 @@ namespace RatRpg.Sim
                     int c = e.S == null ? -1 : e.S.LastIndexOf(':');
                     return "legendary:" + (c >= 0 ? e.S.Substring(c + 1) : "?"); // a new legendary power
                 case GameEventType.HatUnlocked: return "hat:" + e.A;
+                case GameEventType.RareAppeared: return "rare:" + e.S; // each biome's golden runaway, the first time it steps out
                 case GameEventType.SynergyTierUp: return "tier:" + e.A + ":" + e.V;
                 case GameEventType.TraditionAvailable: return "trad:" + e.A; // each tier is a new choice
                 case GameEventType.Prestige: case GameEventType.PrestigeAvailable:

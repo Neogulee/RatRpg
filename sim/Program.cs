@@ -22,6 +22,8 @@ namespace RatRpg.Sim
                 if (f.DeclaringType == typeof(AutoPlayer)) { f.SetValue(null, double.Parse(a.Substring(eq + 1), CultureInfo.InvariantCulture)); continue; }
                 var v = a.Substring(eq + 1);
                 if (f.FieldType == typeof(int)) f.SetValue(null, int.Parse(v));
+                else if (f.FieldType == typeof(int[])) f.SetValue(null, v.Split(',').Select(int.Parse).ToArray());       // SpeciesJoinZones=0,3,6,9
+                else if (f.FieldType == typeof(double[])) f.SetValue(null, v.Split(',').Select(x => double.Parse(x, CultureInfo.InvariantCulture)).ToArray());
                 else f.SetValue(null, double.Parse(v, CultureInfo.InvariantCulture));
             }
             args = args.Where(a => a.IndexOf('=') <= 0).ToArray();

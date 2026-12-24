@@ -82,6 +82,8 @@ namespace RatRpg.Core
 
             TickCart(dt);
             TickPup(dt);
+            TickRare(dt);
+            TickFirstGuest();
             TickRecruit();
             TickCamp(dt);
             TickBookkeeping(dt);
@@ -224,7 +226,7 @@ namespace RatRpg.Core
             SpawnTimer -= dt;
             if (SpawnTimer <= 0 && Enemies.Count < Balance.MaxConcurrentEnemies)
             {
-                SpawnEnemy(false);
+                if (!TrySpawnRare()) SpawnEnemy(false);
                 SpawnTimer = Balance.SpawnInterval;
             }
         }
@@ -284,13 +286,16 @@ namespace RatRpg.Core
 
         private Unit FrontEnemy()
         {
+            var rare = RareUnit(); // everyone drops what they are doing for a golden runaway
+            if (rare != null) return rare;
             for (int i = 0; i < Enemies.Count; i++) if (Enemies[i].Alive) return Enemies[i];
             return null;
         }
 
         private Unit WeakestEnemy()
         {
-            Unit best = null;
+            Unit best = RareUnit();
+            if (best != null) return best;
             for (int i = 0; i < Enemies.Count; i++)
                 if (Enemies[i].Alive && (best == null || Enemies[i].Hp < best.Hp)) best = Enemies[i];
             return best;
@@ -451,6 +456,7 @@ namespace RatRpg.Core
         private void OnEnemyKilled(Unit e, Unit killer)
         {
             if (!e.IsMinion) KillsThisStage++;
+            if (e.Rare) OnRareCaught(e);
             string species = e.Key.StartsWith("elite:") ? e.Key.Substring(6) : e.Key;
             double seen;
             S.Bestiary.TryGetValue(species, out seen);
@@ -495,6 +501,12 @@ namespace RatRpg.Core
             {
                 var e = Enemies[i];
                 if (!e.Alive) continue;
+                if (e.Rare)
+                {
+                    // a golden runaway never fights; when its time is up it is gone
+                    if (RareFlees(e, dt)) { Enemies.RemoveAt(i); i--; }
+                    continue;
+                }
                 if (e.WeakenTimer > 0) e.WeakenTimer -= dt;
                 if (e.Has(EnemyTrait.Shielder))
                 {

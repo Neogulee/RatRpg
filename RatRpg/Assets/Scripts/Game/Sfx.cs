@@ -284,6 +284,8 @@ namespace RatRpg.Unity
                 case GameEventType.CartAppeared: case GameEventType.CartClicked: Play("cart"); break;
                 case GameEventType.PrestigeAvailable: Play("chime", 0.8f); break;
                 case GameEventType.PupAppeared: Play("pup", 0.8f); break;
+                case GameEventType.RareAppeared: Play("chime", 0.7f); break;      // a golden runaway: look!
+                case GameEventType.RareCaught: Play("cart"); break;               // ...caught: coins (RareEscaped stays silent)
                 case GameEventType.EnemyKilled: PlayKill(); break;
                 case GameEventType.FrenzyStarted: Play("frenzy", 0.8f); break;
                 // burrow family (A's events): a pup growing up also sends MemberJoined, so its own event stays quiet and the join plays once

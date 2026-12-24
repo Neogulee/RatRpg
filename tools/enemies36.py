@@ -188,7 +188,96 @@ def golem(c, atk):
         c.rect(3, 20, 8, 30, SHADE); c.rect(32, 20, 37, 30, SHADE)
 
 
-SHAPES = {'bug': bug, 'blob': blob, 'bird': bird, 'beast': beast, 'snake': snake, 'bat': bat, 'owl': owl, 'golem': golem}
+# ------------------------------------------------------------------ 12-25: five more silhouettes (one new species per biome)
+def hopper(c, atk):                                            # a grasshopper, side on, facing left
+    dx, dy = (-3, -4) if atk else (0, 0)
+    c.ell(23 + dx, 25 + dy, 13, 6, SHADE); c.ell(22.4 + dx, 24.4 + dy, 12.4, 5.4, MAIN)      # long body
+    c.ell(25 + dx, 21 + dy, 9, 2.6, DETAIL)                                                  # folded wing
+    line(c, 27 + dx, 25 + dy, 32 + dx, 12 + dy, SHADE, 3)                                    # big hind thigh
+    if atk: line(c, 33 + dx, 13 + dy, 39, 30, OUT, 2)                                        # kicked out straight
+    else: line(c, 33, 13, 36, 33, OUT, 2); c.rect(34, 33, 38, 34, OUT)
+    for lx in (14, 20):                                                                      # front legs
+        line(c, lx + dx, 29 + dy, lx + dx - 2, 34 if not atk else 32 + dy, OUT)
+    c.ell(10 + dx, 21 + dy, 7, 7, CREAM)                                                     # face
+    eyes(c, (5 + dx, 11 + dx), 18 + dy, 'shut' if atk else 'open')
+    cheeks(c, ((4 + dx, 24 + dy), (13 + dx, 24 + dy)))
+    if atk: c.rect(7 + dx, 25 + dy, 10 + dx, 26 + dy, EYE); c.put(8 + dx, 26 + dy, RED); sparkle(c, 2, 14)
+    else: c.put(8, 25, EYE); c.put(9, 26, EYE)
+    for (x0, x1) in ((9, 20), (12, 26)):                                                     # antennae swept back
+        for i in range(8): c.put(x0 + dx + (x1 - x0) * i // 7, 14 + dy - (i if i < 4 else 7 - i), OUT)
+
+
+def puff(c, atk):                                              # a floating spore ball with dangling threads
+    sq = 2 if atk else 0
+    for tx in (13, 18, 23, 28):                                                              # threads
+        line(c, tx, 26, tx + (1 if tx % 2 else -1), 33 - (tx % 3), SHADE)
+    c.ell(20, 17, 13 + sq, 12 - sq, SHADE); c.ell(19.4, 16.4, 12.4 + sq, 11.4 - sq, MAIN)
+    c.ell(13, 10, 3.4, 2.2, WHITE)                                                           # shine
+    for (x, y) in ((26, 11), (29, 18), (24, 23), (9, 22)): c.ell(x, y, 1.8, 1.6, DETAIL)     # spore spots
+    eyes(c, (10 - sq, 18 - sq), 14 + sq, 'shut' if atk else 'open')
+    cheeks(c, ((8 - sq, 21 + sq), (21 - sq, 21 + sq)))
+    if atk:
+        c.ell(14 - sq, 23, 3, 2.2, EYE)                                                      # puffing out
+        for (x, y) in ((2, 20), (4, 15), (1, 26), (5, 24), (0, 16)): c.ell(x, y, 1.3, 1.3, DETAIL)
+    else:
+        c.rect(13, 22, 15, 22, EYE)
+
+
+def fish(c, atk):                                              # a sewer fish leaping from its puddle, facing left
+    dx = -3 if atk else 0
+    c.ell(20, 33, 12, 2, hx('8ac8f0')); c.put(9, 30, hx('8ac8f0')); c.put(31, 29, hx('8ac8f0')); c.put(27, 31, hx('c8e8ff'))
+    poly(c, [(30 + dx, 19), (39 + dx if not atk else 38, 10), (37 + dx if not atk else 36, 19), (39 + dx if not atk else 38, 28)], SHADE)   # tail fin
+    c.ell(19 + dx, 19, 14, 9, SHADE); c.ell(18.4 + dx, 18.2, 13.4, 8.2, MAIN)
+    c.ell(18 + dx, 23, 10, 3.4, DETAIL)                                                      # pale belly
+    poly(c, [(15 + dx, 11), (22 + dx, 4), (26 + dx, 11)], SHADE)                             # back fin
+    poly(c, [(20 + dx, 22), (25 + dx, 28), (27 + dx, 22)], SHADE)                            # side fin
+    eyes(c, (9 + dx,), 13, 'shut' if atk else 'open')
+    cheeks(c, ((13 + dx, 19),))
+    if atk:
+        poly(c, [(4 + dx, 17), (12 + dx, 20), (4 + dx, 25)], EYE)                            # jaws wide
+        for tx in (6, 8, 10): c.put(tx + dx, 18 + (tx - 6) // 2, WHITE); c.put(tx + dx, 23 - (tx - 6) // 2, WHITE)
+        sparkle(c, 1, 12)
+    else:
+        c.rect(5, 21, 9, 21, EYE); c.put(6, 22, WHITE); c.put(8, 22, WHITE)                  # under-bite teeth
+
+
+def armor(c, atk):                                             # an empty suit of armour that walks
+    steel, steel_d = MAIN, SHADE
+    c.rect(18, 1, 21, 6, DETAIL); c.rect(17, 2, 17, 5, DETAIL)                               # plume
+    c.ell(20, 11, 9, 8, steel_d); c.ell(19.6, 10.6, 8.4, 7.4, steel)                         # helmet
+    c.rect(13, 10, 26, 13, EYE)                                                              # visor slit
+    for ex in (15, 21): c.rect(ex, 11, ex + 2, 12, RED if atk else hx('ffe08a')); c.put(ex, 11, WHITE)
+    c.rect(19, 14, 20, 17, steel_d)
+    for sx in (10, 30): c.ell(sx, 21, 4.4, 3.6, steel_d); c.ell(sx - .4, 20.6, 3.6, 2.8, steel)   # shoulders
+    c.rect(13, 19, 27, 30, steel_d); c.rect(13, 19, 25, 29, steel)                           # breastplate
+    c.ell(19.5, 24, 2.6, 2.6, DETAIL); c.put(19, 23, WHITE)                                  # crest
+    c.rect(13, 30, 27, 31, hx('7a5434'))
+    c.rect(14, 32, 18, 35, steel_d); c.rect(22, 32, 26, 35, steel_d)
+    if atk:                                                                                  # sword thrust left
+        c.rect(0, 23, 12, 24, hx('e8e8f0')); c.rect(0, 25, 11, 25, hx('b8bcc8')); c.rect(11, 21, 12, 27, hx('f2c040')); sparkle(c, 1, 20)
+    else:                                                                                    # sword held upright, shield
+        c.rect(7, 8, 8, 26, hx('e8e8f0')); c.rect(9, 9, 9, 26, hx('b8bcc8')); c.rect(5, 26, 11, 27, hx('f2c040'))
+    c.ell(31, 25, 5, 6, steel_d); c.ell(30.6, 24.6, 4, 5, DETAIL); c.rect(30, 21, 31, 28, steel)   # shield with a bar
+
+
+def wisp(c, atk):                                              # a will-o'-the-wisp: a flame with a face, floating
+    dx = -3 if atk else 0
+    for (x, y) in ((6, 30), (33, 27), (30, 33), (10, 6) if not atk else (2, 22)): c.ell(x, y, 1.2, 1.4, DETAIL)   # sparks
+    poly(c, [(11 + dx, 20), (17 + dx, 9), (21 + dx, 0 if atk else 2), (24 + dx, 10), (29 + dx, 20)], SHADE)        # flame tip
+    poly(c, [(13 + dx, 20), (18 + dx, 11), (21 + dx, 4 if atk else 5), (23 + dx, 12), (27 + dx, 20)], MAIN)
+    c.ell(20 + dx, 22, 11, 10, SHADE); c.ell(19.6 + dx, 21.6, 10.2, 9.2, MAIN)
+    c.ell(20 + dx, 25, 6, 5, DETAIL)                                                         # hot core
+    eyes(c, (13 + dx, 22 + dx), 17, 'shut' if atk else 'open')
+    cheeks(c, ((11 + dx, 23), (26 + dx, 23)))
+    if atk:
+        c.ell(19 + dx, 26, 3, 2.4, EYE); c.ell(19 + dx, 26.6, 1.6, 1.2, RED)
+        for (x, y) in ((3, 16), (1, 26), (5, 30)): c.ell(x, y, 1.6, 1.8, MAIN)               # embers flung ahead
+    else:
+        c.rect(18, 25, 20, 25, EYE)
+
+
+SHAPES = {'bug': bug, 'blob': blob, 'bird': bird, 'beast': beast, 'snake': snake, 'bat': bat, 'owl': owl, 'golem': golem,
+          'hopper': hopper, 'puff': puff, 'fish': fish, 'armor': armor, 'wisp': wisp}
 
 
 # ------------------------------------------------------------------ named bosses' own attack poses (shape attack + a signature move)

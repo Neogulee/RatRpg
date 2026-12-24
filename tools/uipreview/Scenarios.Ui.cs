@@ -826,6 +826,7 @@ public static partial class PreviewProgram
         }
         DioramaWorld();
         Liveliness();
+        GoldenRunaway();
         EndingScene();
         GuideAndBubbles();
         DayAndNight();
@@ -905,6 +906,51 @@ public static partial class PreviewProgram
     }
 
     // G2 game feel + R6 liveliness on the transparent strip in a work-area window (1920x1032): breathing and walking
+    // 12-25: a golden runaway steps out (sparkles, a toast), is caught (gold, chest keys, the bestiary) or gets away
+    private static void GoldenRunaway()
+    {
+        var g = G;
+        int stageBefore = g.S.Stage;
+        var ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
+        ui.SetPanelOpen(false, -1);
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1032;
+        FakeRuntime.Run(46f); // earlier toasts fade
+        g.S.Stage = 4; g.ResetCombat();
+        g.RareTimer = 0;
+        for (int k = 0; k < 100 && !g.RareOnField; k++) FakeRuntime.Run(0.1f);
+        if (!g.RareOnField) throw new Exception("no golden runaway stepped out");
+        var rare = g.Enemies.First(u => u.Rare);
+        rare.Hp = rare.MaxHp = 1e300; // stays for the picture
+        FakeRuntime.Run(0.6f);
+        if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.sprite != null && im.sprite.name.StartsWith("enemy_gold_beetle"))) throw new Exception("the runaway is not drawn with its own sprite");
+        ExpectOnScreen(Loc.EnemyName("gold_beetle"), "runaway toast");
+        Shot("desk_clear_1920_rare");
+        double caughtBefore = g.S.RaresCaught;
+        rare.Hp = 1;
+        for (int k = 0; k < 80 && g.S.RaresCaught == caughtBefore; k++) FakeRuntime.Run(0.1f);
+        if (g.S.RaresCaught == caughtBefore) throw new Exception("the party did not go for the runaway");
+        FakeRuntime.Run(1.2f);
+        string caughtHead = Loc.Get("rare_caught"); // "... {0} ...! ... +{1}" up to the amount
+        caughtHead = caughtHead.Substring(0, caughtHead.IndexOf("{1}")).Replace("{0}", Loc.EnemyName("gold_beetle"));
+        ExpectOnScreen(caughtHead, "caught toast");
+        // the other ending: it gets away
+        FakeRuntime.Run(46f);
+        g.S.Stage = 4; g.ResetCombat(); // 46 s on, the party may stand at a boss (no runaways there): back to a plain stage
+        g.RareTimer = 0;
+        for (int k = 0; k < 100 && !g.RareOnField; k++) FakeRuntime.Run(0.1f);
+        var second = g.Enemies.FirstOrDefault(u => u.Rare);
+        if (second == null) throw new Exception("no second runaway");
+        second.Hp = second.MaxHp = 1e300;
+        for (int k = 0; k < (int)(Balance.RareFleeSeconds * 10) + 30 && g.RareOnField; k++) FakeRuntime.Run(0.1f);
+        if (g.RareOnField) throw new Exception("the runaway never left");
+        FakeRuntime.Run(0.8f);
+        ExpectOnScreen(Loc.F("rare_escaped", Loc.EnemyName("gold_beetle")), "got-away toast");
+        g.S.Stage = stageBefore; g.ResetCombat();
+        FakeRuntime.Run(46f);
+    }
+
     // frames, frenzy glow, a burning enemy's flame, big-hit numbers, the level-up arrow, kill smoke, swaying grass, critters
     private static void Liveliness()
     {
@@ -966,6 +1012,7 @@ public static partial class PreviewProgram
         for (int k = 0; k < 40 && !g.Enemies.Any(u => u.Alive); k++) FakeRuntime.Run(0.1f);
         var foe = g.Enemies.FirstOrDefault(u => u.Alive);
         if (foe == null) throw new Exception("no enemy to set on fire");
+        foe.Shield = 1e300; // it must outlive the next frames whatever the party hits for (seed 8703: it fell before its flame was drawn)
         foe.BurnTimer = 3; foe.BurnDps = 0;
         Fire(new GameEvent { Type = GameEventType.EnemyBurning, V = 1, S = foe.SpawnId.ToString() });
         Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 0, V = foe.MaxHp * 0.5, S = foe.SpawnId.ToString() });

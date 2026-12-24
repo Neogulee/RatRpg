@@ -524,6 +524,7 @@ namespace RatRpg.Unity
                 float sy = 1f + 0.18f * wind, sx = 1f - 0.06f * wind;                                     // squash & rear up
                 ev.Sprite.rectTransform.localScale = new Vector3(ev.Sprite.rectTransform.localScale.x < 0 ? -sx : sx, sy, 1);
                 ev.Sprite.color = ev.Hurt > 0 ? new Color(1f, 0.6f, 0.6f) : tint * _tintNow;
+                if (u.Rare) AnimateRare(ev, u, dt);
                 UiKit.SetFill(ev.Hp, (float)u.HpFrac);
                 UiKit.SetFill(ev.Shield, (float)(u.Shield / u.MaxHp / Balance.ShieldFraction));
                 AnimateBurn(ev, dt);

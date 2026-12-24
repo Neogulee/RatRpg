@@ -29,6 +29,9 @@ namespace RatRpg.Core
         MemberAssigned,        // F1: a member took a class slot on the expedition (A = slot, V = arrival level, S = member id)
         SynergyTierUp,         // a tag synergy reached a new tier (A = KeywordTag, V = tier 1..3)
         ChestOpened,           // a boss chest opened (always by itself since 2026-12-18; V = 1, S = tag of its item's first keyword, "-1" = rat/none)
+        RareAppeared,          // a golden runaway is on the field (A = zone, S = species key)
+        RareCaught,            // ...and was caught (A = zone, V = gold, S = species key)
+        RareEscaped,           // ...or got away (S = species key)
     }
 
     public struct GameEvent
@@ -64,6 +67,8 @@ namespace RatRpg.Core
         public bool Enraged;
         public bool Summoned;        // boss already called minions
         public bool IsMinion;        // summoned: does not count toward stage kills
+        public bool Rare;            // a golden runaway: no attack, gone when FleeTimer runs out
+        public double FleeTimer;
         public bool Named;           // biome's named boss: has a signature slam
         public double SlamTimer;
         public double SlamWindup;    // > 0 while winding up (telegraph)
@@ -110,6 +115,8 @@ namespace RatRpg.Core
         public double PupTimer;          // until a lost pup wanders by (online only)
         public double PupVisibleTimer;   // > 0 while it is on screen
         private readonly Rng _pupRng;
+        public double RareTimer;         // until the next golden runaway (online only)
+        private readonly Rng _rareRng;
         private readonly Rng _kwRng;     // keyword dice (follow-ups, ore) and chest keyword rolls: never shifts the fight's stream    // own stream: a pup never shifts the fight's dice
         public double FrenzyTimer;
         public double ReviveTimer;
@@ -155,6 +162,8 @@ namespace RatRpg.Core
             _pupRng = new Rng((seed ?? state.RngState) ^ 0x9E3779B97F4A7C15UL);
             _kwRng = new Rng((seed ?? state.RngState) ^ 0xC2B2AE3D27D4EB4FUL);
             PupTimer = _pupRng.Range(Balance.PupFirstDelayMin, Balance.PupFirstDelayMax); // the first pup comes soon after the first walls
+            _rareRng = new Rng((seed ?? state.RngState) ^ 0xC2B2AE3D27D4EB4FUL);
+            RareTimer = _rareRng.Range(Balance.RareFirstDelayMin, Balance.RareFirstDelayMax);
             SettleLegacyChests();
         }
 
