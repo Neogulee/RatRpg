@@ -23,6 +23,7 @@ namespace RatRpg.Sim
         public bool NoGear;                 // ablation: never equip items
         public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
+        public int FocusTag = -1;           // 12-25: the chest tag this player picks on the gear tab (-1 = leaves it on Auto)
 
         public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8, Crafts = true, Roster = AutoPlayer.RosterStrategy.TagMatch }; } // builds on its main tag
         public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15, Crafts = true, Roster = AutoPlayer.RosterStrategy.BestStars }; }
@@ -67,7 +68,10 @@ namespace RatRpg.Sim
         public List<int> PrestigeZones = new List<int>();
         public List<int> RunMaxStages = new List<int>();
         public List<double> FailTimes = new List<double>();   // max stage reached in each finished run
-        public int BossFails, Wipes, CartsSeen, CartsClicked, Legendaries;
+        public List<double> FrontierBossClockUsed = new List<double>(); // per frontier boss beaten: fraction of the time limit it took
+        public List<int> FailStages = new List<int>();               // stage of each failure, parallel to FailTimes
+        public int[] WipeBySlot = new int[Balance.StagesPerZone];   // wipes by stage-within-zone (index 0 = the boss stage)
+        public int BossFails, Wipes, WipesAtBoss, CartsSeen, CartsClicked, Legendaries;
         public double GearShare;
         public List<int> SameBiomeMax = new List<int>(); // per sample and hired hero: most equipped items sharing one biome (0..3)
         public double[] HeroLevelsAtEnd;
@@ -203,8 +207,10 @@ namespace RatRpg.Sim
 
         public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300)
         {
+            int bossStage = 0; double bossLeft = 0;
             var g = Game.NewGame(seed);
             if (p.HeroWeights != null) g.S.HeroAutoWeights = (double[])p.HeroWeights.Clone();
+            if (p.FocusTag >= 0) g.SetFocusTag((KeywordTag)p.FocusTag);
             g.RecordCombatEvents = false;
             var rng = new Rng(seed * 7919 + 13);
             var res = new RunResult { Name = p.Name, Hours = hours };
@@ -239,6 +245,9 @@ namespace RatRpg.Sim
                 }
 
                 g.Tick(dt);
+                // how much of its clock a frontier boss used (a boss at the run's best stage: the ones that could be a wall)
+                if (g.BossSpawned && g.Enemies.Count > 0 && g.S.Stage >= g.S.MaxStage) { bossStage = g.S.Stage; bossLeft = g.BossTimer / g.BossTimeLimitNow; }
+                else if (bossStage > 0) { if (g.S.Stage == bossStage + 1) res.FrontierBossClockUsed.Add(1 - bossLeft); bossStage = 0; }
                 if (p.NoGear) StripGear(g);
 
                 // cart: decide once per appearance whether this player clicks it
@@ -316,8 +325,8 @@ namespace RatRpg.Sim
                         if (res.FirstPrestigeTime < 0) res.FirstPrestigeTime = e.Time;
                         break;
                     // failures only count when the player could see them (not during offline fast-forward)
-                    case GameEventType.BossFailed: if (online) { res.BossFails++; res.FailTimes.Add(e.Time); } break;
-                    case GameEventType.PartyWiped: if (online) { res.Wipes++; res.FailTimes.Add(e.Time); } break;
+                    case GameEventType.BossFailed: if (online) { res.BossFails++; res.FailTimes.Add(e.Time); res.FailStages.Add(e.A); } break;
+                    case GameEventType.PartyWiped: if (online) { res.Wipes++; res.FailTimes.Add(e.Time); if (e.A % Balance.StagesPerZone == 0) res.WipesAtBoss++; res.WipeBySlot[e.A % Balance.StagesPerZone]++; res.FailStages.Add(e.A); } break;
                     case GameEventType.ItemDropped:
                         res.RarityDrops.TryGetValue(e.A, out var c);
                         res.RarityDrops[e.A] = c + 1;

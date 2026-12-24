@@ -179,6 +179,7 @@ namespace RatRpg.Sim
             }
             values["zone_gap_active_h"] = Med(by["active"].Select(ZoneGap));
             values["zone_gap_casual_h"] = Med(by["casual"].Select(ZoneGap));
+            values["boss_wall_share"] = Med(by["active"].Select(r => (r.BossFails + r.WipesAtBoss) / (double)Math.Max(1, r.BossFails + r.Wipes)));
             values["fails_per_hour"] = Med(by["active"].Select(r =>
             {
                 double online = r.OnlineWindows.Sum(w => Math.Max(0, Math.Min(w.end, 36000) - w.start)) / 3600;

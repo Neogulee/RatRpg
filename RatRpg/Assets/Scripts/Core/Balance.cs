@@ -30,6 +30,11 @@ namespace RatRpg.Core
         public static double EnemyAtkGrowth = 1.125;     // per stage
         public static double EnemyAtkInterval = 1.6;
         public static double BossHpMult = 9.0;
+        // 12-25: a boss was never the wall (0 % of wipes, 9 % of failures by its clock; a frontier boss used a median 2 % of the clock),
+        // so its slam, rage and helpers were hardly ever seen. Deeper bosses carry more hp: BossHpMult up to the first zone listed,
+        // then the listed multiples at the listed zones, growing evenly (in ratio) in between and flat after the last.
+        public static int[] BossHpZones = { 3, 15, 60, 72 };
+        public static double[] BossHpAtZone = { 9, 40, 40, 300 };
         public static double BossAtkMult = 5.0;
         public static double ZoneBossExtraPerTenZones = 1.5; // zone 10/20/.. bosses are tougher
 
@@ -114,8 +119,8 @@ namespace RatRpg.Core
         public static int StoneScaleMax = 8;
         public static double StoneFistPct = 0.1;     // each stone scale also adds this much damage to its hero (stone fist)
         public static double StoneSpikesPct = 1.0;        // counter-strike: x max(damage taken, the hero's hit)
-        public static double StoneWallPct = 0.3;         // tier 2: the whole party takes 10% less
-        public static double StoneMirrorPct = 1.0;        // tier 3: every hero reflects 20%
+        public static double StoneWallPct = 0.3;         // tier 2: the whole party takes this much less
+        public static double StoneMirrorPct = 1.0;        // tier 3: every hero reflects this share
         // swarm
         public static double SwarmFollowChance = 0.2, SwarmFollowDmg = 0.5;
         public static double SwarmPackPct = 0.06;         // +8% damage per other standing ally
@@ -123,9 +128,12 @@ namespace RatRpg.Core
         public static double SwarmFollowBonusTier2 = 0.15;
         public static double SwarmHasteTier3 = 0.2;      // whole party attack speed
         // hunt
-        public static double HuntBossPct = 0.6, HuntElitePct = 0.6, HuntExecutePct = 0.6, HuntExecuteAt = 0.33;
-        public static double HuntTimerTier2 = 0.5;        // boss time limit +20%
-        public static double HuntBossTier3 = 1.0;         // party damage to bosses +30%
+        // 12-25: hunt keywords work for the whole party while their wearer stands (they used to count only on the wearer,
+        // and gear lands on whoever has the weakest piece — on anyone but the digger a hunt keyword did nothing: focus Hunt
+        // stopped 16 stages short of following the party, and doubling the numbers did not move it). Last Bite 0.6 @ 1/3 -> 1.0 @ 40 %.
+        public static double HuntBossPct = 0.6, HuntElitePct = 0.6, HuntExecutePct = 1.0, HuntExecuteAt = 0.4;
+        public static double HuntTimerTier2 = 0.5;        // boss time limit
+        public static double HuntBossTier3 = 1.0;         // party damage to bosses
         // treasure
         public static double TreasureChargePct = 0.5;     // next attack after a kill
         public static double TreasureGoldPct = 0.3;

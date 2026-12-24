@@ -120,5 +120,27 @@ namespace RatRpg.Core
         public static string TagLocKey(KeywordTag t) { return "tag_" + (int)t; }
         /// <summary>One-line build description of a tag at a tier (1..3).</summary>
         public static string TierLocKey(KeywordTag t, int tier) { return "tag_" + (int)t + "_" + tier; }
+
+        /// <summary>
+        /// The line shown for a synergy tier, with today's numbers from Balance (12-25: the lines used to carry their own
+        /// numbers and five of them had drifted — "x1.5" for x1.75, "+20 %" boss time for +50 %, "-10 %" damage for -30 %).
+        /// {0} = that tag's keyword-effect multiple at this tier; {1}.. = the tier's own numbers, in percent.
+        /// </summary>
+        public static string TierText(KeywordTag t, int tier)
+        {
+            tier = Math.Max(1, Math.Min(3, tier));
+            string mult = Balance.SynergyTagMult[tier].ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            double a = 0, b = 0, c = 0;
+            switch (t)
+            {
+                case KeywordTag.Cheese: a = Balance.CheeseTierHealMult * tier; b = Balance.CheeseWellFedDmg[tier]; c = Balance.CheeseWellFedAt; break;
+                case KeywordTag.Stone: a = Balance.StoneWallPct; break;
+                case KeywordTag.Swarm: a = Balance.SwarmHasteTier3; break;
+                case KeywordTag.Hunt: a = tier >= 3 ? Balance.HuntBossTier3 : Balance.HuntTimerTier2; break;
+                case KeywordTag.Treasure: a = Balance.TreasureGoldTier2; break;
+            }
+            return Loc.F(TierLocKey(t, tier), mult, Pct(a), Pct(b), Pct(c));
+        }
+        private static string Pct(double v) { return Math.Round(v * 100).ToString(System.Globalization.CultureInfo.InvariantCulture); }
     }
 }

@@ -243,7 +243,7 @@ namespace RatRpg.Core
             double atk = EnemyAtk(S.Stage) * def.AtkMult;
             if (boss)
             {
-                hp *= Balance.BossHpMult * (named ? Balance.ZoneBossExtraPerTenZones : 1);
+                hp *= BossHpMultAt(zone) * (named ? Balance.ZoneBossExtraPerTenZones : 1);
                 atk *= Balance.BossAtkMult * (named ? 1.2 : 1);
             }
             var u = new Unit
@@ -753,8 +753,11 @@ namespace RatRpg.Core
             Enemies.Clear();
             RespawnTimer = Balance.PartyRespawnTime;
             StartFarming();
-            int back = IsBossStage(S.Stage) ? S.Stage - 1 : Math.Max(1, S.Stage - 1);
-            GoToStage(back);
+            // fall back to the stage before, but never onto a boss stage: beating that boss again ends the farming
+            // at once, so a wall on a zone's first stage used to be re-tried every ~14 s with no back-off at all
+            int back = S.Stage - 1;
+            if (back > 1 && IsBossStage(back)) back--;
+            GoToStage(Math.Max(1, back));
             TransitionTimer = 0;
         }
     }
