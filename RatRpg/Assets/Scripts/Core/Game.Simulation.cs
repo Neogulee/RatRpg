@@ -439,6 +439,7 @@ namespace RatRpg.Core
             double ls = GearSum(h, AffixType.LifeSteal);
             if (ls > 0 && attacker.Alive) attacker.Hp = Math.Min(attacker.MaxHp, attacker.Hp + attacker.MaxHp * ls / 100.0 * 0.3);
             if (!target.Alive) OnEnemyKilled(target, attacker);
+            else if (target.Affix == EliteAffix.Splitting) EliteSplit(target);
             else if (target.IsBoss && !target.Summoned && BiomeDef.IsNamedBossZone(S.Zone) && target.HpFrac < Balance.SummonAtHpFraction)
             {
                 target.Summoned = true;
@@ -458,6 +459,7 @@ namespace RatRpg.Core
 
         private void OnEnemyKilled(Unit e, Unit killer)
         {
+            if (e.IsBoss && EliteStandsUp(e)) return; // a stubborn boss: not yet
             if (!e.IsMinion) KillsThisStage++;
             if (e.Rare) OnRareCaught(e);
             string species = e.Key.StartsWith("elite:") ? e.Key.Substring(6) : e.Key;
@@ -485,6 +487,7 @@ namespace RatRpg.Core
                 Emit(GameEventType.BossKilled, S.Stage, S.Stage >= S.BestStageEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
                 OnBossKilledForChest(S.Stage >= S.BestStageEver);
                 if (e.Named) OnNamedBossKilledForTrophy(S.Zone);
+                ScatterHelpers();
 
                 if (!S.EndingReached && S.Zone >= Balance.FinalZone)
                 {
@@ -550,7 +553,7 @@ namespace RatRpg.Core
                 }
                 e.Cooldown -= dt;
                 if (e.Cooldown > 0) continue;
-                e.Cooldown += e.Interval;
+                e.Cooldown += e.Interval * EliteIntervalMult(e);
                 var target = e.Has(EnemyTrait.BackRow) ? MostWoundedHero() : RowTarget();
                 if (target == null) return;
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
@@ -560,6 +563,7 @@ namespace RatRpg.Core
                 target.Hp -= dmg;
                 KwAfterHurt(target);
                 EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg, e.SpawnId.ToString()); // S = attacker (for its attack frame)
+                if (e.Affix == EliteAffix.Draining && dmg > 0) EliteDrain(e);
                 if (e.Has(EnemyTrait.Poison) && target.Alive && !S.HasTradition(1, 1))
                 {
                     target.PoisonDps = Math.Max(target.PoisonDps, dmg * Balance.PoisonFraction * TrophyPoisonMult / Balance.PoisonDuration);

@@ -110,6 +110,8 @@ namespace RatRpg.Sim
                 var ng = new List<double>();
                 foreach (var r in by["active"]) ng.Add(Runner.LongestNoveltyGap(r, 3, out _) / 60);
                 values["novelty_gap_min"] = Med(ng);
+                // 12-25: the same over twenty hours — the ending comes at five or six, and what turns up after it?
+                values["novelty_gap_20h_min"] = Med(by["active"].Select(r => Runner.LongestNoveltyGap(r, 20, out _) / 60));
             }
             values["first_prestige_min"] = Med(by["early"].Select(r => r.FirstPrestigeTime < 0 ? double.PositiveInfinity : r.FirstPrestigeTime / 60));
             values["ending_active_h"] = Med(by["active"].Select(EndH));

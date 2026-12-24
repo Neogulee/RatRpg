@@ -948,7 +948,7 @@ public static partial class PreviewProgram
         {
             if (a == EliteAffix.None) continue;
             int zone = 0;
-            for (int z = 1; z < Balance.FinalZone && zone == 0; z++) if (EliteDef.ForZone(z) == a) zone = z;
+            for (int z = 1; z < Balance.FinalZone * 2 && zone == 0; z++) if (EliteDef.ForZone(z) == a) zone = z;
             if (zone == 0) throw new Exception("no zone deals " + a);
             g.S.Stage = zone * Balance.StagesPerZone; g.ResetCombat();
             foreach (var h in g.Heroes) if (g.S.IsHired(h.Class)) h.Hp = h.MaxHp; // whoever fell to the last boss's helpers is back
@@ -970,6 +970,24 @@ public static partial class PreviewProgram
             if (a == EliteAffix.Mending && !FakeRuntime.All<UnityEngine.UI.Text>().Any(t => t.gameObject.activeInHierarchy && t.gameObject.name == "Float" && t.text.StartsWith("+")))
                 throw new Exception("a mending boss shows no green numbers");
             if (a == EliteAffix.Warded) { for (int k = 0; k < 60 && boss.Shield <= 0; k++) FakeRuntime.Run(0.1f); if (boss.Shield <= 0) throw new Exception("a warded boss never raised its shield"); FakeRuntime.Run(0.2f); }
+            if (a == EliteAffix.Splitting)
+            {
+                boss.Hp = boss.MaxHp * 0.4; // under half: the next hit brings the twin
+                for (int k = 0; k < 60 && g.Enemies.Count(u => u.Alive) < 2; k++) FakeRuntime.Run(0.1f);
+                if (g.Enemies.Count(u => u.Alive) < 2) throw new Exception("a splitting boss under half health did not split");
+                foreach (var m in g.Enemies) m.Atk = 0;
+                FakeRuntime.Run(0.2f);
+                ExpectOnScreen(Loc.Get("elite_split"), "the split is announced");
+            }
+            if (a == EliteAffix.Stubborn)
+            {
+                boss.MaxHp = 1e12; boss.Hp = 1;
+                for (int k = 0; k < 40 && boss.Hp <= 1; k++) FakeRuntime.Run(0.1f);
+                if (!boss.Alive || boss.Hp <= 1) throw new Exception("a stubborn boss did not get up");
+                boss.MaxHp = 1e300; boss.Hp = 0.6e300;
+                FakeRuntime.Run(0.2f);
+                ExpectOnScreen(Loc.Get("elite_stood"), "getting up is announced");
+            }
             if (a == EliteAffix.Caller) { for (int k = 0; k < 80 && !g.Enemies.Any(u => u.IsMinion); k++) FakeRuntime.Run(0.1f); if (!g.Enemies.Any(u => u.IsMinion)) throw new Exception("a calling boss called nobody"); foreach (var m in g.Enemies) m.Atk = 0; FakeRuntime.Run(0.3f); }
             Shot("desk_clear_1920_elite_" + a.ToString().ToLowerInvariant());
             FakeRuntime.Run(8f); // the toast column empties before the next one explains itself
@@ -997,7 +1015,7 @@ public static partial class PreviewProgram
 
     private static int EliteDef_FirstZone(EliteAffix a)
     {
-        for (int z = 1; z < Balance.FinalZone; z++) if (EliteDef.ForZone(z) == a) return z;
+        for (int z = 1; z < Balance.FinalZone * 2; z++) if (EliteDef.ForZone(z) == a) return z;
         return 1;
     }
 

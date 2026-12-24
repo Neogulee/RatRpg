@@ -58,7 +58,8 @@ namespace RatRpg.Core
         public static double TrophyBellBackRow = 0.10;      // Captain's Bell: damage from back-row hunters (cut, capped at 90 %)
         public static double TrophyFeatherSeconds = 2.0;    // Owl Feather: seconds on every boss's clock
         // zone-boss temperaments (12-25, Game.Elites.cs): which zone each one joins at (Swift, Giant, Caller, Thorned, Mending, Warded)
-        public static int[] EliteAffixZones = { 5, 9, 16, 27, 38, 45 };
+        // the last two of the first trip sit where little else was new (zones 40 and 52: hours 2.4 and 4); four more join on the first lap
+        public static int[] EliteAffixZones = { 5, 9, 16, 27, 40, 52, 66, 78, 90, 102 };
         public static double EliteSwiftInterval = 0.55, EliteSwiftAtk = 0.8;
         public static double EliteGiantHp = 1.5, EliteGiantAtk = 1.35, EliteGiantInterval = 1.3;
         public static double EliteCallFirst = 3.0, EliteCallInterval = 5.5; public static int EliteCallMax = 2;
@@ -66,6 +67,10 @@ namespace RatRpg.Core
         public static double EliteMendPctPerSec = 0.02;     // of its max hp
         public static double EliteMendBurnCut = 0.5;        // a burning boss mends this much less
         public static double EliteWardFirst = 3.0;          // seconds to its first shield (then ShieldInterval)
+        public static double EliteSplitAt = 0.5, EliteSplitTwinHp = 0.5, EliteSplitTwinAtk = 0.7; // twin: share of the boss's remaining hp, of its attack
+        public static double EliteFrenzyMin = 0.45;         // attack interval x max(this, hp fraction)
+        public static double EliteDrainPct = 0.04;          // of its max hp per hit landed
+        public static double EliteStubbornHp = 0.35;        // of its max hp when it gets up
 
         // ---------- Rewards ----------
         public static double GoldBase = 3.0;

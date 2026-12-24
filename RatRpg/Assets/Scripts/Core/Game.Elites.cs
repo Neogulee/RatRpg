@@ -17,11 +17,18 @@ namespace RatRpg.Core
         Thorned = 4,   // every hit on it pricks the hero who made it
         Mending = 5,   // its wounds close while it fights
         Warded = 6,    // raises a shield again and again
+        // the laps after the ending bring four more (12-25)
+        Splitting = 7, // at half health a twin steps out of it
+        Frenzied = 8,  // the more it bleeds the faster it hits
+        Draining = 9,  // every hit it lands closes its own wounds
+        Stubborn = 10, // falls, and gets up once
     }
 
     public static class EliteDef
     {
-        public const int Count = 6;
+        public const int Count = 10;
+        /// <summary>How many of them the first trip (zones up to the ending) can show.</summary>
+        public static int CountBeforeEnding { get { int n = 0; for (int i = 0; i < Balance.EliteAffixZones.Length && i < Count; i++) if (Balance.EliteAffixZones[i] <= Balance.FinalZone) n++; return n; } }
 
         public static string LocKey(EliteAffix a) { return "elite_" + (int)a; }
         public static string DescLocKey(EliteAffix a) { return "elited_" + (int)a; }
@@ -95,6 +102,7 @@ namespace RatRpg.Core
                 case EliteAffix.Caller: u.AffixTimer = Balance.EliteCallFirst; break;
                 case EliteAffix.Mending: u.AffixTimer = 1; break;
                 case EliteAffix.Warded: u.Trait2 = EnemyTrait.Shielder; u.ShieldTimer = Balance.EliteWardFirst; break;
+                // Splitting, Frenzied, Draining, Stubborn act where the fight calls them (below)
             }
             bool first = !EliteSeen(a);
             S.ElitesSeen |= 1 << (int)a;
@@ -126,6 +134,55 @@ namespace RatRpg.Core
                 e.Hp += heal;
                 EmitCombat(GameEventType.BossMended, 0, heal, e.SpawnId.ToString());
             }
+        }
+
+        /// <summary>A splitting boss at half health: a twin with half of what it has left steps out and fights beside it.</summary>
+        private void EliteSplit(Unit boss)
+        {
+            if (boss.Affix != EliteAffix.Splitting || boss.AffixUsed || !boss.Alive || boss.HpFrac >= Balance.EliteSplitAt) return;
+            boss.AffixUsed = true;
+            double hp = boss.Hp * Balance.EliteSplitTwinHp;
+            Enemies.Add(new Unit
+            {
+                IsHero = false, Key = boss.Key.StartsWith("elite:") ? boss.Key.Substring(6) : boss.Key, SpriteKey = boss.SpriteKey, Trait = boss.Trait, LapTrait = boss.LapTrait, LapEcho = boss.LapEcho,
+                IsMinion = true, Hp = hp, MaxHp = hp, Atk = boss.Atk * Balance.EliteSplitTwinAtk,
+                Interval = boss.Interval, Cooldown = boss.Interval * 0.6, SpawnId = ++_spawnCounter,
+            });
+            Emit(GameEventType.BossSummoned, 0, 1, boss.Key); // V = 1: no "called its helpers" line (the twin is on screen)
+            EmitCombat(GameEventType.EliteActed, (int)EliteAffix.Splitting, 0, boss.SpawnId.ToString());
+        }
+
+        /// <summary>A stubborn boss gets up once. True if it just did (it is not dead after all).</summary>
+        private bool EliteStandsUp(Unit boss)
+        {
+            if (boss.Affix != EliteAffix.Stubborn || boss.AffixUsed) return false;
+            boss.AffixUsed = true;
+            boss.Hp = boss.MaxHp * Balance.EliteStubbornHp;
+            boss.BurnTimer = 0; boss.BurnDps = 0;
+            EmitCombat(GameEventType.EliteActed, (int)EliteAffix.Stubborn, boss.Hp, boss.SpawnId.ToString());
+            return true;
+        }
+
+        /// <summary>A draining boss feeds on the hit it just landed.</summary>
+        private void EliteDrain(Unit boss)
+        {
+            if (boss.Affix != EliteAffix.Draining || !boss.Alive || boss.Hp >= boss.MaxHp) return;
+            double heal = Math.Min(boss.MaxHp - boss.Hp, boss.MaxHp * Balance.EliteDrainPct);
+            boss.Hp += heal;
+            EmitCombat(GameEventType.BossMended, 0, heal, boss.SpawnId.ToString());
+        }
+
+        /// <summary>A frenzied boss's next swing comes sooner the less health it has.</summary>
+        private double EliteIntervalMult(Unit e) { return e.Affix == EliteAffix.Frenzied ? Math.Max(Balance.EliteFrenzyMin, e.HpFrac) : 1; }
+
+        /// <summary>
+        /// When the boss falls, whoever it called runs (12-25): a boss could be beaten and the stage still lost to the clock
+        /// because a helper was standing — rare with named bosses, common once calling and splitting bosses existed.
+        /// </summary>
+        private void ScatterHelpers()
+        {
+            for (int i = 0; i < Enemies.Count; i++)
+                if (Enemies[i].IsMinion && !Enemies[i].Rare && Enemies[i].Alive) Enemies[i].Hp = 0;
         }
 
         /// <summary>A thorned boss pricks whoever lands a hit (a share of that hero's own max hp; stone and guards soften it).</summary>

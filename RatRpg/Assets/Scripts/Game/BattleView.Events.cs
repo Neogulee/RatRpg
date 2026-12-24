@@ -141,6 +141,20 @@ namespace RatRpg.Unity
                     Float(Loc.Get(EliteDef.LocKey((EliteAffix)e.A)) + "!", new Vector2(bv != null ? bv.X : BossX, GroundY + 122 + taller), UiKit.BadText, 2); // above its clock
                     break;
                 }
+                case GameEventType.EliteActed:
+                {
+                    // a twin stepping out, or a stubborn boss getting up: a word over its head and a puff of sparkles
+                    EnemyView bv = null;
+                    foreach (var kv in _enemies) if (kv.Value.Boss && kv.Value.Dying <= 0) bv = kv.Value;
+                    var at = new Vector2(bv != null ? bv.X : BossX, GroundY + 60);
+                    Float(Loc.Get((EliteAffix)e.A == EliteAffix.Stubborn ? "elite_stood" : "elite_split"), at + new Vector2(0, 62), UiKit.BadText, 2);
+                    for (int k = 0; k < 6; k++)
+                    {
+                        float ang = k * 2f * Mathf.PI / 6;
+                        Shoot("prop_sparkle", at, at + new Vector2(Mathf.Cos(ang) * 40f, Mathf.Sin(ang) * 26f), 0.5f);
+                    }
+                    break;
+                }
                 case GameEventType.BossMended:
                 {
                     EnemyView bv = null;

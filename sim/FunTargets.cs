@@ -38,6 +38,8 @@ namespace RatRpg.Sim
             new Target("idle_vs_active",      "방치형/적극형 진행 비율 @20h",              0.6, 1.0, "x"),
             new Target("pup_value",           "길 잃은 아기 쥐 구하기의 진행 이득 (3~6h)", 0, 6, "%") { Info = true }, // rare look-up reward: ignoring it must cost little (felt value is the +acorns toast)
             new Target("novelty_gap_min",     "질적 새것 최장 간격, 첫 3시간 (적극형; 각성·새 지역 제외; 목표 15분, 게이트는 퇴행 방지)", 0, 27, "min"), // 12-25: gated so it cannot get worse (21~23 now). The goal stays 15: // G candidate; walls (no new frontier) set the floor ~20-25 min — needs content at walls
+            // 12-25: 637 min before trophies and the lap temperaments (nothing new for ten hours after the ending), ~220 now; gated so it cannot slide back
+            new Target("novelty_gap_20h_min", "질적 새것 최장 간격, 첫 20시간 (적극형; 엔딩 뒤 포함)", 0, 300, "min"),
             new Target("roster_tag_vs_stars", "식구 편성: 태그 맞추기 / 최고 별 이득 배수 (판당 막힌 스테이지, 16h)", 0.8, 9, "x"), // matching rats to the build mustn't lose (0.8: seed noise)
             new Target("swap_dps_p10",        "식구 교체 직후 파티 DPS 비율 (하위 10%)", 0.8, 9, "x"),            // swapping never throws the run back
             new Target("mini_vs_active",      "미니 모드(2시간마다 패널)/적극형 진행 비율 @20h", 0.5, 1.0, "x") { Info = true }, // hands-off cost; 5 seeds of chaos
