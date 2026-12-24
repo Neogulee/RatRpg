@@ -634,6 +634,9 @@ namespace RatRpg.Sim
             A.Eq(3, again.Count);
             A.Eq(1, again.FindAll(e => e.S == "first").Count); // only the one past the old best
             A.True(g.S.BestHeroLevels[0] > best);
+            // and of the first times, only the round ones are announced once levels run high
+            A.True(Game.AwakeningIsNews(25) && Game.AwakeningIsNews(100) && Game.AwakeningIsNews(250) && Game.AwakeningIsNews(1000) && Game.AwakeningIsNews(2500));
+            A.True(!Game.AwakeningIsNews(125) && !Game.AwakeningIsNews(750) && !Game.AwakeningIsNews(1175) && !Game.AwakeningIsNews(30));
         }
     }
 }

@@ -367,7 +367,7 @@ public static partial class PreviewProgram
                 FakeRuntime.Run(1.5f);
                 ExpectOnScreen(Loc.Get("hint_wait").Substring(0, 3), "wall hint in quiet mode");
                 ExpectNotOnScreen(Loc.Get("boss_failed"), "failure toast in quiet mode");
-                Fire(new GameEvent { Type = GameEventType.HeroMilestone, A = 0, V = 50 });
+                Fire(new GameEvent { Type = GameEventType.HeroMilestone, A = 0, V = 50, S = "first" });
                 Fire(new GameEvent { Type = GameEventType.NewSpecies, S = "beetle" });
                 FakeRuntime.Run(1.5f);
                 ExpectOnScreen(Loc.F("new_species", Loc.EnemyName("beetle")), "discovery in quiet mode");

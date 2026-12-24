@@ -39,6 +39,19 @@ namespace RatRpg.Core
             return true;
         }
 
+        /// <summary>
+        /// Which first-time awakenings are worth a toast: every one up to level 100, then 250, 500, 1000, 2500, 5000...
+        /// (a climbing run passes an awakening every few seconds late on; the play log had 136 of them in 3 hours).
+        /// </summary>
+        public static bool AwakeningIsNews(int level)
+        {
+            if (level <= 0 || level % Balance.MilestoneEvery != 0) return false;
+            if (level <= 100) return true;
+            int m = level;
+            while (m % 10 == 0) m /= 10;
+            return m == 1 || m == 5 || m == 25;
+        }
+
         /// <summary>Buy as many levels as affordable up to max; returns count bought.</summary>
         public int LevelUpMany(HeroClass h, int max)
         {

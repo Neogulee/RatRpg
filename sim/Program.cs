@@ -75,7 +75,7 @@ namespace RatRpg.Sim
                             switch (e.Type)
                             {
                                 case GameEventType.HeroHired: if (e.V >= 1) text = Loc.F("hero_joined", Loc.HeroName((HeroClass)e.A)); break;
-                                case GameEventType.HeroMilestone: if (e.S == "first") text = Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V); break;
+                                case GameEventType.HeroMilestone: if (e.S == "first" && Game.AwakeningIsNews((int)e.V)) text = Loc.F("milestone", Loc.HeroName((HeroClass)e.A), (int)e.V); break;
                                 case GameEventType.NewZone:
                                     if (e.V >= 1 && BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0) text = Loc.Get("lap_tip_" + Math.Min(4, BiomeDef.Lap(e.A)));
                                     else if (e.V >= 1) text = Loc.F("new_zone", Loc.BiomeTitle(e.A) + " " + e.A);
