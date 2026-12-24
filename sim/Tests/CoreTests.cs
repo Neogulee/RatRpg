@@ -142,6 +142,42 @@ namespace RatRpg.Sim
             A.True(g.S.Farming);
         }
 
+        [Test] public static void WipeOnAZonesFirstStage_FallsBackPastTheBoss_AndKeepsFarming()
+        {
+            // 12-25: falling back onto the boss stage ended the farming the moment that boss fell again,
+            // so a wall on a zone's first stage was re-tried every ~14 s with no back-off
+            var g = Game.NewGame(2);
+            g.RecordCombatEvents = false;
+            g.S.Stage = Balance.StagesPerZone * 3 + 1; // zone 4's first stage with a level-1 digger
+            g.S.MaxStage = g.S.Stage;
+            g.ResetCombat();
+            bool wiped = false;
+            for (int i = 0; i < 2000 && !wiped; i++)
+            {
+                g.Tick(0.1);
+                wiped = g.Events.Any(e => e.Type == GameEventType.PartyWiped);
+            }
+            A.True(wiped, "zone 4 should beat a level-1 party");
+            A.Eq(Balance.StagesPerZone * 3 - 1, g.S.Stage);
+            A.True(g.S.Farming, "still farming until the retry timer runs out");
+        }
+
+        [Test] public static void DeeperBosses_CarryMoreHp_ButTheOpeningIsUnchanged()
+        {
+            A.Eq(Balance.BossHpMult, Game.BossHpMultAt(1));
+            A.Eq(Balance.BossHpMult, Game.BossHpMultAt(Balance.BossHpZones[0]));
+            for (int i = 1; i < Balance.BossHpZones.Length; i++)
+                A.True(Math.Abs(Game.BossHpMultAt(Balance.BossHpZones[i]) / Balance.BossHpAtZone[i] - 1) < 1e-9, "the listed multiple at zone " + Balance.BossHpZones[i]);
+            A.True(Math.Abs(Game.BossHpMultAt(Balance.WorldEndZone) / Balance.BossHpAtZone[Balance.BossHpAtZone.Length - 1] - 1) < 1e-9, "flat after the last listed zone");
+            for (int z = 1; z < Balance.WorldEndZone; z++)
+            {
+                double step = Game.BossHpMultAt(z + 1) / Game.BossHpMultAt(z);
+                A.True(step >= 1 - 1e-9, "never easier deeper, zone " + z);
+                // a ramp, not a cliff: one zone adds less than two stages' worth of enemy hp growth
+                A.True(step < Balance.EnemyHpGrowth * Balance.EnemyHpGrowth, "smooth at zone " + z + ": x" + step);
+            }
+        }
+
         [Test] public static void AdvanceOff_StaysOnStage_AndResumes()
         {
             var g = Play(21, 120);
@@ -240,7 +276,7 @@ namespace RatRpg.Sim
             A.True(g.S.Stage <= Game.WorldEndStage, "never beyond the world end");
             A.True(ended && g.S.WorldEndReached, "world end reached");
             A.True(!double.IsNaN(g.S.Gold) && !double.IsInfinity(g.S.Gold) && !double.IsInfinity(g.PartyDps()), "finite");
-            A.True(!double.IsInfinity(Game.EnemyHp(Game.WorldEndStage) * Balance.BossHpMult * Balance.ZoneBossExtraPerTenZones * 4), "enemy hp at the world end fits in a double");
+            A.True(!double.IsInfinity(Game.EnemyHp(Game.WorldEndStage) * Game.BossHpMultAt(Balance.WorldEndZone) * Balance.ZoneBossExtraPerTenZones * 4), "enemy hp at the world end fits in a double");
         }
 
         [Test] public static void Relics_OnlyAfterTheEnding_AndCompound()

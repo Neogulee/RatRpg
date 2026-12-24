@@ -54,7 +54,18 @@ namespace RatRpg.Sim
             {
                 A.True(KeywordDef.OfTag((KeywordTag)t).Count >= 3, "3+ keywords in tag " + t);
                 A.True(Loc.Get(KeywordDef.TagLocKey((KeywordTag)t)) != KeywordDef.TagLocKey((KeywordTag)t));
-                for (int tier = 1; tier <= 3; tier++) A.True(Loc.Get(KeywordDef.TierLocKey((KeywordTag)t, tier)) != KeywordDef.TierLocKey((KeywordTag)t, tier));
+                for (int tier = 1; tier <= 3; tier++)
+                {
+                    A.True(Loc.Get(KeywordDef.TierLocKey((KeywordTag)t, tier)) != KeywordDef.TierLocKey((KeywordTag)t, tier));
+                    foreach (var lang in new[] { "ko", "en" })
+                    {
+                        string was = Loc.Lang; Loc.Lang = lang;
+                        string line = KeywordDef.TierText((KeywordTag)t, tier);
+                        Loc.Lang = was;
+                        A.True(line.IndexOf('{') < 0 && line.IndexOf('}') < 0, "every number filled in: " + line);
+                        A.True(line.StartsWith(Balance.SynergyThresholds[tier - 1] + ":"), "starts with its threshold: " + line);
+                    }
+                }
             }
             foreach (var k in KeywordDef.All)
             {
@@ -125,6 +136,45 @@ namespace RatRpg.Sim
             var v1 = new GameState(); v1.Inventory.Add(new Item { Id = 5, Slot = ItemSlot.Armor, Rarity = Rarity.Epic, Zone = 3 });
             var v1back = SaveCodec.Deserialize(SaveCodec.Serialize(v1).Replace("\"v\":" + GameState.CurrentVersion, "\"v\":1"));
             A.Eq(0, v1back.Inventory[0].Keywords.Count);
+        }
+
+        [Test] public static void TierText_ShowsTodaysNumbers()
+        {
+            // 12-25: five tier lines had drifted from Balance ("x1.5" for x1.75, boss time "+20%" for +50% …)
+            string was = Loc.Lang; Loc.Lang = "en";
+            try
+            {
+                A.True(KeywordDef.TierText(KeywordTag.Hunt, 1).Contains("x" + Balance.SynergyTagMult[1].ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)));
+                A.True(KeywordDef.TierText(KeywordTag.Hunt, 2).Contains("+" + Math.Round(Balance.HuntTimerTier2 * 100) + "%"), KeywordDef.TierText(KeywordTag.Hunt, 2));
+                A.True(KeywordDef.TierText(KeywordTag.Hunt, 3).Contains("+" + Math.Round(Balance.HuntBossTier3 * 100) + "%"));
+                A.True(KeywordDef.TierText(KeywordTag.Stone, 2).Contains(Math.Round(Balance.StoneWallPct * 100) + "%"));
+                A.True(KeywordDef.TierText(KeywordTag.Swarm, 3).Contains("+" + Math.Round(Balance.SwarmHasteTier3 * 100) + "%"));
+                A.True(KeywordDef.TierText(KeywordTag.Treasure, 2).Contains("+" + Math.Round(Balance.TreasureGoldTier2 * 100) + "%"));
+                A.True(KeywordDef.TierText(KeywordTag.Cheese, 2).Contains("+" + Math.Round(Balance.CheeseTierHealMult * 200) + "%"));
+                A.True(KeywordDef.TierText(KeywordTag.Cheese, 3).Contains("+" + Math.Round(Balance.CheeseWellFedDmg[3] * 100) + "%"));
+                double old = Balance.HuntTimerTier2; Balance.HuntTimerTier2 = 0.33;
+                try { A.True(KeywordDef.TierText(KeywordTag.Hunt, 2).Contains("+33%"), "follows Balance"); }
+                finally { Balance.HuntTimerTier2 = old; }
+            }
+            finally { Loc.Lang = was; }
+        }
+
+        [Test] public static void HuntKeywords_WorkForTheWholeParty()
+        {
+            // 12-25: a hunt keyword on the slinger used to help only the slinger's own hits
+            Func<Action<Game>, double> dealt = setup =>
+            {
+                var g = Arena(50, 1, 0, 0); // a level-1 slinger: her own hits are a rounding error next to the digger's
+                setup(g);
+                var e = Foe(g, boss: true);
+                for (double t = 0; t < 30; t += 0.1) { g.Tick(0.1); g.Events.Clear(); }
+                return e.MaxHp - e.Hp;
+            };
+            double plain = dealt(g => { });
+            double onSlinger = dealt(g => Wear(g, HeroClass.Slinger, Kw(ItemSlot.Charm, Keyword.HuntBoss)));
+            double onDigger = dealt(g => Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.HuntBoss)));
+            A.True(onSlinger > plain * 1.2, "the digger hits bosses harder for the slinger's keyword: " + onSlinger / plain);
+            A.Near(onDigger, onSlinger, plain * 0.05, "whoever wears it");
         }
 
         [Test] public static void Hunt_Ember_Swarm_RaiseDamage()

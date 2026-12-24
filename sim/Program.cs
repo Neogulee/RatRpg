@@ -253,6 +253,87 @@ namespace RatRpg.Sim
                     Console.WriteLine(string.Join(" | ", r.RunLog));
                     return 0;
                 }
+                case "wallprobe":
+                {
+                    // 12-25: at each failure, how lopsided is the fight? seconds for the party to kill one regular enemy of that stage,
+                    // and how many hits from one such enemy the sturdiest / frailest hired hero can take.
+                    var g = Game.NewGame(args.Length > 1 ? ulong.Parse(args[1]) : 42);
+                    g.RecordCombatEvents = false;
+                    double hoursP = args.Length > 2 ? double.Parse(args[2]) : 6;
+                    double next = 0, lastProgress = 0; int lastMax = 0;
+                    var ttk = new System.Collections.Generic.List<double>(); var hitsMax = new System.Collections.Generic.List<double>(); var hitsMin = new System.Collections.Generic.List<double>(); var bossSec = new System.Collections.Generic.List<double>();
+                    while (g.S.PlayTime < hoursP * 3600)
+                    {
+                        g.Tick(0.2);
+                        if (g.S.MaxStage != lastMax) { lastMax = g.S.MaxStage; lastProgress = g.S.PlayTime; }
+                        if (g.S.PlayTime >= next) { next += 60; AutoPlayer.SpendGold(g); AutoPlayer.SpendOre(g); AutoPlayer.TidyInventory(g); if (AutoPlayer.ShouldPrestige(g, g.S.PlayTime - lastProgress)) { g.Prestige(); AutoPlayer.SpendAcorns(g); lastMax = 0; } }
+                        foreach (var e in g.Events)
+                        {
+                            if (e.Type != GameEventType.PartyWiped && e.Type != GameEventType.BossFailed) continue;
+                            double dps = g.PartyDps(), hp = Game.EnemyHp(e.A), atk = Game.EnemyAtk(e.A);
+                            double hi = 0, lo = double.MaxValue;
+                            for (int i = 0; i < HeroDef.Count; i++)
+                                if (g.S.IsHired((HeroClass)i)) { double m = g.HeroMaxHp((HeroClass)i); hi = Math.Max(hi, m); lo = Math.Min(lo, m); }
+                            ttk.Add(hp / dps); hitsMax.Add(hi / atk); hitsMin.Add(lo / atk);
+                            if (ttk.Count % 8 == 1)
+                            {
+                                var sbp = new System.Text.StringBuilder($"  t={g.S.PlayTime / 3600:0.0}h stage {e.A} {e.Type}: ");
+                                for (int i = 0; i < HeroDef.Count; i++)
+                                    if (g.S.IsHired((HeroClass)i)) sbp.Append($"{(HeroClass)i} L{g.S.HeroLevels[i]} hp×{g.HeroMaxHp((HeroClass)i) / atk:0.0} dmg{g.HeroDmg((HeroClass)i) / g.HeroInterval((HeroClass)i) / dps:P0} | ");
+                                Console.WriteLine(sbp.ToString());
+                            }
+                            int bossStage = (e.A + Balance.StagesPerZone - 1) / Balance.StagesPerZone * Balance.StagesPerZone;
+                            bossSec.Add(Game.EnemyHp(bossStage) * Game.BossHpMultAt(Game.ZoneOf(bossStage)) / dps);
+                        }
+                        g.Events.Clear();
+                    }
+                    Func<System.Collections.Generic.List<double>, string> q = l => { l.Sort(); return l.Count == 0 ? "-" : $"{l[l.Count / 4]:0.00} / {l[l.Count / 2]:0.00} / {l[l.Count * 3 / 4]:0.00}"; };
+                    Console.WriteLine($"at {ttk.Count} failures (quartiles 25/50/75):");
+                    Console.WriteLine($"  seconds of sheet dps to kill one regular enemy   {q(ttk)}");
+                    Console.WriteLine($"  seconds of sheet dps to kill that zone's boss     {q(bossSec)}");
+                    Console.WriteLine($"  hits the sturdiest hero takes from one enemy      {q(hitsMax)}");
+                    Console.WriteLine($"  hits the frailest hero takes from one enemy       {q(hitsMin)}");
+                    return 0;
+                }
+                case "walls":
+                {
+                    // 12-25: what stops a run — the boss's clock, the boss killing the party, or regular enemies?
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 8;
+                    double hours = args.Length > 2 ? double.Parse(args[2]) : 10;
+                    double timeouts = 0, bossWipes = 0, fieldWipes = 0;
+                    var slots = new double[Balance.StagesPerZone];
+                    double[] segEdge = { 0, 2, 5, 10, 20, 40, 1e9 }; var segBoss = new double[6]; var segAll = new double[6];
+                    var clock = new System.Collections.Generic.List<double>();
+                    var gapsFirst = new System.Collections.Generic.List<double>(); var gapsOther = new System.Collections.Generic.List<double>();   // seconds between back-to-back failures at one stage
+                    var lk = new object();
+                    System.Threading.Tasks.Parallel.For(0, n, i =>
+                    {
+                        var r = Runner.Run(Persona.Active(), hours, (ulong)(5200 + i));
+                        lock (lk) { timeouts += r.BossFails; bossWipes += r.WipesAtBoss; fieldWipes += r.Wipes - r.WipesAtBoss; for (int k = 0; k < slots.Length; k++) slots[k] += r.WipeBySlot[k];
+                            clock.AddRange(r.FrontierBossClockUsed);
+                            for (int k = 0; k < r.FailTimes.Count; k++)
+                                for (int sgi = 0; sgi < 6; sgi++)
+                                    if (r.FailTimes[k] >= segEdge[sgi] * 3600 && r.FailTimes[k] < segEdge[sgi + 1] * 3600) { segAll[sgi]++; if (r.FailStages[k] % Balance.StagesPerZone == 0) segBoss[sgi]++; }
+                            for (int k = 1; k < r.FailTimes.Count; k++)
+                                if (r.FailStages[k] == r.FailStages[k - 1])
+                                    (r.FailStages[k] % Balance.StagesPerZone == 1 ? gapsFirst : gapsOther).Add(r.FailTimes[k] - r.FailTimes[k - 1]);
+                        }
+                    });
+                    double all = Math.Max(1, timeouts + bossWipes + fieldWipes);
+                    Console.WriteLine($"per run-hour: boss clock ran out {timeouts / n / hours:0.0} ({timeouts / all:P0}), wiped by a boss {bossWipes / n / hours:0.0} ({bossWipes / all:P0}), wiped by regular enemies {fieldWipes / n / hours:0.0} ({fieldWipes / all:P0})");
+                    var sb = new System.Text.StringBuilder("wipes by stage within the zone (1..9, then the boss stage): ");
+                    for (int k = 1; k <= slots.Length; k++) sb.Append($"{slots[k % slots.Length] / Math.Max(1, bossWipes + fieldWipes):P0} ");
+                    Console.WriteLine(sb.ToString());
+                    gapsFirst.Sort(); gapsOther.Sort();
+                    Func<System.Collections.Generic.List<double>, string> med = l => l.Count == 0 ? "-" : $"{l[l.Count / 2]:0} s (n={l.Count})";
+                    var sg = new System.Text.StringBuilder("share of failures at a boss, by play time: ");
+                    for (int sgi = 0; sgi < 6; sgi++) if (segAll[sgi] > 0) sg.Append($"{segEdge[sgi]}-{(segEdge[sgi + 1] > 1e8 ? "" : segEdge[sgi + 1].ToString())}h {segBoss[sgi] / segAll[sgi]:P0} (n={segAll[sgi]})  ");
+                    Console.WriteLine(sg.ToString());
+                    clock.Sort();
+                    if (clock.Count > 0) Console.WriteLine($"frontier bosses beaten: share of the clock used — median {clock[clock.Count / 2]:P0}, 90th pct {clock[clock.Count * 9 / 10]:P0}, over half the clock {clock.Count(c => c > 0.5) / (double)clock.Count:P0} (n={clock.Count})");
+                    Console.WriteLine($"median gap between repeat failures at one stage: a zone's first stage {med(gapsFirst)}, any other stage {med(gapsOther)}");
+                    return 0;
+                }
                 case "failrate":
                 {
                     // failures per online hour, before vs after the ending (active persona, several seeds)
@@ -364,6 +445,31 @@ namespace RatRpg.Sim
                         if (st == AutoPlayer.RosterStrategy.None) baseWall = wl;
                         string drop = ratios.Count == 0 ? "-" : $"median {ratios[ratios.Count / 2]:0.00} p10 {ratios[ratios.Count / 10]:0.00} worst {ratios[0]:0.00} (n {ratios.Count})";
                         Console.WriteLine($"{st,-10} runWall {wl,6:0.0} ({wl - baseWall:+0.0;-0.0})  prog {prog.Average(),6:0.0}  members {mem.Average(),4:0.0}  swap DPS after/before {drop}");
+                    }
+                    return 0;
+                }
+                case "tags":
+                {
+                    // 12-25 focus tag: does the chest tag a player picks matter, and is one tag simply the best?
+                    // rows: Auto (follows the party) then each tag; progress = mean of best stage at H/2 and H; wall = mean stage where runs got stuck after 2 h
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 12;
+                    double hours = args.Length > 2 ? double.Parse(args[2]) : 8;
+                    double baseProg = 0;
+                    int only = args.Length > 3 ? int.Parse(args[3]) : -2; // one tag's row (plus Auto): tags 12 8 4
+                    for (int tag = -1; tag < KeywordDef.TagCount; tag++)
+                    {
+                        if (only > -2 && tag >= 0 && tag != only) continue;
+                        var prog = new double[n]; var walls = new double[n];
+                        System.Threading.Tasks.Parallel.For(0, n, i =>
+                        {
+                            var p = Persona.Active(); p.FocusTag = tag;
+                            var r = Runner.Run(p, hours, (ulong)(4100 + i));
+                            prog[i] = (r.BestStageAt(hours / 2) + r.BestStageAt(hours)) / 2.0;
+                            var w = r.RunWalls.Where(x => x.t >= 2 * 3600).ToList();
+                            walls[i] = w.Count > 0 ? w.Average(x => (double)x.stage) : 0;
+                        });
+                        if (tag < 0) baseProg = prog.Average();
+                        Console.WriteLine($"{(tag < 0 ? "Auto" : ((KeywordTag)tag).ToString()),-9} prog {prog.Average(),6:0.0} ({(prog.Average() / baseProg - 1) * 100:+0.0;-0.0}%)  runWall {walls.Average(),6:0.0}");
                     }
                     return 0;
                 }

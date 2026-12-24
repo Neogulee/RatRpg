@@ -178,6 +178,25 @@ namespace RatRpg.Core
         // ============================================================== formulas
 
         public static double EnemyHp(int stage) { return Balance.EnemyHpBase * Math.Pow(Balance.EnemyHpGrowth, stage - 1); }
+        /// <summary>How many regular enemies' worth of hp a boss of this zone carries (deeper bosses are a longer fight).</summary>
+        public static double BossHpMultAt(int zone)
+        {
+            int[] zs = Balance.BossHpZones; double[] ms = Balance.BossHpAtZone;
+            int n = Math.Min(zs.Length, ms.Length);
+            if (n == 0 || zone <= zs[0]) return Balance.BossHpMult;
+            double prevM = Balance.BossHpMult; int prevZ = zs[0];
+            for (int i = 0; i < n; i++)
+            {
+                if (zone <= zs[i])
+                {
+                    if (zs[i] <= prevZ) return ms[i];
+                    double t = (zone - prevZ) / (double)(zs[i] - prevZ);
+                    return prevM * Math.Pow(ms[i] / prevM, t);
+                }
+                prevM = ms[i]; prevZ = zs[i];
+            }
+            return prevM;
+        }
         public static double EnemyAtk(int stage) { return Balance.EnemyAtkBase * Math.Pow(Balance.EnemyAtkGrowth, stage - 1); }
         public static double GoldPerKill(int stage) { return Balance.GoldBase * Math.Pow(Balance.GoldGrowth, stage - 1); }
         public static bool IsBossStage(int stage) { return stage % Balance.StagesPerZone == 0; }

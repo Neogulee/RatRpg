@@ -82,7 +82,7 @@ namespace RatRpg.Unity
                     {
                         var tag = (KeywordTag)Mathf.Clamp(e.A, 0, KeywordDef.TagCount - 1);
                         int tier = Mathf.Clamp((int)e.V, 1, 3);
-                        _ui.Toast(UiKit.Rich(Loc.F("synergy_toast", Loc.Get(KeywordDef.TagLocKey(tag)), tier, Loc.Get(KeywordDef.TierLocKey(tag, tier))), UiKit.Good), 6f);
+                        _ui.Toast(UiKit.Rich(Loc.F("synergy_toast", Loc.Get(KeywordDef.TagLocKey(tag)), tier, KeywordDef.TierText(tag, tier)), UiKit.Good), 6f);
                         break;
                     }
             }

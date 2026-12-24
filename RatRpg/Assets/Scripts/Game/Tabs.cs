@@ -262,7 +262,7 @@ namespace RatRpg.Unity
             for (int tier = 1; tier <= 3; tier++)
             {
                 int need = Balance.SynergyThresholds[tier - 1];
-                string line = Loc.Get(KeywordDef.TierLocKey(tag, tier));
+                string line = KeywordDef.TierText(tag, tier);
                 sb.Append('\n').Append(n >= need ? UiKit.Rich("★ " + line, UiKit.Good) : UiKit.Rich("☆ " + line + "  " + Loc.F("gear_synergy_more", need - n), UiKit.TextDim));
             }
             return sb.ToString();

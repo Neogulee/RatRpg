@@ -98,9 +98,9 @@ namespace RatRpg.Core
         {
             if (!_anyKeyword || !attacker.IsHero) return 1;
             double m = 1;
-            if (target.IsBoss) m *= (1 + Balance.HuntBossPct * Kw(attacker, Keyword.HuntBoss)) * (TagTier(KeywordTag.Hunt) >= 3 ? 1 + Balance.HuntBossTier3 : 1);
-            if (target.IsMinion || (target.Key != null && target.Key.StartsWith("elite:"))) m *= 1 + Balance.HuntElitePct * Kw(attacker, Keyword.HuntElite);
-            if (target.HpFrac < Balance.HuntExecuteAt) m *= 1 + Balance.HuntExecutePct * Kw(attacker, Keyword.HuntExecute);
+            if (target.IsBoss) m *= (1 + Balance.HuntBossPct * KwHeroCount(Keyword.HuntBoss)) * (TagTier(KeywordTag.Hunt) >= 3 ? 1 + Balance.HuntBossTier3 : 1);
+            if (target.IsMinion || (target.Key != null && target.Key.StartsWith("elite:"))) m *= 1 + Balance.HuntElitePct * KwHeroCount(Keyword.HuntElite);
+            if (target.HpFrac < Balance.HuntExecuteAt) m *= 1 + Balance.HuntExecutePct * KwHeroCount(Keyword.HuntExecute);
             double pack = Kw(attacker, Keyword.SwarmPack);
             if (pack > 0)
             {
