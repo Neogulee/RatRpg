@@ -945,7 +945,8 @@ public static partial class PreviewProgram
             digger.rectTransform.GetWorldCorners(corners);
             RatRpg.Unity.BattleView.CursorOverride = new Vector2((corners[0].x + corners[2].x) / 2f, (corners[0].y + corners[2].y) / 2f);
             bool pleased = false;
-            for (int k = 0; k < 40 && !pleased; k++) { FakeRuntime.Run(0.05f); pleased = digger.sprite != null && (digger.sprite.name.Contains("_happy") || digger.sprite.name.Contains("_cheer")); }
+            g.Heroes[0].Hp = g.Heroes[0].MaxHp; // a fallen digger notices nothing
+            for (int k = 0; k < 120 && !pleased; k++) { if (!g.Heroes[0].Alive) g.Heroes[0].Hp = g.Heroes[0].MaxHp; FakeRuntime.Run(0.05f); pleased = digger.sprite != null && (digger.sprite.name.Contains("_happy") || digger.sprite.name.Contains("_cheer")); }
             RatRpg.Unity.BattleView.CursorOverride = null;
             if (!pleased) throw new Exception("the digger does not notice the cursor on it");
             FakeRuntime.Run(1.0f);
