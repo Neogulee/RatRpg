@@ -187,6 +187,10 @@ namespace RatRpg.Core
                 FrenzyTimer = S.FrenzyTimer; GoldPerSecEma = S.GoldPerSecEma;
             }
             SettleLegacyChests();
+            // what is already possible in the save was announced when it became so
+            _prestigeNotified = CanPrestige();
+            _villageNotified = TotalBuildingLevels() > 0 || S.Ore >= BuildingCost(0);
+            for (int t = 0; t < 3; t++) _traditionNotified[t] = CanChooseTradition(t);
         }
 
         public static Game NewGame(ulong seed)

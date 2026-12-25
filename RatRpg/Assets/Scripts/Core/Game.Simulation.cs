@@ -731,7 +731,7 @@ namespace RatRpg.Core
                         if (S.Prestiges == 0 && ZoneOf(S.Stage) == Balance.SkillUnlockZone[k] && ZoneOf(S.Stage) > ZoneOf(S.BestStageEver))
                             Emit(GameEventType.SkillReady, k, 1); // V=1: just unlocked
                     for (int i = 0; i < HeroDef.Count; i++)
-                        if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i))
+                        if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i) && (S.HeroesEverHired & (1 << i)) == 0) // an old friend is not news
                             Emit(GameEventType.HeroUnlocked, i);
                 }
                 if (S.MaxStage > S.BestStageEver)
