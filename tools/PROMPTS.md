@@ -139,3 +139,11 @@ green background, no ground, no grass, no shadow.
 ## 보스 크기 그림 (80×72, `tools/enemies_src/hd/`)
 정예·보스·거대한 기질용. 적 프롬프트 그대로에 첫 문장 끝을 `…, side view facing left, the same character as the reference image drawn larger with finer detail.`로 바꾸고, **`reference_images`에 작은 그림(40×36 PNG의 base64) 한 장**을 넣는다(`rd_lite`는 참조 이미지 1장 지원). 참조가 있으면 색·무늬·소품이 거의 그대로 따라온다(1안으로 충분했다). 색 역할은 `enemies_gen._hd_roles()`가 작은 그림에서 물려받으므로 종별 설정이 따로 필요 없다.
 
+## 띠의 나무(52×68)·덤불(36×22)
+```
+A cute [round apple tree], front view, side-scrolling game background prop. [설명]. Soft warm pastel color palette, thick
+soft dark-brown outlines, simple flat two-tone cel shading, cute storybook look. The tree fills the canvas and stands
+exactly on the bottom edge, never cropped. On a plain [배경색] background, no ground, no grass, no shadow.
+```
+나무: apple tree with red apples and white blossoms / cherry blossom tree with drifting petals / giant red toadstool with baby mushrooms and a fern / tall violet mushroom with a tiny hanging lantern / teal-gray iron standpipe with a brass valve wheel on a brick base / old iron street lamp post with a glowing lantern / ball-shaped topiary in a terracotta pot / topiary clipped into a sitting cat / short plump dark-teal fir with golden star ornaments / tall slender fir with a golden star on top. 덤불은 `A cute low … bush`로 같은 틀(36×22도 `rd_lite`로 잘 나왔다).
+
