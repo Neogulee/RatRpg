@@ -387,3 +387,7 @@ F3b. 원정 칸 5·6(같은 직업 여럿 포함): Core의 직업 번호(HeroCla
 - `RATRPG_TEST=<이름 일부> dotnet bin/Release/net8.0/RatRpg.Sim.dll test` — 테스트 하나만 돌리기(`sim/TestRunner.cs`, 없으면 전부).
 - main에서 실패하는 테스트(=찾은 버그)는 레포에 넣지 않고 조율 채팅 쪽 `reports/an-test.md`와 `failing_tests/Test_*.cs`에 따로 뒀다.
 - 새 이벤트 방출 도우미를 만들면 `EventContractTests.Events_EveryType_HasAnEmitSite_InTheRules`의 정규식(`Emit\w*(` 또는 `Type = GameEventType.X`)에 걸리는지 확인.
+
+### Core 감사 수정 (review/core-fixes-1225, 2026-12-25) [cross:A]
+감사 보고서(CORE-01~19)의 버그 가운데 명세가 분명한 것. 항목마다 재현 테스트(`sim/Tests/Core_NN.cs`)가 먼저 실패하는 것을 보고 고침.
+- **CORE-01** 불러온 직후 자동 이주: 막힘 시간이 0초부터(= 총 플레이 시간) 세어져 켤 때마다 "30분 넘게 막힘"으로 이주했음 → 불러온 순간을 마지막 진행으로 봄.

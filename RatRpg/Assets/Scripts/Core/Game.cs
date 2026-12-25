@@ -173,6 +173,7 @@ namespace RatRpg.Core
             if (S.HeroLevels[0] <= 0) S.HeroLevels[0] = 1; // the digger is always with you
             S.EnsureFamily();
             RefreshHeroStats(true);
+            _lastProgressTime = S.PlayTime; // loading counts as progress: a run is only "stuck" by time played since then
             CartTimer = Rng.Range(Balance.CartIntervalMin, Balance.CartIntervalMax) * 0.5;
             _pupRng = new Rng((seed ?? state.RngState) ^ 0x9E3779B97F4A7C15UL);
             _kwRng = new Rng((seed ?? state.RngState) ^ 0xC2B2AE3D27D4EB4FUL);
