@@ -388,7 +388,7 @@ namespace RatRpg.Unity
                 int step = (int)eighth;
                 float inEighth = eighth - step;
                 float arpHz = Hz(st.Root + chord[step % 3] + (step % 6 >= 3 ? 12 : 0));
-                float arp = Pulse(t * arpHz, 0.25f) * Env(inEighth, 0.7f) * 0.07f;
+                float arp = (Pulse(t * arpHz, 0.25f) + 0.5f) * Env(inEighth, 0.7f) * 0.07f;
 
                 // lead: long gentle notes
                 int mIdx = Math.Min(melody.Length - 1, (int)(b / 2));
@@ -470,14 +470,16 @@ namespace RatRpg.Unity
     }
 
     /// <summary>
-    /// Ambience bed under the music: a seamless loop per biome (meadow wind and birds, mushroom crickets and drips,
-    /// sewer water, cat-castle wind and flags, owl-tower night insects and owls). Own volume, so "music off, ambience on" works.
+    /// Ambience bed under the music: a seamless loop per biome (meadow breeze and birds, mushroom crickets and toads,
+    /// a sewer pipe dripping into a hollow tunnel, cat-castle wind, owl-tower night insects and owls). Own volume, so "music off, ambience on" works.
+    /// Rule (playtest 12-23, "it sounds like rain"): no steady noise above 1 kHz and no scattered drips — both read as rain.
+    /// Noise may only be a low, slowly swelling wind; everything above it must be a tone (bird, cricket, owl, toad).
     /// Follows the music's focus/fullscreen level and ducks under the boss layer.
     /// </summary>
     public static class Ambience
     {
         private const int Rate = 22050;
-        private const float LoopSeconds = 16f, Seam = 1.5f;
+        private const float LoopSeconds = 24f, Seam = 1.5f;
         private const float SwitchOut = 0.8f, SwitchIn = 1.5f;
         private static AudioSource _src;
         private static readonly Dictionary<string, AudioClip> Clips = new Dictionary<string, AudioClip>();
@@ -557,6 +559,15 @@ namespace RatRpg.Unity
                 clip.SetData(d, 0);
                 Clips[k] = clip;
             }
+            Trim();
+        }
+
+        private static void Trim()
+        {
+            if (Clips.Count <= 1) return;
+            var drop = new List<string>();
+            foreach (var k in Clips.Keys) if (k != _playing && k != _want) drop.Add(k);
+            foreach (var k in drop) { UnityEngine.Object.Destroy(Clips[k]); Clips.Remove(k); }
         }
 
         private static void Start(string biome)
@@ -564,9 +575,7 @@ namespace RatRpg.Unity
             _playing = biome;
             _src.clip = Clips[biome];
             _src.Play();
-            var drop = new List<string>();
-            foreach (var k in Clips.Keys) if (k != _playing && k != _want) drop.Add(k);
-            foreach (var k in drop) { UnityEngine.Object.Destroy(Clips[k]); Clips.Remove(k); }
+            Trim();
         }
 
         /// <param name="policy">music's focus/fullscreen level (1 focused, 0 off)</param>
@@ -626,62 +635,35 @@ namespace RatRpg.Unity
             var g = new float[total];
             var r = new Rng("amb_" + KeyOf(biome, phase));
             bool night = phase == DayPhase.Night, dusk = phase == DayPhase.Dusk, dawn = phase == DayPhase.Dawn;
-            float ph1 = r.U(0, 6.28f), ph2 = r.U(0, 6.28f);
-            Func<float, float> gust = t => 0.6f + 0.25f * (float)Math.Sin(t * 0.39f + ph1) + 0.15f * (float)Math.Sin(t * 0.83f + ph2);
-            var lp = new Low(); var lp2 = new Low(); var bp = new Band(); var bp2 = new Band();
+            const float End = LoopSeconds + Seam;
             switch (biome)
             {
-                case "mushroom":
-                    for (int i = 0; i < total; i++) { float t = i / (float)Rate; g[i] = lp.Run(r.N(), 250) * 0.5f * gust(t); }
-                    Crickets(g, r, 4200f, 26f, night ? 0.07f : dusk ? 0.05f : 0.03f);   // the forest floor gets louder after dark
-                    for (int k = 0; k < 9; k++) Drip(g, r.U(0, LoopSeconds + Seam - 0.3f), r.U(900, 1500), 0.12f);
+                case "mushroom":   // a still, damp wood: hardly any wind, crickets, a toad now and then
+                    Wind(g, r, 170f, 380f, 0.5f, 210f, 320f, 0.6f);
+                    Crickets(g, r, 4200f, 26f, night ? 0.05f : dusk ? 0.035f : 0.02f);   // the forest floor gets louder after dark
+                    for (int k = 0; k < 3; k++) Toad(g, k * 8f + r.U(1f, 6f), r.U(300, 380));
                     break;
-                case "sewer":
-                    for (int i = 0; i < total; i++)
-                    {
-                        float t = i / (float)Rate, w = 1f + 0.25f * (float)Math.Sin(t * 2 * Math.PI * 0.21f + ph1);
-                        g[i] = (bp.Run(r.N(), 520f + 90f * (float)Math.Sin(t * 1.7f + ph2), 0.9f) * 0.55f + lp.Run(r.N(), 120) * 0.6f) * w;
-                    }
-                    for (int k = 0; k < 26; k++) Bubble(g, r.U(0, LoopSeconds + Seam - 0.1f), r.U(220, 480), r.U(0.06f, 0.12f));
-                    for (int k = 0; k < 4; k++) Drip(g, r.U(0, LoopSeconds + Seam - 0.4f), r.U(1100, 1700), 0.25f);
+                case "sewer":   // a hollow tunnel hum, a pipe that drips at its own steady pace, a gurgle now and then
+                    Wind(g, r, 130f, 260f, 0.7f, 150f, 210f, 1.2f);
+                    for (int k = 0; k < 5; k++) Plink(g, 1.3f + k * 4.8f + r.U(-0.15f, 0.15f), k % 2 == 0 ? 620f : 540f, 0.2f);
+                    for (int k = 0; k < 3; k++) Gurgle(g, r, k * 8f + r.U(2.5f, 5.5f));
                     break;
-                case "catcastle":
-                    for (int i = 0; i < total; i++)
-                    {
-                        float t = i / (float)Rate, gs = gust(t);
-                        float howl = bp.Run(r.N(), 380f + 300f * gs, 7f) * 0.18f;
-                        g[i] = (lp.Run(r.N(), 420) * 0.55f + howl) * gs;
-                    }
-                    if (night) Crickets(g, r, 3800f, 20f, 0.03f);   // courtyard insects once the wind settles
-                    for (int k = 0; k < (night ? 1 : 3); k++)   // flag flapping in the stronger gusts
-                    {
-                        float at = r.U(0.5f, LoopSeconds - 2f), len = r.U(1.2f, 2f), rate = r.U(9f, 13f);
-                        int a = (int)(at * Rate), b = Math.Min(total, a + (int)(len * Rate));
-                        var hp = new Low();
-                        for (int i = a; i < b; i++)
-                        {
-                            float u = (i - a) / (float)Rate, nz = r.N();
-                            float flap = Math.Max(0f, (float)Math.Sin(2 * Math.PI * rate * u)); flap *= flap * flap;
-                            g[i] += (nz - hp.Run(nz, 900)) * flap * (float)Math.Sin(Math.PI * u / len) * 0.28f;
-                        }
-                    }
+                case "catcastle":   // wind around the walls: a low moan that rises and falls with the gusts
+                    Wind(g, r, night ? 180f : 220f, night ? 420f : 620f, 0.7f, 260f, night ? 420f : 560f, 1.6f);
+                    if (night) Crickets(g, r, 3800f, 20f, 0.02f);   // courtyard insects once the wind settles
                     break;
                 case "owltower":
-                    for (int i = 0; i < total; i++) { float t = i / (float)Rate; g[i] = lp.Run(r.N(), 180) * 0.35f * gust(t); }
-                    Crickets(g, r, 3400f, 17f, 0.06f);
-                    for (int k = 0; k < 2; k++) Owl(g, r.U(k * 8f + 1f, k * 8f + 5.5f), r.U(340, 400));
+                    Wind(g, r, 140f, 320f, 0.6f, 190f, 300f, 0.8f);
+                    Crickets(g, r, 3400f, 17f, 0.04f);
+                    for (int k = 0; k < 2; k++) Owl(g, r.U(k * 12f + 2f, k * 12f + 9f), r.U(340, 400));
                     break;
-                default:   // meadow: breeze through grass and a few birds
-                    for (int i = 0; i < total; i++)
-                    {
-                        float t = i / (float)Rate, gs = gust(t), nz = r.N();
-                        g[i] = (lp.Run(lp2.Run(nz, 700), 450) * 1.1f + nz * 0.012f) * gs;   // two poles: darker breeze, a hint of grass hiss
-                    }
+                default:   // meadow: a soft breeze that comes and goes, and a few birds
+                    Wind(g, r, 200f, night ? 420f : 600f, 0.8f, 240f, 420f, 0.7f);
                     // dawn chorus, a quiet day, the last birds at dusk with the first crickets, a night of crickets and an owl
-                    int birds = dawn ? 11 : dusk ? 2 : night ? 0 : 6;
-                    for (int k = 0; k < birds; k++) Bird(g, r, r.U(0, LoopSeconds + Seam - 1.2f));
-                    if (dusk) Crickets(g, r, 3900f, 22f, 0.03f);
-                    if (night) { Crickets(g, r, 3600f, 18f, 0.05f); Owl(g, r.U(4f, 10f), r.U(330, 370)); }
+                    int birds = dawn ? 14 : dusk ? 3 : night ? 0 : 8;
+                    for (int k = 0; k < birds; k++) Bird(g, r, (k + r.U(0.1f, 0.75f)) * (End - 1.2f) / birds);
+                    if (dusk) Crickets(g, r, 3900f, 22f, 0.02f);
+                    if (night) { Crickets(g, r, 3600f, 18f, 0.035f); Owl(g, r.U(5f, 16f), r.U(330, 370)); }
                     break;
             }
             // stitch: the tail fades into the head so the loop has no seam
@@ -718,7 +700,7 @@ namespace RatRpg.Unity
             for (int s = 0; s < syll; s++)
             {
                 float len = r.U(0.04f, 0.09f), hz = baseHz * r.U(0.9f, 1.12f), sweep = (down ? -1 : 1) * r.U(600, 1400);
-                Add(g, t, len, u => (float)Math.Sin(2 * Math.PI * (hz * u + 0.5f * sweep * u * u / len)) * (float)Math.Sin(Math.PI * u / len) * 0.22f);
+                Add(g, t, len, u => (float)Math.Sin(2 * Math.PI * (hz * u + 0.5f * sweep * u * u / len)) * (float)Math.Sin(Math.PI * u / len) * 0.14f);
                 t += len + r.U(0.03f, 0.08f);
             }
         }
@@ -739,19 +721,65 @@ namespace RatRpg.Unity
             }
         }
 
-        private static void Drip(float[] g, float at, float hz, float amp)
+        /// <summary>
+        /// Wind that cannot be mistaken for rain: noise through a steep low-pass (24 dB/oct) whose cutoff opens with the gust,
+        /// plus a narrow moan that glides with it. Gusts swell over 5-12 s and nearly die away in between; their periods divide
+        /// the loop, so the swell runs on across the seam.
+        /// </summary>
+        private static void Wind(float[] g, Rng r, float loHz, float hiHz, float amp, float moanLo, float moanHi, float moanAmp)
         {
-            for (int echo = 0; echo < 2; echo++)
+            float p1 = r.U(0, 6.28f), p2 = r.U(0, 6.28f), p3 = r.U(0, 6.28f);
+            var lp = new[] { new Low(), new Low(), new Low(), new Low() };
+            var pre = new[] { new Low(), new Low(), new Low() };
+            var sub = new Low(); var moan = new Band();
+            const double W = 2 * Math.PI / LoopSeconds;
+            for (int i = 0; i < g.Length; i++)
             {
-                float a = echo == 0 ? amp : amp * 0.3f;
-                Add(g, at + echo * 0.13f, 0.12f, u => (float)Math.Sin(2 * Math.PI * (hz * u + 0.5f * hz * 1.4f * u * u / 0.03f * Math.Min(1f, u / 0.03f)))
-                    * (float)Math.Exp(-u * 45) * Math.Min(1f, u * 900f) * a);
+                float t = i / (float)Rate;
+                float s = 0.5f + 0.26f * (float)Math.Sin(2 * W * t + p1) + 0.16f * (float)Math.Sin(3 * W * t + p2) + 0.08f * (float)Math.Sin(5 * W * t + p3);
+                float gust = s * s * (3 - 2 * s);                                   // 0..1, rounded at both ends
+                float nz = r.N(), v = nz, cut = loHz + (hiHz - loHz) * gust;
+                foreach (var f in lp) v = f.Run(v, cut * 1.6f);                     // four poles: nothing left to hiss
+                v -= sub.Run(v, 70f);                                               // and no rumble a small speaker cannot play
+                float hz = moanLo + (moanHi - moanLo) * gust, m = nz;
+                foreach (var f in pre) m = f.Run(m, hz * 1.5f);                     // keep the resonance's skirt out of the highs
+                g[i] += (v * amp + moan.Run(m, hz, 8f) * moanAmp * 0.12f) * (0.2f + 0.8f * gust);
             }
         }
 
-        private static void Bubble(float[] g, float at, float hz, float amp)
+        /// <summary>A toad's low "grrrup": a tone chopped at 26 Hz, sliding up a little.</summary>
+        private static void Toad(float[] g, float at, float hz)
         {
-            Add(g, at, 0.06f, u => (float)Math.Sin(2 * Math.PI * (hz * u + 0.5f * hz * 3f * u * u / 0.06f)) * (float)Math.Sin(Math.PI * u / 0.06f) * amp);
+            for (int k = 0; k < 2; k++)
+                Add(g, at + k * 0.62f, 0.34f, u =>
+                {
+                    float beat = 0.5f - 0.5f * (float)Math.Cos(2 * Math.PI * 26f * u);
+                    double ph = 2 * Math.PI * (hz * u + 0.5f * hz * 0.5f * u * u);
+                    return ((float)Math.Sin(ph) + 0.3f * (float)Math.Sin(2 * ph)) * beat * (float)Math.Sin(Math.PI * u / 0.34f) * 0.1f;
+                });
+        }
+
+        /// <summary>One drop from a pipe in a tunnel: a round low "ploonk" with a long string of echoes. Kept slow and regular — scattered drips are rain.</summary>
+        private static void Plink(float[] g, float at, float hz, float amp)
+        {
+            for (int echo = 0; echo < 5; echo++)
+            {
+                float a = amp * (float)Math.Pow(0.5, echo), k = 1f - 0.03f * echo;
+                Add(g, at + echo * 0.21f, 0.3f, u => (float)Math.Sin(2 * Math.PI * hz * k * (u + 0.012f * (1f - (float)Math.Exp(-u * 60)))) * (float)Math.Exp(-u * 16)
+                    * Math.Min(1f, u * 250f) * Math.Min(1f, (0.3f - u) * 50f) * a);
+            }
+        }
+
+        /// <summary>Water going down a drain somewhere: a run of low round bubbles, close together.</summary>
+        private static void Gurgle(float[] g, Rng r, float at)
+        {
+            int n = 6 + (int)r.U(0, 4);
+            for (int k = 0; k < n; k++)
+            {
+                float hz = r.U(190, 330), len = r.U(0.07f, 0.12f), a = 0.09f * (float)Math.Sin(Math.PI * (k + 1f) / (n + 1f));
+                Add(g, at, len, u => (float)Math.Sin(2 * Math.PI * (hz * u + 0.4f * hz * u * u / len)) * (float)Math.Sin(Math.PI * u / len) * a);
+                at += len * r.U(0.8f, 1.4f);
+            }
         }
 
         private static void Owl(float[] g, float at, float hz)

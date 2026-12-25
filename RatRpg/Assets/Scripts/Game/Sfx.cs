@@ -41,6 +41,9 @@ namespace RatRpg.Unity
             LastPlayed.Clear();
         }
 
+        /// <summary>Checks only: told about every sound that really starts (key, effective volume).</summary>
+        internal static Action<string, float> Started;
+
         /// <summary>Effective volume of the last sound started (for checks).</summary>
         public static float LastVolume;
 
@@ -79,9 +82,6 @@ namespace RatRpg.Unity
             Clips["legend"] = Make("legend", 0.8f, t => (Square(t, Arp(t, new[] { 659f, 784f, 988f, 1319f, 1568f }, 0.12f)) * 0.25f + Sine(t, 1319) * 0.1f) * Env(t, 0.8f));
             // migration: a little "packing up and off we go" motif, rising and hopping
             Clips["migrate"] = Norm(Make("migrate", 0.9f, t => Jingle(t, new[] { 67f, 72f, 74f, 76f, 79f, 84f }, new[] { 0.1f, 0.1f, 0.1f, 0.1f, 0.12f, 0.38f }, 0.5f)), JinglePeak, JingleRms);
-            // ending: short fanfare, I - IV - V - I with the last chord held
-            Clips["ending"] = Norm(Make("ending", 1.7f, t => Jingle(t, new[] { 72f, 76f, 79f, 77f, 81f, 79f, 83f, 84f }, new[] { 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.14f, 0.72f }, 1f)
-                + Chord(t, 1.0f, new[] { 60f, 64f, 67f, 72f }, 0.7f)), JinglePeak, JingleRms);
             // glance sounds: soft bells that cut through when the window is in the background (D2)
             Clips["chime"] = Norm(Make("chime", 1.0f, t => Bell(t, 0f, 1319f, 0.55f) + Bell(t, 0.22f, 1047f, 0.75f)), BellPeak, BellRms);              // "ding-dong": migration is ready
             Clips["discover"] = Norm(Make("discover", 0.8f, t => Bell(t, 0f, 1047f, 0.35f) + Bell(t, 0.09f, 1319f, 0.35f) + Bell(t, 0.18f, 1568f, 0.6f)), BellPeak, BellRms);   // rising sparkle: first sighting / relic
@@ -90,18 +90,12 @@ namespace RatRpg.Unity
             Clips["rescue"] = Norm(Make("rescue", 0.55f, t => Squeak(t, 0f, 1900f, 0.07f) + Squeak(t, 0.1f, 2300f, 0.07f) + Squeak(t, 0.2f, 2800f, 0.14f)
                 + Bell(t, 0.22f, 2093f, 0.3f) * 0.5f), SqueakPeak, SqueakRms);
 
-            // loot bundle (notes/loot.md): a chest drops often, so its "tok" is tiny; opening, picking and a synergy tier are rarer
-            Clips["chest"] = Norm(Make("chest", 0.16f, t => Noise(t) * Env(t, 0.02f) * 0.3f + Tri(t, 260 - t * 300) * Env(t, 0.12f) * 0.8f
-                + Sine(t, 1047) * Env(t, 0.1f) * 0.12f), 0.22f, 0.05f);
+            // loot bundle (notes/loot.md): a chest opens by itself, a synergy tier clicks on
             Clips["chest_open"] = Norm(Make("chest_open", 0.75f, t =>
                 (t < 0.26f ? Tri(t, 170 + t * 330) * (0.6f + 0.4f * Sine(t, 23)) * (float)Math.Sin(Math.PI * t / 0.26f) * 0.35f : 0f)   // lid creak
                 + Bell(t, 0.24f, 1568f, 0.3f) + Bell(t, 0.31f, 2093f, 0.3f) + Bell(t, 0.38f, 2637f, 0.4f)), BellPeak, BellRms);      // and what's inside
-            var cardLp = new OnePole();
-            Clips["card"] = Norm(Make("card", 0.18f, t => cardLp.Run(Noise(t), 0.25f - t * 0.9f) * (float)Math.Sin(Math.PI * Math.Min(1f, t / 0.12f)) * 0.9f
-                + (t > 0.1f ? Tri(t, 660) * Env(t - 0.1f, 0.08f) * 0.35f : 0f)), 0.25f, 0.06f);                                       // paper swish + soft tap
             Clips["synergy"] = Norm(Make("synergy", 1.0f, t => Bell(t, 0f, 1047f, 0.8f) + Bell(t, 0.07f, 1319f, 0.8f) + Bell(t, 0.14f, 1568f, 0.8f)
                 + Bell(t, 0.3f, 2093f, 0.7f) * 0.8f), BellPeak, BellRms);                                                                // rising shimmer: a set clicked into place
-            foreach (var k in new[] { "chest", "card" }) Soften(Clips[k], 4000f);
 
             // burrow family (notes/roster.md, F1): a newcomer's little "hello" (two soft notes and a squeak), and a light pat when the line-up changes
             Clips["join"] = Norm(Make("join", 0.5f, t => Jingle(t, new[] { 79f, 84f }, new[] { 0.11f, 0.3f }, 0.6f) * 0.8f + Squeak(t, 0.18f, 1800f, 0.08f) * 0.5f), 0.28f, 0.07f);
@@ -145,7 +139,51 @@ namespace RatRpg.Unity
             Soften(Clips["hit:catcastle"], 4500f);
             Norm(Clips["hit:catcastle"], HitPeak, HitRms);
             Soften(Clips["slam"], 2200f);
-            foreach (var k in new[] { "coin", "cart", "level", "milestone", "legend", "migrate", "boss", "ending" }) Soften(Clips[k], 5000f);
+            foreach (var k in new[] { "coin", "cart", "level", "milestone", "legend", "migrate", "boss" }) Soften(Clips[k], 5000f);
+            // a hit is heard thousands of times: two more pitches of each, so a long fight is not one sample stamped over and over
+            foreach (var k in new[] { "hit", "hit:mushroom", "hit:sewer", "hit:catcastle", "hit:owltower" })
+            {
+                Clips[k + "~1"] = Norm(Repitch(Clips[k], 0.89f), HitPeak, HitRms);
+                Clips[k + "~2"] = Norm(Repitch(Clips[k], 1.09f), HitPeak, HitRms);
+            }
+        }
+
+        /// <summary>The same sound a little lower or higher (linear resampling).</summary>
+        private static AudioClip Repitch(AudioClip clip, float ratio)
+        {
+            float[] d = Raw[clip];
+            string name = clip.name.Substring(4) + (ratio < 1f ? "_lo" : "_hi");
+            return Make(name, (d.Length - 1) / ratio / Rate, t =>
+            {
+                float at = t * Rate * ratio;
+                int i = Math.Min(d.Length - 2, (int)at);
+                return d[i] + (d[i + 1] - d[i]) * Math.Min(1f, at - i);
+            });
+        }
+
+        // ------------------------------------------------------------ hits in a long fight
+        // Four fast rats hit 3-5 times a second for hours. The first blows of a fight are full; as it goes on the hits
+        // settle to about two a second and a little softer, and a lull of a few seconds makes them fresh again.
+        private const float HitGapFresh = 0.25f, HitGapLong = 0.45f, HitVolFresh = 0.8f, HitVolLong = 0.55f;
+        private const float HeatFull = 10f, HeatCool = 2f;   // hits until "long fight"; how fast that wears off per second
+        private static float _hitHeat, _lastHit = -99f;
+        private static int _hitVariant;
+        /// <summary>How worn-in the current fight is: 0 fresh .. 1 long. For checks.</summary>
+        public static float FightWear { get { return Math.Min(1f, _hitHeat / HeatFull); } }
+
+        private static void PlayHit()
+        {
+            float now = Time.unscaledTime, since = now - _lastHit;
+            float wear = Math.Max(0f, _hitHeat - Math.Max(0f, since - HitGapLong) * HeatCool) / HeatFull;
+            if (since < HitGapFresh + (HitGapLong - HitGapFresh) * wear) return;
+            _hitHeat = wear * HeatFull;
+            string k = HitKey();
+            int next = (_hitVariant + 1) % 5;   // base, low, base, high, low: never the same twice in a row
+            string v = next == 1 || next == 4 ? k + "~1" : next == 3 ? k + "~2" : k;
+            if (!Play(v, HitVolFresh + (HitVolLong - HitVolFresh) * wear)) return;
+            _hitVariant = next;   // only a hit that rang moves on, so a dropped one cannot cause a repeat
+            _lastHit = now;
+            _hitHeat = Math.Min(HeatFull, _hitHeat + 1f);
         }
 
         /// <summary>Two-pole low-pass in place (zero-phase is not needed for one-shots).</summary>
@@ -164,24 +202,9 @@ namespace RatRpg.Unity
         public static int StepsPlayed;
         private const float StepEvery = 0.3f, StepVolume = 0.12f;
 
-        /// <summary>
-        /// Loot sounds by name until A's loot events exist: "chest" (dropped), "chest_open", "card" (picked), "synergy" (tier on).
-        /// A chest drop is played very quietly and yields to everything else.
-        /// </summary>
-        public static void PlayLoot(string kind)
-        {
-            switch (kind)
-            {
-                case "chest": PlayQuiet("chest", 0.35f); break;
-                case "chest_open": Play("chest_open", 0.8f); break;
-                case "card": Play("card", 0.7f); break;
-                case "synergy": Play("synergy", 0.8f); break;
-            }
-        }
-
         private const int KillSteps = 7;
         private const float ComboWindow = 2f;
-        private static int _killStep = -1;
+        private static int _killStep = -1, _killTop;
         private static float _lastKill = -99f;
         /// <summary>Semitone step of the last kill coin (0..7). For checks.</summary>
         public static int KillStep { get { return Math.Max(0, _killStep); } }
@@ -190,11 +213,14 @@ namespace RatRpg.Unity
         {
             float now = Time.unscaledTime;
             _killStep = now - _lastKill <= ComboWindow ? Math.Min(KillSteps, _killStep + 1) : 0;
+            bool together = now - _lastKill < 0.09f;   // two rats fall in one blow: neighbouring semitones at once would clash, so one coin rings and the streak still counts
             _lastKill = now;
-            Play("kill" + _killStep, 0.35f);
+            _killTop = _killStep == KillSteps ? _killTop + 1 : 0;
+            if (together) return;
+            Play("kill" + _killStep, _killTop <= 3 ? 0.35f : 0.2f);   // a streak that never ends should not ring its top note at full for hours
         }
 
-        /// <summary>Roster sounds by name until A's family events exist: "join" (a rat joins the burrow), "slot" (line-up changed).</summary>
+        /// <summary>Roster sounds by name: "join" (a rat joins the burrow), "slot" (line-up changed).</summary>
         public static void PlayRoster(string kind)
         {
             switch (kind)
@@ -226,6 +252,7 @@ namespace RatRpg.Unity
             float bg = Focused ? 1f : BackgroundMode == 2 ? 0f : BackgroundFactor(BackgroundMode);
             if (bg <= 0f) return false;
             _src.PlayOneShot(c, vol * Volume * bg);
+            if (Started != null) Started(key, vol * Volume * bg);
             return true;
         }
 
@@ -237,32 +264,35 @@ namespace RatRpg.Unity
         /// <summary>Sounds skipped because too many were already playing (for checks).</summary>
         public static int Dropped;
 
-        public static void Play(string key, float vol = 1f)
+        /// <summary>Start a sound unless a rule holds it back; true when it really started.</summary>
+        public static bool Play(string key, float vol = 1f)
         {
             AudioClip c;
-            if (_src == null || Volume <= 0 || !Clips.TryGetValue(key, out c)) return;
+            if (_src == null || Volume <= 0 || !Clips.TryGetValue(key, out c)) return false;
             // never stack the same sound: auto-training can buy dozens of levels per second
             float last;
-            if (LastPlayed.TryGetValue(key, out last) && Time.unscaledTime - last < 0.25f) return;
+            if (LastPlayed.TryGetValue(key, out last) && Time.unscaledTime - last < 0.25f) return false;
             // and never more than a few sounds at once: a busy moment drops hits first, events still come through
             float now = Time.unscaledTime;
             int recent = 0;
             for (int i = 0; i < Recent.Length; i++) if (now - Recent[i] < BusyWindow) recent++;
             bool isHit = key.StartsWith("hit", StringComparison.Ordinal);
-            if (recent >= (isHit ? MaxBusyForHits : MaxBusy)) { Dropped++; return; }
+            if (recent >= (isHit ? MaxBusyForHits : MaxBusy)) { Dropped++; return false; }
             Recent[_recentIdx] = now;
             _recentIdx = (_recentIdx + 1) % Recent.Length;
-            if (Yielding) return;
+            if (Yielding) return false;
             float bg = 1f;
             if (!Focused)
             {
                 int mode = BackgroundMode;
-                if (mode == 2) return;   // off means off, glance sounds too
+                if (mode == 2) return false;   // off means off, glance sounds too
                 if (mode == 1 && !IsGlance(key)) bg = BackgroundFactor(1) * (IsCombat(key) ? 0.5f : 1f);
             }
             LastPlayed[key] = now;
             LastVolume = vol * Volume * bg;
             _src.PlayOneShot(c, LastVolume);
+            if (Started != null) Started(key, LastVolume);
+            return true;
         }
 
         public static void OnGameEvent(GameEvent e)
@@ -270,7 +300,7 @@ namespace RatRpg.Unity
             switch (e.Type)
             {
                 case GameEventType.HeroAttack:
-                    Play(HitKey(), 0.8f);
+                    PlayHit();
                     break;
                 case GameEventType.LevelUp: case GameEventType.HeroHired: Play("level", 0.6f); break;
                 case GameEventType.HeroMilestone: case GameEventType.SkillUnlocked: Play("milestone"); break;
@@ -293,7 +323,7 @@ namespace RatRpg.Unity
                 case GameEventType.MemberAssigned: case GameEventType.RowChanged: PlayRoster("slot"); break;
                 case GameEventType.MembersMerged: Play("merge", 0.6f); break;
                 // loot bundle (A's events, L1)
-                case GameEventType.ChestOpened: PlayLoot("chest_open"); break;               // lid creaks: the chest opened and its item went on (no picking since 12-18)
+                case GameEventType.ChestOpened: Play("chest_open", 0.8f); break;               // lid creaks: the chest opened and its item went on (no picking since 12-18)
                 case GameEventType.SynergyTierUp: Play("synergy", 0.5f + 0.1f * Math.Min(3, Math.Max(1, (int)e.V))); break;   // tier 1..3: a little louder each step
                 case GameEventType.PupRescued: Play("rescue", 0.8f); break;   // PupMissed stays silent: no point nagging
                 case GameEventType.NewSpecies: case GameEventType.RelicFound: Play("discover", 0.7f); break;
@@ -330,7 +360,7 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Sounds that are a reason to look at the window: kept at full volume while it is in the background ("quieter" mode).</summary>
-        public static bool IsGlance(string key) { return key == "cart" || key == "pup" || key == "chime" || key == "discover" || key == "ending" || key == "fanfare" || key == "migrate"; }
+        public static bool IsGlance(string key) { return key == "cart" || key == "pup" || key == "chime" || key == "discover" || key == "fanfare" || key == "migrate"; }
 
         /// <summary>Repetitive fight noise: extra quiet while the window is in the background ("quieter" mode).</summary>
         public static bool IsCombat(string key) { return key.StartsWith("hit", StringComparison.Ordinal) || key.StartsWith("kill", StringComparison.Ordinal) || key == "slam"; }
@@ -377,6 +407,7 @@ namespace RatRpg.Unity
             int n = (int)(seconds * Rate);
             var data = new float[n];
             for (int i = 0; i < n; i++) data[i] = Mathf.Clamp(f(i / (float)Rate), -1f, 1f);
+            for (int i = 0; i < 16 && i < n; i++) data[i] *= i / 16f;   // 0.7 ms: a wave that starts at full height clicks
             var clip = AudioClip.Create("sfx_" + name, n, 1, Rate, false);
             clip.SetData(data, 0);
             Raw[clip] = data;

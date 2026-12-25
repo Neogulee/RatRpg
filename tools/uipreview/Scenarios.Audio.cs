@@ -355,4 +355,83 @@ public static partial class PreviewProgram
         Console.WriteLine($"[audio] music rests: resting {resting} (music {restLevel:0.00}, ambience {amb:0.00}), back after the rest {backAfterRest}, rest again {resting2}, new biome ends it {newBiomeEnds}, setting off keeps playing {offNoRest}");
         if (!resting || restLevel > 0.01f || amb <= 0f || !backAfterRest || !resting2 || !newBiomeEnds || !offNoRest) throw new Exception("music rests wrong");
     }
+
+    // [audio] no bed may sound like rain (playtest 12-23): rain is steady noise above ~1.5 kHz. The median 20 ms frame ignores
+    // birds and other passing tones, so what is left is the hiss that never stops, relative to the whole bed.
+    // The old beds measured -30 (meadow) to -18 dB (sewer); today's sit at -39 or lower.
+    private static void AudioNotRain()
+    {
+        var worst = ("", -99.0);
+        foreach (var b in BiomeDef.All)
+            foreach (DayPhase ph in Enum.GetValues(typeof(DayPhase)))
+            {
+                string key = Ambience.KeyOf(b.Key, ph);
+                if (key == b.Key && ph != DayPhase.Day) continue;
+                double db = Hiss(Ambience.Compute(b.Key, ph), 22050);
+                if (db > worst.Item2) worst = (key, db);
+            }
+        Console.WriteLine($"[audio] rain check: steadiest hiss is {worst.Item1} at {worst.Item2:0} dB under its bed (limit -36)");
+        if (worst.Item2 > -36) throw new Exception($"ambience {worst.Item1} hisses like rain: {worst.Item2:0.0} dB");
+    }
+
+    private static double Hiss(float[] d, int rate)
+    {
+        double a = 1 - Math.Exp(-2 * Math.PI * 1500 / rate), sum = 0, frame = 0;
+        var low = new double[4];
+        int size = rate / 50;
+        var frames = new System.Collections.Generic.List<double>();
+        for (int i = 0; i < d.Length; i++)
+        {
+            double y = d[i];
+            sum += y * y;
+            for (int k = 0; k < low.Length; k++) { low[k] += a * (y - low[k]); y -= low[k]; }
+            frame += y * y;
+            if ((i + 1) % size == 0) { frames.Add(Math.Sqrt(frame / size)); frame = 0; }
+        }
+        frames.Sort();
+        return 20 * Math.Log10(frames[frames.Count / 2] / Math.Sqrt(sum / d.Length));
+    }
+
+    // [audio] a fast fight like the 12-25 playtest shot (zone 38, heroes around level 800): how dense do the combat sounds get?
+    private static void AudioFastFight()
+    {
+        var g = G;
+        const int zone = 38;
+        const float span = 30f;
+        int stage = (zone - 1) * Balance.StagesPerZone + 1;
+        for (int i = 0; i < HeroDef.Count; i++) g.S.HeroLevels[i] = 800;
+        void Hold() { g.S.Stage = stage; g.ResetCombat(); }
+        Hold();
+        Music.PlayBiome(BiomeDef.ForZone(zone).Key); Music.FinishPending();
+        FakeRuntime.Run(3f);
+        var log = new System.Collections.Generic.List<(float t, string key, float vol)>();
+        float start = Time.unscaledTime;
+        Sfx.Started = (k, v) => log.Add((Time.unscaledTime - start, k, v));
+        int dropped = Sfx.Dropped;
+        var born = new System.Collections.Generic.Dictionary<long, float>();
+        while (Time.unscaledTime - start < span)
+        {
+            foreach (var h in g.Heroes) h.Hp = h.MaxHp;
+            foreach (var u in g.Enemies)   // every enemy stands about 1.5 s, however strong the preview's save happens to be
+            {
+                if (!born.TryGetValue(u.SpawnId, out var at)) { born[u.SpawnId] = at = Time.unscaledTime; u.MaxHp = u.Hp = 1e300; u.Atk = 0; }
+                if (Time.unscaledTime - at > 1.5f) u.Hp = 1;
+            }
+            if (g.S.Stage < stage || g.S.Stage > stage + Balance.StagesPerZone - 2) Hold();
+            FakeRuntime.Run(0.1f);
+        }
+        Sfx.Started = null;
+        File.WriteAllLines(Path.Combine(_out, "fastfight.csv"), log.Select(e => FormattableString.Invariant($"{e.t:0.000},{e.key},{e.vol:0.000}")));
+        int hits = log.Count(e => e.key.StartsWith("hit"));
+        int worst = 0;
+        foreach (var e in log) worst = Math.Max(worst, log.Count(o => o.t >= e.t && o.t < e.t + 1f));
+        Console.WriteLine($"[audio] fast fight (zone {zone}, {span:0}s): {log.Count / span:0.0} sounds/s, hits {hits / span:0.0}/s, busiest second {worst}, dropped {Sfx.Dropped - dropped}; "
+            + string.Join(" ", log.GroupBy(e => e.key).OrderByDescending(x => x.Count()).Select(x => x.Key + "=" + x.Count())));
+        if (hits < span * 0.7f || hits > span * 2.5f) throw new Exception($"hits in a long fight should settle to about two a second, got {hits / span:0.0}");
+        for (int i = 1; i < log.Count; i++)
+        {
+            if (log[i].key.StartsWith("hit") && log[i].key == log.Take(i).LastOrDefault(e => e.key.StartsWith("hit")).key) throw new Exception("the same hit sample twice in a row: " + log[i].key);
+            if (log[i].key.StartsWith("kill") && log[i - 1].key.StartsWith("kill") && log[i].t == log[i - 1].t) throw new Exception("two kill coins in one frame");
+        }
+    }
 }
