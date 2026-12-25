@@ -25,6 +25,7 @@ namespace RatRpg.Core
             if (it.Rarity == Rarity.Legendary) S.LegendariesFound++;
             // V: 0 = kept/salvaged, 1 = equipped as an upgrade, 2 = gave a hero a legendary power they lacked.
             // The UI only celebrates 2 — legendaries are common enough later that "found one" alone is noise.
+            var had = it.Legendary != LegendaryEffect.None ? (int[])S.LegendaryPowers.Clone() : null;
             bool upgrade = TryAutoEquip(it);
             int heroGot = -1; // slot
             if (upgrade)
@@ -32,13 +33,7 @@ namespace RatRpg.Core
                     if (S.GetEquippedAt(i, it.Slot) == it) heroGot = i;
             // first time ever this hero wields this power (survives migrations): a codex entry
             bool newPower = false;
-            if (upgrade && it.Legendary != LegendaryEffect.None && heroGot >= 0)
-            {
-                int bit = 1 << (int)it.Legendary;
-                int cls = (int)Heroes[heroGot].Class; // the codex is per class
-                newPower = (S.LegendaryPowers[cls] & bit) == 0;
-                S.LegendaryPowers[cls] |= bit;
-            }
+            if (had != null && heroGot >= 0) newPower = (had[(int)Heroes[heroGot].Class] & (1 << (int)it.Legendary)) == 0;
             Events.Add(new GameEvent { Type = GameEventType.ItemDropped, Time = S.PlayTime, A = (int)it.Rarity, V = newPower ? 2 : upgrade ? 1 : 0, Slot = heroGot, S = (heroGot < 0 ? -1 : (int)Heroes[heroGot].Class) + ":" + (int)it.Legendary });
             if (upgrade) return;
             if ((it.HasKeywords || (int)it.Rarity >= S.KeepMinRarity) && S.Inventory.Count < Balance.InventoryCap)
@@ -112,6 +107,8 @@ namespace RatRpg.Core
             var old = S.GetEquippedAt(slot, it.Slot);
             if (old != null) old.Pinned = false;
             S.SetEquippedAt(slot, it.Slot, it);
+            // the codex (per class) counts every way of coming to wear a power: drop, chest, by hand, heirloom, handed on
+            if (it.Legendary != LegendaryEffect.None) S.LegendaryPowers[(int)Heroes[slot].Class] |= 1 << (int)it.Legendary;
             EmitHero(GameEventType.ItemEquipped, slot, (int)it.Rarity, it.Id.ToString());
         }
 

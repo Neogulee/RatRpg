@@ -167,7 +167,10 @@ namespace RatRpg.Core
                 var it = Equipped[i];
                 if (it == null) continue;
                 SanitizeItem(it);
-                if ((int)it.Slot != i % 3) Equipped[i] = null; // item in the wrong slot
+                if ((int)it.Slot != i % 3) { Equipped[i] = null; continue; } // item in the wrong slot
+                // powers worn before the codex counted chests and hand-equips
+                var wearer = it.Legendary == LegendaryEffect.None ? null : MemberById(Party[i / 3]);
+                if (wearer != null) LegendaryPowers[(int)wearer.Class] |= 1 << (int)it.Legendary;
             }
             Inventory.RemoveAll(x => x == null);
             foreach (var it in Inventory) SanitizeItem(it);
