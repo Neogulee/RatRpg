@@ -598,6 +598,34 @@ namespace RatRpg.Sim
                     Console.WriteLine($"rescue vs ignore {h0}~{h1}h: {(on.Average() / off.Average() - 1) * 100:+0.0;-0.0}%  (paired better {Enumerable.Range(0, n).Count(i => on[i] > off[i])}/{n}), pups seen {seen / onlineH:0.0}/h, rescued {saved}");
                     return 0;
                 }
+                case "orders":
+                {
+                    // 12-25 regulars' orders: filled per hour by kind and by stretch of the game, and the ending with / without the board (paired seeds)
+                    string who = args.Length > 1 ? args[1] : "active";
+                    int n = args.Length > 2 ? int.Parse(args[2]) : 12;
+                    double[] cut = { 0, 40.0 / 60, 2, 4, 8, 12 };
+                    Persona P() { return who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : who == "mini" ? Persona.Mini() : Persona.Active(); }
+                    var on = new RunResult[n]; var off = new RunResult[n];
+                    System.Threading.Tasks.Parallel.For(0, n * 2, i =>
+                    {
+                        var p = P(); p.NoOrders = i % 2 == 1;
+                        var r = Runner.Run(p, cut[cut.Length - 1], (ulong)(500 + i / 2));
+                        if (i % 2 == 1) off[i / 2] = r; else on[i / 2] = r;
+                    });
+                    Console.WriteLine($"{who}: orders filled per hour (mean of {n})   hunt  bosses  golden  carts  awaken   all");
+                    for (int c = 0; c + 1 < cut.Length; c++)
+                    {
+                        var k = new double[Order.KindCount];
+                        foreach (var r in on) foreach (var x in r.OrderTimes) if (x.t >= cut[c] * 3600 && x.t < cut[c + 1] * 3600) k[x.kind] += 1 / (cut[c + 1] - cut[c]) / n;
+                        Console.WriteLine($"  {cut[c],4:0.0} ~ {cut[c + 1],4:0.0}h                          " + string.Join("", k.Select(x => $"{x,8:0.00}")) + $"{k.Sum(),8:0.00}");
+                    }
+                    double Mid(System.Collections.Generic.IEnumerable<double> xs) { var a = xs.OrderBy(x => x).ToArray(); return a[a.Length / 2]; }
+                    double End(RunResult r) { return r.EndingTime < 0 ? 99 : r.EndingTime / 3600; }
+                    double Avg(RunResult r) { return (r.BestStageAt(3) + r.BestStageAt(4) + r.BestStageAt(5) + r.BestStageAt(6)) / 4.0; }
+                    Console.WriteLine($"ending (median) {Mid(on.Select(End)):0.00}h with, {Mid(off.Select(End)):0.00}h without; 3~6h progress {(on.Average(Avg) / off.Average(Avg) - 1) * 100:+0.0;-0.0}% (paired better {Enumerable.Range(0, n).Count(i => Avg(on[i]) > Avg(off[i]))}/{n})");
+                    Console.WriteLine($"first order filled {Mid(on.Select(r => r.OrderTimes.Count > 0 ? r.OrderTimes[0].t / 60 : 999)):0}min; stamps at {cut[cut.Length - 1]}h {Mid(on.Select(r => (double)r.OrderStamps)):0}");
+                    return 0;
+                }
                 case "handsoff":
                 {
                     // how much does not touching the game cost? progress vs active, and when automation unlocks per persona

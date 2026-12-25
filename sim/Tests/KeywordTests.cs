@@ -277,6 +277,7 @@ namespace RatRpg.Sim
         [Test] public static void Chest_KeysFromBosses_FirstKillsCountMore()
         {
             var g = Arena(10, 10, 10, 10);
+            g.OrdersEnabled = false; // boss orders pay keys too (OrderTests): only the bosses' own here
             var opened = 0;
             void KillBoss() { var b = Foe(g, hp: 1, boss: true); for (int k = 0; k < 100 && b.Alive; k++) g.Tick(0.1); opened += g.Events.Count(e => e.Type == GameEventType.ChestOpened); g.Events.Clear(); A.True(!b.Alive, "boss down"); }
             // arena stage == best stage: every kill is "first ever" -> ChestKeysFirstKill keys each

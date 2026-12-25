@@ -186,6 +186,7 @@ namespace RatRpg.Unity
         private readonly Image[,] _path = new Image[Enums.BuildingCount, 3];
         private readonly Text[,] _pathLv = new Text[Enums.BuildingCount, 3];
         private readonly int[] _pathStage = { -9, -9, -9, -9 };
+        private readonly OrderCard _orders = new OrderCard(); // the regulars' board on top (12-25)
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -193,6 +194,7 @@ namespace RatRpg.Unity
             _area = area;
             var ht = UiKit.Text("Hint", area, Loc.Get("village_hint"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
             UiKit.Place(ht.rectTransform, 0, 1, 1, 1, 6, -22, 6, 0);
+            _orders.Build(ui, area);
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int b = i;
@@ -216,27 +218,29 @@ namespace RatRpg.Unity
         private void Layout()
         {
             _laidFor = _area.rect.size;
-            CardGrid.Place(_area, _cards, 24);
+            _orders.Layout(_laidFor, 24);
+            CardGrid.Place(_area, _cards, 24 + _orders.Height);
             for (int i = 0; i < _cards.Length; i++)
             {
                 var size = _cards[i].sizeDelta; // what CardGrid just set (rect lags a layout pass behind)
-                bool tall = size.y >= 150;
+                bool tall = size.y >= 146;
                 float k = tall ? 3 : 2, pw = 34 * k, ph = 30 * k;
                 UiKit.PlaceAt(_pics[i].rectTransform, 0, 1, 8, -8, pw, ph, 0, 1);
                 UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -26, 8, 8);
                 UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 46, 8, 30);
                 UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, 8, 8, -36);
                 // growth path between the description and the button, only where the card has room for it
-                float tw = 34 * 1.5f, th = 30 * 1.5f, gap = 12;
-                bool room = size.y >= 52 + 16 + th + 62 && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
-                if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 52 + 16 + th + 4, 8, 30);
+                float pk = size.y >= 52 + 16 + 30 * 1.5f + 62 ? 1.5f : 1f; // under the order board the cards are lower: the looks at 1x
+                float tw = 34 * pk, th = 30 * pk, gap = 12, by = pk > 1 ? 52 : 38;
+                bool room = size.y >= by + 14 + th + 62 && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
+                if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, by + 16 + th + 2, 8, 28);
                 for (int st = 0; st < 3; st++)
                 {
                     _path[i, st].gameObject.SetActive(room); _pathLv[i, st].gameObject.SetActive(room);
                     if (!room) continue;
                     float x = pw + 16 + st * (tw + gap);
-                    UiKit.PlaceAt(_path[i, st].rectTransform, 0, 0, x, 52 + 16, tw, th, 0, 0);
-                    UiKit.PlaceAt(_pathLv[i, st].rectTransform, 0, 0, x, 52, tw, 16, 0, 0);
+                    UiKit.PlaceAt(_path[i, st].rectTransform, 0, 0, x, by + 16, tw, th, 0, 0);
+                    UiKit.PlaceAt(_pathLv[i, st].rectTransform, 0, 0, x, by, tw, 16, 0, 0);
                 }
                 _pathStage[i] = -9;
             }
@@ -251,7 +255,8 @@ namespace RatRpg.Unity
         public void Refresh()
         {
             var g = _ui.Game;
-            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
+            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y || _orders.NeedsLayout) Layout();
+            _orders.Refresh();
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int lv = g.S.Buildings[i];

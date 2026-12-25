@@ -64,6 +64,7 @@ namespace RatRpg.Core
         private void OnRareCaught(Unit e)
         {
             S.RaresCaught++;
+            OrderProgress(OrderKind.Golden);
             double gold = Math.Max(GoldPerSecEma, GoldPerKill(S.Stage) * 0.5) * Balance.RareGoldSeconds;
             AddGold(gold);
             S.ChestKeys += Balance.RareChestKeys;

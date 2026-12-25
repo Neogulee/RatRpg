@@ -82,6 +82,27 @@ namespace RatRpg.Core
             Add("tag_5_1", "2: 보물 효과 x{0}", "2: Treasure effects x{0}");
             Add("tag_5_2", "4: 효과 x{0} · 원정대 골드 +{1}%", "4: Effects x{0} · party gold +{1}%");
             Add("tag_5_3", "6: 효과 x{0} · 장비가 더 자주 떨어져요", "6: Effects x{0} · gear drops more often");
+            // ---- regulars' orders (12-25)
+            Add("orders_title", "단골 주문서", "Regulars' Orders");
+            Add("orders_locked", "지역 {0}에 닿으면 단골손님들이 주문을 걸어 둬요", "Regulars start leaving orders once you reach zone {0}");
+            Add("order_0", "{0} {1}마리", "{0} x{1}");
+            Add("order_1", "우두머리 {0}번 격파", "Beat {0} bosses");
+            Add("order_2", "황금 손님 {0}번 잡기", "Catch {0} golden runaways");
+            Add("order_3", "치즈 수레 {0}번 받기", "Take {0} cheese carts");
+            Add("order_4", "각성 {0}번", "{0} awakenings");
+            Add("order_pay_ore", "광석 +{0}", "ore +{0}");
+            Add("order_pay_keys", "상자 열쇠 +{0}", "chest keys +{0}");
+            Add("order_pay_gold", "골드 +{0}", "gold +{0}");
+            Add("order_done", "주문 완료! {0} — {1}, 도장 +1", "Order done! {0} — {1}, stamp +1");
+            Add("order_swap", "바꾸기", "Swap");
+            Add("order_swap_tip", "이 주문을 다른 주문으로 바꿔요 (30분에 한 번). 그냥 둬도 저절로 채워져요", "Trade this order for another (once every 30 minutes). Orders fill by themselves either way");
+            Add("order_swap_wait", "{0} 뒤에 바꿀 수 있어요", "Swap again in {0}");
+            Add("order_tip", "다 차면 저절로 받아요: {0}, 도장 +1", "Pays by itself when full: {0}, stamp +1");
+            Add("stamps", "도장 {0}/{1}", "Stamps {0}/{1}");
+            Add("regular_line", "단골 등급 {0} · 골드 +{1}%", "Regulars tier {0} · gold +{1}%");
+            Add("regular_tier", "단골 등급 {0}: 골드 +{1}%", "Regulars tier {0}: gold +{1}%");
+            Add("regular_guest", "단골 손님이 식구가 됐어요!", "A regular moved in!");
+            Add("regular_tip", "도장 {0}개마다 단골 등급이 올라요: 등급마다 골드 +{1}%, 가끔 별 3 이상인 단골이 식구로 들어와요", "Every {0} stamps raise the regulars' tier: gold +{1}% each, and now and then a regular of 3+ stars moves in");
             Add("boss_failed_left", "보스 실패 — 체력 {0} 남김. 잠시 훈련 후 재도전", "Boss failed with {0} health left. Training before retrying");
             Add("pup_appeared", "길 잃은 아기 쥐가 헤매고 있어요! 눌러서 데려다주기", "A lost pup is wandering by! Click to walk it home");
             Add("pup_rescued", "아기 쥐를 데려다줬어요! 고마움의 도토리 +{0}", "Pup walked home! Thank-you acorns +{0}");

@@ -63,6 +63,7 @@ namespace RatRpg.Sim
                 jobs.Add(("tradB", new Persona { Name = "tradB", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, TraditionPolicy = 1 }, 12, s));
                 jobs.Add(("tradNone", new Persona { Name = "tradNone", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, TraditionPolicy = -2 }, 12, s));
                 jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, Crafts = true, CartClickProb = 0, PupClickProb = 0.8 }, 6, s));
+                jobs.Add(("noorders", new Persona { Name = "noorders", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, Roster = AutoPlayer.RosterStrategy.TagMatch, NoOrders = true }, 6, s));
                 jobs.Add(("nopup", new Persona { Name = "nopup", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, PupClickProb = 0 }, 6, s));
                 jobs.Add(("nogear", new Persona { Name = "nogear", CheckInterval = 60, CartClickProb = 0.8, NoGear = true }, 6, s));
                 for (int h = 0; h < HeroDef.Count; h++)
@@ -142,6 +143,12 @@ namespace RatRpg.Sim
             values["gear_impact"] = (1 - Prog("nogear") / baseStage) * 100;
             values["cart_value"] = (Prog("active6") / Prog("nocart") - 1) * 100;
             values["pup_value"] = (Prog("active6") / Prog("nopup") - 1) * 100;
+            values["order_value"] = (Prog("active6") / Prog("noorders") - 1) * 100;
+            {
+                double n = 0, h = 0;
+                foreach (var r in by["active"]) { n += r.OrderTimes.Count(x => x.t >= 1800 && x.t <= 6 * 3600); h += 5.5; }
+                values["order_rate_h"] = n / h;
+            }
             // skills are cast by hand only until auto-cast unlocks (6th migration, ~3h): after that "noskill" casts too, so measure the hand-cast window
             double ProgEarly(string k) { return by[k].Average(r => (r.BestStageAt(0.5) + r.BestStageAt(1) + r.BestStageAt(1.5) + r.BestStageAt(2)) / 4.0); }
             values["skill_value"] = (ProgEarly("skillOn") / ProgEarly("skillOff") - 1) * 100;
@@ -257,6 +264,16 @@ namespace RatRpg.Sim
             md.AppendLine("## 바이옴별 첫 돌파 시간 (적극형, 중앙값)");
             md.AppendLine();
             for (int b = 0; b < BiomeDef.All.Length; b++) md.AppendLine($"- {BiomeDef.All[b].Key}: {biomeMed[b]:0.00}h");
+            md.AppendLine();
+            md.AppendLine("## 단골 주문: 종류별 완료 (시간당, 0.5~6시간, 시드 평균)");
+            md.AppendLine();
+            md.AppendLine("| 성향 | 종 사냥 | 우두머리 | 황금 손님 | 수레 | 각성 | 합계 | 도장 @끝 |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|");
+            foreach (var k in new[] { "active", "casual", "idle", "mini" })
+            {
+                var per = Enumerable.Range(0, Order.KindCount).Select(o => by[k].Average(r => r.OrderTimes.Count(x => x.kind == o && x.t >= 1800 && x.t <= 6 * 3600) / 5.5)).ToArray();
+                md.AppendLine($"| {k} | {string.Join(" | ", per.Select(x => x.ToString("0.00")))} | {per.Sum():0.00} | {by[k].Average(r => (double)r.OrderStamps):0} ({by[k][0].Hours:0}h) |");
+            }
             md.AppendLine();
             md.AppendLine("## 영웅별 기여도 (해당 영웅을 키우지 않았을 때 3~6시간 평균 진행 감소)");
             md.AppendLine();

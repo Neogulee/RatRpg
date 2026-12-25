@@ -278,6 +278,25 @@ namespace RatRpg.Core
         public static double RareGoldSeconds = 60;       // gold = this many seconds of income
         public static double RareChestKeys = 2;          // toward the next boss chest
         public static double FirstGuestDelay = 480;      // run seconds after the first migration until a rat hears of the burrow and moves in
+        // 12-25 regulars' orders (Game.Orders.cs): three orders that fill and pay by themselves — something always moving at a wall.
+        public static int OrderFirstZone = 6;            // best zone ever before the board opens (the first boss failures start here)
+        public static int OrderSlots = 3;
+        public static int[] OrderHuntNeeds = { 80, 160, 300 };
+        public static int[] OrderBossNeeds = { 12, 20, 35 };
+        public static int[] OrderGoldenNeeds = { 3, 4 };
+        public static int[] OrderCartNeeds = { 4, 6 };
+        public static int[] OrderAwakenNeeds = { 50, 100 };
+        public static int OrderEasyStamps = 5;           // the first few orders ask for less: the first wall (10-40 min) should already see one filled
+        public static double OrderEasyFrac = 0.3;
+        public static double OrderGoldSeconds = 90;      // gold = this many seconds of income
+        public static double OrderOreBase = 20, OrderOrePerZone = 0.15; // ore = base x (1 + this x (zone - 1))
+        public static double OrderKeys = 3;              // toward the next boss chest
+        public static double OrderSwapSeconds = 1800;    // play time between swaps by hand
+        public static double OrderStaleSeconds = 1800;   // no progress for this long (left the biome, never clicks carts): a new order comes by itself
+        public static int OrderStampsPerTier = 10;
+        public static double RegularGoldBonus = 0.05;    // gold per regulars' tier
+        public static int[] RegularGuestTiers = { 1, 3, 6, 10 }; // a regular of 3+ stars moves in
+        public static double[] RegularStarWeights = { 0, 0, 65, 28, 7 };
         // lost pup: rare "look up" moment (A12). Separate dice from the fight.
         public static int PupFirstZone = 8;              // after the first walls: acorns already mean something
         public static double PupIntervalMin = 1800;      // online seconds between pups

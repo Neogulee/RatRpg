@@ -12,6 +12,7 @@ public static partial class PreviewProgram
     private static void MenuScenarios()
     {
         ChestOpens();
+        OrderBoard();
     }
 
     private static UiRoot MenuUi { get { return FakeRuntime.All<UiRoot>().First(); } }
@@ -105,6 +106,102 @@ public static partial class PreviewProgram
         MenuUi.SetTransparent(clear0);
         FakeRuntime.ClearBackground = bg0;
         Screen.width = w0; Screen.height = h0;
+        FakeRuntime.Run(0.3f);
+    }
+
+    // 12-25 regulars' orders: three slips on the village tab that fill by themselves, the stamp card, one swap per half hour;
+    // both languages, every text size, a short window, and the board before it opens
+    private static void OrderBoard()
+    {
+        var g = G;
+        int w0 = Screen.width, h0 = Screen.height, size0 = MenuUi.TextSizeIndex;
+        bool clear0 = UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground;
+        string lang0 = g.S.Language;
+        var orders0 = g.S.Orders.ToList(); int stamps0 = g.S.OrderStamps; double swap0 = g.S.OrderSwapAt; int best0 = g.S.BestStageEver;
+        Runner.enabled = false; // the fight waits: the numbers on the slips are the ones set here
+        MenuUi.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1080 - 48;
+
+        Action<OrderKind, int, int, string, OrderKind, int, int, OrderKind, int, int> put = (k0, n0, p0, sp, k1, n1, p1, k2, n2, p2) =>
+        {
+            g.S.Orders.Clear();
+            g.S.Orders.Add(new Order { Kind = k0, Need = n0, Progress = p0, Param = sp });
+            g.S.Orders.Add(new Order { Kind = k1, Need = n1, Progress = p1 });
+            g.S.Orders.Add(new Order { Kind = k2, Need = n2, Progress = p2 });
+        };
+        string longest = BiomeDef.All.SelectMany(b => b.Enemies).OrderByDescending(e => Loc.EnemyName(e.Key).Length).First().Key;
+        put(OrderKind.Hunt, 120, 73, longest, OrderKind.Bosses, 10, 4, OrderKind.Golden, 3, 1);
+        g.S.OrderStamps = 27; g.S.OrderSwapAt = 0;
+        MenuUi.SetPanelOpen(true, 2);
+        FakeRuntime.Run(0.5f);
+        ExpectOnScreen(Loc.Get("orders_title"), "order board on the village tab");
+        ExpectText(g.S.Orders[0].Text(), "hunt order");
+        ExpectText("73/120", "order progress");
+        ExpectText(Loc.F("stamps", 7, Balance.OrderStampsPerTier), "stamp card");
+        ExpectText(Loc.F("regular_line", 2, OrderCard.Pct(2)), "regulars' tier");
+        Shot("desk_clear_1920_orders");
+
+        // swap one by hand: another kind on that slip, the button rests for half an hour
+        var swaps = FakeRuntime.All<Button>().Where(b => b.gameObject.activeInHierarchy && b.gameObject.name == "OrderSwap").ToList();
+        if (swaps.Count != 3) throw new Exception("expected 3 swap buttons, saw " + swaps.Count);
+        swaps[0].onClick.Invoke();
+        FakeRuntime.Run(0.5f);
+        if (g.S.Orders[0].Kind == OrderKind.Hunt || g.CanSwapOrder) throw new Exception("the swap button did not trade the order");
+        if (swaps.Any(b => b.interactable)) throw new Exception("a second swap is still offered");
+        swaps[0].gameObject.Components.OfType<TooltipSource>().First().OnPointerEnter(null);
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("order_swap_wait", NumberFormat.Clock(g.OrderSwapIn)), "when the next swap is");
+        FakeRuntime.Unhover();
+
+        // the news: an order filled, a full card with a guest
+        put(OrderKind.Carts, 5, 2, null, OrderKind.Awaken, 40, 31, OrderKind.Golden, 3, 1);
+        RunnerEvent(new GameEvent { Type = GameEventType.OrderDone, A = 0, V = 28, S = new Order { Kind = OrderKind.Hunt, Param = longest, Need = 200 }.EventText(1234) });
+        RunnerEvent(new GameEvent { Type = GameEventType.RegularTierUp, A = 3, V = 1 });
+        FakeRuntime.Run(0.5f);
+        ExpectOnScreen(Loc.F("order_done", "", "").Split('!')[0], "order toast");
+        ExpectOnScreen(Loc.F("regular_tier", 3, OrderCard.Pct(3)), "regulars' tier toast");
+        Shot("desk_clear_1920_orders_done");
+        FakeRuntime.Run(5f);
+
+        // text sizes x languages
+        foreach (var lang in new[] { "ko", "en" })
+        {
+            g.S.Language = lang; Loc.Lang = lang;
+            put(OrderKind.Hunt, 200, 173, longest, OrderKind.Golden, 3, 1, OrderKind.Carts, 5, 2);
+            for (int size = 0; size < 4; size++)
+            {
+                MenuUi.TextSizeIndex = size;
+                MenuUi.SetPanelOpen(false, -1); FakeRuntime.Run(0.2f);
+                MenuUi.SetPanelOpen(true, 3); FakeRuntime.Run(0.2f); MenuUi.SetPanelOpen(true, 2); // built again in this language
+                FakeRuntime.Run(0.5f);
+                ExpectText("173/200", "orders at text size " + size + " " + lang);
+                Shot("desk_clear_1920_orders_" + lang + "_" + size);
+            }
+        }
+        MenuUi.TextSizeIndex = size0;
+        // a short window: one-line slips, the buildings keep their room
+        MenuUi.SetTransparent(false); FakeRuntime.ClearBackground = false;
+        Screen.width = 1000; Screen.height = 280;
+        FakeRuntime.Run(0.5f);
+        ExpectText("173/200", "orders in the compact window");
+        Shot("04b_orders_compact_en");
+        g.S.Language = lang0; Loc.Lang = lang0;
+        // before zone 6: the board says when it opens
+        Screen.width = 1600; Screen.height = 300;
+        g.S.BestStageEver = 12;
+        MenuUi.SetPanelOpen(true, 3); FakeRuntime.Run(0.2f); MenuUi.SetPanelOpen(true, 2);
+        FakeRuntime.Run(0.5f);
+        ExpectText(Loc.F("orders_locked", Balance.OrderFirstZone), "locked board line");
+        Shot("04c_orders_locked");
+
+        g.S.BestStageEver = best0; g.S.OrderStamps = stamps0; g.S.OrderSwapAt = swap0;
+        g.S.Orders.Clear(); g.S.Orders.AddRange(orders0);
+        MenuUi.SetPanelOpen(false, -1);
+        MenuUi.SetTransparent(clear0);
+        FakeRuntime.ClearBackground = bg0;
+        Screen.width = w0; Screen.height = h0;
+        Runner.enabled = true;
         FakeRuntime.Run(0.3f);
     }
 

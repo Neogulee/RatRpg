@@ -38,6 +38,7 @@ namespace RatRpg.Core
             bool bestEver = L > S.BestHeroLevels[i];
             if (bestEver) S.BestHeroLevels[i] = L;
             if (L % Balance.MilestoneEvery == 0) EmitHero(GameEventType.HeroMilestone, i, L, bestEver ? "first" : null); // S="first": never been this high (re-climbs after a migration stay quiet)
+            if (L % Balance.MilestoneEvery == 0) OrderProgress(OrderKind.Awaken);
             if (L == Balance.SkillUnlockLevel || L == Balance.Skill2UnlockLevel) EmitHero(GameEventType.SkillUnlocked, i, L);
             RefreshHeroStats(false);
             return true;
@@ -216,6 +217,7 @@ namespace RatRpg.Core
         {
             if (CartVisibleTimer <= 0) return false;
             CartVisibleTimer = 0;
+            OrderProgress(OrderKind.Carts);
             double r = Rng.NextDouble();
             double bonus = CartValueMult;
             double luckBonus = 1 + Balance.CartRegularValuePerLevel * S.Talents[(int)TalentType.CartRegular];

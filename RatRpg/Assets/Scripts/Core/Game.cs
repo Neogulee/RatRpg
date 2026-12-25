@@ -36,6 +36,9 @@ namespace RatRpg.Core
         BossMended,            // a mending boss closed some wounds (V = hp, S = spawn id)
         TrophyGained,          // a named boss left its keepsake (A = trophy 0..4, V = tier 1..5, S = boss key)
         EliteActed,            // a temperament's one-off move (A = EliteAffix: Splitting = a twin stepped out, Stubborn = it got up; S = spawn id)
+        OrderPosted,           // a regular's order went up on the board (A = slot, V = how many, S = "kind:species")
+        OrderDone,             // ...and was filled and paid by itself (A = slot, V = stamps so far, S = Order.EventText: "kind:species:need:reward")
+        RegularTierUp,         // a full stamp card (A = tier, V = 1 if a regular moved in)
     }
 
     public struct GameEvent
@@ -186,6 +189,7 @@ namespace RatRpg.Core
                 CartTimer = S.CartTimer; PupTimer = S.PupTimer; RareTimer = S.RareTimer;
                 FrenzyTimer = S.FrenzyTimer; GoldPerSecEma = S.GoldPerSecEma;
             }
+            _orderRng = new Rng((seed ?? state.RngState) ^ 0x27D4EB2F165667C5UL);
             SettleLegacyChests();
             // what is already possible in the save was announced when it became so
             _prestigeNotified = CanPrestige();
@@ -368,7 +372,8 @@ namespace RatRpg.Core
                      * RelicPower
                      * SkillMultNow(1)
                      * (1 + gear / 100.0)
-                     * TreasureGoldMult;
+                     * TreasureGoldMult
+                     * RegularGoldMult;
             }
         }
 

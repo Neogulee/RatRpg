@@ -120,6 +120,7 @@ namespace RatRpg.Core
             TickFirstGuest();
             TickRecruit();
             TickCamp(dt);
+            TickOrders(dt);
             TickBookkeeping(dt);
 
             // party wiped -> wait
@@ -503,6 +504,7 @@ namespace RatRpg.Core
             S.Bestiary[species] = seen + 1;
             if (seen == 0) Emit(GameEventType.NewSpecies, 0, 0, species);
             S.TotalKills++;
+            OrderProgress(OrderKind.Hunt, species);
             double g = GoldPerKill(S.Stage) * (e.IsBoss ? Balance.BossGoldMult : 1) * GoldMult;
             if (killer != null && SlotHasLegendary(killer.Slot, LegendaryEffect.Midas)) g *= 2;
             KwOnKill(e, killer, ref g);
@@ -519,6 +521,7 @@ namespace RatRpg.Core
             if (e.IsBoss)
             {
                 S.BossKills++;
+                OrderProgress(OrderKind.Bosses);
                 // never beaten before; the last boss of all is fought again and again, but falls for the first time once
                 bool firstEver = S.Stage >= S.BestStageEver && !(S.WorldEndReached && S.Stage >= WorldEndStage);
                 Emit(GameEventType.BossKilled, S.Stage, firstEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
