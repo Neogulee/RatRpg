@@ -87,7 +87,7 @@ namespace RatRpg.Core
             Add("orders_locked", "지역 {0}에 닿으면 단골손님들이 주문을 걸어 둬요", "Regulars start leaving orders once you reach zone {0}");
             Add("order_0", "{0} {1}마리", "{0} x{1}");
             Add("order_1", "우두머리 {0}번 격파", "Beat {0} bosses");
-            Add("order_2", "황금 손님 {0}번 잡기", "Catch {0} golden runaways");
+            Add("order_2", "황금 손님 {0}번 잡기", "Catch {0} runaways");
             Add("order_3", "치즈 수레 {0}번 받기", "Take {0} cheese carts");
             Add("order_4", "각성 {0}번", "{0} awakenings");
             Add("order_pay_ore", "광석 +{0}", "ore +{0}");

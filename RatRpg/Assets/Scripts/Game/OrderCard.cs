@@ -102,10 +102,10 @@ namespace RatRpg.Unity
                 else
                 {
                     UiKit.Place(s.Text.rectTransform, 0, 1, 1, 1, 50, -34, 4, 2);
-                    UiKit.Place(bar, 0, 0, 1, 0, 50, 5, 92, -21);
-                    UiKit.Place(s.Count.rectTransform, 0, 0, 1, 0, 50, 5, 92, -21);
+                    UiKit.Place(bar, 0, 0, 1, 0, 50, 5, 82, -21);
+                    UiKit.Place(s.Count.rectTransform, 0, 0, 1, 0, 50, 5, 82, -21);
                     s.Count.alignment = TextAnchor.MiddleCenter;
-                    UiKit.Place(s.Swap.GetComponent<RectTransform>(), 1, 0, 1, 0, -54, 4, 4, -22);
+                    UiKit.Place(s.Swap.GetComponent<RectTransform>(), 1, 0, 1, 0, -50, 4, 4, -22);
                 }
             }
         }
@@ -134,18 +134,19 @@ namespace RatRpg.Unity
                 s.Shown = key;
                 Fit(s.Icon, key, 25, 29, 42);
                 Fit(s.Pay, PayIcon(o.Kind), 0, 13, 16);
-                UiKit.PlaceAt(s.Pay.rectTransform, 1, 0, -73, 14, s.Pay.rectTransform.sizeDelta.x, s.Pay.rectTransform.sizeDelta.y);
+                UiKit.PlaceAt(s.Pay.rectTransform, 1, 0, -65, 14, s.Pay.rectTransform.sizeDelta.x, s.Pay.rectTransform.sizeDelta.y);
             }
         }
 
-        /// <summary>A sprite centred at (x, y) from the slip's lower left, as many whole times as fit in the box.</summary>
+        /// <summary>A sprite centred at (x, y) from the slip's lower left, as big as fits in the box in whole screen pixels.</summary>
         private static void Fit(Image img, string key, float x, float y, float box)
         {
             var sp = SpriteFactory.Get(key);
             img.sprite = sp;
             img.enabled = sp != null;
             if (sp == null) return;
-            float k = Mathf.Max(1, (int)(box / Mathf.Max(sp.rect.width, sp.rect.height)));
+            float c = Mathf.Max(0.01f, UiKit.CanvasScaleOf(img.transform)); // whole screen pixels per art pixel at every text size
+            float k = Mathf.Max(1, (int)(box * c / Mathf.Max(sp.rect.width, sp.rect.height))) / c;
             UiKit.PlaceAt(img.rectTransform, 0, 0, x, y, sp.rect.width * k, sp.rect.height * k);
         }
 
@@ -154,10 +155,10 @@ namespace RatRpg.Unity
             switch (o.Kind)
             {
                 case OrderKind.Hunt: return "enemy_" + o.Param; // the bestiary's portrait (sprite key = species key)
-                case OrderKind.Bosses: return "prop_crown";
+                case OrderKind.Bosses: return "icon_tag_hunt_24";
                 case OrderKind.Golden: return "enemy_" + BiomeDef.ForZone(g.S.Zone).Rare.SpriteKey;
                 case OrderKind.Carts: return "prop_cart";
-                default: return "prop_sparkle";
+                default: return "icon_tag_ember_24"; // a hero lighting up
             }
         }
 

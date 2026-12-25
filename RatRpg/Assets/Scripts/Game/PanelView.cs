@@ -223,7 +223,7 @@ namespace RatRpg.Unity
             for (int i = 0; i < _cards.Length; i++)
             {
                 var size = _cards[i].sizeDelta; // what CardGrid just set (rect lags a layout pass behind)
-                bool tall = size.y >= 146;
+                bool tall = size.y >= 150;
                 float k = tall ? 3 : 2, pw = 34 * k, ph = 30 * k;
                 UiKit.PlaceAt(_pics[i].rectTransform, 0, 1, 8, -8, pw, ph, 0, 1);
                 UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -26, 8, 8);
@@ -232,7 +232,7 @@ namespace RatRpg.Unity
                 // growth path between the description and the button, only where the card has room for it
                 float pk = size.y >= 52 + 16 + 30 * 1.5f + 62 ? 1.5f : 1f; // under the order board the cards are lower: the looks at 1x
                 float tw = 34 * pk, th = 30 * pk, gap = 12, by = pk > 1 ? 52 : 38;
-                bool room = size.y >= by + 14 + th + 62 && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
+                bool room = size.y >= by + 14 + th + (pk > 1 ? 62 : 56) && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
                 if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, by + 16 + th + 2, 8, 28);
                 for (int st = 0; st < 3; st++)
                 {
