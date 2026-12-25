@@ -60,7 +60,7 @@ dotnet run -c Release -- timeline 45          # 초반 45분 이벤트 타임라
 - `unity` 잡: 라이선스 시크릿이 있을 때만 Windows 빌드 (main 푸시, `v*` 태그, 수동 실행에서만 — 브랜치·PR에서는 건너뜀).
 
 ## Windows 빌드 (라이선스 시크릿 설정)
-CI의 `unity` 잡은 레포 **Settings → Secrets and variables → Actions → New repository secret** 에 아래 값이 있어야 돈다. 없으면 잡 요약에 "skipping" 안내만 남기고 넘어간다.
+CI의 `unity` 잡은 레포 **Settings → Secrets and variables → Actions → New repository secret** 에 아래 값이 있어야 돈다. 없으면 `Unity Windows build` 잡이 "skipped"로 표시되고(exe 없음) `What changed` 잡 요약에 안내가 남는다.
 
 **Unity Personal(무료)** — 시크릿 3개
 1. Unity Hub에 CI에서 쓸 Unity 계정으로 로그인.
