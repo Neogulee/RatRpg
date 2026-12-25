@@ -303,7 +303,7 @@ namespace RatRpg.Sim
             string src = text.ToString();
             var dead = new List<string>();
             foreach (GameEventType t in Enum.GetValues(typeof(GameEventType)))
-                if (!Regex.IsMatch(src, @"Emit(?:Combat)?\(\s*GameEventType\." + t + @"\b")) dead.Add(t.ToString());
+                if (!Regex.IsMatch(src, @"(\bEmit\w*\(\s*|\bType\s*=\s*)GameEventType\." + t + @"\b")) dead.Add(t.ToString()); // Emit, EmitCombat, EmitHero, EmitHeroCombat, or a GameEvent built by hand
             A.True(dead.Count == 0, "event types nothing emits: " + string.Join(", ", dead));
             // and the numbers are append-only at the ends the save and the views lean on
             A.Eq(0, (int)GameEventType.HeroHired);

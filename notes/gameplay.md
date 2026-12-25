@@ -382,6 +382,8 @@ F3b. 원정 칸 5·6(같은 직업 여럿 포함): Core의 직업 번호(HeroCla
 - 찾은 것: 미리보기 JSON은 원래 실행마다 다르다 — `BattleView.World.cs:218`이 풍경 배치 씨앗을 `string.GetHashCode()`로 뽑는데 .NET은 실행마다 바뀜(NOTES.md의 "결정적"이 지금은 사실이 아님). B1 요청 칸에 적음.
 
 ### 테스트 보강: 퍼즈·세이브 왕복·경계 (review/tests-1225, 2026-12-25, 테스트 담당) [cross:A]
-- `sim/Tests/`에 새 파일만 추가(Core는 안 건드림): `TestKit.cs`(상태 불변식 `Kit.Check` + 무작위 플레이어 `FuzzRun`), `PropertyFuzzTests.cs`, `SaveRobustnessTests.cs`, `BoundaryTests.cs`. 테스트 136 → 170개.
-- 퍼즈가 실패하면 메시지에 시드·시작 상태·걸음 수·마지막 행동 40개가 나온다(결정적이라 그대로 재현). 불변식을 넓힐 때는 `Kit.Check`에, 아직 main에서 깨지는 약속은 `Kit.CheckStrict`에.
-- main에서 실패하는 테스트(=찾은 버그)는 레포에 넣지 않고 조율 채팅 쪽 `reports/an-test.md`와 `failing_tests/`에 따로 뒀다.
+- `sim/Tests/`에 새 파일만 추가(Core는 안 건드림): `TestKit.cs`(상태 불변식 `Kit.Check` + 무작위 플레이어 `FuzzRun`), `PropertyFuzzTests.cs`, `SaveRobustnessTests.cs`, `BoundaryTests.cs`, `EventContractTests.cs`, `FormatAndLocTests.cs`. 테스트 140 → 191개.
+- 퍼즈가 실패하면 메시지에 시드·시작 상태·걸음 수·마지막 행동 40개가 나온다(결정적이라 그대로 재현). 불변식을 넓힐 때는 `Kit.Check`에, 아직 main에서 깨지는 약속은 `Kit.StrictErrors`에(고치면 `Check`로 옮긴다).
+- `RATRPG_TEST=<이름 일부> dotnet bin/Release/net8.0/RatRpg.Sim.dll test` — 테스트 하나만 돌리기(`sim/TestRunner.cs`, 없으면 전부).
+- main에서 실패하는 테스트(=찾은 버그)는 레포에 넣지 않고 조율 채팅 쪽 `reports/an-test.md`와 `failing_tests/Test_*.cs`에 따로 뒀다.
+- 새 이벤트 방출 도우미를 만들면 `EventContractTests.Events_EveryType_HasAnEmitSite_InTheRules`의 정규식(`Emit\w*(` 또는 `Type = GameEventType.X`)에 걸리는지 확인.
