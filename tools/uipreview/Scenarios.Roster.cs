@@ -627,8 +627,8 @@ public static partial class PreviewProgram
             ui.SetPanelOpen(false, 0);
             s.BackRow[2] = true; // the herbalist to the very back
             RosterCalm();
-            var deep = (int[])s.HeroLevels.Clone();
-            for (int i = 0; i < Game.MaxPartySlots; i++) s.HeroLevels[i] = 520 + 7 * i; // weak enough that somebody stands to be fought in the pictures
+            double rich = s.Acorns;
+            s.Acorns = 10; // the board tour's acorns multiply damage by millions: without them somebody stands to be fought in the pictures
             g.RefreshHeroStats(true);
             foreach (int w in new[] { 1920, 1280, 1000 })
             {
@@ -640,7 +640,7 @@ public static partial class PreviewProgram
                 RosterHoldFight(true);
                 Shot("desk_clear_" + w + "_strip_six");
             }
-            Array.Copy(deep, s.HeroLevels, deep.Length);
+            s.Acorns = rich;
             g.RefreshHeroStats(true);
             Screen.width = 1920;
             FakeRuntime.Run(1f);

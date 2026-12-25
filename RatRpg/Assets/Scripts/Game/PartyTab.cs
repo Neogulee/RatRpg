@@ -428,7 +428,7 @@ namespace RatRpg.Unity
                     // two of a class: only the higher one's buff counts, the other card says so in grey
                     if (buff != null) buff = g.SlotBuffActive(r.Slot) ? UiKit.Rich(buff, UiKit.Good) : UiKit.Rich(Loc.Get("seat_buff_twice"), UiKit.WithAlpha(UiKit.TextDim, 1));
                     var lines = new System.Collections.Generic.List<string> { nums };
-                    if (Slim && RosterKit.ChipWidth(nums, 11) - 12 > r.Card.rect.width - r.TextX - 4) lines[0] = nums.Replace("  ", "\n"); // too wide: HP under damage, not cut in the middle
+                    if (Slim && RosterKit.ChipWidth(nums, 11) - 12 > (r.Card.rect.width - r.TextX - 4) * 0.97f) lines[0] = nums.Replace("  ", "\n"); // too wide: HP under damage, not cut in the middle
                     if (Slim) { if (buff != null) lines.Add(buff); lines.Add(Loc.F("next_milestone", next)); }
                     else { lines.Add(Loc.F("next_milestone", next)); if (buff != null) lines.Add(buff); }
                     stats = Slim ? FitLines(r, lines) : string.Join("\n", lines.ToArray());
