@@ -392,6 +392,7 @@ namespace RatRpg.Unity
                 state.Language = Application.systemLanguage == SystemLanguage.Korean ? "ko" : "en";
             }
             Loc.Lang = state.Language;
+            _loadedSaveUnix = state.LastSaveUnix;
             Game = new Game(state);
             Mark("load");
 
@@ -400,12 +401,18 @@ namespace RatRpg.Unity
             Music.Init(gameObject);
             _ui = gameObject.AddComponent<UiRoot>();
             gameObject.AddComponent<PixelHit>();
+            PixelHit.CanBeDrawn = (x, y) =>
+            {
+                var w = WorldRect;
+                return (x >= w.X && x < w.Right && y >= w.Y && y < w.Bottom) || (HitMask.Current != null && HitMask.Current.Hits(x, y));
+            };
             PixelHit.AfterSample = () => { if (_windowPlaced) WindowTools.TickClickThrough(HitsGame); }; // flip on the same frame
             _ui.Init(this);
             Mark("ui");
 
             if (!fresh) ApplyOfflineProgress();
-            if (!fresh) ShowSaveRecovered(); // after the offline popup, so it is on top
+            _showRecovered = !fresh;
+            if (!Game.OfflineRunning && _showRecovered) { _showRecovered = false; ShowSaveRecovered(); } // else after the offline popup, so it is on top
             Mark("offline");
             StartCoroutine(ApplyWindow());
             StartCoroutine(StartMusicAfterFirstFrame());
@@ -489,19 +496,26 @@ namespace RatRpg.Unity
             PlayerPrefs.Save();
         }
 
-        private void SaveAll()
+        /// <param name="now">Wait until it is on disk (quitting); otherwise a worker thread writes it.</param>
+        private void SaveAll(bool now = false)
         {
             if (Game == null) return; // start-up failed or not done: there is nothing to save, and a good file to keep
-            SaveSystem.Save(Game);
+            // half-way through the time away: a save now would stamp the present time and lose the rest. The file on disk still
+            // has the old time, so a kill here loses nothing; quitting finishes the sum first.
+            if (Game.OfflineRunning) { if (!now) { RememberWindow(); return; } FinishOffline(); }
+            _lastSave = Time.unscaledTime;
+            SaveSystem.Save(Game, now);
             RememberWindow();
         }
+
+        private float _lastSave = -100f;
 
         /// <summary>save.json was missing or broken and a backup was loaded: say so, and from how long ago.</summary>
         private void ShowSaveRecovered()
         {
             var r = SaveSystem.LastLoad;
             if (r == null || !r.Recovered) return;
-            double age = Math.Max(0, SaveSystem.NowUnix() - Game.S.LastSaveUnix);
+            double age = Math.Max(0, SaveSystem.NowUnix() - _loadedSaveUnix);
             _ui.ShowPopup(Loc.Get("save_recovered_title"), Loc.F("save_recovered_body", NumberFormat.Duration(age)), Loc.Get("ok"), null, null, null);
         }
 
@@ -513,18 +527,62 @@ namespace RatRpg.Unity
             RunOffline(away);
         }
 
-        /// <summary>Fast-forward and show a summary.</summary>
+        /// <summary>
+        /// Fast-forward and show a summary. Minutes are done at once; hours are cut into slices of a few hundredths of a
+        /// second per frame (CORE-11), so the strip is up and moving meanwhile. The game's own clock, saves and events wait
+        /// until it is done; whatever needs the finished state sooner (a click, quitting) finishes it on the spot.
+        /// </summary>
         public void RunOffline(double seconds)
         {
+            FinishOffline(); // one at a time
             Game.Events.Clear();
-            var report = Game.SimulateOffline(seconds);
-            // keep only the notable events from the offline period
-            var notable = Game.Events.FindAll(e => e.Type == GameEventType.Ending || e.Type == GameEventType.Achievement);
+            _offNotable.Clear();
+            Game.BeginOffline(seconds);
+            if (seconds < 600) FinishOffline();
+        }
+
+        private const int OfflineSliceMs = 30, OfflineSliceTicks = 1000;
+        private readonly System.Collections.Generic.List<GameEvent> _offNotable = new System.Collections.Generic.List<GameEvent>();
+        private readonly System.Diagnostics.Stopwatch _offClock = new System.Diagnostics.Stopwatch();
+        private bool _showRecovered;
+        private double _loadedSaveUnix;
+
+        /// <summary>One frame's share. True while there is more to do.</summary>
+        private bool TickOffline()
+        {
+            if (!Game.OfflineRunning) return false;
+            _offClock.Reset(); _offClock.Start();
+            bool done = false;
+            while (!done && _offClock.ElapsedMilliseconds < OfflineSliceMs) { done = Game.StepOffline(OfflineSliceTicks); KeepNotable(); }
+            if (done) EndOffline();
+            return !done;
+        }
+
+        private void FinishOffline()
+        {
+            if (!Game.OfflineRunning) return;
+            Game.StepOffline(int.MaxValue);
+            KeepNotable();
+            EndOffline();
+        }
+
+        /// <summary>Of everything that happened while away only these are announced; drop the rest as we go (a day away
+        /// left 33,000 events in the list).</summary>
+        private void KeepNotable()
+        {
+            foreach (var e in Game.Events) if (e.Type == GameEventType.Ending || e.Type == GameEventType.Achievement) _offNotable.Add(e);
             Game.Events.Clear();
-            string body = UiRoot.OfflineSummary(Game, report); // text lives with the UI stream [cross:E]
-            if (seconds < 60) { foreach (var e in notable) Dispatch(e); return; } // short hitch: no popup
-            _ui.ShowPopup(Loc.Get("offline_title"), body, Loc.Get("ok"), null, null, null);
+        }
+
+        private void EndOffline()
+        {
+            var report = Game.EndOffline();
+            if (report.Requested >= 60) // a short hitch: no popup
+                _ui.ShowPopup(Loc.Get("offline_title"), UiRoot.OfflineSummary(Game, report), Loc.Get("ok"), null, null, null); // text lives with the UI stream [cross:E]
+            var notable = _offNotable.ToArray();
+            _offNotable.Clear();
             foreach (var e in notable) Dispatch(e);
+            if (_showRecovered) { _showRecovered = false; ShowSaveRecovered(); }
         }
 
         // ---- hitches (12-23 playtest P0: the game froze for about a minute and the log said nothing) ------------------
@@ -563,11 +621,11 @@ namespace RatRpg.Unity
             TickWorldRect();
             _perfFrames++;
             _policyTimer += Time.unscaledDeltaTime;
-            if (_policyTimer >= 1f)
+            if (_policyTimer >= (Yielding ? 0.4f : 1f)) // while stepped back, look more often: the strip should return at once
             {
                 Watchdog.Phase = "window: once-a-second policy";
                 Watchdog.Context = (_focused ? "focused" : "unfocused") + (Yielding ? ", yielding" : "") + (_wasMinimized ? ", minimized" : "") + ", zone " + Game.S.Zone + ", heap " + ManagedMb();
-                _policyTimer = 0; ApplyFramePolicy();
+                float since = _policyTimer; _policyTimer = 0; ApplyFramePolicy(since);
             }
             Watchdog.Phase = "window: click-through";
             if (_windowPlaced) WindowTools.TickClickThrough(HitsGame);
@@ -595,6 +653,7 @@ namespace RatRpg.Unity
             // throttled background windows can deliver frames seconds apart: catch up in full
             _acc += dt;
             int steps = 0;
+            if (Game.OfflineRunning) { Watchdog.Phase = "offline catch-up"; if (TickOffline()) { _msSim = _work.ElapsedMilliseconds - _msWindow; return; } }
             while (_acc >= Step && steps < 400)
             {
                 _acc -= Step;
@@ -676,6 +735,7 @@ namespace RatRpg.Unity
         /// <summary>Run an action that may emit events (button clicks) and dispatch them immediately.</summary>
         public void Act(Action a)
         {
+            FinishOffline(); // the player acts on the finished state
             a();
             if (Game.Events.Count > 0) FlushEvents();
         }
@@ -691,7 +751,7 @@ namespace RatRpg.Unity
         {
             Game = new Game(state);
             Loc.Lang = state.Language;
-            SaveSystem.Save(Game);
+            SaveSystem.Save(Game, true);
             var r = OnReset;
             if (r != null) r();
             _ui.Rebuild();
@@ -713,7 +773,11 @@ namespace RatRpg.Unity
         {
             _focused = focus;
             ApplyFramePolicy();
-            if (!focus) { Watchdog.Phase = "save on losing focus"; SaveAll(); }
+            if (!focus) 
+            {
+                Watchdog.Phase = "save on losing focus";
+                if (Time.unscaledTime - _lastSave >= 5f) SaveAll(); else RememberWindow(); // clicking to and fro between windows
+            }
         }
 
         // ---- stepping aside (E4): fullscreen apps, minimized ------------------------------------------------------
@@ -745,7 +809,7 @@ namespace RatRpg.Unity
 
         // anti-flicker guards (user 12-18: "the window keeps re-adjusting / flickering"): every window change that can
         // repeat on its own is debounced or rate-limited, counted, and logged with its reason
-        private readonly Debounced _yieldState = new Debounced(3f);
+        private readonly Debounced _yieldState = new Debounced(3f, 0.4f); // slow to step back, quick to return
         private readonly RateLimit _topmostLimit = new RateLimit(3, 30f, 60f);
         private readonly RateLimit _reapplyLimit = new RateLimit(4, 20f, 60f);
         private int _yieldFlips;
@@ -768,7 +832,7 @@ namespace RatRpg.Unity
 
         private string _heldReapply; // an automatic re-size refused by the rate limit, waiting for the pause to end
 
-        private void ApplyFramePolicy()
+        private void ApplyFramePolicy(float elapsed = 0f)
         {
             float now = Time.unscaledTime;
             if (_heldReapply != null && !_reapplyLimit.IsBlocked(now)) { string r = _heldReapply; _heldReapply = null; RequestReapply(r + " (held back earlier)"); }
@@ -778,8 +842,8 @@ namespace RatRpg.Unity
                 Yielding = _yieldState.Value;
                 _yieldFlips++;
                 // an always-on-top strip would sit over the fullscreen game: step back, come back afterwards
-                if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(!Yielding);
-                Debug.Log("[window] " + Clock() + (Yielding ? " fullscreen app in front (" + WindowTools.LastFullscreenClass + "): yielding" : " fullscreen app gone"));
+                if (AlwaysOnTop) { if (Yielding) WindowTools.StepBehindFullscreenApp(); else WindowTools.SetAlwaysOnTop(true); }
+                Debug.Log("[window] " + Clock() + (Yielding ? " fullscreen app in front (" + WindowTools.LastFullscreenClass + "): yielding" : " fullscreen app gone (was " + WindowTools.LastFullscreenClass + ")"));
             }
             bool busy = Yielding; // (its 3 s hold must not keep the game at 2 fps once the player is back in it)
             Application.targetFrameRate = WindowPlacement.FrameRate(_focused || Time.unscaledTime < _hoverUntil, mini, busy && !_focused);
@@ -790,7 +854,7 @@ namespace RatRpg.Unity
                 else Debug.LogWarning("[window] always-on-top keeps getting lost: pausing the guard for 60 s");
             }
             if (Transparent && !_transparentFailed && _windowPlaced) TransparentUi.Apply(true); // UI built since the last pass
-            if (busy) _perfYield += 1f; else if (mini) _perfMini += 1f;
+            if (busy) _perfYield += elapsed; else if (mini) _perfMini += elapsed;
         }
 
         // ---- [perf] counters: CPU share of one core and frames since the last line
@@ -814,12 +878,12 @@ namespace RatRpg.Unity
                           _perfYield.ToString("0") + "s, minimized " + _perfMini.ToString("0") + "s, window: yield flips " + _yieldFlips +
                           ", topmost re-applied " + _topmostLimit.Total + ", re-applies " + _reapplyLimit.Total + " (+" + _reapplyLimit.Blocked +
                           " held back), click-through flips " + WindowTools.ClickThroughToggles +
-                          ", longest frame " + _longestFrame.ToString("0.0") + "s" + (_longestFrame > 3f && _longestPhase != null ? " in " + _longestPhase : "");
-            _longestFrame = 0;
+                          ", pixel reads " + PixelHit.Reads + " (avg " + (PixelHit.ReadMsTotal / Math.Max(1, PixelHit.Reads)).ToString("0.00") + "ms, max " + PixelHit.ReadMsMax.ToString("0.0") + "ms), longest frame " + _longestFrame.ToString("0.0") + "s" + (_longestFrame > 3f && _longestPhase != null ? " in " + _longestPhase : "");
+            _longestFrame = 0; PixelHit.Reads = 0; PixelHit.ReadMsTotal = PixelHit.ReadMsMax = 0;
             _perfFrames = 0; _perfYield = 0; _perfMini = 0; _yieldFlips = 0;
             _topmostLimit.ResetCounters(); _reapplyLimit.ResetCounters(); WindowTools.ClickThroughToggles = 0;
             return line;
         }
-        private void OnApplicationQuit() { Watchdog.Stop(); SaveAll(); }
+        private void OnApplicationQuit() { Watchdog.Stop(); SaveAll(true); }
     }
 }

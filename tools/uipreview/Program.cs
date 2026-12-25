@@ -240,7 +240,9 @@ public static partial class PreviewProgram
         SoCloseBundling();
 
         // coming back after 3 hours away
+        OfflineInSlices();
         runner.RunOffline(3 * 3600);
+        for (int i = 0; i < 200 && g.OfflineRunning; i++) FakeRuntime.Run(0.05f);
         FakeRuntime.Run(0.5f);
         Shot("21_offline_popup");
         // every optional line at once (migrations, new zones, finds, cap), in both languages: must fit the popup

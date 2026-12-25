@@ -388,7 +388,7 @@ namespace UnityEditor
     public static class PlayerSettings
     {
         public static string companyName, productName, bundleVersion;
-        public static bool runInBackground, resizableWindow, visibleInBackground, allowFullscreenSwitch, useFlipModelSwapchain;
+        public static bool runInBackground, resizableWindow, visibleInBackground, allowFullscreenSwitch, forceSingleInstance, useFlipModelSwapchain;
         public static void SetUseDefaultGraphicsAPIs(BuildTarget t, bool on) { }
         public static class SplashScreen { public static bool show; }
         public static void SetGraphicsAPIs(BuildTarget t, UnityEngine.Rendering.GraphicsDeviceType[] apis) { }

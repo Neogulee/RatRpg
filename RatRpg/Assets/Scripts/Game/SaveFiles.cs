@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text;
+using System.Threading;
 
 namespace RatRpg.Unity
 {
@@ -103,6 +104,8 @@ namespace RatRpg.Unity
         /// <summary>Write <paramref name="text"/> as the new save. Returns false (and warns) on failure.</summary>
         public bool Write(string text)
         {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            long flushed = 0, rotated = 0;
             try
             {
                 Directory.CreateDirectory(Dir);
@@ -114,13 +117,17 @@ namespace RatRpg.Unity
                     fs.Write(bytes, 0, bytes.Length);
                     fs.Flush(true); // on disk before the old save goes away
                 }
+                flushed = clock.ElapsedMilliseconds;
                 if (File.Exists(MainPath))
                 {
                     // a locked backup (cloud sync, antivirus) must not cost the save itself
                     try { if (RotationDue()) Rotate(); }
                     catch (Exception e) { Warn("save: backup rotation failed: " + e.Message); }
                 }
+                rotated = clock.ElapsedMilliseconds;
                 Swap();
+                long all = clock.ElapsedMilliseconds;
+                if (all > 250) Warn("save: slow write " + all + "ms (flush " + flushed + ", rotate " + (rotated - flushed) + ", swap " + (all - rotated) + ")");
                 return true;
             }
             catch (Exception e)
@@ -188,6 +195,59 @@ namespace RatRpg.Unity
                 try { if (File.Exists(p)) File.Delete(p); }
                 catch (Exception e) { Warn("save: delete failed for " + Path.GetFileName(p) + ": " + e.Message); }
             }
+        }
+    }
+
+    /// <summary>
+    /// Writes saves on one background thread (PLAT-03: flushing to a busy disk took the main thread along, every 20 s and at
+    /// every loss of focus). Only the newest request matters: a newer one replaces one that is still waiting.
+    /// </summary>
+    public sealed class SaveWriter
+    {
+        private readonly SaveFiles _files;
+        private readonly object _disk = new object(); // held while files are touched
+        private readonly AutoResetEvent _wake = new AutoResetEvent(false);
+        private string _pending;
+        private Thread _thread;
+
+        /// <summary>Writes that failed since the last good one.</summary>
+        public int FailuresInARow { get { return _failures; } }
+        private volatile int _failures;
+
+        public SaveWriter(SaveFiles files) { _files = files; }
+
+        public void Request(string text)
+        {
+            Interlocked.Exchange(ref _pending, text);
+            if (_thread == null) { _thread = new Thread(Loop) { IsBackground = true, Name = "save" }; _thread.Start(); }
+            _wake.Set();
+        }
+
+        /// <summary>The latest request is on disk when this returns true; false if the disk was still busy with the one
+        /// before after <paramref name="timeoutMs"/>, or the write failed.</summary>
+        public bool Flush(int timeoutMs)
+        {
+            if (!Monitor.TryEnter(_disk, timeoutMs)) return false;
+            try { WritePending(); return _failures == 0; }
+            finally { Monitor.Exit(_disk); }
+        }
+
+        /// <summary>Forget what is waiting and remove every save file.</summary>
+        public void DeleteAll()
+        {
+            lock (_disk) { Interlocked.Exchange(ref _pending, null); _files.DeleteAll(); }
+        }
+
+        private void Loop()
+        {
+            while (true) { _wake.WaitOne(); lock (_disk) WritePending(); }
+        }
+
+        private void WritePending()
+        {
+            string text = Interlocked.Exchange(ref _pending, null);
+            if (text == null) return;
+            _failures = _files.Write(text) ? 0 : _failures + 1;
         }
     }
 }

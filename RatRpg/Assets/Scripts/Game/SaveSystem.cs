@@ -31,13 +31,19 @@ namespace RatRpg.Unity
             return state;
         }
 
-        public static void Save(Game g)
+        private static SaveWriter _writer;
+        private static SaveWriter Writer { get { return _writer ?? (_writer = new SaveWriter(Files)); } }
+
+        /// <summary>Snapshot the game now (0.1 ms) and write the file on a worker thread, so a busy disk cannot freeze the
+        /// strip. <paramref name="now"/>: be on disk before returning (quitting, a loaded save).</summary>
+        public static void Save(Game g, bool now = false)
         {
             try
             {
                 g.SyncRngToState();
                 g.S.LastSaveUnix = NowUnix();
-                Files.Write(SaveCodec.Serialize(g.S));
+                Writer.Request(SaveCodec.Serialize(g.S));
+                if (now && !Writer.Flush(3000)) Debug.LogWarning("save: the disk did not answer within 3 s");
             }
             catch (Exception e)
             {
@@ -60,6 +66,6 @@ namespace RatRpg.Unity
             catch (Exception) { return null; }
         }
 
-        public static void Delete() { Files.DeleteAll(); }
+        public static void Delete() { Writer.DeleteAll(); }
     }
 }

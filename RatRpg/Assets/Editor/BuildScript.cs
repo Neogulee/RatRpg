@@ -115,7 +115,8 @@ namespace RatRpg.EditorTools
             PlayerSettings.defaultScreenWidth = 1280;
             PlayerSettings.defaultScreenHeight = 300;
             PlayerSettings.visibleInBackground = true;
-            PlayerSettings.allowFullscreenSwitch = true;
+            PlayerSettings.allowFullscreenSwitch = false; // Alt+Enter would blow the strip up to an opaque fullscreen game
+            PlayerSettings.forceSingleInstance = true;     // two copies overwrite each other's save.json in turn (PLAT-24)
             EnsureInputSystemOnly();
             DisableDynamicBatching();
             var icon = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/icon.png");

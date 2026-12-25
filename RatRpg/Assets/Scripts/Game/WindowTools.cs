@@ -150,7 +150,7 @@ namespace RatRpg.Unity
         [StructLayout(LayoutKind.Sequential)]
         private struct MONITORINFO { public int cbSize; public RECT rcMonitor; public RECT rcWork; public uint dwFlags; }
 
-        private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010, SWP_SHOWWINDOW = 0x0040;
+        private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOZORDER = 0x0004, SWP_NOACTIVATE = 0x0010;
         private const uint MONITOR_DEFAULTTONEAREST = 0x00000002;
         private const uint SWP_FRAMECHANGED = 0x0020;
         private const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
@@ -209,7 +209,7 @@ namespace RatRpg.Unity
 
         public static void SetAlwaysOnTop(bool on)
         {
-            try { SetWindowPos(Handle, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW); }
+            try { SetWindowPos(Handle, on ? HWND_TOPMOST : HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); }
             catch (Exception e) { Debug.LogWarning("AlwaysOnTop failed: " + e.Message); }
         }
 
@@ -572,6 +572,7 @@ namespace RatRpg.Unity
         }
         // ---- transparent window (E3) ------------------------------------------------------------------------------
         private static bool _transparent, _clickThrough;
+        private static int _hitErrors;
 
         /// <summary>How often click-through flipped (cursor crossing drawn/empty areas) — for the [perf] line.</summary>
         public static int ClickThroughToggles;
@@ -644,8 +645,17 @@ namespace RatRpg.Unity
                 RECT c;
                 if (!GetClientRect(h, out c)) return;
                 bool inside = p.X >= 0 && p.Y >= 0 && p.X < c.Right && p.Y < c.Bottom;
-                bool through = inside && !isInteractive(new Vector2(p.X, c.Bottom - 1 - p.Y));
-                if (!inside || through == _clickThrough) return;
+                if (!inside) return;
+                bool through;
+                try { through = !isInteractive(new Vector2(p.X, c.Bottom - 1 - p.Y)); }
+                catch (Exception e)
+                {
+                    // an error in the game's own answer: let the click through (the window covers the whole desktop; taking
+                    // every click from it would be the worse mistake) and ask again next frame
+                    through = true;
+                    if (_hitErrors++ % 1000 == 0) Debug.LogWarning("Click test failed, passing clicks through: " + e);
+                }
+                if (through == _clickThrough) return;
                 uint ex = (uint)GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64();
                 ex = through ? ex | WS_EX_TRANSPARENT | WS_EX_LAYERED : ex & ~WS_EX_TRANSPARENT;
                 SetWindowLongPtr(h, GWL_EXSTYLE, new IntPtr(unchecked((int)ex)));
@@ -655,51 +665,56 @@ namespace RatRpg.Unity
             catch (Exception e) { Debug.LogWarning("Click-through failed: " + e.Message); _transparent = false; }
         }
         // ---- stepping aside for other work (E4) ----------------------------------------------------------------------
-        private const int QUNS_BUSY = 2, QUNS_RUNNING_D3D_FULL_SCREEN = 3, QUNS_PRESENTATION_MODE = 4;
-
-        /// <summary>
-        /// Another app is fullscreen (game, video, slideshow) on the monitor this window is on. Uses the shell's own
-        /// "don't disturb" state plus a check that the foreground window really covers our monitor (multi-monitor).
-        /// </summary>
-        /// <summary>Window class of the foreground window last judged (for the log: what made the strip step back).</summary>
+        /// <summary>The foreground window last judged - class, rectangle, style, shell state - for the log: what made the
+        /// strip step back.</summary>
         public static string LastFullscreenClass = "";
 
+        /// <summary>
+        /// Another app is fullscreen (game, video, slideshow) on the monitor this window is on: the shell's own "don't
+        /// disturb" state plus a look at the foreground window (WindowPlacement.IsFullscreenApp).
+        /// </summary>
         public static bool OtherAppFullscreen()
         {
             try
             {
                 int state = ShellState();
-                if (state != QUNS_BUSY && state != QUNS_RUNNING_D3D_FULL_SCREEN && state != QUNS_PRESENTATION_MODE) return false;
+                if (state != WindowPlacement.ShellBusy && state != WindowPlacement.ShellD3DFullscreen && state != WindowPlacement.ShellPresentation) return false;
                 var fg = GetForegroundWindow();
                 if (fg == IntPtr.Zero || fg == Handle || IsOurs(fg, GetCurrentProcessId())) return false;
-                // the desktop and the taskbar are monitor-sized too: clicking the desktop must not read as
-                // "a fullscreen app came to front" (suspected cause of the 1 s yield/topmost flicker, user 12-18)
-                if (IsShellWindow(fg)) return false;
-                // 12-23 playtest P5 (always-on-top came and went; the log showed 8 yields in 30 min): an ordinary window
-                // with a title bar, maximised over an auto-hidden taskbar, covers the monitor too but is not a fullscreen
-                // app. Only a real D3D fullscreen state overrides the title-bar test.
-                LastFullscreenClass = _cls.ToString();
-                if (state != QUNS_RUNNING_D3D_FULL_SCREEN && ((uint)GetWindowLongPtr(fg, GWL_STYLE).ToInt64() & WS_CAPTION) == WS_CAPTION) return false;
-                RECT fr;
-                WinRect win, work, full;
-                if (!GetWindowRect(fg, out fr) || !TryGetWindowRect(out win) || !TryMonitor(win, out work, out full)) return state == QUNS_RUNNING_D3D_FULL_SCREEN;
-                var f = ToWin(fr);
-                return f.X <= full.X && f.Y <= full.Y && f.Right >= full.Right && f.Bottom >= full.Bottom;
+                RECT fr, wr;
+                WinRect work, full;
+                // our own rectangle even while minimized or maximized: MonitorFromRect copes with any
+                if (!GetWindowRect(fg, out fr) || !GetWindowRect(Handle, out wr) || !TryMonitor(ToWin(wr), out work, out full)) return false;
+                _cls.Length = 0;
+                GetClassNameW(fg, _cls, _cls.Capacity);
+                string cls = _cls.ToString();
+                uint style = (uint)GetWindowLongPtr(fg, GWL_STYLE).ToInt64();
+                if (!WindowPlacement.IsFullscreenApp(state, ToWin(fr), full, style, cls)) return false;
+                LastFullscreenClass = cls + ", " + ToWin(fr) + ", style 0x" + style.ToString("X8") + ", shell state " + state;
+                _fullscreenApp = fg;
+                return true;
             }
             catch (Exception) { return false; }
+        }
+
+        private static IntPtr _fullscreenApp;
+
+        /// <summary>Step back for the fullscreen app: right behind it. "Not topmost" alone puts a window above all ordinary
+        /// ones, so the strip stayed over the video until the player clicked it.</summary>
+        public static void StepBehindFullscreenApp()
+        {
+            SetAlwaysOnTop(false);
+            try
+            {
+                if (_fullscreenApp != IntPtr.Zero && IsWindow(_fullscreenApp))
+                    SetWindowPos(Handle, _fullscreenApp, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            }
+            catch (Exception e) { Debug.LogWarning("Step back failed: " + e.Message); }
         }
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(IntPtr hWnd, System.Text.StringBuilder name, int max);
 
         private static readonly System.Text.StringBuilder _cls = new System.Text.StringBuilder(64);
-
-        private static bool IsShellWindow(IntPtr h)
-        {
-            _cls.Length = 0;
-            if (GetClassNameW(h, _cls, _cls.Capacity) == 0) return false;
-            string c = _cls.ToString();
-            return c == "Progman" || c == "WorkerW" || c == "Shell_TrayWnd" || c == "Shell_SecondaryTrayWnd";
-        }
 
         public static bool IsMinimized()
         {
@@ -959,6 +974,8 @@ namespace RatRpg.Unity
         public static void FlashTaskbar() { }
         public static string LastFullscreenClass = "";
         public static bool OtherAppFullscreen() { return false; }
+        public static void StepBehindFullscreenApp() { }
+        public static bool LeftButtonHeld { get { return false; } }
         public static bool SimulatedMinimized; // tests: the restore path
         public static bool IsMinimized() { return SimulatedMinimized; }
         /// <summary>Not a Windows player (editor, fake preview runtime): nothing to do at window level, so it "works" —

@@ -14,6 +14,21 @@ public static partial class PreviewProgram
         RestoreFrameRate();
     }
 
+    /// <summary>Hours away are caught up over several frames (CORE-11); quitting in the middle still saves all of it.</summary>
+    private static void OfflineInSlices()
+    {
+        double t0 = G.S.PlayTime;
+        Runner.RunOffline(3 * 3600);
+        if (!G.OfflineRunning) throw new Exception("offline: three hours should not be done inside one call");
+        FakeRuntime.Run(0.05f);
+        typeof(GameRunner).GetMethod("OnApplicationQuit", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Runner, null);
+        if (G.OfflineRunning || G.S.PlayTime - t0 < 3 * 3600 - 1) throw new Exception("offline: quitting half-way dropped time (" + (G.S.PlayTime - t0) + "s of 10800)");
+        var saved = RatRpg.Core.SaveCodec.Deserialize(System.IO.File.ReadAllText(System.IO.Path.Combine(FakeRuntime.DataPath, "save.json")));
+        if (Math.Abs(saved.PlayTime - G.S.PlayTime) > 1) throw new Exception("offline: the save on quitting has play time " + saved.PlayTime + ", the game " + G.S.PlayTime);
+        FakeRuntime.Click(RatRpg.Core.Loc.Get("ok"));
+        FakeRuntime.Run(0.2f);
+    }
+
     /// <summary>Destroyed icons must not pile up in UiKit's registry (playtest P8: the heap grew 4-6 MB every ten minutes).
     /// Called after the 20 minute soak.</summary>
     private static void IconRegistryStaysSmall()
@@ -72,7 +87,7 @@ public static partial class PreviewProgram
             float b1 = battle.WorldRect.y * FakeRuntime.CanvasScale;
             if (Math.Abs(b1 - b0 - 300) > 1) throw new Exception("drag: the drawing did not follow the strip (" + b0 + " -> " + b1 + ")");
             // the 20 s autosave landing in the middle of a drag must not disturb it (the next step used to count twice)
-            typeof(GameRunner).GetMethod("SaveAll", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Runner, null);
+            typeof(GameRunner).GetMethod("SaveAll", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Runner, new object[] { false });
             WindowTools.SimulatedCursorY -= 50;
             handle.OnDrag(null);
             FakeRuntime.Run(0.1f);

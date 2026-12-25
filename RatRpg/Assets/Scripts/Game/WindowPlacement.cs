@@ -155,6 +155,39 @@ namespace RatRpg.Unity
             return focused ? 30 : UnfocusedFps;
         }
 
+        // SHQueryUserNotificationState
+        public const int ShellBusy = 2, ShellD3DFullscreen = 3, ShellPresentation = 4;
+
+        /// <summary>Monitor-sized windows that belong to Windows itself: desktop, taskbar, Start/search/notifications,
+        /// Alt+Tab, task view.</summary>
+        public static bool IsShellClass(string c)
+        {
+            switch (c)
+            {
+                case "Progman": case "WorkerW": case "Shell_TrayWnd": case "Shell_SecondaryTrayWnd":
+                case "Windows.UI.Core.CoreWindow": case "XamlExplorerHostIslandWindow": case "MultitaskingViewFrame":
+                case "ForegroundStaging": case "TaskSwitcherWnd": case "ApplicationManager_DesktopShellWindow": return true;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// Is the foreground window someone's fullscreen game/video/slideshow on our monitor, i.e. should the strip step back?
+        /// (P5: too loose a test made "always on top" come and go.) The shell must say "do not disturb"; a real D3D
+        /// fullscreen app then only has to cover the monitor, anything else must match it exactly and have no title bar or
+        /// sizing frame (a maximised window hangs 8 px over the edges).
+        /// </summary>
+        public static bool IsFullscreenApp(int shellState, WinRect fg, WinRect monitor, uint style, string className)
+        {
+            if (IsShellClass(className)) return false;
+            if (shellState == ShellD3DFullscreen)
+                return fg.X <= monitor.X && fg.Y <= monitor.Y && fg.Right >= monitor.Right && fg.Bottom >= monitor.Bottom;
+            if (shellState != ShellBusy && shellState != ShellPresentation) return false;
+            const uint caption = 0x00C00000, thickFrame = 0x00040000;
+            if ((style & caption) == caption || (style & thickFrame) != 0) return false;
+            return Math.Abs(fg.X - monitor.X) <= 1 && Math.Abs(fg.Y - monitor.Y) <= 1 && Math.Abs(fg.Right - monitor.Right) <= 1 && Math.Abs(fg.Bottom - monitor.Bottom) <= 1;
+        }
+
         /// <summary>Minimum seconds between two taskbar flashes, so a signal that flickers on and off cannot nag.</summary>
         public const float FlashCooldown = 90f;
 

@@ -1,25 +1,26 @@
 namespace RatRpg.Unity
 {
     /// <summary>
-    /// A boolean that only flips after the raw reading has held the new value for <see cref="Hold"/> seconds.
+    /// A boolean that only flips after the raw reading has held the new value for <see cref="Hold"/> seconds
+    /// (<see cref="HoldOff"/> for going back to false).
     /// Stops one-second ping-pong (e.g. "fullscreen app in front" ↔ "gone") from moving the window back and forth.
     /// No UnityEngine: time is passed in.
     /// </summary>
     public sealed class Debounced
     {
-        public readonly float Hold;
+        public readonly float Hold, HoldOff;
         public bool Value { get; private set; }
         private bool _pending;
         private float _pendingSince = -1f;
 
-        public Debounced(float holdSeconds, bool initial = false) { Hold = holdSeconds; Value = initial; _pending = initial; }
+        public Debounced(float holdSeconds, float holdOffSeconds = -1f) { Hold = holdSeconds; HoldOff = holdOffSeconds < 0 ? holdSeconds : holdOffSeconds; }
 
         /// <summary>Feed the raw reading; returns true on the update where <see cref="Value"/> flips.</summary>
         public bool Update(bool raw, float now)
         {
             if (raw == Value) { _pending = Value; _pendingSince = -1f; return false; }
             if (raw != _pending || _pendingSince < 0f) { _pending = raw; _pendingSince = now; }
-            if (now - _pendingSince < Hold) return false;
+            if (now - _pendingSince < (raw ? Hold : HoldOff)) return false;
             Value = raw;
             _pendingSince = -1f;
             return true;
