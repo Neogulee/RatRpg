@@ -234,11 +234,27 @@ namespace RatRpg.Unity
             w[(int)h] = w[(int)h] > 0 ? 0 : AutoPlayer.HeroWeights[(int)h];
         }
 
+        private readonly int[] _resting = new int[HeroDef.Count]; // resting rats per class, counted once per refresh (UI-29)
+
+        private int CountBench(Game g)
+        {
+            Array.Clear(_resting, 0, _resting.Length);
+            int n = 0;
+            var all = g.Members;
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (g.InParty(all[i])) continue;
+                _resting[(int)all[i].Class]++;
+                n++;
+            }
+            return n;
+        }
+
         public void Refresh()
         {
             var g = _ui.Game;
             if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
-            int bench = g.Bench().Count;
+            int bench = CountBench(g);
             string head = Loc.F("roster_head", g.Members.Count, Balance.MemberCap, bench);
             if (g.PupsGrowing > 0) head += "  ·  " + UiKit.Rich(Loc.F("roster_pups", g.PupsGrowing, NumberFormat.Pct(g.NextPupGrowth)), UiKit.Good);
             UiKit.SetText(_head, head);
@@ -314,8 +330,7 @@ namespace RatRpg.Unity
         private void RefreshBadges(Game g, Row r, Member m, bool unlocked, int statLines)
         {
             bool show = unlocked && m != null && !_compact;
-            int same = 0;
-            if (m != null) foreach (var b in g.Bench()) if (b.Class == r.H) same++;
+            int same = m != null ? _resting[(int)r.H] : 0;
             string swap = r.Tall ? (same > 0 ? Loc.F("roster_swap_n", same) : Loc.Get("roster_swap")) : "↔ " + same;
             UiKit.SetButton(r.Swap, swap, unlocked);
             r.Swap.GetComponent<Image>().color = same > 0 && unlocked ? UiKit.Hex("6b5a8a") : UiKit.BtnColor;

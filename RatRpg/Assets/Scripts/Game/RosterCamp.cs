@@ -19,7 +19,7 @@ namespace RatRpg.Unity
         private readonly UiRoot _ui;
         private readonly RectTransform _root, _list;
         private readonly Text[] _jobCount = new Text[3], _jobResult = new Text[3];
-        private string _builtFor = "";
+        private ulong _builtFor;
         private readonly List<KeyValuePair<Member, Button[]>> _rows = new List<KeyValuePair<Member, Button[]>>();
 
         public RosterCamp(UiRoot ui, RectTransform area, Action onClose)
@@ -96,9 +96,10 @@ namespace RatRpg.Unity
                 UiKit.SetText(_jobCount[j], Loc.F("roster_job_count", n, Balance.CampJobMax));
                 UiKit.SetText(_jobResult[j], n > 0 ? JobResult(g, Jobs[j]) : UiKit.Rich(JobResult(g, Jobs[j]), UiKit.TextDim));
             }
-            var rest = Resting(g);
-            string sig = Loc.Lang + "|" + (int)_root.rect.width + "|" + string.Join(",", rest.Select(m => m.Id + ":" + (int)m.Job + ":" + m.Stars).ToArray());
-            if (sig != _builtFor) { _builtFor = sig; Build(g, rest); }
+            ulong sig = RosterKit.Sig(RosterKit.Sig(RosterKit.SigStart, Loc.Lang.GetHashCode()), (int)_root.rect.width);
+            for (int i = 0; i < g.Members.Count; i++)
+                if (!g.InParty(g.Members[i])) sig = RosterKit.Sig(RosterKit.Sig(sig, g.Members[i]), (int)g.Members[i].Job);
+            if (sig != _builtFor) { _builtFor = sig; Build(g, Resting(g)); }
             // buttons follow the job counts (a full job greys out for everyone else)
             foreach (var kv in _rows)
             {

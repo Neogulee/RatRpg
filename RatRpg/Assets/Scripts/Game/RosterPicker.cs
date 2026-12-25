@@ -19,7 +19,7 @@ namespace RatRpg.Unity
         private readonly RectTransform _root;
         private readonly Text _title;
         private readonly RectTransform _list;
-        private string _builtFor = "";
+        private ulong _builtFor;
         private const float ButtonsW = 336; // release + merge + send, right of the words
 
         public HeroClass Class { get { return _class; } }
@@ -57,13 +57,19 @@ namespace RatRpg.Unity
             var g = _ui.Game;
             UiKit.SetText(_title, Loc.F("roster_pick_title", Loc.Get("class_" + (int)_class)));
             var cur = g.PartyMember(_class);
-            var cands = Candidates(g, _class);
             // rebuild only when what the rows show changes (gold ticking does not touch this list)
- string sig = Loc.Lang + "|" + (int)_root.rect.width + "|" + (cur == null ? "-" : cur.Id + ":" + cur.Stars + ":" + g.LevelOf(cur) + ":" + (cur.Tag.HasValue ? (int)cur.Tag.Value : -1));
-            foreach (var m in cands) sig += "|" + m.Id + ":" + m.Stars + ":" + m.Level + ":" + g.ArrivalLevel(m);
-            for (int i = 0; i < KeywordDef.TagCount; i++) sig += "," + g.TagCount((KeywordTag)i);
+            ulong sig = RosterKit.Sig(RosterKit.Sig(RosterKit.SigStart, Loc.Lang.GetHashCode()), (int)_root.rect.width);
+            if (cur != null) sig = RosterKit.Sig(RosterKit.Sig(sig, cur), g.LevelOf(cur));
+            for (int i = 0; i < g.Members.Count; i++)
+            {
+                var m = g.Members[i];
+                if (m.Class != _class || g.InParty(m)) continue;
+                sig = RosterKit.Sig(RosterKit.Sig(RosterKit.Sig(sig, m), m.Level), g.ArrivalLevel(m));
+            }
+            for (int i = 0; i < KeywordDef.TagCount; i++) sig = RosterKit.Sig(sig, g.TagCount((KeywordTag)i));
             if (sig == _builtFor) return;
             _builtFor = sig;
+            var cands = Candidates(g, _class);
             UiKit.Clear(_list);
             if (cur != null) MemberRow(g, cur, cur, true);
             if (cands.Count == 0)
