@@ -27,6 +27,7 @@ public static partial class PreviewProgram
         for (int i = 0; i < s.Equipped.Length; i++) if (s.Equipped[i] != null && s.Equipped[i].HasKeywords) s.Equipped[i] = null;
         G.RefreshHeroStats(false);
         int w0 = Screen.width, h0 = Screen.height;
+        double keys0 = s.ChestKeys;
         var ui = FakeRuntime.All<UiRoot>().First();
         bool clear0 = UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground;
         string lang0 = Loc.Lang;
@@ -35,12 +36,20 @@ public static partial class PreviewProgram
             ui.SetTransparent(true);
             FakeRuntime.ClearBackground = true;
             Screen.width = 1920; Screen.height = 1080 - 48; // the menu window of the full-height transparent mode
+            // The fight stands still for the tour. It used to run on behind the menu, and what it did depended on the seed: a boss
+            // chest with a rat in it joined while the hire was being counted, a burst of its notices kept the merge line waiting.
+            // The one hand-made step (RosterTick) can't open a chest either.
+            RosterHoldFight(true);
+            s.ChestKeys = -1000;
+            RosterCalm();
             RosterParty();
             RosterRecruit();
             RosterCampAndRows();
         }
         finally
         {
+            RosterHoldFight(false);
+            s.ChestKeys = keys0;
             Runner.SetLanguage(lang0);
             s.Members.Clear(); s.Members.AddRange(members0);
             Array.Copy(party0, s.Party, party0.Length);
@@ -59,6 +68,31 @@ public static partial class PreviewProgram
             Screen.width = w0; Screen.height = h0;
             FakeRuntime.Run(0.3f);
         }
+    }
+
+    /// <summary>Stop / restart GameRunner's own game steps (its step clock far behind = no step is due). Clicks still act at once.</summary>
+    private static void RosterHoldFight(bool hold)
+    {
+        var acc = typeof(RatRpg.Unity.GameRunner).GetField("_acc", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        if (acc == null) throw new Exception("roster: GameRunner's step clock (_acc) was renamed");
+        acc.SetValue(Runner, hold ? -100000f : 0f);
+    }
+
+    /// <summary>No notice on screen or waiting: what comes next is the scenario's own.</summary>
+    private static void RosterCalm()
+    {
+        G.Events.Clear();
+        var q = typeof(UiRoot).GetField("_toastQueue", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        if (q == null) throw new Exception("roster: UiRoot's notice queue (_toastQueue) was renamed");
+        ((Queue<KeyValuePair<string, float>>)q.GetValue(FakeRuntime.All<UiRoot>().First())).Clear();
+        ClearNotices();
+    }
+
+    /// <summary>A notice may wait its turn behind three others (UiRoot.ToastMinRead): look for up to 3 seconds.</summary>
+    private static void ExpectNotice(string text, string what)
+    {
+        for (int k = 0; k < 30 && !FakeRuntime.DrawList().Contains(text); k++) FakeRuntime.Run(0.1f);
+        ExpectText(text, what);
     }
 
     private static PartyTab RosterTab()
@@ -145,7 +179,7 @@ public static partial class PreviewProgram
         if (dig.Stars != 4) throw new Exception("roster: merge did not raise the founder to 4 stars: " + dig.Stars);
         if (g.Members.Contains(twin)) throw new Exception("roster: the merged rat is still in the burrow");
         if (g.S.HeroLevels[0] != lv) throw new Exception("roster: merging moved the slot level");
-        ExpectText(Loc.F("roster_merged", MemberDef.NameOf(dig), 4), "merge toast");
+        ExpectNotice(Loc.F("roster_merged", MemberDef.NameOf(dig), 4), "merge toast");
         if (RosterTab().PickerClass != HeroClass.Digger) throw new Exception("roster: the list closed after a merge");
         if (FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "Candidate") != 2) throw new Exception("roster: list not rebuilt after merge");
         // now 4 stars: only the 4-star ember digger can merge, not the 3-star hunt one
@@ -257,7 +291,7 @@ public static partial class PreviewProgram
         RosterTick();
         if (g.Board.Count != Balance.BoardSize) throw new Exception("roster: board did not fill: " + g.Board.Count);
         FakeRuntime.Run(0.6f);
-        ExpectText(Loc.F("roster_toast_board", g.Board.Count), "new faces notice");
+        ExpectNotice(Loc.F("roster_toast_board", g.Board.Count), "new faces notice");
         ExpectText(Loc.F("roster_board_n", g.Board.Count), "board button count");
         if (!RosterNotices.BoardNews) throw new Exception("roster: board news flag not set");
         Shot("desk_clear_1920_roster_pups_board_news");
@@ -277,11 +311,12 @@ public static partial class PreviewProgram
         string firstName = MemberDef.NameOf(first);
         int before = g.Members.Count;
         RosterButton("Hire", 0).onClick.Invoke();
+        if (g.Members.Count != before + 1) throw new Exception("roster: hire did not add a member (" + before + " -> " + g.Members.Count + ")");
         FakeRuntime.Run(0.8f);
-        if (g.Members.Count != before + 1) throw new Exception("roster: hire did not add a member");
+        if (g.Members.Count != before + 1) throw new Exception("roster: someone else joined while the fight was held (" + before + " -> " + g.Members.Count + ")");
         if (s.Acorns >= 1000) throw new Exception("roster: hire was free");
         ExpectInString(FakeRuntime.DrawList(), Loc.F("roster_toast_join", firstName).Substring(0, 4), "new rat notice");
-        ExpectText(firstName, "new rat named in the notice");
+        ExpectNotice(firstName, "new rat named in the notice");
         if (FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "BoardCard") != g.Board.Count) throw new Exception("roster: board not rebuilt after hiring");
         // English board
         Runner.SetLanguage("en");
@@ -308,7 +343,7 @@ public static partial class PreviewProgram
         s.Nursery[0] = s.PlayTime - Balance.PupGrowSeconds - 1;
         RosterTick();
         FakeRuntime.Run(0.6f);
-        ExpectText(Prefix("roster_toast_full"), "full burrow notice");
+        ExpectNotice(Prefix("roster_toast_full"), "full burrow notice");
 
         // release a resting digger from the swap list (with a confirmation) to make room
         RosterButton("Swap", 0).onClick.Invoke();
@@ -327,7 +362,7 @@ public static partial class PreviewProgram
         s.Nursery.Clear(); s.Nursery.Add(s.PlayTime - Balance.PupGrowSeconds - 1);
         RosterTick();
         FakeRuntime.Run(0.8f);
-        ExpectText(Prefix("roster_toast_pup"), "pup grew up notice");
+        ExpectNotice(Prefix("roster_toast_pup"), "pup grew up notice");
         Shot("desk_clear_1920_roster_pup_grown");
     }
 
