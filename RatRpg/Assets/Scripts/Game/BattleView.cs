@@ -65,6 +65,7 @@ namespace RatRpg.Unity
             public float T, Dur;
             public float Arc = 18f;
             public bool Fade;
+            public string[] Spin;         // frames to turn through on the way (a coin)
         }
 
         private sealed class Floater
@@ -605,6 +606,7 @@ namespace RatRpg.Unity
                 var pos = Vector2.Lerp(p.From, p.To, k);
                 pos.y += Mathf.Sin(k * Mathf.PI) * p.Arc;
                 p.Img.rectTransform.anchoredPosition = pos;
+                if (p.Spin != null) { var sp = SpriteFactory.Get(p.Spin[(int)(p.T / 0.07f) % p.Spin.Length]); if (sp != null) p.Img.sprite = sp; }
                 if (p.Fade) p.Img.color = new Color(1, 1, 1, Mathf.Clamp01(2f - 2f * k));
                 if (k >= 1f) { Destroy(p.Img.gameObject); _projectiles.RemoveAt(i); }
             }

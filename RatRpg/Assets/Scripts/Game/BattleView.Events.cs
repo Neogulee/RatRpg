@@ -201,8 +201,12 @@ namespace RatRpg.Unity
             var at = new Vector2(ev.X, GroundY + (ev.Boss ? 30 : 16));
             for (int k = 0; k < 3; k++)
                 Shoot("prop_sparkle", at, at + new Vector2(-18f + k * 18f, 18f + (k == 1 ? 10f : 0f)), 0.3f);
-            PlayFrames("hd_fx_smoke", 3, at + new Vector2(0, -6), 0.08f, ev.Boss ? 3f : 1.5f); // C's puff of smoke
-            if (GoldAnchor != null && _projectiles.Count < 18) Shoot("icon_gold", at, ToFx(GoldAnchor()), 0.55f, HeroScale); // gold you can see arriving
+            Puff(at + new Vector2(0, -6), ev.Boss ? 3f : 1.5f); // C's puff of smoke
+            if (GoldAnchor != null && _projectiles.Count < 18) 
+            {
+                Shoot(ArtOr(CoinSpin[0], "icon_gold"), at, ToFx(GoldAnchor()), 0.55f, HeroScale); // gold you can see arriving
+                if (PixelArt.Get(CoinSpin[0]) != null) _projectiles[_projectiles.Count - 1].Spin = CoinSpin; // ...turning in the air (C)
+            }
         }
 
         private void Shoot(string sprite, Vector2 from, Vector2 to, float dur, float scale = 3f, float arc = 18f, bool fade = false)
