@@ -49,6 +49,8 @@ namespace RatRpg.Sim
                     jobs.Add(("roster" + st, p, 16, sd));
                 }
             }
+            // expedition table (F3b): the same tag-matching player without it (its pair is rosterTagMatch, same seeds)
+            for (int i = 0; i < (quick ? 3 : 24); i++) { var p = Persona.Active(); p.Table = false; p.Name = "noTable"; jobs.Add(("noTable", p, 16, (ulong)(2500 + i))); }
             // skills: small early effect, so many short paired runs (5 seeds gave the sign of the noise)
             for (int i = 0; i < (quick ? 4 : 24); i++)
             {
@@ -105,6 +107,14 @@ namespace RatRpg.Sim
                 values["roster_tag_vs_stars"] = rStars <= 0 ? (rTag >= rStars ? 9 : 0) : rTag / rStars;
                 var swaps = by["rosterBestStars"].Concat(by["rosterTagMatch"]).SelectMany(r => r.SwapDpsRatio).OrderBy(x => x).ToList();
                 values["swap_dps_p10"] = swaps.Count == 0 ? 1 : swaps[swaps.Count / 10];
+            }
+            {
+                var off = by["noTable"]; var on = by["rosterTagMatch"].Take(off.Count).ToList(); // both lists run in seed order
+                double Prog16(List<RunResult> l) { return l.Average(r => (r.BestStageAt(6) + r.BestStageAt(8) + r.BestStageAt(12) + r.BestStageAt(16)) / 4.0); }
+                double Village(List<RunResult> l) { return l.Average(r => (double)r.BuildingSamples.Last(x => x.t <= 12 * 3600).b.Sum()); }
+                values["table_value_pct"] = (Prog16(on) / Prog16(off) - 1) * 100;
+                values["table_village_keep"] = Village(on) / Village(off);
+                values["table_slot6_h"] = Med(on.Select(r => r.SlotTimes.Count > 1 ? r.SlotTimes[1] / 3600 : double.PositiveInfinity));
             }
             {
                 var ng = new List<double>();

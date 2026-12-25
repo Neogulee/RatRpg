@@ -177,8 +177,9 @@ namespace RatRpg.Core
         public static double MemberTagSpecialist = 2.0;   // a member's own keywords of its tag work x this (matching rats to the build pays)
         public static double MemberStarStep = 0.2;         // base damage/HP per star away from 3 (1 star 0.6x .. 5 stars 1.4x)
         public static double MemberCatchUpFrac = 1.0;      // a member joining the party arrives at least at this share of the slot's current level (F4)
-        // the expedition table (F3b): ore for its 1st / 2nd level (= the 5th / 6th party slot), open after the first migration like the notice board
-        public static double[] TableCost = { 120, 1200 };
+        // the expedition table (F3b): ore for its 1st / 2nd level (= the 5th / 6th party slot), open after the first migration like the notice board.
+        // `slots 8 12`: 120/1200 opened both by 1.8h (active); 800/20000 = 1.6h and 4.7h, +2% best stage at 12h, other buildings unchanged
+        public static double[] TableCost = { 800, 20000 };
         public static int TableUnlockPrestiges = 1;
         // training in a free slot costs the same whatever the class (home slots: 5 .. 25000 by class, which made a second digger
         // 100x a second ember mage): who to send is a question of role, stars, quirk and tag, not of price. Also the power knob.
