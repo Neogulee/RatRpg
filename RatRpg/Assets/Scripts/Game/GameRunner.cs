@@ -392,6 +392,7 @@ namespace RatRpg.Unity
                 state.Language = Application.systemLanguage == SystemLanguage.Korean ? "ko" : "en";
             }
             Loc.Lang = state.Language;
+            _loadedSaveUnix = state.LastSaveUnix;
             Game = new Game(state);
             Mark("load");
 
@@ -410,7 +411,8 @@ namespace RatRpg.Unity
             Mark("ui");
 
             if (!fresh) ApplyOfflineProgress();
-            if (!fresh) ShowSaveRecovered(); // after the offline popup, so it is on top
+            _showRecovered = !fresh;
+            if (!Game.OfflineRunning && _showRecovered) { _showRecovered = false; ShowSaveRecovered(); } // else after the offline popup, so it is on top
             Mark("offline");
             StartCoroutine(ApplyWindow());
             StartCoroutine(StartMusicAfterFirstFrame());
@@ -498,6 +500,9 @@ namespace RatRpg.Unity
         private void SaveAll(bool now = false)
         {
             if (Game == null) return; // start-up failed or not done: there is nothing to save, and a good file to keep
+            // half-way through the time away: a save now would stamp the present time and lose the rest. The file on disk still
+            // has the old time, so a kill here loses nothing; quitting finishes the sum first.
+            if (Game.OfflineRunning) { if (!now) { RememberWindow(); return; } FinishOffline(); }
             _lastSave = Time.unscaledTime;
             SaveSystem.Save(Game, now);
             RememberWindow();
@@ -510,7 +515,7 @@ namespace RatRpg.Unity
         {
             var r = SaveSystem.LastLoad;
             if (r == null || !r.Recovered) return;
-            double age = Math.Max(0, SaveSystem.NowUnix() - Game.S.LastSaveUnix);
+            double age = Math.Max(0, SaveSystem.NowUnix() - _loadedSaveUnix);
             _ui.ShowPopup(Loc.Get("save_recovered_title"), Loc.F("save_recovered_body", NumberFormat.Duration(age)), Loc.Get("ok"), null, null, null);
         }
 
@@ -522,18 +527,62 @@ namespace RatRpg.Unity
             RunOffline(away);
         }
 
-        /// <summary>Fast-forward and show a summary.</summary>
+        /// <summary>
+        /// Fast-forward and show a summary. Minutes are done at once; hours are cut into slices of a few hundredths of a
+        /// second per frame (CORE-11), so the strip is up and moving meanwhile. The game's own clock, saves and events wait
+        /// until it is done; whatever needs the finished state sooner (a click, quitting) finishes it on the spot.
+        /// </summary>
         public void RunOffline(double seconds)
         {
+            FinishOffline(); // one at a time
             Game.Events.Clear();
-            var report = Game.SimulateOffline(seconds);
-            // keep only the notable events from the offline period
-            var notable = Game.Events.FindAll(e => e.Type == GameEventType.Ending || e.Type == GameEventType.Achievement);
+            _offNotable.Clear();
+            Game.BeginOffline(seconds);
+            if (seconds < 600) FinishOffline();
+        }
+
+        private const int OfflineSliceMs = 30, OfflineSliceTicks = 1000;
+        private readonly System.Collections.Generic.List<GameEvent> _offNotable = new System.Collections.Generic.List<GameEvent>();
+        private readonly System.Diagnostics.Stopwatch _offClock = new System.Diagnostics.Stopwatch();
+        private bool _showRecovered;
+        private double _loadedSaveUnix;
+
+        /// <summary>One frame's share. True while there is more to do.</summary>
+        private bool TickOffline()
+        {
+            if (!Game.OfflineRunning) return false;
+            _offClock.Reset(); _offClock.Start();
+            bool done = false;
+            while (!done && _offClock.ElapsedMilliseconds < OfflineSliceMs) { done = Game.StepOffline(OfflineSliceTicks); KeepNotable(); }
+            if (done) EndOffline();
+            return !done;
+        }
+
+        private void FinishOffline()
+        {
+            if (!Game.OfflineRunning) return;
+            Game.StepOffline(int.MaxValue);
+            KeepNotable();
+            EndOffline();
+        }
+
+        /// <summary>Of everything that happened while away only these are announced; drop the rest as we go (a day away
+        /// left 33,000 events in the list).</summary>
+        private void KeepNotable()
+        {
+            foreach (var e in Game.Events) if (e.Type == GameEventType.Ending || e.Type == GameEventType.Achievement) _offNotable.Add(e);
             Game.Events.Clear();
-            string body = UiRoot.OfflineSummary(Game, report); // text lives with the UI stream [cross:E]
-            if (seconds < 60) { foreach (var e in notable) Dispatch(e); return; } // short hitch: no popup
-            _ui.ShowPopup(Loc.Get("offline_title"), body, Loc.Get("ok"), null, null, null);
+        }
+
+        private void EndOffline()
+        {
+            var report = Game.EndOffline();
+            if (report.Requested >= 60) // a short hitch: no popup
+                _ui.ShowPopup(Loc.Get("offline_title"), UiRoot.OfflineSummary(Game, report), Loc.Get("ok"), null, null, null); // text lives with the UI stream [cross:E]
+            var notable = _offNotable.ToArray();
+            _offNotable.Clear();
             foreach (var e in notable) Dispatch(e);
+            if (_showRecovered) { _showRecovered = false; ShowSaveRecovered(); }
         }
 
         // ---- hitches (12-23 playtest P0: the game froze for about a minute and the log said nothing) ------------------
@@ -604,6 +653,7 @@ namespace RatRpg.Unity
             // throttled background windows can deliver frames seconds apart: catch up in full
             _acc += dt;
             int steps = 0;
+            if (Game.OfflineRunning) { Watchdog.Phase = "offline catch-up"; if (TickOffline()) { _msSim = _work.ElapsedMilliseconds - _msWindow; return; } }
             while (_acc >= Step && steps < 400)
             {
                 _acc -= Step;
@@ -685,6 +735,7 @@ namespace RatRpg.Unity
         /// <summary>Run an action that may emit events (button clicks) and dispatch them immediately.</summary>
         public void Act(Action a)
         {
+            FinishOffline(); // the player acts on the finished state
             a();
             if (Game.Events.Count > 0) FlushEvents();
         }

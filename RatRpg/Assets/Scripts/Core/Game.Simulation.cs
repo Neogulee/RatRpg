@@ -24,33 +24,65 @@ namespace RatRpg.Core
         /// <summary>Advance offline time using the real simulation at a coarse step. Returns what happened (also kept in <see cref="LastOffline"/>).</summary>
         public OfflineReport SimulateOffline(double seconds, double dt = 0.25)
         {
+            BeginOffline(seconds, dt);
+            while (!StepOffline(int.MaxValue)) { }
+            return EndOffline();
+        }
+
+        // The same in slices (CORE-11: 15 hours took half a second or more inside one frame): BeginOffline, StepOffline
+        // once a frame until it says true, EndOffline. Do not Tick, save or spend in between.
+        private OfflineReport _off;
+        private double _offT, _offDt;
+        private bool _offPrevOffline, _offPrevRec;
+        private int _offFirstEvent, _offPrevLevels;
+
+        /// <summary>A sliced fast-forward is under way.</summary>
+        public bool OfflineRunning { get { return _off != null; } }
+
+        public void BeginOffline(double seconds, double dt = 0.25)
+        {
+            if (!(seconds > 0)) seconds = 0; // NaN too
             double cap = OfflineCapSeconds;
-            var r = new OfflineReport
+            _off = new OfflineReport
             {
                 Requested = seconds, Seconds = Math.Min(seconds, cap), CapSeconds = cap,
                 GoldBefore = S.LifetimeGold, OreBefore = S.Ore, KillsBefore = S.TotalKills, AcornsBefore = S.Acorns, RelicsBefore = S.Relics,
                 BestZoneBefore = ZoneOf(S.BestStageEver), ZoneBefore = S.Zone, LegendsBefore = S.LegendariesFound,
                 LevelsBefore = SumLevels(),
             };
-            seconds = r.Seconds;
-            bool prevOffline = Offline, prevRec = RecordCombatEvents;
+            _offT = 0; _offDt = dt;
+            _offPrevOffline = Offline; _offPrevRec = RecordCombatEvents;
             Offline = true; RecordCombatEvents = false;
             CartVisibleTimer = 0;
-            int firstEvent = Events.Count, prevLevels = r.LevelsBefore;
-            double t = 0;
-            while (t < seconds)
+            _offFirstEvent = Events.Count; _offPrevLevels = _off.LevelsBefore;
+        }
+
+        /// <summary>Up to <paramref name="maxTicks"/> more ticks; true when all the time has been simulated.</summary>
+        public bool StepOffline(int maxTicks)
+        {
+            var r = _off;
+            if (r == null) return true;
+            for (int n = 0; n < maxTicks && _offT < r.Seconds; n++)
             {
-                double step = Math.Min(dt, seconds - t);
+                double step = Math.Min(_offDt, r.Seconds - _offT);
                 Tick(step);
-                t += step;
+                _offT += step;
                 bool migrated = false;
-                for (; firstEvent < Events.Count; firstEvent++) if (Events[firstEvent].Type == GameEventType.Prestige) { r.Migrations++; r.Acorns += Events[firstEvent].V; migrated = true; }
-                if (firstEvent > Events.Count) firstEvent = Events.Count;
+                for (; _offFirstEvent < Events.Count; _offFirstEvent++) if (Events[_offFirstEvent].Type == GameEventType.Prestige) { r.Migrations++; r.Acorns += Events[_offFirstEvent].V; migrated = true; }
+                if (_offFirstEvent > Events.Count) _offFirstEvent = Events.Count;
                 int lv = SumLevels();
-                if (!migrated) r.LevelsGained += Math.Max(0, lv - prevLevels); // a migration resets levels: not a loss to report
-                prevLevels = lv;
+                if (!migrated) r.LevelsGained += Math.Max(0, lv - _offPrevLevels); // a migration resets levels: not a loss to report
+                _offPrevLevels = lv;
             }
-            Offline = prevOffline; RecordCombatEvents = prevRec;
+            return _offT >= r.Seconds;
+        }
+
+        public OfflineReport EndOffline()
+        {
+            var r = _off;
+            if (r == null) return LastOffline;
+            _off = null;
+            Offline = _offPrevOffline; RecordCombatEvents = _offPrevRec;
             r.Gold = Math.Max(0, S.LifetimeGold - r.GoldBefore);
             r.Ore = Math.Max(0, S.Ore - r.OreBefore);
             r.Kills = Math.Max(0, S.TotalKills - r.KillsBefore);

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using RatRpg.Core;
 using RatRpg.Unity;
 
 namespace RatRpg.Sim
@@ -219,6 +220,32 @@ namespace RatRpg.Sim
             A.True(!HitMask.ShouldSample(false, 0, 0, 0.05f), "still, and just read");
             A.True(HitMask.ShouldSample(false, 0, 0, 0.1f), "still, but the picture moves");
             A.True(!HitMask.ShouldSample(true, 5, 5, 1f), "a button is held");
+        }
+
+        [Test] public static void Offline_InSlices_EqualsOneGo()
+        {
+            var played = Game.NewGame(77);
+            for (int i = 0; i < 40 * 60 * 5; i++) { played.Tick(0.2); if (i % 10 == 0) AutoPlayer.SpendGold(played); }
+            played.SyncRngToState();
+            string save = SaveCodec.Serialize(played.S);
+            var a = new Game(SaveCodec.Deserialize(save));
+            var b = new Game(SaveCodec.Deserialize(save));
+            var ra = a.SimulateOffline(3 * 3600);
+            b.BeginOffline(3 * 3600);
+            A.True(b.OfflineRunning && b.Offline);
+            int slices = 1;
+            while (!b.StepOffline(1000)) { slices++; b.Events.Clear(); } // the runner empties the list between slices
+            var rb = b.EndOffline();
+            A.True(slices > 40 && !b.OfflineRunning && !b.Offline, "slices " + slices);
+            a.SyncRngToState(); b.SyncRngToState();
+            A.Eq(SaveCodec.Serialize(a.S), SaveCodec.Serialize(b.S));
+            A.True(ra.Gold == rb.Gold && ra.Migrations == rb.Migrations && ra.LevelsGained == rb.LevelsGained && ra.Acorns == rb.Acorns, "the two reports differ");
+            foreach (var bad in new[] { -5.0, double.NaN })
+            {
+                double t = a.S.PlayTime;
+                A.Eq(0.0, a.SimulateOffline(bad).Seconds);
+                A.Eq(t, a.S.PlayTime);
+            }
         }
 
         [Test] public static void Window_FrameRates()
