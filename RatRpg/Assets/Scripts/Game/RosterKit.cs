@@ -86,6 +86,37 @@ namespace RatRpg.Unity
         }
 
         /// <summary>
+        /// Canvas units per art pixel nearest to <paramref name="units"/> that make one art pixel a whole number of screen
+        /// pixels at this text size (UI-22: the canvas runs at x1, x5/3, x2 or x2.5, so a plain 2 drew the faces at x3.33).
+        /// Lay out around the size it gives, not around the asked one.
+        /// </summary>
+        public static float ArtScale(Transform on, float units)
+        {
+            float k = CanvasScale(on);
+            return Mathf.Max(1, Mathf.Round(units * k)) / k;
+        }
+
+        /// <summary>Screen pixels per canvas unit where this lives.</summary>
+        public static float CanvasScale(Transform on)
+        {
+            float k = UiKit.CanvasScaleOf != null ? UiKit.CanvasScaleOf(on) : 1f;
+            return k > 0 ? k : 1f;
+        }
+
+        /// <summary>Hero sprite size (art px): faces in the cards and lists.</summary>
+        public const int FaceW = 42, FaceH = 49;
+
+        /// <summary>A face in a list row: about 1x, rounded up when in doubt (x3 at the largest text, not x2).</summary>
+        public static float FaceScale(Transform on) { return ArtScale(on, 1.1f); }
+
+        /// <summary>A rat's face at the left of a list row (about 1x, whole screen pixels), centred in the row's height.</summary>
+        public static void PlaceFace(Image face, float x, float rowH)
+        {
+            float k = FaceScale(face.transform);
+            UiKit.PlaceAt(face.rectTransform, 0, 1, x, -(rowH - FaceH * k) / 2f, FaceW * k, FaceH * k, 0, 1);
+        }
+
+        /// <summary>
         /// A small chip: tinted rounded-less box with one line of text and a hover description. Returns the label to update.
         /// </summary>
         public static Text Chip(string name, Transform parent, out Image box, Func<string> tip)

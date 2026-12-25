@@ -42,7 +42,7 @@ namespace RatRpg.Unity
                 var job = Jobs[j];
                 UiKit.Tooltip(box.GetComponent<Image>(), () => JobDesc(job));
                 var icon = UiKit.Icon("Icon", box, JobIcons[j], 2);
-                UiKit.PlaceAt(icon.rectTransform, 0, 1, 8, -8, 24, 24, 0, 1);
+                if (icon.sprite != null) { float ik = RosterKit.ArtScale(box, 24f / icon.sprite.rect.width); UiKit.PlaceAt(icon.rectTransform, 0, 1, 8, -8, icon.sprite.rect.width * ik, icon.sprite.rect.height * ik, 0, 1); } // whole screen pixels (UI-22)
                 var name = UiKit.Text("Name", box, Loc.Get("roster_job_" + (int)job), 13, TextAnchor.MiddleLeft);
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, 40, -32, 70, 8);
                 _jobCount[j] = UiKit.Text("Count", box, "", 12, TextAnchor.MiddleRight, UiKit.TextDim);
@@ -97,7 +97,7 @@ namespace RatRpg.Unity
                 UiKit.SetText(_jobResult[j], n > 0 ? JobResult(g, Jobs[j]) : UiKit.Rich(JobResult(g, Jobs[j]), UiKit.TextDim));
             }
             var rest = Resting(g);
-            string sig = Loc.Lang + "|" + (int)_root.rect.width + "|" + string.Join(",", rest.Select(m => m.Id + ":" + (int)m.Job + ":" + m.Stars).ToArray());
+            string sig = Loc.Lang + "|" + RosterKit.CanvasScale(_root) + "|" + (int)_root.rect.width + "|" + string.Join(",", rest.Select(m => m.Id + ":" + (int)m.Job + ":" + m.Stars).ToArray());
             if (sig != _builtFor) { _builtFor = sig; Build(g, rest); }
             // buttons follow the job counts (a full job greys out for everyone else)
             foreach (var kv in _rows)
@@ -126,22 +126,23 @@ namespace RatRpg.Unity
                 return;
             }
             const float buttonsW = 4 * 66 + 8;
-            bool narrow = _root.rect.width - 12 - 58 - buttonsW < 200;
+            float left = 16 + RosterKit.FaceW * RosterKit.FaceScale(_root); // right of the face
+            bool narrow = _root.rect.width - 12 - left - buttonsW < 200;
             foreach (var m in rest)
             {
-                float h = narrow ? 96 : 58;
+                float h = narrow ? 104 : 64;
                 var row = UiKit.Row("Worker", _list, h, m.Job != CampJob.None ? UiKit.PanelLight : UiKit.WithAlpha(UiKit.PanelLight, 0.7f));
                 row.GetComponent<Image>().raycastTarget = true;
                 var mm = m;
                 UiKit.Tooltip(row.GetComponent<Image>(), () => m.Trait != MemberTrait.None ? RosterKit.TraitTip(mm) : RosterKit.StarsTip(mm.Stars));
                 var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1);
                 face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
-                UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -4, 42, 49, 0, 1);
+                RosterKit.PlaceFace(face, 8, 64);
                 var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars), 13, TextAnchor.LowerLeft);
-                UiKit.Place(name.rectTransform, 0, 1, 1, 1, 58, -28, narrow ? 8 : buttonsW, 4);
+                UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -31, narrow ? 8 : buttonsW, 7);
                 string trait = m.Trait == MemberTrait.Diligent ? UiKit.Rich(RosterKit.TraitName(m) + " +50%", UiKit.Accent) : RosterKit.TraitName(m);
                 var sub = UiKit.Text("Sub", row, trait, 12, TextAnchor.UpperLeft, UiKit.TextDim);
-                UiKit.Place(sub.rectTransform, 0, 1, 1, 1, 58, -50, narrow ? 8 : buttonsW, 30);
+                UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left, -53, narrow ? 8 : buttonsW, 33);
                 var buttons = new Button[4];
                 for (int b = 0; b < 4; b++)
                 {

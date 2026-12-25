@@ -39,6 +39,7 @@ namespace RatRpg.Unity
 
         private RectTransform _area;
         private Vector2 _laidFor = new Vector2(-1, -1);
+        private float _laidScale = -1;
         private Text _head, _tags;          // F1: burrow count and the party's tag counts over the cards
         private RosterPicker _picker;        // F1: the swap list, over the cards while open
         private RosterBoard _board;          // F2: the camp notice board, over the cards while open
@@ -129,10 +130,12 @@ namespace RatRpg.Unity
         {
             var size = _area.rect.size;
             _laidFor = size;
+            _laidScale = RosterKit.CanvasScale(_area);
             int cols = size.x >= 520 ? 2 : 1, rows = (_rows.Length + cols - 1) / cols;
             float gap = 6, cw = (size.x - gap * (cols - 1)) / cols;
             // a short menu (old 300px window): no header, stars ride on the name line, chips live in the name's tooltip
-            _compact = (size.y - HeadH - gap * (rows - 1)) / rows < 170;
+            // (large text on a normal screen is a middle size: it keeps the header, or the board and the jobs could not be opened at all)
+            _compact = (size.y - HeadH - gap * (rows - 1)) / rows < 120;
             float head = _compact ? 0 : HeadH;
             float ch = Mathf.Max(96, (size.y - head - gap * (rows - 1)) / rows);
             UiKit.Place(_head.rectTransform, 0, 1, 0.55f, 1, 4, -HeadH, 0, 0);
@@ -147,12 +150,13 @@ namespace RatRpg.Unity
                 int c = order % cols, row = order / cols;
                 order++;
                 UiKit.PlaceAt(r.Card, 0, 1, c * (cw + gap), -head - row * (ch + gap), cw, ch, 0, 1);
-                float k = ch >= 170 ? 2 : 1; // whole-pixel portrait: 2x in a tall card
+                bool tall = ch >= 170;
+                float k = RosterKit.ArtScale(_area, tall ? 2 : ch >= 130 ? 1.5f : 1); // about 2x in a tall card, always whole screen pixels (UI-22)
                 UiKit.PlaceAt(r.Plate.rectTransform, 0, 1, 6, -6, 42 * k + 4, 49 * k + 4, 0, 1);
                 UiKit.PlaceAt(r.Portrait.rectTransform, 0, 1, 8, -8, 42 * k, 49 * k, 0, 1);
                 ShowHat(r.Hat, r.HatShown, k);
                 r.HatScale = k;
-                r.Tall = k > 1;
+                r.Tall = tall;
                 UiKit.SetFontSize(r.Stats, r.Tall ? 12 : 11);
                 float left = 16 + 42 * k;
                 float nameH = r.Tall ? 40 : 20;
@@ -237,7 +241,7 @@ namespace RatRpg.Unity
         public void Refresh()
         {
             var g = _ui.Game;
-            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
+            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y || RosterKit.CanvasScale(_area) != _laidScale) Layout();
             int bench = g.Bench().Count;
             string head = Loc.F("roster_head", g.Members.Count, Balance.MemberCap, bench);
             if (g.PupsGrowing > 0) head += "  ·  " + UiKit.Rich(Loc.F("roster_pups", g.PupsGrowing, NumberFormat.Pct(g.NextPupGrowth)), UiKit.Good);
@@ -270,7 +274,7 @@ namespace RatRpg.Unity
                 else
                 {
                     int next = (L / Balance.MilestoneEvery + 1) * Balance.MilestoneEvery;
-                    stats = Loc.F("dps", NumberFormat.Short(g.HeroDmg(r.H))) + "  " + Loc.F("hp", NumberFormat.Short(g.HeroMaxHp(r.H))) + "\n" + Loc.F("next_milestone", next); // damage and HP share a line (the badge line took one)
+                    stats = Loc.F("dps", NumberFormat.Short(g.HeroDmg(r.H))) + "  " + Loc.F("hp", NumberFormat.Short(g.HeroMaxHp(r.H))) + (r.Tall || PartyBuff(g, r.H) == null ? "\n" + Loc.F("next_milestone", next) : ""); // a middle card gives that line to the party buff (the level-up tooltip has it); damage and HP share a line (the badge line took one)
                     string buff = PartyBuff(g, r.H);
                     if (buff != null) stats += "\n" + UiKit.Rich(buff, UiKit.Good);
                 }

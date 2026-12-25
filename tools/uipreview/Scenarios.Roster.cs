@@ -45,6 +45,7 @@ public static partial class PreviewProgram
             RosterParty();
             RosterRecruit();
             RosterCampAndRows();
+            RosterTextSizes();
         }
         finally
         {
@@ -203,7 +204,7 @@ public static partial class PreviewProgram
 
         // a back-row slot shows a chip (F3 brings the toggle)
         g.SetBackRow(HeroClass.Herbalist, true);
-        PumpEvents(0.2f);
+        PumpEvents(0.4f); // the tab reads the game every 0.2 s
         ExpectText(Loc.Get("roster_row_back"), "back-row chip");
 
         // a class with nobody resting: the list says where rats come from
@@ -250,6 +251,78 @@ public static partial class PreviewProgram
         ui = FakeRuntime.All<UiRoot>().First();
         ui.TextSizeIndex = ts0;
         FakeRuntime.Run(0.3f);
+    }
+
+    /// <summary>UI-22: every face, portrait, hat and job icon of the roster views is drawn at a whole number of screen pixels per art pixel.</summary>
+    private static void ExpectWholeFaces(string where)
+    {
+        int n = 0;
+        foreach (var im in FakeRuntime.All<UnityEngine.UI.Image>())
+        {
+            string nm = im.gameObject.name;
+            if ((nm != "Portrait" && nm != "Face" && nm != "Hat" && nm != "Icon") || im.sprite == null || !im.enabled) continue;
+            if (RosterAncestor(im.transform, "Tab") == null) continue; // the menu's content (not the strip, the dock, the tab column)
+            float x = im.rectTransform.rect.width * UiKit.CanvasScaleOf(im.transform) / im.sprite.rect.width;
+            if (Math.Abs(x - Math.Round(x)) > 0.01f || x < 0.99f) throw new Exception("roster: " + nm + " " + im.sprite.name + " drawn at x" + x.ToString("0.00") + " (" + where + ")");
+            n++;
+        }
+        if (n == 0) throw new Exception("roster: no faces to measure (" + where + ")");
+    }
+
+    // every text size in both languages: cards, board, jobs and the swap list keep whole-pixel faces; the longest words are pictured
+    private static void RosterTextSizes()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<UiRoot>().First();
+        int ts0 = ui.TextSizeIndex;
+        string lang0 = Loc.Lang;
+        try
+        {
+            foreach (string lang in new[] { "ko", "en" })
+            {
+                Runner.SetLanguage(lang);
+                for (int t = 0; t < UiRoot.TextScales.Length; t++)
+                {
+                    ui = FakeRuntime.All<UiRoot>().First();
+                    ui.TextSizeIndex = t;
+                    FakeRuntime.Run(0.3f);
+                    FakeRuntime.All<PanelView>().First().Select(1); // a fresh party tab, nothing open over it
+                    FakeRuntime.All<PanelView>().First().Select(0);
+                    FakeRuntime.Run(0.4f);
+                    string at = lang + "_t" + t;
+                    ExpectWholeFaces("cards " + at);
+                    RosterSizeShot("party", at);
+                    RosterButton("Board").onClick.Invoke();
+                    FakeRuntime.Run(0.3f);
+                    ExpectWholeFaces("board " + at);
+                    RosterSizeShot("board", at);
+                    FakeRuntime.Click(Loc.Get("roster_close"));
+                    RosterButton("Camp").onClick.Invoke();
+                    FakeRuntime.Run(0.3f);
+                    ExpectWholeFaces("jobs " + at);
+                    RosterSizeShot("camp", at);
+                    FakeRuntime.Click(Loc.Get("roster_close"));
+                    RosterButton("Swap", 0).onClick.Invoke();
+                    FakeRuntime.Run(0.3f);
+                    ExpectWholeFaces("swap list " + at);
+                    RosterSizeShot("picker", at);
+                    FakeRuntime.Click(Loc.Get("roster_close"));
+                    FakeRuntime.Run(0.2f);
+                }
+            }
+        }
+        finally
+        {
+            FakeRuntime.All<UiRoot>().First().TextSizeIndex = ts0;
+            Runner.SetLanguage(lang0);
+            FakeRuntime.Run(0.3f);
+        }
+    }
+
+    /// <summary>Pictures for CI: the smallest and largest text in English (the longest words). ROSTER_ALL_SIZES=1 takes all of them.</summary>
+    private static void RosterSizeShot(string view, string at)
+    {
+        if (at == "en_t0" || at == "en_t3" || Environment.GetEnvironmentVariable("ROSTER_ALL_SIZES") == "1") Shot("desk_clear_1920_roster_" + view + "_" + at);
     }
 
     /// <summary>Let the game's queued events reach every listener the way GameRunner does (UI, sounds, roster notices).</summary>

@@ -46,7 +46,7 @@ namespace RatRpg.Unity
             string note = g.BurrowFull ? UiKit.Rich(Loc.F("roster_board_full", g.Members.Count, Balance.MemberCap), UiKit.BadText) : Loc.F("roster_board_acorns", NumberFormat.Short(g.S.Acorns));
             UiKit.SetText(_note, note);
             // rebuild when the offer changes; the hire buttons follow the acorns every frame
-            string sig = Loc.Lang + "|" + _cards.rect.width + "x" + _cards.rect.height;
+            string sig = Loc.Lang + "|" + RosterKit.CanvasScale(_cards) + "|" + _cards.rect.width + "x" + _cards.rect.height;
             foreach (var m in g.Board) sig += "|" + (int)m.Class + ":" + m.Stars + ":" + m.NameIndex + ":" + (int)m.Trait + ":" + (m.Tag.HasValue ? (int)m.Tag.Value : -1);
             if (sig != _builtFor) { _builtFor = sig; Build(g); }
             foreach (var kv in _hire)
@@ -82,12 +82,12 @@ namespace RatRpg.Unity
                 var mm = m;
                 UiKit.Tooltip(card.GetComponent<Image>(), () => Tip(mm));
                 bool tall = cols > 1 && ch >= 230;
-                float k = tall ? 2 : 1;
+                float k = RosterKit.ArtScale(_cards, tall ? 2 : 1); // whole screen pixels (UI-22)
                 var face = UiKit.Icon("Face", card, "hero_" + HeroDef.Get(m.Class).Key, k);
                 face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
                 if (tall) UiKit.PlaceAt(face.rectTransform, 0.5f, 1, 0, -8, 42 * k, 49 * k, 0.5f, 1);
-                else UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -8, 42, 49, 0, 1);
-                float top = tall ? 8 + 49 * k + 4 : 8, left = tall ? 8 : 58;
+                else UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -8, 42 * k, 49 * k, 0, 1);
+                float top = tall ? 8 + 49 * k + 4 : 8, left = tall ? 8 : 16 + 42 * k;
                 var anchor = tall ? TextAnchor.UpperCenter : TextAnchor.UpperLeft;
                 var name = UiKit.Text("Name", card, MemberDef.NameOf(m) + "\n" + RosterKit.Stars(m.Stars), 14, anchor);
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -(top + 42), 8, top);

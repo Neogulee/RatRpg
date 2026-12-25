@@ -59,7 +59,7 @@ namespace RatRpg.Unity
             var cur = g.PartyMember(_class);
             var cands = Candidates(g, _class);
             // rebuild only when what the rows show changes (gold ticking does not touch this list)
- string sig = Loc.Lang + "|" + (int)_root.rect.width + "|" + (cur == null ? "-" : cur.Id + ":" + cur.Stars + ":" + g.LevelOf(cur) + ":" + (cur.Tag.HasValue ? (int)cur.Tag.Value : -1));
+ string sig = Loc.Lang + "|" + RosterKit.CanvasScale(_root) + "|" + (int)_root.rect.width + "|" + (cur == null ? "-" : cur.Id + ":" + cur.Stars + ":" + g.LevelOf(cur) + ":" + (cur.Tag.HasValue ? (int)cur.Tag.Value : -1));
             foreach (var m in cands) sig += "|" + m.Id + ":" + m.Stars + ":" + m.Level + ":" + g.ArrivalLevel(m);
             for (int i = 0; i < KeywordDef.TagCount; i++) sig += "," + g.TagCount((KeywordTag)i);
             if (sig == _builtFor) return;
@@ -79,7 +79,8 @@ namespace RatRpg.Unity
         private void MemberRow(Game g, Member m, Member cur, bool isCur)
         {
             // a narrow list (large text): the words take the full width and the buttons drop to a line of their own
-            bool narrow = _root.rect.width - 12 - 58 - ButtonsW < 230;
+            float left = 16 + RosterKit.FaceW * RosterKit.FaceScale(_root); // right of the face
+            bool narrow = _root.rect.width - 12 - left - ButtonsW < 230;
             float rowH = narrow && !isCur ? 124 : 72, textRight = narrow ? 8 : ButtonsW;
             var row = UiKit.Row(isCur ? "Current" : "Candidate", _list, rowH, isCur ? UiKit.WithAlpha(UiKit.Bg, 0.6f) : UiKit.PanelLight);
             row.GetComponent<Image>().raycastTarget = true;
@@ -87,16 +88,16 @@ namespace RatRpg.Unity
             UiKit.Tooltip(row.GetComponent<Image>(), () => RowTip(mm));
             var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1);
             face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
-            UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -(72 - 49) / 2f, 42, 49, 0, 1);
+            RosterKit.PlaceFace(face, 8, 72);
             string lv = g.LevelOf(m) > 0 ? Loc.F("level", g.LevelOf(m)) : Loc.Get("roster_rookie");
             var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars) + "  " + UiKit.Rich(lv, UiKit.TextDim), 14, TextAnchor.LowerLeft);
-            UiKit.Place(name.rectTransform, 0, 1, 1, 1, 58, -28, isCur && narrow ? 120 : textRight, 4);
+            UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -28, isCur ? narrow ? 120 : 172 : textRight, 4);
             string line = RosterKit.TraitName(m);
             if (m.Tag.HasValue) line += "  ·  " + RosterKit.TagWithInnate(m.Tag.Value);
             string delta = isCur ? null : TagDelta(g, m, cur);
             if (delta != null) line += "\n" + delta;
             var sub = UiKit.Text("Sub", row, line, 12, TextAnchor.UpperLeft, UiKit.TextDim);
-            UiKit.Place(sub.rectTransform, 0, 1, 1, 1, 58, -70, isCur && narrow ? 120 : textRight, 30); // two lines: quirk · tag, then the tag change
+            UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left, -70, isCur ? narrow ? 120 : 172 : textRight, 30); // two lines: quirk · tag, then the tag change
             if (isCur)
             {
                 var on = UiKit.Text("OnTrip", row, Loc.Get("roster_on_trip"), 12, TextAnchor.MiddleCenter, UiKit.Accent);

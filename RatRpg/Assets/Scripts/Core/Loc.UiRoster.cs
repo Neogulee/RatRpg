@@ -25,8 +25,8 @@ namespace RatRpg.Core
             Add("roster_no_quirk", "버릇 없음", "No quirk");
             Add("roster_tag_delta", "{0} {1}→{2}", "{0} {1}→{2}");
             Add("roster_merged", "{0}: 별 {1}개가 됐어요!", "{0} is now {1}★!");
-            Add("roster_row_back", "뒷줄", "Back row");
-            Add("roster_row_front", "앞줄", "Front row");
+            Add("roster_row_back", "뒷줄", "Back");
+            Add("roster_row_front", "앞줄", "Front");
             Add("roster_rookie", "새내기", "Rookie");
 
             // F2: pups, the notice board, notices, releasing
@@ -36,7 +36,7 @@ namespace RatRpg.Core
             Add("roster_board_n", "게시판 {0}", "Board {0}");
             Add("roster_board_locked_tip", "첫 이주 뒤에 캠프 게시판이 열려요: 도토리로 새 식구를 데려와요.", "The camp notice board opens after your first migration: hire new rats with acorns.");
             Add("roster_board_tip", "캠프 게시판: 직업이 다른 새 얼굴을 도토리로 데려와요.", "Camp notice board: hire new faces of different classes with acorns.");
-            Add("roster_board_title", "캠프 게시판: 굴을 찾는 쥐들", "Camp notice board: rats looking for a burrow");
+            Add("roster_board_title", "가게 게시판: 일자리를 찾는 쥐들", "Shop board: rats looking for work");
             Add("roster_board_next", "새 얼굴까지 {0}", "New faces in {0}");
             Add("roster_board_hire", "데려오기", "Hire");
             Add("roster_board_short", "도토리 부족", "Not enough acorns");
