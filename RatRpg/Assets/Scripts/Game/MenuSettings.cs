@@ -197,7 +197,7 @@ namespace RatRpg.Unity
             UiKit.Place((RectTransform)b.transform, 0, 0, 1, 1, 0, 1, 0, 1);
             var face = b.GetComponent<Image>();
             UiKit.SetFrame(face, "ui_button", LootArt.Snap(face.transform, 1), UiKit.Hex("8a5a34"));
-            if (danger) face.color = UiKit.Hex("ffb8b0");
+            if (danger) face.color = UiKit.Hex("ffcfc8");
             UiKit.Label(b).color = LootArt.Ink; // the wood is light
             UiKit.Tooltip(b, () => Loc.Get(hintKey));
         }

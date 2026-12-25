@@ -87,6 +87,8 @@ namespace RatRpg.Unity
             if (sig != _signature) { _signature = sig; RebuildList(); }
             var dsig = DetailSignature(sig);
             if (dsig != _detailSignature) { _detailSignature = dsig; ShowDetail(); }
+            _flashId = 0; // lit once; a later rebuild does not light it again
+            _flashAffix = -1;
         }
 
         /// <summary>The hero wearing an item, -1 = in the bag, -2 = gone.</summary>
@@ -159,7 +161,7 @@ namespace RatRpg.Unity
             var g = _ui.Game;
             float size = 24 * px;
             bool picked = it != null && it == _selected;
-            var b = UiKit.Button(name, parent, "", () => { _selected = it; Refresh(); }, 10, picked ? UiKit.Accent : UiKit.WithAlpha(UiKit.Bg, 0.55f));
+            var b = UiKit.Button(name, parent, "", () => { if (it != _selected) _detail.anchoredPosition = Vector2.zero; _selected = it; Refresh(); }, 10, picked ? UiKit.Accent : UiKit.WithAlpha(UiKit.Bg, 0.55f));
             UiKit.PlaceAt((RectTransform)b.transform, 0, 0, x, y, size, size, 0, 0);
             if (picked) UiKit.Place(UiKit.Image("PickedInside", b.transform, UiKit.Panel).rectTransform, 0, 0, 1, 1, 2 * px, 2 * px, 2 * px, 2 * px);
             Tile(b.transform, it, slot, px);
@@ -409,7 +411,7 @@ namespace RatRpg.Unity
                     if (n % 2 == 0) row = UiKit.Row("EquipRow", _detail, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
                     double gain = Math.Round(Gain(g, it, i));
                     string by = gain > 0 ? UiKit.Rich("▲" + NumberFormat.Short(gain), UiKit.Good) : gain < 0 ? UiKit.Rich("▼" + NumberFormat.Short(-gain), UiKit.BadText) : UiKit.Rich("=", UiKit.TextDim);
-                    var b = UiKit.Button("Equip", row, ShortName(h) + " " + by, () => _ui.Runner.Act(() => g.Equip(h, it)), 12);
+                    var b = UiKit.Button("Equip", row, ShortName(h) + " " + by, () => { _ui.Runner.Act(() => g.Equip(h, it)); Refresh(); }, 12);
                     UiKit.Place((RectTransform)b.transform, n % 2 * 0.5f, 0, n % 2 * 0.5f + 0.5f, 1, n % 2 == 0 ? 4 : 1.5f, 0, n % 2 == 0 ? 1.5f : 4, 0);
                     UiKit.Tooltip(b, () => Loc.F("gear_equip_tip", ShortName(h)) + "\n" + CompareLine(_ui.Game, it, (int)h));
                     n++;
@@ -515,13 +517,13 @@ namespace RatRpg.Unity
                 case GameEventType.ItemRerolled:
                 case GameEventType.HeirloomReturned:
                     long id;
+                    if (!_area.gameObject.activeInHierarchy) return; // the menu is closed
                     if (!long.TryParse(e.S, out id)) return;
                     _flashId = id;
                     _flashAffix = e.Type == GameEventType.ItemRerolled ? e.A : -1;
                     _signature = _detailSignature = null;
-                    Refresh();
-                    _flashId = 0; // lit once; a later rebuild does not light it again
-                    _flashAffix = -1;
+                    // auto-equip can come in bursts: those wait for the page's own refresh, a pressed button answers at once
+                    if (e.Type != GameEventType.ItemEquipped) Refresh();
                     break;
             }
         }
