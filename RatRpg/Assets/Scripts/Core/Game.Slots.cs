@@ -114,7 +114,7 @@ namespace RatRpg.Core
             bool wasEmpty = !S.IsHiredAt(slot);
             Seat(m, slot, lv);
             RefreshHeroStats(false);
-            if (wasEmpty && lv > 0) StepIn(slot);
+            if (wasEmpty && lv > 0) { StepIn(slot); AutoEquipFromInventory(); }
             EmitHero(GameEventType.MemberAssigned, slot, lv, m.Id.ToString());
             return true;
         }
@@ -190,6 +190,28 @@ namespace RatRpg.Core
                 Heroes[i].Class = m.Class;
                 Heroes[i].Key = HeroDef.Get(m.Class).Key;
             }
+        }
+
+        // ------------------------------------------------------------------ the expedition table (village building; ore)
+
+        public bool TableUnlocked { get { return S.Prestiges >= Balance.TableUnlockPrestiges; } }
+        public int TableLevel { get { return S.ExpeditionTable; } }
+        public int TableMaxLevel { get { return Math.Min(GameState.MaxExpeditionTable, Balance.TableCost.Length); } }
+        /// <summary>Ore for the next level (0 at the top level).</summary>
+        public double TableUpgradeCost { get { return TableLevel >= TableMaxLevel ? 0 : Balance.TableCost[TableLevel]; } }
+        public bool CanUpgradeTable() { return TableUnlocked && TableLevel < TableMaxLevel && S.Ore >= TableUpgradeCost; }
+
+        /// <summary>One more seat at the table: the next free party slot opens (for good, like every village building). It starts empty.</summary>
+        public bool UpgradeTable()
+        {
+            if (!CanUpgradeTable()) return false;
+            S.Ore -= TableUpgradeCost;
+            int slot = PartySlots;
+            S.ExpeditionTable++;
+            S.Party[slot] = 0; S.HeroLevels[slot] = 0;
+            RefreshHeroStats(false);
+            Events.Add(new GameEvent { Type = GameEventType.SlotUnlocked, Time = S.PlayTime, A = slot, Slot = slot, V = S.ExpeditionTable });
+            return true;
         }
 
         // ------------------------------------------------------------------ slot settings

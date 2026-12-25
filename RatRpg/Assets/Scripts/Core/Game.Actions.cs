@@ -184,6 +184,7 @@ namespace RatRpg.Core
             S.RunTime = 0;
             for (int i = 0; i < S.HeroLevels.Length; i++) S.HeroLevels[i] = 0;
             S.HeroLevels[0] = 1;
+            for (int i = HeroDef.Count; i < PartySlots; i++) if (!SlotEmpty(i)) S.HeroLevels[i] = 1; // free slots come along like the first digger: no second hiring
             foreach (var m in S.Members) m.Level = 0; // everyone starts the new burrow fresh
             S.EnsureFamily();
             S.Stage = HeadStartStage();

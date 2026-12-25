@@ -36,6 +36,7 @@ namespace RatRpg.Core
         BossMended,            // a mending boss closed some wounds (V = hp, S = spawn id)
         TrophyGained,          // a named boss left its keepsake (A = trophy 0..4, V = tier 1..5, S = boss key)
         EliteActed,            // a temperament's one-off move (A = EliteAffix: Splitting = a twin stepped out, Stubborn = it got up; S = spawn id)
+        SlotUnlocked,          // F3b: the expedition table grew and a party slot opened (A = Slot = the new slot, V = table level)
     }
 
     public struct GameEvent
@@ -237,7 +238,8 @@ namespace RatRpg.Core
         /// <summary>Level cost including the Thrift talent discount.</summary>
         public double SlotCost(int slot, int currentLevel)
         {
-            return LevelCost(SlotClass(slot), currentLevel) * Math.Pow(1 - Balance.ThriftDiscountPerLevel, S.Talents[(int)TalentType.Thrift]) * TraitCostMult(slot);
+            double baseCost = IsHomeSlot(slot) ? LevelCost(SlotClass(slot), currentLevel) : Balance.FreeSlotBaseCost[slot - HeroDef.Count] * Math.Pow(Balance.HeroCostGrowth, currentLevel);
+            return baseCost * Math.Pow(1 - Balance.ThriftDiscountPerLevel, S.Talents[(int)TalentType.Thrift]) * TraitCostMult(slot);
         }
         public double CostOf(HeroClass h, int currentLevel) { return SlotCost((int)h, currentLevel); }
 

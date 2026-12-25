@@ -109,6 +109,7 @@ namespace RatRpg.Core
         {
             var it = S.HeirloomPending;
             if (it == null) return;
+            if (S.HeirloomHero >= PartySlots || (S.HeirloomHero >= HeroDef.Count && SlotEmpty(S.HeirloomHero))) S.HeirloomHero = -1; // its free slot stands empty now
             if (S.HeirloomHero >= 0 && !S.IsHiredAt(S.HeirloomHero)) return; // waits for that hero's hire
             S.HeirloomPending = null;
             if (S.HeirloomHero >= 0) EquipSlotAuto(S.HeirloomHero, it);

@@ -177,6 +177,12 @@ namespace RatRpg.Core
         public static double MemberTagSpecialist = 2.0;   // a member's own keywords of its tag work x this (matching rats to the build pays)
         public static double MemberStarStep = 0.2;         // base damage/HP per star away from 3 (1 star 0.6x .. 5 stars 1.4x)
         public static double MemberCatchUpFrac = 1.0;      // a member joining the party arrives at least at this share of the slot's current level (F4)
+        // the expedition table (F3b): ore for its 1st / 2nd level (= the 5th / 6th party slot), open after the first migration like the notice board
+        public static double[] TableCost = { 120, 1200 };
+        public static int TableUnlockPrestiges = 1;
+        // training in a free slot costs the same whatever the class (home slots: 5 .. 25000 by class, which made a second digger
+        // 100x a second ember mage): who to send is a question of role, stars, quirk and tag, not of price. Also the power knob.
+        public static double[] FreeSlotBaseCost = { 120, 1500 };
         public static double EmptySlotJoinFrac = 0.8;      // F3b: a rat sent to an empty free slot arrives at least at this share of the party's average level
         public static double TraitGluttonHeal = 2.0, TraitCuriousDiscount = 0.15, TraitTimidCut = 0.10, TraitBraveDmg = 0.15, TraitBraveAt = 0.7;
         public static double TraitLuckyLuck = 0.10, TraitStubbornHp = 0.2, TraitNimbleSpeed = 0.10;
@@ -208,6 +214,7 @@ namespace RatRpg.Core
         public static double CampScoutLuck = 0.25;
 
         public static double BotRecruitAcornShare = 0.1, BotRecruitAcornShareTag = 0.15;
+        public static double BotTableWeight = 3;          // F3b bots: the table's ore cost counts as this many times cheaper next to the other buildings
         public static double BotTagValue = 0.25;          // F4 tag-matching bot: a rat with the build's tag is worth +25% over its stars // F4 bots hire board rats costing at most this share of held acorns
 
         // ---- pacing of "something new" (G request): a biome's species join one by one

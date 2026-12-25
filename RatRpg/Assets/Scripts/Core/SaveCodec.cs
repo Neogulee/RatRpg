@@ -40,7 +40,7 @@ namespace RatRpg.Core
                 ["chestKeys"] = s.ChestKeys, ["chestOffer"] = ItemsToList(s.ChestOffer), ["chestsOpened"] = s.ChestsOpened,
                 ["chests"] = s.ChestZones.ConvertAll(z => (object)(double)z),
                 ["nextItem"] = (double)s.NextItemId,
-                ["buildings"] = ToList(s.Buildings),
+                ["buildings"] = ToList(s.Buildings), ["table"] = s.ExpeditionTable,
                 ["talents"] = ToList(s.Talents),
                 ["traditions"] = ToList(s.Traditions),
                 ["hats"] = ToList(s.HeroHats),
@@ -123,7 +123,7 @@ namespace RatRpg.Core
             s.CampOreDug = D(o, "campOre");
             s.ChestKeys = D(o, "chestKeys"); s.ChestsOpened = I(o, "chestsOpened", 0);
             s.NextItemId = (long)D(o, "nextItem", 1);
-            FillInts(o, "buildings", s.Buildings);
+            FillInts(o, "buildings", s.Buildings); s.ExpeditionTable = I(o, "table", 0);
             FillInts(o, "talents", s.Talents);
             FillInts(o, "traditions", s.Traditions);
             FillInts(o, "hats", s.HeroHats);
