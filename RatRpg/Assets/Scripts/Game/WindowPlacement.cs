@@ -132,14 +132,17 @@ namespace RatRpg.Unity
         /// <summary>
         /// Frame rate for the window's situation: idle games mostly sit in the background, so render little; the
         /// simulation runs on a fixed step regardless (GameRunner catches up whatever the frame rate).
-        /// Minimized or under someone's fullscreen game/video → 2 fps, unfocused → 20, focused → 30.
+        /// Under someone's fullscreen game/video → 2 fps, minimized → 10, unfocused → 20, focused → 30.
+        /// (Minimized was 2: Windows' "restore" message then waited up to half a second for the next frame, and nothing is
+        /// on screen until that frame is drawn — playtest 12-22 P2. A minimized window presents nothing, so 10 is cheap.)
         /// (Unfocused was 10 until the 12-23 playtest: the game is watched beside other work, i.e. mostly unfocused,
         /// and 10 looked choppy; the same run measured 0.4% CPU, so there is room.)
         /// </summary>
-        public const int UnfocusedFps = 20;
+        public const int UnfocusedFps = 20, MinimizedFps = 10;
         public static int FrameRate(bool focused, bool minimized, bool otherFullscreen)
         {
-            if (minimized || otherFullscreen) return 2;
+            if (otherFullscreen) return 2;
+            if (minimized) return MinimizedFps;
             return focused ? 30 : UnfocusedFps;
         }
 
@@ -247,23 +250,32 @@ namespace RatRpg.Unity
             left = (int)(left * k); right = (int)(right * k);
         }
 
-        /// <summary>The strip inside a dock area: margins from the left/right ends, flush to the edge (None = bottom).</summary>
-        public static WinRect StripRect(WinRect area, int left, int right, int height, DockEdge edge, int minWidth)
+        /// <summary>The strip inside a dock area: margins from the left/right ends, flush to the edge, or (None) floating
+        /// <paramref name="floatY"/> px above the area's bottom.</summary>
+        public static WinRect StripRect(WinRect area, int left, int right, int height, DockEdge edge, int minWidth, int floatY = 0)
         {
             FitMargins(ref left, ref right, area.W, minWidth);
             int w = Math.Max(1, area.W - left - right);
             var r = new WinRect(area.X + left, 0, w, Math.Min(height, area.H));
             r.Y = edge == DockEdge.Top ? area.Y : area.Bottom - r.H;
+            if (edge == DockEdge.None) r.Y = Math.Max(area.Y, r.Y - Math.Max(0, floatY));
             return r;
         }
 
-        /// <summary>Margins and edge of a strip window as it sits now (after the user dragged it).</summary>
-        public static void MarginsOf(WinRect win, WinRect area, out int left, out int right, out DockEdge edge)
+        /// <summary>
+        /// Opaque strip dropped after a drag: what to remember so that it stays there. <paramref name="keepFull"/> = it
+        /// had no margins: it stays as wide as the monitor it was dropped on (a sideways slip used to turn into a margin
+        /// and a shorter strip, and dropped between the edges it fell back to one). Otherwise it keeps its width, pulled
+        /// inside the area. <paramref name="refit"/>: the window is not where/what the result says, place it again.
+        /// </summary>
+        public static void DropStrip(WinRect win, WinRect area, bool keepFull, out int left, out int right, out DockEdge edge, out int floatY, out bool refit)
         {
-            left = Math.Max(0, win.X - area.X);
-            right = Math.Max(0, area.Right - win.Right);
-            edge = EdgeOf(win, area);
-            if (edge == DockEdge.None) edge = Math.Abs(win.Y - area.Y) < Math.Abs(win.Bottom - area.Bottom) ? DockEdge.Top : DockEdge.Bottom;
+            var r = ClampInto(win, area);
+            left = keepFull ? 0 : Math.Max(0, r.X - area.X);
+            right = keepFull ? 0 : Math.Max(0, area.Right - r.Right);
+            edge = EdgeOf(r, area);
+            floatY = edge == DockEdge.None ? area.Bottom - r.Bottom : 0;
+            refit = win.X != area.X + left || win.W != area.W - left - right || r.Y != win.Y;
         }
 
         /// <summary>New margin for the end being dragged to <paramref name="cursorX"/> (screen px), keeping the strip

@@ -80,6 +80,8 @@ public static partial class PreviewProgram
         MiniMode();
         // transparent mode (B2): ground strip + fighters over three desktops, and the click-through hit test (E3)
         TransparentMode();
+        // moving the strip by the ground, coming back from the taskbar (E, Scenarios.Platform.cs)
+        PlatformScenarios();
         // glance signals (B3): edge pulse for the cart / a wall hint, off for the cart in "important only"
         GlanceSignals();
         // the lost pup (A): wanders across, pink pulse, click → acorns, counted on the Records tab

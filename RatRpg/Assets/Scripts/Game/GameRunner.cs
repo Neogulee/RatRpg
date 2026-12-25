@@ -254,7 +254,8 @@ namespace RatRpg.Unity
             if (open) WindowTools.GrowUp(WindowTools.MenuHeight()); else WindowTools.UnGrow();
         }
 
-        /// <summary>Where the full-canvas world sits: Bottom, Top, or None = floating at <see cref="StripY"/>.</summary>
+        /// <summary>Where the strip sits (the full-canvas world, or the opaque full-width window): Bottom, Top, or None =
+        /// floating at <see cref="StripY"/>.</summary>
         public WindowPlacement.DockEdge StripPlace
         {
             get
@@ -264,18 +265,8 @@ namespace RatRpg.Unity
             }
         }
 
-        /// <summary>A floating world's bottom, px above the client's bottom (only with <see cref="StripPlace"/> None).</summary>
+        /// <summary>A floating strip's bottom, px above the work area's bottom (only with <see cref="StripPlace"/> None).</summary>
         public int StripY { get { return Math.Max(0, PlayerPrefs.GetInt("strip_y", 0)); } }
-
-        /// <summary>Taskbar edge the strip sits on (bottom unless dragged to the top).</summary>
-        public WindowPlacement.DockEdge StripEdge
-        {
-            get
-            {
-                var e = (WindowPlacement.DockEdge)PlayerPrefs.GetInt("strip_edge", (int)WindowPlacement.DockEdge.Bottom);
-                return e == WindowPlacement.DockEdge.None ? WindowPlacement.DockEdge.Bottom : e;
-            }
-        }
 
         public void SetStripMargins(int left, int right)
         {
@@ -449,7 +440,7 @@ namespace RatRpg.Unity
             if (FullCanvas)
                 WindowTools.PlaceStrip(0, 0, WindowPlacement.DockEdge.Bottom); // the whole work area of today's monitor
             else if (preset == WindowTools.SizePreset.FullWidth)
-                WindowTools.PlaceStrip(StripMarginLeft, StripMarginRight, StripEdge); // margins + edge of today's monitor
+                WindowTools.PlaceStrip(StripMarginLeft, StripMarginRight, StripPlace, StripY); // margins + edge (or height) on today's monitor
             // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
             else if (!WindowTools.RestorePosition(preset) && preset != WindowTools.SizePreset.Compact)
                 WindowTools.DockBottom(Screen.width, Screen.height);
@@ -458,30 +449,34 @@ namespace RatRpg.Unity
             _windowPlaced = true;
         }
 
-        /// <param name="moved">The user just dragged the window (or it was sent to another monitor). Only then may an
-        /// overhanging strip be re-fitted — checked on every autosave it looped when a frame made the outer rect wider.</param>
+        /// <param name="moved">The user just dragged the window (or it was sent to another monitor). Only then may a strip
+        /// be re-fitted — checked on every autosave it looped when a frame made the outer rect wider.</param>
         private void RememberWindow(bool moved = false)
         {
             if (!_windowPlaced) return;
             if (FullCanvas)
             {
                 // the window is the work area; what the user placed is the world (saved by EndContentDrag/SetStripMargins)
-                EndContentDrag();
+                // not in the middle of a drag: an autosave then made the next step count the whole distance twice (a jump)
+                if (!WindowTools.IsDragging) EndContentDrag();
                 return;
             }
             if (WindowTools.IsGrown) return; // opaque menu growth is temporary: never remember that size
             if (WindowPreset == WindowTools.SizePreset.FullWidth)
             {
-                // the strip is described by margins + edge, so it follows monitor and resolution changes
-                int l, r;
+                // the strip is described by margins + edge/height, so it follows monitor and resolution changes. Frameless it
+                // only moves by a drag; with a frame the title bar moves it behind our back, so look on every save
+                bool frameless = Borderless || Transparent;
+                int l, r, y;
                 WindowPlacement.DockEdge edge;
-                bool stale;
-                if (WindowTools.TryStripState(out l, out r, out edge, out stale))
+                bool refit;
+                if ((moved || !frameless) && WindowTools.TryStripDrop(frameless && StripMarginLeft == 0 && StripMarginRight == 0, out l, out r, out edge, out y, out refit))
                 {
                     PlayerPrefs.SetInt("strip_margin_l", l);
                     PlayerPrefs.SetInt("strip_margin_r", r);
                     PlayerPrefs.SetInt("strip_edge", (int)edge);
-                    if (stale && moved && (Borderless || Transparent)) RequestReapply("strip overhangs its monitor"); // dragged onto another monitor: take its width
+                    PlayerPrefs.SetInt("strip_y", y);
+                    if (refit && moved && frameless) RequestReapply("strip dropped", true); // off the side, or on another monitor: take its width
                 }
             }
             WindowTools.RememberSize(WindowPreset);
@@ -491,6 +486,7 @@ namespace RatRpg.Unity
 
         private void SaveAll()
         {
+            if (Game == null) return; // start-up failed or not done: there is nothing to save, and a good file to keep
             SaveSystem.Save(Game);
             RememberWindow();
         }
@@ -506,8 +502,8 @@ namespace RatRpg.Unity
 
         private void ApplyOfflineProgress()
         {
-            if (Game.S.LastSaveUnix <= 0) return;
-            double away = SaveSystem.NowUnix() - Game.S.LastSaveUnix;
+            double now = SaveSystem.NowUnix(), away = SaveFiles.AwaySeconds(now, Game.S.LastSaveUnix);
+            if (Game.S.LastSaveUnix - now > 60) Debug.LogWarning("[save] the clock is " + (Game.S.LastSaveUnix - now).ToString("0") + "s behind the last save: no offline progress this time");
             if (away < 60) return;
             RunOffline(away);
         }
@@ -527,7 +523,7 @@ namespace RatRpg.Unity
         }
 
         // ---- hitches (12-23 playtest P0: the game froze for about a minute and the log said nothing) ------------------
-        private const float HitchSeconds = 2f; // the slowest intended frame is 0.5 s (2 fps while yielding or minimized)
+        private const float HitchSeconds = 2f; // the slowest intended frame is 0.5 s (2 fps while yielding)
         private readonly System.Diagnostics.Stopwatch _work = new System.Diagnostics.Stopwatch();
         private long _msWindow, _msSim, _msSave;
         private int _lastSteps;
@@ -549,9 +545,11 @@ namespace RatRpg.Unity
         {
             NoteHitch(Time.unscaledDeltaTime);
             _work.Reset(); _work.Start();
+            TickRestore();
             // window moves: Alt+drag fallback here, UI-forwarded drags end in WindowTools; remember where it landed
-            if (WindowTools.TickAltDrag() || (_wasDragging && !WindowTools.IsDragging)) RememberWindow(true);
+            if (WindowTools.TickAltDrag() || ((_wasDragging || _dragL >= 0) && !WindowTools.IsDragging)) RememberWindow(true); // _dragL: a flick that began and ended between two frames
             _wasDragging = WindowTools.IsDragging;
+            DragLog.Tick(DescribePlace);
             TickOpaqueMenuGrowth();
             TickWorldRect();
             _perfFrames++;
@@ -582,9 +580,15 @@ namespace RatRpg.Unity
             int steps = 0;
             while (_acc >= Step && steps < 400)
             {
-                Game.Tick(Step);
                 _acc -= Step;
                 steps++;
+                try { Game.Tick(Step); }
+                catch (Exception ex)
+                {
+                    // an error in the rules must not take the autosave below (and the window code next frame) down with it
+                    if (_tickErrors++ < 5) Debug.LogException(ex);
+                    break;
+                }
                 if (Game.Events.Count > 0) FlushEvents();
             }
             _lastSteps = steps;
@@ -599,6 +603,39 @@ namespace RatRpg.Unity
                 _perfTimer = 0;
                 Debug.Log("[perf] " + Clock() + " managed heap " + ManagedMb() + ", " + PerfLine() + ", zone " + Game.S.Zone);
             }
+        }
+
+        private int _tickErrors;
+
+        // ---- coming back from the taskbar (12-22 playtest P2: a delay before anything shows) --------------------------
+        private bool _wasMinimized;
+        private float _minimizedAt;
+
+        /// <summary>
+        /// The first frame after a restore: go to full speed now. The rate used to stay at the minimized one until the next
+        /// once-a-second policy check (the focus event can arrive while Windows still calls the window minimized).
+        /// This very frame is drawn, so the strip is back with it.
+        /// </summary>
+        private void TickRestore()
+        {
+            bool mini = WindowTools.IsMinimized();
+            if (mini == _wasMinimized) return;
+            _wasMinimized = mini;
+            float now = Time.unscaledTime;
+            if (mini) { _minimizedAt = now; return; }
+            _hoverUntil = now + 2f; // also when it comes back without the focus
+            _policyTimer = 0;
+            ApplyFramePolicy();
+            _dockTimer = 2f; // the taskbar or the monitor may have changed meanwhile: look now, not in two seconds
+            Debug.Log("[window] " + Clock() + " restored after " + (now - _minimizedAt).ToString("0") + "s minimized, " + (Time.unscaledDeltaTime * 1000f).ToString("0") + "ms since the last frame");
+        }
+
+        /// <summary>For the [drag] log: what a drag moves, and where it is.</summary>
+        private string DescribePlace()
+        {
+            if (FullCanvas) return "world " + WorldRect + " " + StripPlace + (_windowPlaced ? "" : " (window being placed)");
+            WinRect win;
+            return "window " + (WindowTools.TryGetWindowRect(out win) ? win.ToString() : "unknown");
         }
 
         private void FlushEvents()
@@ -725,8 +762,8 @@ namespace RatRpg.Unity
                 if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(!Yielding);
                 Debug.Log("[window] " + Clock() + (Yielding ? " fullscreen app in front (" + WindowTools.LastFullscreenClass + "): yielding" : " fullscreen app gone"));
             }
-            bool busy = Yielding;
-            Application.targetFrameRate = WindowPlacement.FrameRate(_focused || Time.unscaledTime < _hoverUntil, mini, busy);
+            bool busy = Yielding; // (its 3 s hold must not keep the game at 2 fps once the player is back in it)
+            Application.targetFrameRate = WindowPlacement.FrameRate(_focused || Time.unscaledTime < _hoverUntil, mini, busy && !_focused);
             // not before ApplyWindow has set it once (the focus event at startup ran this first: a false "re-applied", log 12-18)
             if (AlwaysOnTop && !busy && _windowPlaced && !_topmostLimit.IsBlocked(now) && WindowTools.EnsureTopmost())
             {

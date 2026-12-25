@@ -244,11 +244,12 @@ namespace UnityEngine.Events
 namespace UnityEngine.EventSystems
 {
     public class UIBehaviour : MonoBehaviour { }
-    public class EventSystem : UIBehaviour { }
+    public struct RaycastResult { public GameObject gameObject { get { return null; } } }
+    public class EventSystem : UIBehaviour { public static EventSystem current { get; set; } public void RaycastAll(PointerEventData eventData, System.Collections.Generic.List<RaycastResult> raycastResults) { } }
     public class BaseInputModule : UIBehaviour { }
     public class StandaloneInputModule : BaseInputModule { }
     public class BaseEventData { public BaseEventData(EventSystem eventSystem) { } }
-    public class PointerEventData : BaseEventData { public PointerEventData(EventSystem eventSystem) : base(eventSystem) { } public Vector2 delta; public InputButton button; public enum InputButton { Left = 0, Right = 1, Middle = 2 } }
+    public class PointerEventData : BaseEventData { public PointerEventData(EventSystem eventSystem) : base(eventSystem) { } public Vector2 delta; public Vector2 position { get; set; } public InputButton button; public enum InputButton { Left = 0, Right = 1, Middle = 2 } }
     public interface IEventSystemHandler { }
     public interface IPointerEnterHandler : IEventSystemHandler { void OnPointerEnter(PointerEventData eventData); }
     public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData eventData); }

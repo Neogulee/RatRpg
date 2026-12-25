@@ -362,6 +362,20 @@ public static class FakeRuntime
         return blocked;
     }
 
+    /// <summary>What a press at this screen point (px, bottom-left origin) would land on: the topmost raycast target, or null.</summary>
+    public static GameObject TopRaycast(Vector2 screen)
+    {
+        var order = new List<(Graphic g, Rect clip)>();
+        foreach (var kv in _roots) CollectRaycastables((RectTransform)kv.Key.transform, ((RectTransform)kv.Key.transform).WorldRect, order, true);
+        float x = screen.x / _scale, y = screen.y / _scale;
+        for (int i = order.Count - 1; i >= 0; i--)
+        {
+            var r = Intersect(order[i].clip, order[i].g.rectTransform.WorldRect);
+            if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) return order[i].g.gameObject;
+        }
+        return null;
+    }
+
     private static bool UnderNamed(Transform t, string name)
     {
         for (; t != null; t = t.parent) if (t.gameObject.name == name) return true;

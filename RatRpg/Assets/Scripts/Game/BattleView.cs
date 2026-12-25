@@ -113,13 +113,16 @@ namespace RatRpg.Unity
             _rt = (RectTransform)transform;
             _rt.gameObject.AddComponent<RectMask2D>(); // E13: a shorter strip ends cleanly (the repeating layers run one tile past its ends)
 
+            // its own invisible layer, not the sky: see-through mode switches the sky off, and the handle went with it, so
+            // the default window could not be dragged by the ground at all (playtest 12-22 P1) [cross:B1]
+            var drag = UiKit.Image("DragArea", _rt, new Color(0, 0, 0, 0), true);
+            UiKit.Place(drag.rectTransform, 0, 0, 1, 1);
+            drag.gameObject.AddComponent<WindowDragHandle>();
             _sky = UiKit.Image("Sky", _rt, Color.gray);
             UiKit.Place(_sky.rectTransform, 0, 0, 1, 1);
             // the strip's own back (12-20): ground, trees, hills — anything drawn that is not a fighter or a button — moves
             // the window (or slides the world in the full canvas), like the dock building already did. Behind everything,
             // so heroes, the cart and the icons keep their clicks; air never gets here in see-through mode (PixelHit).
-            _sky.raycastTarget = true;
-            _sky.gameObject.AddComponent<WindowDragHandle>();
             InitWorldBack();
             // the ground: the biome's tile repeated (C); its 5th row is where feet stand. Both modes (no flat fill any more)
             _groundTiles = UiKit.Rect("GroundTiles", _rt);

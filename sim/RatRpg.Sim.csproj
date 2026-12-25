@@ -12,5 +12,7 @@
   <ItemGroup>
     <!-- Compile the Unity Core sources directly: one source of truth -->
     <Compile Include="../RatRpg/Assets/Scripts/Core/**/*.cs" Link="Core/%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- platform code without UnityEngine: save files, window math (Tests/PlatformTests.cs) -->
+    <Compile Include="../RatRpg/Assets/Scripts/Game/SaveFiles.cs;../RatRpg/Assets/Scripts/Game/WindowPlacement.cs;../RatRpg/Assets/Scripts/Game/WindowGuards.cs" LinkBase="Platform" />
   </ItemGroup>
 </Project>
