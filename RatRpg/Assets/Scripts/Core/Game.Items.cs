@@ -46,6 +46,7 @@ namespace RatRpg.Core
 
         private void Salvage(Item it)
         {
+            if (it.Id == S.HeirloomId) S.HeirloomId = 0; // melted by hand: the mark goes with it
             double ore = ItemGen.SalvageValue(it);
             S.Ore += ore;
             EmitCombat(GameEventType.ItemSalvaged, (int)it.Rarity, ore);
@@ -97,8 +98,7 @@ namespace RatRpg.Core
             Wear(slot, it);
             if (old != null)
             {
-                if (S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(old);
-                else Salvage(old); // only when the new item did not come out of the bag
+                PutAway(old, true); // melted only when the new item did not come out of a full bag
             }
             RefreshHeroStats(false);
         }
@@ -122,13 +122,27 @@ namespace RatRpg.Core
             if (old != null)
             {
                 // the old item may fit someone else
-                if (!TryAutoEquip(old))
-                {
-                    if ((old.HasKeywords || (int)old.Rarity >= S.KeepMinRarity) && S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(old);
-                    else Salvage(old);
-                }
+                if (!TryAutoEquip(old)) PutAway(old, old.HasKeywords || (int)old.Rarity >= S.KeepMinRarity);
             }
             RefreshHeroStats(false);
+        }
+
+        /// <summary>
+        /// Something taken off: into the bag if it is worth keeping and there is room, else salvage. The marked heirloom is
+        /// always kept; in a full bag the least worthy piece makes room (plain gear before keyword gear, then by ore).
+        /// </summary>
+        private void PutAway(Item it, bool keep)
+        {
+            bool heirloom = it.Id != 0 && it.Id == S.HeirloomId;
+            if (heirloom && S.Inventory.Count >= Balance.InventoryCap)
+            {
+                Item least = null;
+                foreach (var x in S.Inventory)
+                    if (least == null || (x.HasKeywords != least.HasKeywords ? least.HasKeywords : ItemGen.SalvageValue(x) < ItemGen.SalvageValue(least))) least = x;
+                if (least != null) { S.Inventory.Remove(least); Salvage(least); }
+            }
+            if ((keep || heirloom) && S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(it);
+            else Salvage(it);
         }
 
         public void SalvageFromInventory(Item it)
