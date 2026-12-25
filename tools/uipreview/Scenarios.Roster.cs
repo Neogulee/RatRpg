@@ -45,6 +45,7 @@ public static partial class PreviewProgram
             RosterParty();
             RosterRecruit();
             RosterCampAndRows();
+            RosterRefreshCost();
         }
         finally
         {
@@ -203,7 +204,7 @@ public static partial class PreviewProgram
 
         // a back-row slot shows a chip (F3 brings the toggle)
         g.SetBackRow(HeroClass.Herbalist, true);
-        PumpEvents(0.2f);
+        PumpEvents(0.4f); // the tab reads the game every 0.2 s
         ExpectText(Loc.Get("roster_row_back"), "back-row chip");
 
         // a class with nobody resting: the list says where rats come from
@@ -250,6 +251,32 @@ public static partial class PreviewProgram
         ui = FakeRuntime.All<UiRoot>().First();
         ui.TextSizeIndex = ts0;
         FakeRuntime.Run(0.3f);
+    }
+
+    /// <summary>UI-29: a refresh of an open list that finds nothing new stays cheap (bytes made per refresh; the burrow full).</summary>
+    private static void RosterRefreshCost()
+    {
+        while (G.Members.Count < Balance.MemberCap) G.AddMember((HeroClass)(G.Members.Count % HeroDef.Count), 2, MemberTrait.Brave, KeywordTag.Stone);
+        G.Events.Clear();
+        FakeRuntime.All<PanelView>().First().Select(1); FakeRuntime.All<PanelView>().First().Select(0);
+        FakeRuntime.Run(0.4f);
+        var tab = RosterTab();
+        Func<long> bytes = () =>
+        {
+            tab.Refresh(); tab.Refresh();
+            long b0 = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++) tab.Refresh();
+            return (GC.GetAllocatedBytesForCurrentThread() - b0) / 100;
+        };
+        long cards = bytes();
+        RosterButton("Swap", 0).onClick.Invoke(); FakeRuntime.Run(0.3f);
+        long picker = bytes() - cards;
+        FakeRuntime.Click(Loc.Get("roster_close")); FakeRuntime.Run(0.2f);
+        RosterButton("Camp").onClick.Invoke(); FakeRuntime.Run(0.3f);
+        long camp = bytes() - cards;
+        FakeRuntime.Click(Loc.Get("roster_close")); FakeRuntime.Run(0.2f);
+        Console.WriteLine("[roster] refresh bytes: cards " + cards + ", swap list +" + picker + ", jobs +" + camp);
+        if (picker > 1000) throw new Exception("roster: an open swap list makes " + picker + " bytes per refresh with nothing new to show (it rebuilt or sorted: was 4256, now ~130)");
     }
 
     /// <summary>Let the game's queued events reach every listener the way GameRunner does (UI, sounds, roster notices).</summary>
