@@ -219,7 +219,7 @@ public static partial class PreviewProgram
                     var dict = (System.Collections.IDictionary)typeof(RatRpg.Unity.BattleView).GetField("_enemies", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(battle);
                     var view = dict[enemy.SpawnId];
                     var img = (UnityEngine.UI.Image)view.GetType().GetField("Sprite").GetValue(view);
-                    var atk = SpriteFactory.Get("enemy_" + enemy.SpriteKey + "_atk");
+                    var atk = SpriteFactory.Get((img.sprite != null && img.sprite.name.StartsWith("hd_") ? "hd_enemy_" : "enemy_") + enemy.SpriteKey + "_atk"); // a boss wears C's double-density picture [cross:C]
                     if (atk == null) throw new Exception("missing attack frame for " + enemy.SpriteKey);
                     float x0 = (float)view.GetType().GetField("X").GetValue(view); // resting x (it may already be mid-attack)
                             Fire(new GameEvent { Type = GameEventType.HeroHurt, A = 0, V = 1, S = enemy.SpawnId.ToString() });
@@ -969,7 +969,7 @@ public static partial class PreviewProgram
             string word = Loc.Get(EliteDef.LocKey(a));
             if (!battle.SignText().Contains(word)) throw new Exception("the signpost does not say " + word);
             ExpectOnScreen(Loc.F("elite_new", word, Loc.Get(EliteDef.DescLocKey(a))), "first-meeting toast for " + a);
-            var body = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null && im.sprite.name.StartsWith("enemy_" + boss.SpriteKey));
+            var body = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null && (im.sprite.name.StartsWith("enemy_" + boss.SpriteKey) || im.sprite.name.StartsWith("hd_enemy_" + boss.SpriteKey))); // a boss wears C's double-density picture [cross:C]
             if (a == EliteAffix.Swift) plainBossW = body.rectTransform.rect.width;
             if (a == EliteAffix.Giant && plainBossW > 0 && body.rectTransform.rect.width <= plainBossW * 1.05f && boss.SpriteKey != null)
                 throw new Exception("a giant is drawn no bigger than another boss (" + body.rectTransform.rect.width + " vs " + plainBossW + ")");

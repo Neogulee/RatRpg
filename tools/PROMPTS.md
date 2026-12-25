@@ -136,3 +136,6 @@ green background, no ground, no grass, no shadow.
 ## 영웅 소품 방향
 생성본은 소품을 어느 손에 들지 고르기 어렵다. 적은 오른쪽이므로 왼손(화면 왼쪽)에 든 그림은 `heroes_tea.MIRRORED`에 넣어 뒤집는다(정면 그림이라 뒤집어도 어색하지 않다).
 
+## 보스 크기 그림 (80×72, `tools/enemies_src/hd/`)
+정예·보스·거대한 기질용. 적 프롬프트 그대로에 첫 문장 끝을 `…, side view facing left, the same character as the reference image drawn larger with finer detail.`로 바꾸고, **`reference_images`에 작은 그림(40×36 PNG의 base64) 한 장**을 넣는다(`rd_lite`는 참조 이미지 1장 지원). 참조가 있으면 색·무늬·소품이 거의 그대로 따라온다(1안으로 충분했다). 색 역할은 `enemies_gen._hd_roles()`가 작은 그림에서 물려받으므로 종별 설정이 따로 필요 없다.
+

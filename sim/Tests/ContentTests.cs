@@ -296,6 +296,36 @@ namespace RatRpg.Sim
             }
         }
 
+        [Test] public static void BossSizedPictures_AreTwiceTheMinionSprite()
+        {
+            // a zone's boss is a minion drawn twice as big: "hd_enemy_<key>" has twice the pixels so the view can draw it
+            // at half the units (same box on screen, pixels as fine as the party's). The golden runaways are never bosses.
+            foreach (var b in BiomeDef.All)
+                foreach (var e in b.Enemies.Concat(new[] { b.Boss }))
+                {
+                    var small = PixelArt.Get("enemy_" + e.SpriteKey);
+                    foreach (var suffix in new[] { "", "_atk" })
+                    {
+                        var big = PixelArt.Get("hd_enemy_" + e.SpriteKey + suffix);
+                        A.True(big != null, "hd_enemy_" + e.SpriteKey + suffix);
+                        A.Eq(small.Width * 2, big.Width, e.SpriteKey + suffix);
+                        A.Eq(small.Height * 2, big.Height, e.SpriteKey + suffix);
+                        for (int lap = 1; lap <= 4; lap++)
+                        {
+                            var tint = PixelArt.Get("hd_enemy_" + e.SpriteKey + suffix + "@lap" + lap);
+                            A.True(tint != null && tint != big, e.SpriteKey + suffix + " lap " + lap);
+                            A.Eq(string.Join("", big.Rows), string.Join("", tint.Rows));
+                            A.True(tint.Palette['a'] != big.Palette['a'], "body re-tinted " + e.SpriteKey);
+                            // the same lap colour as the minion's, so an elite and its minions match
+                            A.Eq(PixelArt.Get("enemy_" + e.SpriteKey + "@lap" + lap).Palette['a'], tint.Palette['a']);
+                            A.Eq(big.Palette['k'], tint.Palette['k']);
+                        }
+                    }
+                    A.True(string.Join("", PixelArt.Get("hd_enemy_" + e.SpriteKey).Rows) != string.Join("", PixelArt.Get("hd_enemy_" + e.SpriteKey + "_atk").Rows), e.SpriteKey + " strikes");
+                }
+            foreach (var b in BiomeDef.All) A.True(PixelArt.Get("hd_enemy_" + b.Rare.SpriteKey) == null, "no boss-sized runaway");
+        }
+
         [Test] public static void LapVariants_RetintBodyOnly()
         {
             foreach (var e in BiomeDef.AllEnemies())

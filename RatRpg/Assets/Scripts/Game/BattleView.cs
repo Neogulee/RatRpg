@@ -43,6 +43,7 @@ namespace RatRpg.Unity
             public float X;
             public bool Boss;
             public float Scale = 1.5f;    // units per art pixel it is drawn at (a giant boss is taller: the clock sits higher)
+            public float ArtRatio = 1f;   // 0.5 when its picture is C's double-density one ("hd_enemy_<key>": twice the pixels at half the units) [cross:C]
             public int Slot;
             public Image Shield;
             public float LastBlocked = -9f;
@@ -265,11 +266,21 @@ namespace RatRpg.Unity
             // post-ending laps: body recolored per lap by PixelArt ("@lap<n>"); falls back to the plain sprite + tint
             int lap = BiomeDef.Lap(G.S.Zone);
             string suffix = lap > 0 ? "@lap" + lap : "";
-            v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey + suffix, scale, false);
+            // anything boss-sized shows the minion's picture twice as big, i.e. pixels twice as coarse as the party's:
+            // C's "hd_enemy_<key>" has twice the pixels, drawn at half the units, where that lands on whole screen pixels [cross:C]
+            string art = "enemy_" + u.SpriteKey;
+            float artScale = scale;
+            if (scale >= BossScale && PixelArt.Get("hd_" + art) != null)
+            {
+                float px = scale * 0.5f * Zoom; // screen px per art px
+                if (px >= 0.99f && Mathf.Abs(px - Mathf.Round(px)) < 0.01f) { art = "hd_" + art; artScale = scale * 0.5f; }
+            }
+            v.ArtRatio = artScale / scale;
+            v.Sprite = UiKit.Icon("Sprite", v.Root, art + suffix, artScale, false);
             v.Recolored = lap > 0 && v.Sprite.sprite != null;
-            if (v.Sprite.sprite == null) v.Sprite = ReplaceIcon(v.Sprite, v.Root, "enemy_" + u.SpriteKey, scale);
+            if (v.Sprite.sprite == null) v.Sprite = ReplaceIcon(v.Sprite, v.Root, art, artScale);
             v.Idle = v.Sprite.sprite;
-            v.Attack = SpriteFactory.Get("enemy_" + u.SpriteKey + "_atk" + (v.Recolored ? suffix : "")) ?? v.Idle;
+            v.Attack = SpriteFactory.Get(art + "_atk" + (v.Recolored ? suffix : "")) ?? v.Idle;
             var srt = v.Sprite.rectTransform;
             srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
             srt.pivot = new Vector2(0.5f, 0);
