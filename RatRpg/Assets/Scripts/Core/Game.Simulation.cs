@@ -10,7 +10,7 @@ namespace RatRpg.Core
 
         public void ResetCombat()
         {
-            Enemies.Clear();
+            ClearField();
             KillsThisStage = 0;
             SpawnedThisStage = 0;
             SpawnTimer = 0.3;
@@ -108,6 +108,7 @@ namespace RatRpg.Core
 
         public void Tick(double dt)
         {
+            if (!(dt > 0) || double.IsInfinity(dt)) return; // also NaN: it would stick in the play time for good
             S.PlayTime += dt;
             S.RunTime += dt;
             if (FrenzyTimer > 0) FrenzyTimer -= dt;
@@ -731,7 +732,7 @@ namespace RatRpg.Core
                         if (S.Prestiges == 0 && ZoneOf(S.Stage) == Balance.SkillUnlockZone[k] && ZoneOf(S.Stage) > ZoneOf(S.BestStageEver))
                             Emit(GameEventType.SkillReady, k, 1); // V=1: just unlocked
                     for (int i = 0; i < HeroDef.Count; i++)
-                        if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i))
+                        if (HeroDef.All[i].UnlockZone == ZoneOf(S.Stage) && !S.IsHired((HeroClass)i) && (S.HeroesEverHired & (1 << i)) == 0) // an old friend is not news
                             Emit(GameEventType.HeroUnlocked, i);
                 }
                 if (S.MaxStage > S.BestStageEver)
@@ -747,7 +748,7 @@ namespace RatRpg.Core
                     }
                 }
             }
-            Enemies.Clear();
+            ClearField();
             KillsThisStage = 0;
             SpawnedThisStage = 0;
             SpawnTimer = 0.4;
@@ -799,7 +800,7 @@ namespace RatRpg.Core
             double remaining = IsBossStage(S.Stage) && Enemies.Count > 0 ? Enemies[0].HpFrac : 1 - Math.Min(1, KillsThisStage / (double)KillsNeeded);
             RecordWallAttempt(remaining);
             Emit(GameEventType.PartyWiped, S.Stage);
-            Enemies.Clear();
+            ClearField();
             RespawnTimer = Balance.PartyRespawnTime;
             StartFarming();
             // fall back to the stage before, but never onto a boss stage: beating that boss again ends the farming

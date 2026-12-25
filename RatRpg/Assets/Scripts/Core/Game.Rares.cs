@@ -53,6 +53,14 @@ namespace RatRpg.Core
             return true;
         }
 
+        /// <summary>Everyone off the field (a wipe, a lost boss, a migration). A runaway standing there got away: say so.</summary>
+        private void ClearField()
+        {
+            var rare = RareUnit();
+            if (rare != null) Emit(GameEventType.RareEscaped, S.Zone, 0, rare.Key);
+            Enemies.Clear();
+        }
+
         private void OnRareCaught(Unit e)
         {
             S.RaresCaught++;

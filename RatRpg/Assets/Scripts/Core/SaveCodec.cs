@@ -52,6 +52,7 @@ namespace RatRpg.Core
                 ["lang"] = s.Language,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
                 ["saved"] = s.LastSaveUnix,
+                ["tOk"] = s.TimersSaved, ["tCart"] = s.CartTimer, ["tPup"] = s.PupTimer, ["tRare"] = s.RareTimer, ["tFrenzy"] = s.FrenzyTimer, ["gps"] = s.GoldPerSecEma,
             };
             var sb = new StringBuilder();
             Write(sb, o);
@@ -129,6 +130,7 @@ namespace RatRpg.Core
             s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
             if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;
             s.LastSaveUnix = D(o, "saved");
+            s.TimersSaved = B(o, "tOk"); s.CartTimer = D(o, "tCart"); s.PupTimer = D(o, "tPup"); s.RareTimer = D(o, "tRare"); s.FrenzyTimer = D(o, "tFrenzy"); s.GoldPerSecEma = D(o, "gps");
             s.Sanitize();
             return s;
         }

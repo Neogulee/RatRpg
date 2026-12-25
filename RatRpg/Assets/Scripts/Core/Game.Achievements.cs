@@ -52,7 +52,13 @@ namespace RatRpg.Core
                 if (!_hatsKnown[h] && Hats.IsUnlocked(S, h)) { _hatsKnown[h] = true; Emit(GameEventType.HatUnlocked, h, 0, Hats.Keys[h]); }
         }
 
-        /// <summary>Saves the RNG position so a reloaded game continues the same stream.</summary>
-        public void SyncRngToState() { S.RngState = Rng.State; }
+        /// <summary>Saves the RNG position and the running clocks, so a reloaded game goes on where this one was.</summary>
+        public void SyncRngToState()
+        {
+            S.RngState = Rng.State;
+            S.CartTimer = Math.Max(0, CartTimer); S.PupTimer = Math.Max(0, PupTimer); S.RareTimer = Math.Max(0, RareTimer);
+            S.FrenzyTimer = Math.Max(0, FrenzyTimer); S.GoldPerSecEma = GoldPerSecEma;
+            S.TimersSaved = true;
+        }
     }
 }
