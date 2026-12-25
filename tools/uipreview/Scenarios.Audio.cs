@@ -333,6 +333,19 @@ public static partial class PreviewProgram
     {
         bool wasRunning = Runner.enabled;
         Runner.enabled = false;   // the game holds still (no boss arriving mid-check); the music driver keeps ticking
+        // A rest never starts during a boss fight, and with the game frozen the boss would stand there forever: the check
+        // failed whenever the seed happened to leave a boss on the field here (seed 639337619327160944). Test both cases on purpose.
+        int stageBefore = G.S.Stage, plainStage = (G.S.Stage - 1) / Balance.StagesPerZone * Balance.StagesPerZone + 1;
+        G.S.Stage = plainStage + Balance.StagesPerZone - 1;
+        G.ResetCombat();
+        for (int k = 0; k < 200 && !G.Enemies.Exists(u => u.IsBoss); k++) G.Tick(0.05);
+        bool bossUp = Game.IsBossStage(G.S.Stage) && G.Enemies.Exists(u => u.IsBoss);
+        Music.SetRestSpans(6f, 8f);
+        FakeRuntime.Run(8f);
+        bool heldForBoss = !Music.Resting;
+        G.S.Stage = plainStage;
+        G.ResetCombat();
+        FakeRuntime.Run(0.1f);
         Music.SetRestSpans(6f, 8f);    // rest starts at 6 s, silent at 10 s, ends at 14 s, full again at 17 s, next rest at 20 s
         FakeRuntime.Run(10.5f);
         bool resting = Music.Resting; float restLevel = Music.RestLevel, amb = Ambience.Level;
@@ -351,9 +364,11 @@ public static partial class PreviewProgram
         bool offNoRest = !Music.Resting && Music.RestLevel > 0.99f;
         Music.Rests = true;
         Music.SetRestSpans(180f, 120f);
+        G.S.Stage = stageBefore;
+        G.ResetCombat();
         Runner.enabled = wasRunning;
-        Console.WriteLine($"[audio] music rests: resting {resting} (music {restLevel:0.00}, ambience {amb:0.00}), back after the rest {backAfterRest}, rest again {resting2}, new biome ends it {newBiomeEnds}, setting off keeps playing {offNoRest}");
-        if (!resting || restLevel > 0.01f || amb <= 0f || !backAfterRest || !resting2 || !newBiomeEnds || !offNoRest) throw new Exception("music rests wrong");
+        Console.WriteLine($"[audio] music rests: held during a boss {bossUp && heldForBoss}, resting {resting} (music {restLevel:0.00}, ambience {amb:0.00}), back after the rest {backAfterRest}, rest again {resting2}, new biome ends it {newBiomeEnds}, setting off keeps playing {offNoRest}");
+        if (!bossUp || !heldForBoss || !resting || restLevel > 0.01f || amb <= 0f || !backAfterRest || !resting2 || !newBiomeEnds || !offNoRest) throw new Exception("music rests wrong");
     }
 
     // [audio] no bed may sound like rain (playtest 12-23): rain is steady noise above ~1.5 kHz. The median 20 ms frame ignores
