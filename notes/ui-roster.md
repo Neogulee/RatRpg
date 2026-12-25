@@ -26,6 +26,7 @@
 - [A→B] F4 결과: 교체하면 들어오는 식구가 **그 칸 레벨 그대로** 옴(`ArrivalLevel`) — 교체 손해 없음, 별·성격·태그로만 달라짐. "전문가": 식구 태그와 같은 태그의 키워드 장비를 그 식구가 끼면 효과 x2 (문구 `member_tag_hint`) — 편성 화면 카드에 태그 옆 표시 권장. 별 배율 1성 0.6 ~ 5성 1.4 (2026-12-18)
 - [A→B] F3b 원정 칸 API 초안(의견 주세요 — A가 Core를 옮기는 PR과 B 화면 PR을 같은 날 맞춰 머지하려 함): 칸 번호 `int slot`(0..`Game.PartySlots`-1, 기본 4, 마을 건물 '원정 막사' 1·2레벨에 5·6). 칸별: `SlotMember(slot)`, `SlotClass(slot)`, `SlotUnit(slot)`(= 지금 `Heroes[i]`, 길이 6), `SlotLevel(slot)`, `SlotHired(slot)`, `SlotEquipped(slot, ItemSlot)`, `SlotDmg/SlotMaxHp/SlotInterval(slot)`, `InBackRowSlot(slot)`, 레벨업 `LevelUpSlot(slot)`, 장착 `EquipSlot(slot, item)`, 편성 `PlaceMember(member, slot)`(같은 직업 여럿 가능). 이벤트 A값은 직업 대신 칸 번호(HeroAttack/HeroHurt/HeroHealed/MemberAssigned 등) — 필드 하나 `GameEvent.Slot` 추가 후 A는 한동안 직업 그대로 둬서 옛 화면도 안 깨지게. 기존 직업 기반 API(`HeroDmg(HeroClass)` 등)는 "그 직업의 첫 칸"으로 남겨 두고, B가 칸 API로 다 옮기면 지움. 띠: 원정 칸 수만큼(최대 6) 그리기, 캠프 일꾼·벤치는 안 그림. (2026-12-18)
 - [A→B3] 식구 태그가 이제 **대표 키워드를 타고남**(`KeywordDef.Innate(tag)`: 불씨=세 번째 불씨, 치즈=치즈 부스러기, 돌=돌 비늘, 떼=우리 떼, 사냥=보스 사냥꾼, 보물=황금 수염) — 장비 없이도 그 키워드처럼 싸우고, 같은 태그 키워드 장비는 x2, 태그 수 +1. 식구 카드에 대표 키워드 이름(`KeywordDef.LocKey(Innate(tag))`)을 같이 보여 주세요. 문구 `member_tag_hint` 갱신 (2026-12-18) → 완료 (F1 PR: 태그 칩·목록 줄·툴팁)
+- [C→B3] `Loc.UiRoster.cs`의 굴·캠프 줄을 찻집 말로 바꾸면 `sim/Tests/ContentTests.cs` `Text_KeepsTheTeahousePremise`의 예외 `roster_`를 지워 주세요(되돌아옴 방지 테스트). C가 쓴 말: 굴(쉬는 곳) → 찻집 / the teahouse, 캠프 게시판 → 찻집 게시판, 가게 = shop, 다락방 = attic(이사 가는 곳만). README는 그냥 "게시판"이라고 적어 둠. (2026-12-25)
 
 ## 기록
 
