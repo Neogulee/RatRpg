@@ -34,7 +34,8 @@ namespace RatRpg.Core
         // so its slam, rage and helpers were hardly ever seen. Deeper bosses carry more hp: BossHpMult up to the first zone listed,
         // then the listed multiples at the listed zones, growing evenly (in ratio) in between and flat after the last.
         public static int[] BossHpZones = { 3, 15, 60, 72 };
-        public static double[] BossHpAtZone = { 9, 40, 40, 300 };
+        // F3b: zone 72+ 300 -> 420. Two more seats made late bosses fall inside their clock again (boss share of failures 0.37 -> 0.15; now 0.38)
+        public static double[] BossHpAtZone = { 9, 40, 40, 420 };
         public static double BossAtkMult = 5.0;
         public static double ZoneBossExtraPerTenZones = 1.5; // zone 10/20/.. bosses are tougher
 
