@@ -1006,10 +1006,11 @@ def lap_tint(col, lap, pull_scale=1.0):
 LAP_COLORS = {k: [(lap_tint(a, n), lap_tint(A, n), z) for n in (1, 2, 3, 4)] for k, (shape, a, A, z) in ENEMIES.items()}
 
 sprites = []
-# heroes: 48px rat-folk redesign (direction B chosen by the user 2026-12-17), drawn in tools/heroes48.py.
-# The old 22px grids above (HERO_BASE/FACES) are kept only for reference and the pup's proportions.
+# heroes: teahouse redesign (concept revision 2026-12-25, notes/concept.md): front-facing 2-head chibi girls from
+# generated base frames, snapped to the game palette and animated in tools/heroes_tea.py (same build() call).
+# tools/heroes48.py (direction B, 2026-12-17) and the old 22px grids above are kept for reference and the pup.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import heroes48
+import heroes_tea as heroes48
 for k in HEROES:
     for suffix, pose, mood in (('', 'idle', 'open'), ('_atk', 'atk', 'open'), ('_happy', 'idle', 'happy'), ('_hurt', 'idle', 'hurt')):
         rows, pal = heroes48.build(k, pose, mood).to_rows()
@@ -1036,9 +1037,11 @@ sprites.extend(ui_art.build_all())
 # enemies: 36px "cute creature" redesign (chosen by the user 2026-12-17), drawn in tools/enemies36.py.
 # Body letters a/A/z keep the species colours (and the @lap re-tint); the old 16px SHAPES above are reference only.
 import enemies36
+import enemies_gen   # species redrawn from generated pictures (concept slice 2026-12-25); the rest keep their shared shapes
 def _enemy(k, pose):
     shape = ENEMIES[k][0]
-    rows, fixed = enemies36.boss_rows(k, shape) if (pose == 'atk' and k in BOSS_ATK) else enemies36.shape_rows(shape, pose)
+    if k in enemies_gen.SPECIES: rows, fixed = enemies_gen.rows(k, pose)
+    else: rows, fixed = enemies36.boss_rows(k, shape) if (pose == 'atk' and k in BOSS_ATK) else enemies36.shape_rows(shape, pose)
     pal = dict(fixed); pal.update({kk: vv for kk, vv in enemy_pal(k).items() if kk in ('a', 'A', 'z', '.')})
     return rows, pal
 for k in ENEMIES:

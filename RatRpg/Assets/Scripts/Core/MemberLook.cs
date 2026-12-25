@@ -10,7 +10,7 @@ namespace RatRpg.Core
     /// </summary>
     public static class MemberLook
     {
-        // light, shade. Index 0 = as drawn (tools/heroes48.py EAR / EAR_S).
+        // light, shade. Index 0 = as drawn (tools/heroes_tea.py EAR / EAR_S).
         private static readonly string[][] Fur =
         {
             new[] { "c4bcc8", "9e94a6" }, // grey (drawn)
@@ -22,15 +22,17 @@ namespace RatRpg.Core
         };
         private static readonly string[][] Hair =
         {
-            new[] { "9a96a0", "6e6a76" }, // ash (the digger's)
-            new[] { "8a4a38", "643226" }, // auburn (the slinger's)
-            new[] { "d8d4e0", "aaa4b8" }, // silver (the herbalist's)
+            new[] { "9a6240", "6e4028" }, // chestnut (the keeper's) — the first four are tools/heroes_tea.py HAIR, as drawn
+            new[] { "a8443a", "7a2c26" }, // auburn (the slinger's)
+            new[] { "f6e6ac", "d0b078" }, // cream (the herbalist's)
             new[] { "3a3440", "262230" }, // black (the embermage's)
-            new[] { "ecc870", "c49a48" }, // blonde
-            new[] { "6e4c38", "4c3226" }, // chestnut
+            new[] { "d8d4e0", "aaa4b8" }, // silver
+            new[] { "9a96a0", "6e6a76" }, // ash
             new[] { "e69ab0", "bc7490" }, // rose
         };
-        private static readonly string[] Eyes = { "6a4a5a", "4a6a9a", "4a7a5a", "9a6a3a" }; // drawn (plum), blue, green, amber
+        // the iris colour each class is drawn with (tools/heroes_tea.py IRIS): what Apply swaps away
+        private static readonly string[] OwnEyes = { "9a6a3a", "a83c48", "4a7a5a", "c2662a" }; // amber, cherry, green, ember
+        private static readonly string[] Eyes = { "6a4a5a", "4a6a9a", "4a7a5a", "9a6a3a" }; // plum, blue, green, amber
         public const int FurKinds = 6, HairKinds = 7, EyeKinds = 4;
 
         public static bool IsPlain(Member m) { return m == null || m.NameIndex < 0; }
@@ -66,7 +68,7 @@ namespace RatRpg.Core
             var swap = new Dictionary<string, string>();
             swap[Fur[0][0]] = Fur[p[0]][0]; swap[Fur[0][1]] = Fur[p[0]][1];
             swap[Hair[own][0]] = Hair[p[1]][0]; swap[Hair[own][1]] = Hair[p[1]][1];
-            swap[Eyes[0]] = Eyes[p[2]];
+            swap[OwnEyes[own]] = Eyes[p[2]];
             var pal = new Dictionary<char, string>();
             foreach (var kv in src.Palette)
             {

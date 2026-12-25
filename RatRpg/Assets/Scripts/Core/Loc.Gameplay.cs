@@ -9,7 +9,7 @@ namespace RatRpg.Core
             // ---- burrow family (F1) — C may grow the name list (rat_name_N) and polish
             Add("member_tag_hint", "이 태그의 대표 키워드를 타고남, 같은 태그 키워드 장비는 효과 x2, 파티 태그 수 +1", "Born with its tag's signature keyword; its keywords of that tag work x2; counts +1 toward the tag");
             Add("member_name_fmt", "{0} {1}", "{1} the {0}");
-            Add("class_0", "굴착병", "Digger");
+            Add("class_0", "지킴이", "Keeper");
             Add("class_1", "투석꾼", "Slinger");
             Add("class_2", "약초사", "Herbalist");
             Add("class_3", "불씨술사", "Ember Mage");

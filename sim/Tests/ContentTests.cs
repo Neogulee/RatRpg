@@ -539,7 +539,7 @@ namespace RatRpg.Sim
                 A.Eq(src.Width, kv.Value.Width); A.Eq(src.Height, kv.Value.Height);
             }
             A.True(lits >= 12, "houses, digger lamp and ember frames have lights");
-            A.True(PixelArt.Get("lit_hero_digger") != null && PixelArt.Get("lit_hd_house_0_2") != null);
+            A.True(PixelArt.Get("lit_hero_embermage") != null && PixelArt.Get("lit_hd_house_0_2") != null); // the lantern (the keeper carries a tray, not a lamp)
             A.True(PixelArt.Get("hd_critter_firefly0") != null && PixelArt.Get("hd_critter_firefly1") != null);
             // a biome goes dawn -> night in order; sewer never gets a sky, owl tower is always night
             int n = BiomeDef.ZonesPerBiome;

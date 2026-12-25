@@ -18,6 +18,7 @@ namespace RatRpg.Unity
             public float HatScale = 1;
             public bool Tall;
             public Image Portrait;
+            public Image Plate;              // concept slice 12-25 [cross:B3]: a pale backdrop in the job's accent colour so dark hair and dresses read on the dark card
             public Image Hat;
             public int HatShown = -2;
             public long MemberShown = -1;   // whose colours the portrait wears (MemberLook)
@@ -47,6 +48,9 @@ namespace RatRpg.Unity
         private bool _compact;
 
         /// <summary>
+        // pale tints of each job's accent colour (keeper yellow, slinger red, herbalist green, embermage orange)
+        private static readonly string[] PlateColors = { "f4e6b4", "f2cccc", "d2e8c6", "f4d6b6" };
+
         /// R4b: one card per hero in a 2x2 grid (a single column when the menu is narrow): portrait, name and level,
         /// stats, the "auto" toggle in the card's corner and one level-up button — hold it to keep levelling, right-click
         /// for as many as the gold allows (was x1 / x10 / max / auto, four buttons per row).
@@ -70,6 +74,7 @@ namespace RatRpg.Unity
                 var r = new Row { H = h };
                 var card = UiKit.Image("Hero", area, UiKit.PanelLight).rectTransform;
                 r.Card = card;
+                r.Plate = UiKit.Image("Plate", card, UiKit.Hex(PlateColors[(int)h]));
                 r.Portrait = UiKit.Icon("Portrait", card, "hero_" + HeroDef.Get(h).Key, 1);
                 r.Face = r.Portrait.sprite;
                 r.Happy = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_happy") ?? r.Face;
@@ -143,6 +148,7 @@ namespace RatRpg.Unity
                 order++;
                 UiKit.PlaceAt(r.Card, 0, 1, c * (cw + gap), -head - row * (ch + gap), cw, ch, 0, 1);
                 float k = ch >= 170 ? 2 : 1; // whole-pixel portrait: 2x in a tall card
+                UiKit.PlaceAt(r.Plate.rectTransform, 0, 1, 6, -6, 42 * k + 4, 49 * k + 4, 0, 1);
                 UiKit.PlaceAt(r.Portrait.rectTransform, 0, 1, 8, -8, 42 * k, 49 * k, 0, 1);
                 ShowHat(r.Hat, r.HatShown, k);
                 r.HatScale = k;
@@ -271,6 +277,7 @@ namespace RatRpg.Unity
                 UiKit.SetText(r.Stats, stats);
                 RefreshBadges(g, r, mem, unlocked, stats.Split('\n').Length);
                 r.Portrait.color = unlocked ? Color.white : new Color(0.2f, 0.2f, 0.25f, 1);
+                r.Plate.color = unlocked ? UiKit.Hex(PlateColors[(int)r.H]) : UiKit.Panel; // not hired yet: no bright plate behind the silhouette
                 // a glance at the row says how each hero is doing: hurt below 30% or down, happy after a big moment
                 var unit = g.Heroes[(int)r.H];
                 int mood = L <= 0 || unit == null ? 0 : (!unit.Alive || unit.HpFrac < 0.3) ? 2 : Time.unscaledTime < r.HappyUntil ? 1 : 0;

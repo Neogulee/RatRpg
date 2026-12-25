@@ -8,7 +8,10 @@ bush_<biome>, gate_<biome>, house_<building>_<stage -1..2>, sign, flag_<0|1|2>[b
 build_all() -> list of (name, rows, palette)
 """
 import math
+import os
 import random
+
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'world_src')   # generated pictures pasted into canvases
 
 OUT = (58, 36, 32)            # dark-brown outline shared with the heroes
 PERIOD, FAR_H, MID_H, EDGE_H = 320, 80, 48, 24
@@ -57,6 +60,19 @@ class Canvas:
                         g2[y][x] = OUT
                         break
         self.g = g2
+
+    def paste(self, name, ox, oy, remap=None):
+        """A generated picture from tools/world_src: its near-black line becomes the shared outline colour."""
+        from PIL import Image
+        im = Image.open(os.path.join(SRC, name)).convert('RGBA'); px = im.load()
+        for y in range(im.size[1]):
+            for x in range(im.size[0]):
+                r, g, b, a = px[x, y]
+                if a < 128: continue
+                col = (r, g, b)
+                if max(col) < 40: col = OUT
+                elif remap and col in remap: col = remap[col]
+                self.put(ox + x, oy + y, col)
 
     def rows(self):
         chars = 'kabcdefghijlmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
@@ -274,10 +290,21 @@ def house(b, stage):
     w, hgt = widths[stage], 40 + stage * 8
     c = Canvas(w, hgt + 16)
     H = hgt + 15                                          # ground row
-    grass, grass_l = hx('8fd06a'), hx('a8dc80')
+    # concept revision 2026-12-25 (notes/concept.md): the camp is the teahouse's yard, so each building is an upturned
+    # teacup (porcelain, a painted band in the building's colour, a handle) where a grass-dome burrow used to be
+    cup, cup_s, cup_l = hx('f9f1d6'), hx('eec6b7'), hx('fffaf0')
+    band = hx(('e07c30', '4a78b8', 'c8a050', 'd9475a')[b])
     rx, ry = w / 2 - 4, hgt * .62
-    c.ell(w / 2, H + 1, rx, ry, grass, clip=lambda x, y: y <= H)
-    c.ell(w / 2 - 3, H - 2, rx - 5, ry - 5, grass_l, clip=lambda x, y: y <= H - 3)
+    top = int(H - ry)
+    hy = H - ry * .5                                       # the handle, on the left
+    c.ell(w / 2 - rx, hy, 5.5, 6.5, cup_s); c.ell(w / 2 - rx, hy, 3, 4, None)
+    c.ell(w / 2, H + 1, rx, ry, cup_s, clip=lambda x, y: top + 2 <= y <= H)
+    c.ell(w / 2 - 2, H + 1, rx - 2, ry - 1, cup, clip=lambda x, y: top + 2 <= y <= H)
+    c.ell(w / 2 - 5, H - 4, rx - 9, ry - 8, cup_l, clip=lambda x, y: top + 5 <= y <= H - 14)
+    c.rect(int(w / 2 - rx * .42), top, int(w / 2 + rx * .42), top + 2, cup_s)    # the foot ring, now the roof
+    for x in range(w):                                     # painted band near the rim, with little dots
+        for y in (H - 9, H - 8, H - 7):
+            if c.get(x, y) in (cup, cup_s, cup_l): c.put(x, y, band if (y != H - 8 or x % 4) else cup)
     dw = 6 + stage * 2                                     # round wooden door
     c.ell(w / 2, H + 1, dw, dw + 3, hx('8a5a34'), clip=lambda x, y: y <= H)
     c.ell(w / 2, H + 1, dw - 2, dw + 1, hx('6e4428'), clip=lambda x, y: y <= H)
@@ -285,7 +312,6 @@ def house(b, stage):
     if stage >= 1:                                         # lit round windows
         for wx in (w / 2 - rx * .55, w / 2 + rx * .55):
             c.ell(wx, H - ry * .45, 3.2, 3.2, hx('6e4428')); c.ell(wx, H - ry * .45, 2.2, 2.2, hx('ffe08a'))
-    top = int(H - ry)
     kind = BUILDINGS[b]
     if kind == 'Forge':                                    # stone chimney, ember, smoke puffs
         cx = int(w / 2 + rx * .45)
@@ -440,7 +466,7 @@ def deco(name):
 DECOS = ['flower', 'grass', 'rock', 'clover', 'mushroom', 'fern', 'puddle', 'grate', 'brick', 'yarn', 'books', 'feather']
 
 
-# ---------------------------------------------------------------- the dock: notice board + burrow HQ + hanging money sign (B's fixed layout x2)
+# ---------------------------------------------------------------- the dock: notice board + teapot teahouse + hanging money sign (B's fixed layout x2)
 DOCK_W, DOCK_H = 156, 80
 
 
@@ -450,6 +476,7 @@ def _area(x, y, w, h):
 
 
 BOARD, DOOR, MONEY = _area(1, 13, 28, 21), _area(49, 0, 12, 14), _area(38, 27, 34, 9)
+TEAPOT_AT = (62, 13)                                                 # top-left of the 96x72 teapot picture in the dock
 
 
 def dock(open_door=False):
@@ -467,32 +494,15 @@ def dock(open_door=False):
     c.rect(bx0, by0, bx1, by1, wood)                                 # plank area (tab icons sit here)
     for y in range(by0 + 6, by1, 14): c.rect(bx0, y, bx1, y, wood_l)
     c.ell(bx0 + 7, by1 + 2, 2, 2, hx('d9475a')); c.ell(bx1 - 7, by1 + 2, 2, 2, hx('4a78b8'))   # pins
-    # burrow HQ: a big grass dome
-    grass, grass_l, soil = hx('8fd06a'), hx('a8dc80'), hx('a07a52')
-    c.ell(110, DOCK_H, 46, 54, soil, clip=lambda x, y: y < DOCK_H)
-    c.ell(110, DOCK_H + 4, 46, 54, grass, clip=lambda x, y: y < DOCK_H - 10)
-    c.ell(104, DOCK_H - 6, 36, 44, grass_l, clip=lambda x, y: y < DOCK_H - 30)
-    for (x, y, col) in ((78, 50, 'f2a0b0'), (92, 36, 'ffd860'), (128, 40, 'f2a0b0'), (140, 56, 'f4f0e8')):
-        c.ell(x, y, 1.6, 1.6, hx(col))
-    for (wx, wy) in ((84, 59), (136, 59)):                           # lit round windows
-        c.ell(wx, wy, 5, 5, wood_d); c.ell(wx, wy, 3.6, 3.6, hx('ffe08a')); c.rect(wx, wy - 3, wx, wy + 3, wood_d)
-    dx0, dy0, dx1, dy1 = DOOR                                        # round door = "open the menu"
-    cx = (dx0 + dx1) / 2 + .5
-    c.ell(cx, DOCK_H, 13, 29, wood_d, clip=lambda x, y: y < DOCK_H)
-    if not open_door:
-        c.ell(cx, DOCK_H, 11, 27, hx('8a5a34'), clip=lambda x, y: y < DOCK_H)
-        for x in range(dx0 + 3, dx1 - 1, 4): c.rect(x, dy0 + 4, x, DOCK_H - 1, hx('6e4428'))
-        c.ell(dx1 - 4, DOCK_H - 14, 1.6, 1.6, hx('ffd24a'))
-    else:                                                            # pressed / menu open: door swung in, warm room
-        c.ell(cx, DOCK_H, 11, 27, hx('4a2e22'), clip=lambda x, y: y < DOCK_H)
-        c.ell(cx + 1, DOCK_H, 8, 18, hx('c07a3a'), clip=lambda x, y: y < DOCK_H)
-        c.ell(cx + 1, DOCK_H, 5, 11, hx('ffcf70'), clip=lambda x, y: y < DOCK_H)
-        c.ell(cx + 2, DOCK_H - 16, 1.6, 1.6, hx('fff2b0'))                  # a little lamp inside
-        c.ell(cx - 8, DOCK_H, 3.2, 26, hx('8a5a34'), clip=lambda x, y: y < DOCK_H)   # the door, edge-on at the hinge
-        c.rect(int(cx - 8), DOCK_H - 22, int(cx - 8), DOCK_H - 1, hx('6e4428'))
-    c.rect(147, 12, 153, 40, hx('8a8a96')); c.rect(146, 10, 154, 13, hx('6a6a74')); c.put(150, 9, hx('ff9a40'))   # chimney
-    for i, (sx, sy) in enumerate(((148, 4), (143, 1))): c.ell(sx, sy, 3, 2.4, hx('e8e8f0'))
-    c.rect(66, 52, 67, DOCK_H - 1, hx('3a2a20')); c.ell(66.5, 49, 2.4, 3, hx('ffe08a'))   # lantern
+    # the teahouse: one giant teapot (generated picture, tools/world_src/teapot.png). Its own door sits inside B's DOOR
+    # cell, so "open" repaints only that cell; its windows use the lit colour so they glow at night.
+    tx, ty = TEAPOT_AT
+    c.paste('teapot.png', tx, ty, {hx('ffe13c'): hx('ffe08a')})
+    if open_door:                                                    # pressed / menu open: door swung in, warm room
+        c.rect(tx + 45, ty + 50, tx + 51, ty + 61, hx('4a2e22')); c.rect(tx + 46, ty + 49, tx + 50, ty + 49, hx('4a2e22'))
+        c.rect(tx + 46, ty + 53, tx + 51, ty + 61, hx('c07a3a')); c.rect(tx + 47, ty + 56, tx + 50, ty + 61, hx('ffcf70'))
+        c.put(tx + 48, ty + 51, hx('fff2b0'))                                # a little lamp inside
+        c.rect(tx + 45, ty + 50, tx + 45, ty + 61, hx('8a5a34'))             # the door, edge-on at the hinge
     mx0, my0, mx1, my1 = MONEY                                       # hanging money sign (light: dark text sits on it)
     for rx in (mx0 + 8, mx1 - 8): c.rect(rx, 0, rx, my0 - 1, hx('8a6a44'))
     c.rect(mx0, my0, mx1, my1, wood_d)
