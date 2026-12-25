@@ -123,6 +123,7 @@ namespace RatRpg.Core
         {
             S.Party[slot] = m == null ? 0 : m.Id;
             S.HeroLevels[slot] = m == null ? 0 : level;
+            S.BestHeroLevels[slot] = Math.Max(S.BestHeroLevels[slot], S.HeroLevels[slot]); // as a load would make it (the save must read back the same)
             if (m == null) return;
             m.Job = CampJob.None; // off to the expedition
             m.Level = level;
