@@ -68,9 +68,10 @@ namespace RatRpg.Core
         /// <summary>The most recent offline fast-forward, for the welcome-back summary.</summary>
         public OfflineReport LastOffline;
 
+        private const double MaxOfflineHours = 72; // about a million ticks to catch up on: the most one return may cost
         public double OfflineCapSeconds
         {
-            get { return (Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * S.Buildings[(int)BuildingType.Granary]) * 3600; }
+            get { return Math.Min(MaxOfflineHours, Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * S.Buildings[(int)BuildingType.Granary]) * 3600; }
         }
 
         public void Tick(double dt)

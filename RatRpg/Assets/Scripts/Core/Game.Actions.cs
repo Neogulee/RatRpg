@@ -136,7 +136,8 @@ namespace RatRpg.Core
         public double PendingAcorns()
         {
             if (S.MaxZone < Balance.PrestigeMinZone) return 0;
-            return Math.Floor(Math.Pow(S.RunGoldEarned / Balance.AcornGoldDivisor, Balance.AcornExponent));
+            double a = Math.Floor(Math.Pow(S.RunGoldEarned / Balance.AcornGoldDivisor, Balance.AcornExponent));
+            return double.IsNaN(a) || double.IsInfinity(a) ? 0 : a;
         }
 
         /// <summary>Re-climbing well below the record: stages go by quickly.</summary>

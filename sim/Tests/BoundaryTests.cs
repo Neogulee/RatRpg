@@ -474,7 +474,7 @@ namespace RatRpg.Sim
             while (bought < 5000 && g.BuyBuilding(BuildingType.Granary)) bought++;
             A.True(bought > 100 && bought < 5000, "granary levels bought with 1e300 ore: " + bought);
             A.True(g.S.Ore >= 0 && Real(g.S.Ore) && Real(g.OfflineCapSeconds) && Real(g.ForgeMult), "ore " + g.S.Ore + ", offline cap " + g.OfflineCapSeconds);
-            A.Eq((Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * bought) * 3600, g.OfflineCapSeconds);
+            A.Eq(Math.Min(72, Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * bought) * 3600, g.OfflineCapSeconds, "at most three days to catch up on (CORE-10)");
             A.Eq(null, Kit.Check(g));
         }
 
