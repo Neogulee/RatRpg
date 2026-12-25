@@ -27,7 +27,7 @@ namespace RatRpg.Unity
         {
             _ui = ui;
             _page = new MenuColumns(area); // left: leaving and what comes along; right: the acorns' talents
-            var top = _page.Row("Top", 130, 0, UiKit.PanelLight);
+            var top = _page.Row("Top", 144, 0, UiKit.PanelLight);
             _info = UiKit.Text("Info", top, "", 11, TextAnchor.UpperLeft);
             UiKit.Place(_info.rectTransform, 0, 0, 1, 1, 8, 62, 8, 4);
             _migrate = UiKit.Button("Migrate", top, "", AskMigrate, 13, UiKit.Hex("8a6a2e"));
