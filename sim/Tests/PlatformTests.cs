@@ -124,6 +124,40 @@ namespace RatRpg.Sim
             A.True(l == 300 && r == 420 && e == WindowPlacement.DockEdge.Top && !refit);
         }
 
+        [Test] public static void Window_AsksExplorerOnlyWhenABarMayHide()
+        {
+            var full = new WinRect(0, 0, 1920, 1080);
+            A.True(!WindowPlacement.NeedsAutoHideQuery(new WinRect(0, 0, 1920, 1032), full), "taskbar at the bottom");
+            A.True(!WindowPlacement.NeedsAutoHideQuery(new WinRect(60, 0, 1860, 1080), full), "taskbar on the left");
+            A.True(WindowPlacement.NeedsAutoHideQuery(full, full), "auto-hidden, or a second monitor without one");
+        }
+
+        [Test] public static void Watchdog_ReportsAt3_10_30_60_AndTellsWhoseFault()
+        {
+            A.Eq(Watchdog.Verdict.Fine, Watchdog.Judge(2, 1, 0));
+            A.Eq(Watchdog.Verdict.MainThreadStuck, Watchdog.Judge(3.2, 1, 0));
+            A.Eq(Watchdog.Verdict.Fine, Watchdog.Judge(4.2, 1, 3.2), "once per step");
+            A.Eq(Watchdog.Verdict.MainThreadStuck, Watchdog.Judge(10.1, 1, 3.2));
+            A.Eq(Watchdog.Verdict.Fine, Watchdog.Judge(100, 1, 60.5));
+            A.Eq(Watchdog.Verdict.MainThreadStuck, Watchdog.Judge(120, 1, 60.5));
+            A.Eq(Watchdog.Verdict.EverythingStuck, Watchdog.Judge(40, 39, 0), "the PC slept");
+        }
+
+        [Test] public static void Watchdog_WritesWhileTheMainThreadIsStuck()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ratrpg-dog-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            Watchdog.Phase = "test phase";
+            Watchdog.Start(dir);
+            try
+            {
+                string log = Path.Combine(dir, "hitch.log");
+                for (int i = 0; i < 80 && !File.Exists(log); i++) System.Threading.Thread.Sleep(100); // no Beat(): "stuck"
+                A.True(File.Exists(log) && File.ReadAllText(log).Contains("test phase"), "no line after 3 s without a beat");
+            }
+            finally { Watchdog.Stop(); System.Threading.Thread.Sleep(1100); Directory.Delete(dir, true); }
+        }
+
         [Test] public static void Window_FrameRates()
         {
             A.Eq(30, WindowPlacement.FrameRate(true, false, false));

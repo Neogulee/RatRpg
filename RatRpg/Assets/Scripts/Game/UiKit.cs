@@ -146,18 +146,13 @@ namespace RatRpg.Unity
         private static void Remember(Text t, int size)
         {
             _asked[t] = size;
-            if (++_sincePrune < 400) return; // floating numbers come and go: forget destroyed labels now and then
+            if (++_sincePrune < 128) return; // floating numbers come and go: forget destroyed labels now and then
             _sincePrune = 0;
             var dead = new List<Text>();
             foreach (var kv in _asked) if (!kv.Key) dead.Add(kv.Key);
             for (int i = 0; i < dead.Count; i++) _asked.Remove(dead[i]);
-            var deadIcons = new List<Image>();
-            foreach (var kv in _iconAsked)
-            {
-                if (!kv.Key) { deadIcons.Add(kv.Key); continue; }
-                FitIcon(kv.Key, kv.Value);
-            }
-            for (int i = 0; i < deadIcons.Count; i++) _iconAsked.Remove(deadIcons[i]);
+            PruneIcons();
+            foreach (var kv in _iconAsked) FitIcon(kv.Key, kv.Value);
         }
 
         /// <summary>After a canvas scale changed (UI zoom, text size): every label picks its face again.</summary>
@@ -316,14 +311,31 @@ namespace RatRpg.Unity
 
         /// <summary>Pixel-art icon at the given art scale; on a canvas with a fractional scale (the text-size canvas at x5/3,
         /// x2.5) it is nudged so one art pixel is a whole number of screen pixels.</summary>
-        public static Image Icon(string name, Transform parent, string spriteKey, float scale)
+        /// <param name="track">False for things that live a second or two on the strip (projectiles, enemies): only the
+        /// text-size canvas ever needs an icon re-fitted, and remembering 700 of them a minute was the heap growth of
+        /// playtest P8 (destroyed Images stayed in the registry until 400 new labels came along: hours).</param>
+        public static Image Icon(string name, Transform parent, string spriteKey, float scale, bool track = true)
         {
             var img = Image(name, parent, Color.white);
             var sp = SpriteFactory.Get(spriteKey);
             img.sprite = sp;
-            _iconAsked[img] = scale;
             FitIcon(img, scale);
+            if (!track) return img;
+            _iconAsked[img] = scale;
+            if (++_sinceIconPrune >= 256) PruneIcons();
             return img;
+        }
+
+        private static int _sinceIconPrune;
+        /// <summary>Icons remembered for re-fitting, destroyed ones included until the next prune (for checks).</summary>
+        public static int TrackedIcons { get { return _iconAsked.Count; } }
+
+        private static void PruneIcons()
+        {
+            _sinceIconPrune = 0;
+            var dead = new List<Image>();
+            foreach (var kv in _iconAsked) if (!kv.Key) dead.Add(kv.Key);
+            for (int i = 0; i < dead.Count; i++) _iconAsked.Remove(dead[i]);
         }
 
         private static readonly Dictionary<Image, float> _iconAsked = new Dictionary<Image, float>();

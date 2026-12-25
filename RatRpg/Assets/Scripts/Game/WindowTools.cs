@@ -260,14 +260,64 @@ namespace RatRpg.Unity
         {
             WinRect full;
             if (!TryMonitor(r, out area, out full)) return false;
-            try
-            {
-                area = WindowPlacement.ReserveAutoHide(area,
-                    area.Bottom == full.Bottom && AutoHideBarOn(full, ABE_BOTTOM),
-                    area.Y == full.Y && AutoHideBarOn(full, ABE_TOP));
-            }
-            catch (Exception) { } // shell call unavailable: plain work area
+            if (!WindowPlacement.NeedsAutoHideQuery(area, full)) return true;
+            var bars = AutoHideBars(full);
+            if (bars != null) area = WindowPlacement.ReserveAutoHide(area, bars.Bottom, bars.Top);
             return true;
+        }
+
+        // ---- questions to the shell (PLAT-01): never on the main thread. SHAppBarMessage sends a message to Explorer's
+        // taskbar and waits for the answer without a time limit: while Explorer hangs, so would the game ("not responding"
+        // for a minute, then fine again, nothing in the log - playtest P0, suspected). One pool thread at a time asks; the
+        // game reads the last answer.
+        private sealed class HiddenBars { public WinRect Monitor; public bool Bottom, Top; public int Tick; }
+        private static volatile HiddenBars _bars;
+        private static int _barsBusy, _stateBusy;
+        private static volatile int _shellState; // last SHQueryUserNotificationState answer (0 = none yet)
+
+        private static void AskShell(string what, System.Threading.WaitCallback ask, Action done)
+        {
+            System.Threading.ThreadPool.QueueUserWorkItem(o =>
+            {
+                var t = System.Diagnostics.Stopwatch.StartNew();
+                try { ask(o); }
+                catch (Exception) { } // shell call unavailable: keep the last answer
+                finally { done(); }
+                if (t.ElapsedMilliseconds > 200) Debug.LogWarning("[hitch] " + GameRunner.Clock() + " shell call " + what + " took " + t.ElapsedMilliseconds + "ms (on a worker thread: the game went on)");
+            });
+        }
+
+        /// <summary>Auto-hidden taskbars on this monitor: the last answer (null = not known yet), refreshed every 10 s. A
+        /// late answer changes the dock area by 2 px, which KeepDocked notices like any other change.</summary>
+        private static HiddenBars AutoHideBars(WinRect monitor)
+        {
+            var b = _bars;
+            bool same = b != null && WindowPlacement.NeedsAutoHideQuery(b.Monitor, monitor); // equal rectangles
+            if ((!same || unchecked(Environment.TickCount - b.Tick) > 10000) && System.Threading.Interlocked.CompareExchange(ref _barsBusy, 1, 0) == 0)
+                AskShell("taskbar", _ => _bars = new HiddenBars
+                {
+                    Monitor = monitor, Bottom = AutoHideBarOn(monitor, ABE_BOTTOM), Top = AutoHideBarOn(monitor, ABE_TOP), Tick = Environment.TickCount,
+                }, () => System.Threading.Interlocked.Exchange(ref _barsBusy, 0));
+            return same ? b : null;
+        }
+
+        private static int ShellState()
+        {
+            if (System.Threading.Interlocked.CompareExchange(ref _stateBusy, 1, 0) == 0)
+                AskShell("notification state", _ => { int st; _shellState = SHQueryUserNotificationState(out st) == 0 ? st : 0; },
+                    () => System.Threading.Interlocked.Exchange(ref _stateBusy, 0));
+            return _shellState;
+        }
+
+        [DllImport("user32.dll")] private static extern void DisableProcessWindowsGhosting();
+
+        /// <summary>
+        /// If the game ever hangs for 5 s, Windows covers its window with a grey copy that takes every click - ours spans
+        /// the whole desktop. Without the copy the window stays as it was, see-through and click-through (PLAT-07).
+        /// </summary>
+        public static void NoGhostWindow()
+        {
+            try { DisableProcessWindowsGhosting(); } catch (Exception) { }
         }
 
         private static void MoveTo(WinRect r)
@@ -618,8 +668,7 @@ namespace RatRpg.Unity
         {
             try
             {
-                int state;
-                if (SHQueryUserNotificationState(out state) != 0) return false;
+                int state = ShellState();
                 if (state != QUNS_BUSY && state != QUNS_RUNNING_D3D_FULL_SCREEN && state != QUNS_PRESENTATION_MODE) return false;
                 var fg = GetForegroundWindow();
                 if (fg == IntPtr.Zero || fg == Handle || IsOurs(fg, GetCurrentProcessId())) return false;
@@ -893,6 +942,7 @@ namespace RatRpg.Unity
         }
 #else
         public static bool EnsureTopmost() { return false; }
+        public static void NoGhostWindow() { }
         public static bool GrowUp(int extra) { return false; }
         public static bool UnGrow() { return false; }
         public static bool IsGrown { get { return false; } }

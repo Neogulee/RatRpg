@@ -370,6 +370,10 @@ namespace RatRpg.Unity
 
         private void Awake()
         {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            Watchdog.Start(Application.persistentDataPath);
+#endif
+            WindowTools.NoGhostWindow();
             MigrateWindowSettings();
             // drop the title bar now, not two frames later after the resize (it flashed at every launch);
             // ApplyWindow applies it again because a resolution change can bring the frame back
@@ -431,6 +435,7 @@ namespace RatRpg.Unity
             WindowTools.UnGrow();
             _menuGrown = false;
             var preset = WindowPreset;
+            Watchdog.Phase = "window: set size";
             WindowTools.ApplySize(preset, !Transparent || _transparentFailed, StripMarginLeft + StripMarginRight, FullCanvas);
             yield return null;
             yield return null;
@@ -538,13 +543,17 @@ namespace RatRpg.Unity
             Debug.LogWarning("[hitch] " + Clock() + " " + gap.ToString("0.0") + "s since the last frame (" + (gap > 10f ? "counted as sleep: offline catch-up" : "caught up in steps")
                 + "); the frame before: window " + _msWindow + "ms, sim " + _msSim + "ms in " + _lastSteps + " steps, save " + _msSave + "ms; "
                 + (_focused ? "focused" : "unfocused") + (Yielding ? ", yielding" : "") + (WindowTools.IsMinimized() ? ", minimized" : "") + (FullCanvas ? ", full canvas" : "")
-                + ", target " + Application.targetFrameRate + "fps, zone " + Game.S.Zone + ", managed heap " + ManagedMb());
+                + ", target " + Application.targetFrameRate + "fps, zone " + Game.S.Zone + ", managed heap " + ManagedMb()
+                + (gap > 3f && Watchdog.LastStall != null ? "; stuck in: " + Watchdog.LastStall + " (hitch.log)" : ""));
         }
 
         private void Update()
         {
             NoteHitch(Time.unscaledDeltaTime);
+            if (Time.unscaledDeltaTime > _longestFrame && _perfFrames > 5) { _longestFrame = Time.unscaledDeltaTime; _longestPhase = Watchdog.LastStall; }
             _work.Reset(); _work.Start();
+            Watchdog.Beat();
+            Watchdog.Phase = "window: restore, drag";
             TickRestore();
             // window moves: Alt+drag fallback here, UI-forwarded drags end in WindowTools; remember where it landed
             if (WindowTools.TickAltDrag() || ((_wasDragging || _dragL >= 0) && !WindowTools.IsDragging)) RememberWindow(true); // _dragL: a flick that began and ended between two frames
@@ -554,12 +563,19 @@ namespace RatRpg.Unity
             TickWorldRect();
             _perfFrames++;
             _policyTimer += Time.unscaledDeltaTime;
-            if (_policyTimer >= 1f) { _policyTimer = 0; ApplyFramePolicy(); }
+            if (_policyTimer >= 1f)
+            {
+                Watchdog.Phase = "window: once-a-second policy";
+                Watchdog.Context = (_focused ? "focused" : "unfocused") + (Yielding ? ", yielding" : "") + (_wasMinimized ? ", minimized" : "") + ", zone " + Game.S.Zone + ", heap " + ManagedMb();
+                _policyTimer = 0; ApplyFramePolicy();
+            }
+            Watchdog.Phase = "window: click-through";
             if (_windowPlaced) WindowTools.TickClickThrough(HitsGame);
             TickHoverFrameRate();
             _dockTimer += Time.unscaledDeltaTime;
             if (_dockTimer >= 2f)
             {
+                Watchdog.Phase = "window: dock check";
                 _dockTimer = 0;
                 bool areaChanged = false;
                 bool follow = FullCanvas || WindowPreset == WindowTools.SizePreset.FullWidth;
@@ -568,6 +584,7 @@ namespace RatRpg.Unity
                 if (areaChanged && (FullCanvas || WindowPreset == WindowTools.SizePreset.FullWidth)) RequestReapply("dock area changed");
             }
             _msWindow = _work.ElapsedMilliseconds;
+            Watchdog.Phase = "sim";
             float dt = Time.unscaledDeltaTime;
             if (dt > 10f)
             {
@@ -594,6 +611,7 @@ namespace RatRpg.Unity
             _lastSteps = steps;
             _msSim = _work.ElapsedMilliseconds - _msWindow;
 
+            Watchdog.Phase = "save";
             _saveTimer += dt;
             if (_saveTimer >= AutosaveEvery) { _saveTimer = 0; SaveAll(); }
             _msSave = _work.ElapsedMilliseconds - _msWindow - _msSim;
@@ -603,6 +621,7 @@ namespace RatRpg.Unity
                 _perfTimer = 0;
                 Debug.Log("[perf] " + Clock() + " managed heap " + ManagedMb() + ", " + PerfLine() + ", zone " + Game.S.Zone);
             }
+            Watchdog.Phase = "after GameRunner (other scripts, drawing, sound, the OS)";
         }
 
         private int _tickErrors;
@@ -694,7 +713,7 @@ namespace RatRpg.Unity
         {
             _focused = focus;
             ApplyFramePolicy();
-            if (!focus) SaveAll();
+            if (!focus) { Watchdog.Phase = "save on losing focus"; SaveAll(); }
         }
 
         // ---- stepping aside (E4): fullscreen apps, minimized ------------------------------------------------------
@@ -777,6 +796,8 @@ namespace RatRpg.Unity
         // ---- [perf] counters: CPU share of one core and frames since the last line
         private TimeSpan _perfCpu0;
         private int _perfFrames;
+        private float _longestFrame; // since the last [perf] line
+        private string _longestPhase;
         private float _perfYield, _perfMini;
 
         private string PerfLine()
@@ -792,11 +813,13 @@ namespace RatRpg.Unity
             string line = "cpu " + cpu + " of one core, " + (_perfFrames / PerfLogEvery).ToString("0.0") + " fps avg, yielded " +
                           _perfYield.ToString("0") + "s, minimized " + _perfMini.ToString("0") + "s, window: yield flips " + _yieldFlips +
                           ", topmost re-applied " + _topmostLimit.Total + ", re-applies " + _reapplyLimit.Total + " (+" + _reapplyLimit.Blocked +
-                          " held back), click-through flips " + WindowTools.ClickThroughToggles;
+                          " held back), click-through flips " + WindowTools.ClickThroughToggles +
+                          ", longest frame " + _longestFrame.ToString("0.0") + "s" + (_longestFrame > 3f && _longestPhase != null ? " in " + _longestPhase : "");
+            _longestFrame = 0;
             _perfFrames = 0; _perfYield = 0; _perfMini = 0; _yieldFlips = 0;
             _topmostLimit.ResetCounters(); _reapplyLimit.ResetCounters(); WindowTools.ClickThroughToggles = 0;
             return line;
         }
-        private void OnApplicationQuit() { SaveAll(); }
+        private void OnApplicationQuit() { Watchdog.Stop(); SaveAll(); }
     }
 }
