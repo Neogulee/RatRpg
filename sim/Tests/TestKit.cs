@@ -243,18 +243,26 @@ namespace RatRpg.Sim
         /// </summary>
         public static string CheckStrict(Game g)
         {
+            var l = StrictErrors(g);
+            return l.Count == 0 ? null : l[0];
+        }
+
+        /// <summary>Every stricter promise broken right now (see <see cref="CheckStrict"/>), each as "name: detail".</summary>
+        public static List<string> StrictErrors(Game g)
+        {
+            var l = new List<string>();
             var s = g.S;
-            if (s.HeirloomId != 0 && g.Heirloom == null) return "heirloom-lost: marked item #" + s.HeirloomId + " is neither worn nor in the bag";
-            if (g.KillsThisStage > g.SpawnedThisStage) return "kill-twice: " + g.KillsThisStage + " kills from " + g.SpawnedThisStage + " spawns on stage " + s.Stage;
+            if (s.HeirloomId != 0 && g.Heirloom == null) l.Add("heirloom-lost: marked item #" + s.HeirloomId + " is neither worn nor in the bag");
+            if (g.KillsThisStage > g.SpawnedThisStage) l.Add("kill-twice: " + g.KillsThisStage + " kills from " + g.SpawnedThisStage + " spawns on stage " + s.Stage);
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 if (!s.IsHired((HeroClass)i)) continue;
                 var u = g.Heroes[i];
                 double hp = g.HeroMaxHp((HeroClass)i), iv = g.HeroInterval((HeroClass)i);
-                if (Math.Abs(u.MaxHp - hp) > 1e-9 * Math.Max(1, hp)) return "stale-maxhp: hero " + i + " fights with " + u.MaxHp + " but the rules say " + hp;
-                if (Math.Abs(u.Interval - iv) > 1e-9 * Math.Max(1, iv)) return "stale-interval: hero " + i + " fights with " + u.Interval + " but the rules say " + iv;
+                if (Math.Abs(u.MaxHp - hp) > 1e-9 * Math.Max(1, hp)) { l.Add("stale-maxhp: hero " + i + " fights with " + u.MaxHp + " but the rules say " + hp); break; }
+                if (Math.Abs(u.Interval - iv) > 1e-9 * Math.Max(1, iv)) { l.Add("stale-interval: hero " + i + " fights with " + u.Interval + " but the rules say " + iv); break; }
             }
-            return null;
+            return l;
         }
     }
 

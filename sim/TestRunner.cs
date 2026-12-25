@@ -34,6 +34,10 @@ namespace RatRpg.Sim
                 .Where(m => m.GetCustomAttribute<TestAttribute>() != null)
                 .OrderBy(m => m.DeclaringType.Name + "." + m.Name)
                 .ToList();
+            // RATRPG_TEST=<part of Class.Method>: run only the tests whose name contains it (for working on one test)
+            string only = Environment.GetEnvironmentVariable("RATRPG_TEST");
+            if (!string.IsNullOrEmpty(only))
+                methods = methods.Where(m => (m.DeclaringType.Name + "." + m.Name).IndexOf(only, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
             int pass = 0, fail = 0;
             foreach (var m in methods)
             {
