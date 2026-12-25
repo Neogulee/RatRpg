@@ -32,7 +32,7 @@ namespace RatRpg.Core
             // F2: pups, the notice board, notices, releasing
             Add("roster_pups", "아기 쥐 {0} 자라는 중 {1}", "{0} pup(s) growing {1}");
             Add("roster_pups_tip", "구출한 아기 쥐는 시간이 지나면 찻집 식구로 자라요. 가장 먼저 온 아기가 {0} 자랐어요.", "Rescued pups grow into teahouse hands over time. The oldest one is {0} grown.");
-            Add("roster_board", "게시판", "Notice board");
+            Add("roster_board", "게시판", "Board");
             Add("roster_board_n", "게시판 {0}", "Board {0}");
             Add("roster_board_locked_tip", "첫 이주 뒤에 캠프 게시판이 열려요: 도토리로 새 식구를 데려와요.", "The camp notice board opens after your first migration: hire new rats with acorns.");
             Add("roster_board_tip", "캠프 게시판: 직업이 다른 새 얼굴을 도토리로 데려와요.", "Camp notice board: hire new faces of different classes with acorns.");
