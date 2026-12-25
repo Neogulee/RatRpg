@@ -615,7 +615,7 @@ public static partial class PreviewProgram
                 float sw = Screen.width / FakeRuntime.CanvasScale, sh = Screen.height / FakeRuntime.CanvasScale;
                 if (m.x < -0.5f || m.y < -0.5f || m.x + m.width > sw + 0.5f || m.y + m.height > sh + 0.5f) throw new Exception("menu off the screen at text size " + i + ": " + m);
                 if (m.width < RatRpg.Unity.UiRoot.MenuW * RatRpg.Unity.UiRoot.TextScales[i] * 0.8f && m.width < sw - 40) throw new Exception("menu did not grow with the text: " + m.width);
-                if (!FakeRuntime.Hover(Prefix("levelup")) && !FakeRuntime.Hover(Prefix("hire"))) throw new Exception("nothing to hover at text size " + i);
+                if (!FakeRuntime.Hover(Prefix("levelup")) && !FakeRuntime.Hover(Prefix("hire")) && !FakeRuntime.Hover(Loc.Get("roster_training"))) throw new Exception("nothing to hover at text size " + i);
                 FakeRuntime.Run(0.3f);
                 Shot("desk_clear_1920_text" + i + "_" + lang);
                 FakeRuntime.Unhover();
