@@ -35,6 +35,7 @@ namespace RatRpg.Core
 
             // F2: pups, the notice board, notices, releasing
             Add("roster_pups", "아기 쥐 {0} 자라는 중 {1}", "{0} pup(s) growing {1}");
+            Add("roster_pups_short", "아기 {0} · {1}", "pups {0} · {1}");
             Add("roster_pups_tip", "구출한 아기 쥐는 시간이 지나면 찻집 식구로 자라요. 가장 먼저 온 아기가 {0} 자랐어요.", "Rescued pups grow into teahouse hands over time. The oldest one is {0} grown.");
             Add("roster_board", "게시판", "Shop board");
             Add("roster_board_n", "게시판 {0}", "Board {0}");

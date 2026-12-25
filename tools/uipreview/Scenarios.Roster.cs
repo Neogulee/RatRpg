@@ -332,6 +332,7 @@ public static partial class PreviewProgram
         int ts0 = ui.TextSizeIndex;
         string lang0 = Loc.Lang;
         double auto0 = g.S.HeroAutoWeights[0], gold0 = g.S.Gold;
+        g.S.Nursery.Clear(); g.S.Nursery.Add(g.S.PlayTime - Balance.PupGrowSeconds * 0.4); g.S.Nursery.Add(g.S.PlayTime); // the longest header
         g.S.HeroAutoWeights[0] = 0; // one card with the full level-up row, the others folded
         g.S.Gold = g.LevelCostN(HeroClass.Digger, 120) * 1.01; // "+120": a wide number
         try
@@ -354,6 +355,7 @@ public static partial class PreviewProgram
                     for (int i = 0; i < 450; i++) UiKit.Text("L", many, "", 12);
                     UnityEngine.Object.DestroyImmediate(many.gameObject);
                     ExpectWholeFaces("cards after 450 labels " + at);
+                    if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(i => i.gameObject.name == "Trait" && RosterAncestor(i.transform, "Hero") != null)) throw new Exception("roster: no quirk chip on a freshly opened tab (" + at + ")");
                     RosterSizeShot("party", at);
                     RosterButton("Board").onClick.Invoke();
                     FakeRuntime.Run(0.3f);

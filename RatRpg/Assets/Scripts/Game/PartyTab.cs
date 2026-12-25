@@ -31,7 +31,7 @@ namespace RatRpg.Unity
             public Image TraitBox, TagBox, RowBox;
             public Button Swap, RowBtn;           // F3: front/back toggle under the portrait (tall cards)
             public float FlashUntil = -1f;
-            public float BadgeX, BadgeY, StatsTop;
+            public float BadgeX, BadgeY, StatsTop, CardW, CardH;
             public string BadgeSig;
         }
 
@@ -193,6 +193,7 @@ namespace RatRpg.Unity
                 ShowHat(r.Hat, r.HatShown, k);
                 r.HatScale = k;
                 r.Tall = tall;
+                r.CardW = cw; r.CardH = ch; // as laid out (the chips are placed from these, not from a rect read back)
                 UiKit.SetFontSize(r.Stats, r.Tall ? 12 : 11);
                 float side = r.Tall ? 42 * k : Mathf.Max(42 * k, 58); // the column under the portrait: "swap n" fits in it
                 float left = 16 + side;
@@ -273,6 +274,7 @@ namespace RatRpg.Unity
             w[(int)h] = w[(int)h] > 0 ? 0 : AutoPlayer.HeroWeights[(int)h];
         }
 
+        private static readonly string[] PupLines = { "roster_pups", "roster_pups_short" };
         private readonly int[] _resting = new int[HeroDef.Count]; // resting rats per class, counted once per refresh (UI-29)
 
         private int CountBench(Game g)
@@ -295,7 +297,18 @@ namespace RatRpg.Unity
             if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y || RosterKit.CanvasScale(_area) != _laidScale) Layout();
             int bench = CountBench(g);
             string head = Loc.F("roster_head", g.Members.Count, Balance.MemberCap, bench);
-            if (g.PupsGrowing > 0) head += "  ·  " + UiKit.Rich(Loc.F("roster_pups", g.PupsGrowing, NumberFormat.Pct(g.NextPupGrowth)), UiKit.Good);
+            if (g.PupsGrowing > 0)
+            {
+                // the long form, else the short one where the header is narrow (large text), else only the tooltip has it
+                float room = _head.rectTransform.rect.width;
+                foreach (string key in PupLines)
+                {
+                    string full = head + "  ·  " + UiKit.Rich(Loc.F(key, g.PupsGrowing, NumberFormat.Pct(g.NextPupGrowth)), UiKit.Good);
+                    if (RosterKit.ChipWidth(full, _head.fontSize) - 12 > room) continue;
+                    head = full;
+                    break;
+                }
+            }
             UiKit.SetText(_head, head);
             UiKit.SetButton(_boardBtn, g.BoardUnlocked ? Loc.F("roster_board_n", g.Board.Count) : Loc.Get("roster_board"), g.BoardUnlocked);
             _boardBtn.GetComponent<Image>().color = !g.BoardUnlocked ? UiKit.BtnOffColor : RosterNotices.BoardNews ? UiKit.Hex("a07a2e") : UiKit.Hex("6b5a8a"); // new faces: warm until opened
@@ -395,8 +408,8 @@ namespace RatRpg.Unity
             string lv = r.Tall && show ? Loc.F("level", g.LevelOf(m)) : "";
             // chips get their own line over the buttons when the stats still fit above it; else they follow the stars
             bool chipRow = r.Tall && (trait != null || tag != null || row != null)
-                && r.Card.rect.height - r.StatsTop - 46 - ChipRowH >= statLines * r.Stats.fontSize * 1.7f;
-            string sig = _compact + "|" + chipRow + "|" + (int)r.Card.rect.width + "|" + (show ? m.Stars : 0) + "|" + trait + "|" + tag + "|" + row + "|" + lv.Length;
+                && r.CardH - r.StatsTop - 46 - ChipRowH >= statLines * r.Stats.fontSize * 1.7f;
+            string sig = _compact + "|" + chipRow + "|" + (int)r.CardW + "|" + (show ? m.Stars : 0) + "|" + trait + "|" + tag + "|" + row + "|" + lv.Length;
             if (sig == r.BadgeSig) return;
             r.BadgeSig = sig;
             // a tall card has the stars in the name text (level line); a middle one has them on the badge line
@@ -405,7 +418,7 @@ namespace RatRpg.Unity
             float sw = RosterKit.ChipWidth("★★★★★", r.Name.fontSize) - 8;
             float x = r.BadgeX + (lv.Length > 0 ? RosterKit.ChipWidth(lv, r.Name.fontSize) + sw : 0);
             if (!r.Tall) { UiKit.PlaceAt(r.Stars.rectTransform, 0, 1, x, r.BadgeY, sw, 20, 0, 1); x += sw + 2; }
-            float maxX = r.Card.rect.width - 8; // a chip that would run past the card stays hidden (the name's tooltip has it all)
+            float maxX = r.CardW - 8; // a chip that would run past the card stays hidden (the name's tooltip has it all)
             float ay = 1, y = r.BadgeY;
             if (chipRow) { x = r.BadgeX; ay = 0; y = 46; }
             UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, r.BadgeX, chipRow ? 46 + ChipRowH : 44, 8, r.StatsTop);
