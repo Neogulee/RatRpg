@@ -117,6 +117,7 @@ namespace RatRpg.Core
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged
         public int FocusTag = -1;          // 12-25: the build tag the player asked for (KeywordTag index); -1 = follow the party's main tag
         public string Language = "ko";
+        public int NumberStyle;            // NumberFormat.Style: 0 letters, 1 scientific, 2 Korean units
 
         // what the clocks of Game showed at the last save (Game.SyncRngToState): a relaunch must not re-roll them
         public bool TimersSaved;           // false = a save from before 12-25: they start fresh
@@ -201,6 +202,7 @@ namespace RatRpg.Core
             if (HeirloomPending != null) NextItemId = Math.Max(NextItemId, HeirloomPending.Id + 1);
             var keys = new List<string>(Bestiary.Keys);
             foreach (var k in keys) if (!BiomeDef.IsKnownEnemy(k)) Bestiary.Remove(k); else Bestiary[k] = Num(Bestiary[k]);
+            NumberStyle = Clamp(NumberStyle, 0, 2);
             if (Language != "ko" && Language != "en") Language = "ko";
         }
 

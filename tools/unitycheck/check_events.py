@@ -18,14 +18,10 @@ game_dir = os.path.join(proj, "Assets", "Scripts", "Game")
 
 # event -> why it has no reaction yet (backlog item). Shrink this list; do not grow it without a reason.
 KNOWN = {
-    "ItemEquipped": "B L2: gear popup refresh/flash",
     "ItemSalvaged": "quiet by design (auto salvage is constant)",
     "CartMissed": "quiet by design",
     "EnemyShielded": "drawn from state (shield bar), event unused",
     "HeroPoisoned": "drawn from state (poison tint), event unused",
-    "ItemRefit": "B L2",
-    "ItemRerolled": "B L2",
-    "HeirloomReturned": "B L3",
 }
 
 

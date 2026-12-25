@@ -29,6 +29,38 @@ namespace RatRpg.Sim
             for (int i = 0; i < 1000; i++) { double d = r.NextDouble(); A.True(d >= 0 && d < 1); }
         }
 
+        [Test] public static void NumberFormat_Styles()
+        {
+            string lang = Loc.Lang;
+            try
+            {
+                Loc.Lang = "ko";
+                double[] v = { 999, 117000, 1.19e10, 1.59e28 };
+                string[][] want =
+                {
+                    new[] { "999", "117K", "11.9B", "15.9ae" },
+                    new[] { "999", "1.17e5", "1.19e10", "1.59e28" },
+                    new[] { "999", "11.7만", "119억", "1.59양" },
+                };
+                for (int st = 0; st < 3; st++)
+                {
+                    NumberFormat.Style = st;
+                    for (int i = 0; i < v.Length; i++) A.Eq(want[st][i], NumberFormat.Short(v[i]));
+                    A.True(NumberFormat.Short(1e300).Length <= 8, "1e300 is short: " + NumberFormat.Short(1e300));
+                }
+                A.Eq("1234", NumberFormat.Short(1234).Replace(".00", ""));
+                A.Eq("1.00억", NumberFormat.Short(99999999)); // rounds into the next unit
+                A.Eq("1.00조", NumberFormat.Short(1e12));
+                A.Eq("-1.00만", NumberFormat.Short(-10000));
+                A.Eq("1.00무량대수", NumberFormat.Short(1e68));
+                Loc.Lang = "en";
+                A.Eq("15.9ae", NumberFormat.Short(1.59e28)); // Korean units only in Korean
+                var s = new GameState { NumberStyle = 1 };
+                A.Eq(1, SaveCodec.Deserialize(SaveCodec.Serialize(s)).NumberStyle);
+            }
+            finally { NumberFormat.Style = 0; Loc.Lang = lang; }
+        }
+
         [Test] public static void NumberFormat_Works()
         {
             A.Eq("0", NumberFormat.Short(0));

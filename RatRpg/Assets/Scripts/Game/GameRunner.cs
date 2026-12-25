@@ -393,6 +393,7 @@ namespace RatRpg.Unity
             }
             Loc.Lang = state.Language;
             _loadedSaveUnix = state.LastSaveUnix;
+            NumberFormat.Style = state.NumberStyle;
             Game = new Game(state);
             Mark("load");
 
@@ -751,6 +752,7 @@ namespace RatRpg.Unity
         {
             Game = new Game(state);
             Loc.Lang = state.Language;
+            NumberFormat.Style = state.NumberStyle;
             SaveSystem.Save(Game, true);
             var r = OnReset;
             if (r != null) r();
@@ -760,7 +762,7 @@ namespace RatRpg.Unity
         public void ResetSave()
         {
             SaveSystem.Delete();
-            var state = new GameState { RngState = (ulong)DateTime.UtcNow.Ticks, Language = Game.S.Language };
+            var state = new GameState { RngState = (ulong)DateTime.UtcNow.Ticks, Language = Game.S.Language, NumberStyle = Game.S.NumberStyle };
             state.CarryRecordsFrom(Game.S); // personal records survive a restart
             Game = new Game(state);
             var r = OnReset;

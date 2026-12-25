@@ -95,6 +95,17 @@ namespace RatRpg.Unity
             return Mathf.Max(1, Mathf.Round(px * k)) / k;
         }
 
+        /// <summary>Canvas units per art pixel at which a <paramref name="w"/> x <paramref name="h"/> px picture fits a box, on whole screen
+        /// pixels; only when even 1:1 is too big does it shrink unevenly.</summary>
+        public static float FitScale(Transform t, float w, float h, float boxW, float boxH)
+        {
+            float k = UiKit.CanvasScaleOf != null && t != null ? UiKit.CanvasScaleOf(t) : 1f;
+            if (k <= 0) k = 1;
+            float fit = Mathf.Min(boxW / w, boxH / h);
+            int px = (int)(fit * k + 0.01f);
+            return px >= 1 ? px / k : fit;
+        }
+
         /// <summary>A sprite image at <paramref name="unitsPerPx"/> (not kept in UiKit's icon refit list: the caller sizes it).</summary>
         public static Image Pic(string name, Transform parent, string key, float unitsPerPx)
         {

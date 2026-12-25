@@ -374,7 +374,7 @@ public static partial class PreviewProgram
                 FakeRuntime.Click(Loc.Get("set_toasts_all"));
                 FakeRuntime.Run(0.3f);
                 if (!RatRpg.Unity.UiRoot.QuietToasts) throw new Exception("quiet toggle did not switch on");
-                ExpectOnScreen(Loc.Get("set_toasts_quiet"), "quiet toggle label");
+                ExpectButton(Loc.Get("set_toasts_quiet"), "quiet toggle label");
                 ExpectText(Loc.Get("set_sec_window"), "settings section heading (window)");
             ExpectText(Loc.Get("set_sec_sound"), "settings section heading (sound)");
             // background sound (D): one press steps quieter → off → same
@@ -382,7 +382,7 @@ public static partial class PreviewProgram
             FakeRuntime.Click(Prefix("set_bg_music"));
             FakeRuntime.Run(0.3f);
             if (Music.BackgroundMode != (bgWas + 1) % 3) throw new Exception("background music button did not step the mode");
-            ExpectText(Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), "background music label");
+            ExpectButton(Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), "background music label");
             Music.BackgroundMode = bgWas;
             FakeRuntime.Run(0.3f);
             Shot("13c_settings_quiet_toasts");
@@ -802,8 +802,8 @@ public static partial class PreviewProgram
         // Settings, window group: frame on hides the corner buttons; see-through falls back to off here (no DWM)
         ui.SetPanelOpen(true, 5);
         FakeRuntime.Run(0.3f);
-        ExpectText(Loc.Get("settings_window_frame") + ": " + Loc.Get("off"), "frame switch");
-        ExpectText(Loc.Get("settings_flash") + ": ", "taskbar flash switch");
+        ExpectButton(Loc.Get("settings_window_frame") + ": " + Loc.Get("off"), "frame switch");
+        ExpectButton(Loc.Get("settings_flash") + ": ", "taskbar flash switch");
         Shot("07e_settings_window");
         FakeRuntime.Click(Loc.Get("settings_window_frame"));
         FakeRuntime.Run(0.3f);
@@ -818,11 +818,11 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.5f);
         WindowTools.SimulatedTransparencySupport = true;
         if (RatRpg.Unity.UiRoot.Transparent) throw new Exception("see-through should fall back to off where the window cannot do it");
-        ExpectText(Loc.F("set_transparent", Loc.Get("off")), "see-through label reread after fallback");
+        ExpectButton(Loc.F("set_transparent", Loc.Get("off")), "see-through label reread after fallback");
         var preset = Runner.WindowPreset;
         Runner.WindowPreset = WindowTools.SizePreset.FullWidth;
         FakeRuntime.Run(0.3f);
-        ExpectText(Loc.F("set_size", Loc.Get("size_fullwidth")), "full-width preset label");
+        ExpectButton(Loc.F("set_size", Loc.Get("size_fullwidth")), "full-width preset label");
         Runner.WindowPreset = preset;
         FakeRuntime.Run(0.3f);
         ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();

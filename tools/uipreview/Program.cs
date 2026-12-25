@@ -83,6 +83,12 @@ public static partial class PreviewProgram
             Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions (strip only)");
             return FakeRuntime.Exceptions.Count == 0 ? 0 : 1;
         }
+        if (Environment.GetEnvironmentVariable("PREVIEW_ONLY") == "menu") // a quick look at one stream's screens (seconds, not the whole tour)
+        {
+            MenuScenarios();
+            Console.WriteLine($"[preview] {_shots} shots (menu only), {FakeRuntime.Exceptions.Count} exceptions, {Debug.Errors.Count} logged errors");
+            return FakeRuntime.Exceptions.Count + Debug.Errors.Count == 0 ? 0 : 1;
+        }
         // mini mode: fold the panel, the battle strip takes the width, the rail opens tabs
         MiniMode();
         // transparent mode (B2): ground strip + fighters over three desktops, and the click-through hit test (E3)
@@ -452,6 +458,12 @@ public static partial class PreviewProgram
 
     /// <summary>A format string's fixed text before its first placeholder ("배우기 (" from "배우기 ({0})").</summary>
     private static string Prefix(string key) { return Loc.F(key, "\u0001", "\u0001", "\u0001").Split('\u0001')[0]; }
+
+    /// <summary>A button that reads as this ("name: value" on the settings page).</summary>
+    private static void ExpectButton(string text, string what)
+    {
+        if (!FakeRuntime.All<UnityEngine.UI.Button>().Any(b => FakeRuntime.ButtonText(b).Contains(text))) throw new Exception(what + ": no button reads \"" + text + "\"");
+    }
 
     private static void ExpectInString(string hay, string needle, string what)
     {
