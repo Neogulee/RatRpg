@@ -6,7 +6,7 @@ namespace RatRpg.Core
     // stream (_kwRng) so a party without keywords fights exactly as before.
     public sealed partial class Game
     {
-        private readonly int[,] _kw = new int[HeroDef.Count, 32];     // [hero, keyword] copies equipped
+        private readonly int[,] _kw = new int[GameState.MaxPartySlots, 32];     // [slot, keyword] copies equipped
         private readonly int[] _tagCount = new int[KeywordDef.TagCount];
         private bool _anyKeyword;
 
@@ -15,13 +15,15 @@ namespace RatRpg.Core
         /// <summary>Synergy tier of a tag (0 = none, 1..3 at 2/4/6).</summary>
         public int TagTier(KeywordTag t) { return KeywordDef.Tier(_tagCount[(int)t]); }
         /// <summary>Copies of a keyword the hero wears.</summary>
-        public int KeywordCount(HeroClass h, Keyword k) { return _kw[(int)h, (int)k]; }
+        public int KeywordCount(HeroClass h, Keyword k) { return SlotKeywordCount((int)h, k); }
+        public int SlotKeywordCount(int slot, Keyword k) { return _kw[slot, (int)k]; }
 
         /// <summary>Tag count if <paramref name="it"/> replaced what <paramref name="h"/> wears in its slot (for "3→4: spread on" previews).</summary>
-        public int TagCountIf(KeywordTag t, HeroClass h, Item it)
+        public int TagCountIf(KeywordTag t, HeroClass h, Item it) { return TagCountIfSlot(t, (int)h, it); }
+        public int TagCountIfSlot(KeywordTag t, int slot, Item it)
         {
             int n = _tagCount[(int)t];
-            var cur = S.IsHired(h) ? S.GetEquipped(h, it.Slot) : null;
+            var cur = S.IsHiredAt(slot) ? S.GetEquippedAt(slot, it.Slot) : null;
             if (cur != null) foreach (var k in cur.Keywords) if (KeywordDef.TagOf(k) == t) n--;
             foreach (var k in it.Keywords) if (KeywordDef.TagOf(k) == t) n++;
             return n;
@@ -35,12 +37,12 @@ namespace RatRpg.Core
             Array.Clear(_kw, 0, _kw.Length);
             Array.Clear(_tagCount, 0, _tagCount.Length);
             _anyKeyword = false;
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
-                if (!S.IsHired((HeroClass)i)) continue;
-                for (int slot = 0; slot < 3; slot++)
+                if (!S.IsHiredAt(i)) continue;
+                for (int part = 0; part < 3; part++)
                 {
-                    var it = S.GetEquipped((HeroClass)i, (ItemSlot)slot);
+                    var it = S.GetEquippedAt(i, (ItemSlot)part);
                     if (it == null) continue;
                     foreach (var k in it.Keywords)
                     {
@@ -66,10 +68,10 @@ namespace RatRpg.Core
         private double Kw(Unit u, Keyword k)
         {
             if (!_anyKeyword || u == null || !u.IsHero) return 0;
-            int n = _kw[(int)u.Class, (int)k];
+            int n = _kw[u.Slot, (int)k];
             if (n == 0) return 0;
             var tag = KeywordDef.TagOf(k);
-            var m = PartyMember(u.Class);
+            var m = SlotMember(u.Slot);
             double specialist = m != null && m.Tag == tag ? Balance.MemberTagSpecialist : 1; // F4: a rat of that tag wields it better
             return n * Balance.SynergyTagMult[TagTier(tag)] * specialist;
         }
@@ -77,7 +79,7 @@ namespace RatRpg.Core
         private double KwHeroCount(Keyword k)
         {
             double s = 0;
-            for (int i = 0; i < HeroDef.Count; i++) if (S.IsHired((HeroClass)i) && Heroes[i].Alive) s += Kw(Heroes[i], k);
+            for (int i = 0; i < PartySlots; i++) if (S.IsHiredAt(i) && Heroes[i].Alive) s += Kw(Heroes[i], k);
             return s;
         }
 
@@ -105,7 +107,7 @@ namespace RatRpg.Core
             if (pack > 0)
             {
                 int others = 0;
-                for (int i = 0; i < HeroDef.Count; i++) if (Heroes[i] != attacker && S.IsHired(Heroes[i].Class) && Heroes[i].Alive) others++;
+                for (int i = 0; i < PartySlots; i++) if (Heroes[i] != attacker && S.IsHiredAt(i) && Heroes[i].Alive) others++;
                 m *= 1 + Balance.SwarmPackPct * pack * others;
             }
             if (attacker.TreasureCharge > 0) { m *= 1 + attacker.TreasureCharge; attacker.TreasureCharge = 0; }
@@ -139,10 +141,10 @@ namespace RatRpg.Core
             // swarm: allies with Follow sometimes strike too (follow-ups don't trigger more follow-ups)
             if (!_inFollowUp)
             {
-                for (int i = 0; i < HeroDef.Count; i++)
+                for (int i = 0; i < PartySlots; i++)
                 {
                     var o = Heroes[i];
-                    if (o == attacker || !S.IsHired(o.Class) || !o.Alive) continue;
+                    if (o == attacker || !S.IsHiredAt(o.Slot) || !o.Alive) continue;
                     double f = Kw(o, Keyword.SwarmFollow);
                     if (f <= 0) continue;
                     double chance = Math.Min(0.9, Balance.SwarmFollowChance * f + (TagTier(KeywordTag.Swarm) >= 2 ? Balance.SwarmFollowBonusTier2 : 0));
@@ -150,7 +152,7 @@ namespace RatRpg.Core
                     var t = FrontEnemy();
                     if (t == null) break;
                     _inFollowUp = true;
-                    HitEnemy(o, t, HeroDmg(o.Class) * Balance.SwarmFollowDmg, false);
+                    HitEnemy(o, t, SlotDmg(o.Slot) * Balance.SwarmFollowDmg, false);
                     _inFollowUp = false;
                 }
             }
@@ -208,10 +210,10 @@ namespace RatRpg.Core
             if (ch > 0) killer.TreasureCharge = Balance.TreasureChargePct * ch;
             double ore = Kw(killer, Keyword.TreasureOre);
             if (ore > 0 && _kwRng.Chance(Math.Min(0.9, Balance.TreasureOreChance * ore))) S.Ore += Math.Max(1, Math.Floor(S.Zone / 3.0));
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var o = Heroes[i];
-                if (o == killer || !S.IsHired(o.Class) || !o.Alive) continue;
+                if (o == killer || !S.IsHiredAt(o.Slot) || !o.Alive) continue;
                 double r = Kw(o, Keyword.SwarmRally);
                 if (r > 0) o.Cooldown -= o.Interval * Math.Min(0.9, Balance.SwarmRallyCut * r);
             }
@@ -230,7 +232,7 @@ namespace RatRpg.Core
             if (reflect > 0 && attacker != null && attacker.Alive)
             {
                 // spiked stone strikes back with the hero's own weight (a small foe's tap would reflect next to nothing)
-                attacker.Hp -= Math.Max(dmg, HeroDmg(hero.Class)) * reflect;
+                attacker.Hp -= Math.Max(dmg, SlotDmg(hero.Slot)) * reflect;
                 if (!attacker.Alive) OnEnemyKilled(attacker, hero);
             }
             return dmg;
@@ -247,7 +249,7 @@ namespace RatRpg.Core
         /// <summary>A stage was cleared / a new stage begins: cheese on clear, reset per-stage keyword state.</summary>
         private void KwOnStageStart(bool cleared)
         {
-            for (int i = 0; i < HeroDef.Count; i++) { var u = Heroes[i]; u.StoneScales = 0; u.GuardUsed = false; u.StashUsed = false; u.TreasureCharge = 0; }
+            for (int i = 0; i < PartySlots; i++) { var u = Heroes[i]; u.StoneScales = 0; u.GuardUsed = false; u.StashUsed = false; u.TreasureCharge = 0; }
             if (!_anyKeyword || !cleared) return;
             double c = KwHeroCount(Keyword.CheeseOnClear);
             if (c > 0) HealParty(Balance.CheeseClearHealPct * c);
@@ -255,10 +257,10 @@ namespace RatRpg.Core
 
         private void HealParty(double pct)
         {
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var u = Heroes[i];
-                if (S.IsHired(u.Class) && u.Alive) Heal(u, u.MaxHp * pct);
+                if (S.IsHiredAt(u.Slot) && u.Alive) Heal(u, u.MaxHp * pct);
             }
         }
 

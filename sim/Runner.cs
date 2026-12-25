@@ -303,7 +303,7 @@ namespace RatRpg.Sim
             res.EndingTime = g.S.EndingReached ? g.S.EndingPlayTime : -1;
             res.Legendaries = g.S.LegendariesFound;
             res.GearShare = GearShare(g);
-            res.HeroLevelsAtEnd = Array.ConvertAll(g.S.HeroLevels, x => (double)x);
+            res.HeroLevelsAtEnd = new double[g.PartySlots]; for (int i = 0; i < g.PartySlots; i++) res.HeroLevelsAtEnd[i] = g.S.HeroLevels[i];
             res.MembersAtEnd = g.Members.Count;
             return res;
         }

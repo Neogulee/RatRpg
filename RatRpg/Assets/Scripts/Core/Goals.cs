@@ -11,6 +11,7 @@ namespace RatRpg.Core
         public struct Goal
         {
             public HeroClass Hero;
+            public int Slot;          // party slot (F3b)
             public int TargetLevel;   // 1 = hire
             public double Cost;
             public double Progress;    // 0..1 of the cost in hand
@@ -24,17 +25,18 @@ namespace RatRpg.Core
                 var h = (HeroClass)i;
                 if (g.S.IsHired(h)) continue;
                 double c = g.LevelCostN(h, 1);
-                return new Goal { Hero = h, TargetLevel = 1, Cost = c, Progress = Frac(g.S.Gold, c) };
+                return new Goal { Hero = h, Slot = i, TargetLevel = 1, Cost = c, Progress = Frac(g.S.Gold, c) };
             }
             Goal best = default(Goal);
             best.Cost = double.MaxValue;
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < g.PartySlots; i++)
             {
-                var h = (HeroClass)i;
+                if (!g.SlotHired(i)) continue;
+                var h = g.SlotClass(i);
                 int lv = g.S.HeroLevels[i];
                 int target = (lv / Balance.MilestoneEvery + 1) * Balance.MilestoneEvery;
-                double c = g.LevelCostN(h, target - lv);
-                if (c < best.Cost) best = new Goal { Hero = h, TargetLevel = target, Cost = c, Progress = Frac(g.S.Gold, c) };
+                double c = g.SlotLevelCostN(i, target - lv);
+                if (c < best.Cost) best = new Goal { Hero = h, Slot = i, TargetLevel = target, Cost = c, Progress = Frac(g.S.Gold, c) };
             }
             return best;
         }

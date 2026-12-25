@@ -177,6 +177,7 @@ namespace RatRpg.Core
         public static double MemberTagSpecialist = 2.0;   // a member's own keywords of its tag work x this (matching rats to the build pays)
         public static double MemberStarStep = 0.2;         // base damage/HP per star away from 3 (1 star 0.6x .. 5 stars 1.4x)
         public static double MemberCatchUpFrac = 1.0;      // a member joining the party arrives at least at this share of the slot's current level (F4)
+        public static double EmptySlotJoinFrac = 0.8;      // F3b: a rat sent to an empty free slot arrives at least at this share of the party's average level
         public static double TraitGluttonHeal = 2.0, TraitCuriousDiscount = 0.15, TraitTimidCut = 0.10, TraitBraveDmg = 0.15, TraitBraveAt = 0.7;
         public static double TraitLuckyLuck = 0.10, TraitStubbornHp = 0.2, TraitNimbleSpeed = 0.10;
 

@@ -18,7 +18,7 @@ namespace RatRpg.Core
             RespawnTimer = 0;
             BossSpawned = false;
             BossTimer = 0;
-            for (int i = 0; i < HeroDef.Count; i++) { Heroes[i].SecondWindUsed = false; Heroes[i].Cooldown = 0.3 + 0.1 * i; }
+            for (int i = 0; i < PartySlots; i++) { Heroes[i].SecondWindUsed = false; Heroes[i].Cooldown = 0.3 + 0.1 * i; }
         }
 
         /// <summary>Advance offline time using the real simulation at a coarse step. Returns what happened (also kept in <see cref="LastOffline"/>).</summary>
@@ -96,7 +96,7 @@ namespace RatRpg.Core
                 {
                     RespawnTimer = 0;
                     RefreshHeroStats(true);
-                    for (int i = 0; i < HeroDef.Count; i++) Heroes[i].SecondWindUsed = false;
+                    for (int i = 0; i < PartySlots; i++) Heroes[i].SecondWindUsed = false;
                 }
                 return;
             }
@@ -105,7 +105,7 @@ namespace RatRpg.Core
             {
                 TransitionTimer -= dt;
                 // light regen while walking
-                for (int i = 0; i < HeroDef.Count; i++)
+                for (int i = 0; i < PartySlots; i++)
                 {
                     var u = Heroes[i];
                     if (u.Alive) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.05 * dt);
@@ -305,10 +305,10 @@ namespace RatRpg.Core
         private Unit LowestHero()
         {
             Unit best = null;
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var u = Heroes[i];
-                if (!S.IsHired(u.Class) || !u.Alive) continue;
+                if (!S.IsHiredAt(u.Slot) || !u.Alive) continue;
                 if (best == null || u.HpFrac < best.HpFrac) best = u;
             }
             return best;
@@ -317,18 +317,18 @@ namespace RatRpg.Core
         /// <summary>Herbalist's Mending Root: periodically revives a fallen ally.</summary>
         private void TickRevive(double dt)
         {
-            var herb = Heroes[(int)HeroClass.Herbalist];
-            if (!S.IsHired(HeroClass.Herbalist) || !herb.Alive) return;
+            int healer = AliveOf(HeroClass.Herbalist);
+            if (healer < 0) return;
             if (ReviveTimer > 0) { ReviveTimer -= dt; return; }
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var u = Heroes[i];
-                if (!S.IsHired(u.Class) || u.Alive) continue;
+                if (!S.IsHiredAt(u.Slot) || u.Alive) continue;
                 u.Hp = u.MaxHp * 0.5;
                 u.Cooldown = 0.5;
-                int L = S.HeroLevels[(int)HeroClass.Herbalist];
+                int L = S.HeroLevels[healer];
                 ReviveTimer = Math.Max(Balance.ReviveCooldownMin, Balance.ReviveCooldown - Balance.ReviveCooldownPerMilestone * (L / Balance.MilestoneEvery));
-                Emit(GameEventType.HeroRevived, i);
+                EmitHero(GameEventType.HeroRevived, i);
                 return;
             }
         }
@@ -336,10 +336,10 @@ namespace RatRpg.Core
         private void TickHeroes(double dt)
         {
             if (FrontEnemy() == null) return;
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var u = Heroes[i];
-                if (!S.IsHired(u.Class) || !u.Alive) continue;
+                if (!S.IsHiredAt(u.Slot) || !u.Alive) continue;
                 u.Cooldown -= dt;
                 if (u.Cooldown > 0) continue;
                 u.Cooldown += u.Interval;
@@ -353,10 +353,10 @@ namespace RatRpg.Core
         private void HeroAct(Unit u)
         {
             var h = u.Class;
-            int L = S.HeroLevels[(int)h];
+            int L = S.HeroLevels[u.Slot];
             bool skill1 = L >= Balance.SkillUnlockLevel, skill2 = L >= Balance.Skill2UnlockLevel;
-            double dmg = HeroDmg(h);
-            _lastCrit = Rng.Chance(HeroCrit(h));
+            double dmg = SlotDmg(u.Slot);
+            _lastCrit = Rng.Chance(SlotCrit(u.Slot));
             if (_lastCrit) dmg *= CritMult;
 
             switch (h)
@@ -387,13 +387,13 @@ namespace RatRpg.Core
                         double heal = low.MaxHp * Math.Min(0.5, Balance.HealPctOfMaxHp + (skill1 ? 0.06 : 0) + (skill2 ? 0.06 : 0) + 0.02 * (L / Balance.MilestoneEvery)) * HealMult * TraitHealMult(low);
                         low.Hp = Math.Min(low.MaxHp, low.Hp + heal);
                         low.PoisonTimer = 0; low.PoisonDps = 0; // herbs cleanse poison
-                        EmitCombat(GameEventType.HeroHealed, (int)low.Class, heal);
+                        EmitHeroCombat(GameEventType.HeroHealed, low.Slot, heal);
                         // Skill 2: Spore Burst — small heal to everyone
                         if (skill2)
-                            for (int i = 0; i < HeroDef.Count; i++)
+                            for (int i = 0; i < PartySlots; i++)
                             {
                                 var o = Heroes[i];
-                                if (S.IsHired(o.Class) && o.Alive) o.Hp = Math.Min(o.MaxHp, o.Hp + o.MaxHp * 0.04);
+                                if (S.IsHiredAt(o.Slot) && o.Alive) o.Hp = Math.Min(o.MaxHp, o.Hp + o.MaxHp * 0.04);
                             }
                     }
                     else HitEnemy(u, FrontEnemy(), dmg);
@@ -432,11 +432,10 @@ namespace RatRpg.Core
                 dmg -= absorbed;
             }
             target.Hp -= dmg;
-            EmitCombat(GameEventType.HeroAttack, (int)attacker.Class, dmg, target.SpawnId.ToString());
+            EmitHeroCombat(GameEventType.HeroAttack, attacker.Slot, dmg, target.SpawnId.ToString());
             if (target.Affix == EliteAffix.Thorned && !chained) EliteThorns(attacker, target);
             if (!chained) KwAfterHit(attacker, target, dmg, _lastCrit && !_inFollowUp);
-            var h = attacker.Class;
-            double ls = GearSum(h, AffixType.LifeSteal);
+            double ls = SlotGearSum(attacker.Slot, AffixType.LifeSteal);
             if (ls > 0 && attacker.Alive) attacker.Hp = Math.Min(attacker.MaxHp, attacker.Hp + attacker.MaxHp * ls / 100.0 * 0.3);
             if (!target.Alive) OnEnemyKilled(target, attacker);
             else if (target.Affix == EliteAffix.Splitting) EliteSplit(target);
@@ -447,7 +446,7 @@ namespace RatRpg.Core
                 SpawnMinion(target);
                 Emit(GameEventType.BossSummoned, 0, 0, target.Key);
             }
-            if (allowChain && HasLegendary(h, LegendaryEffect.Chain))
+            if (allowChain && SlotHasLegendary(attacker.Slot, LegendaryEffect.Chain))
             {
                 for (int i = 0; i < Enemies.Count; i++)
                 {
@@ -469,11 +468,11 @@ namespace RatRpg.Core
             if (seen == 0) Emit(GameEventType.NewSpecies, 0, 0, species);
             S.TotalKills++;
             double g = GoldPerKill(S.Stage) * (e.IsBoss ? Balance.BossGoldMult : 1) * GoldMult;
-            if (killer != null && HasLegendary(killer.Class, LegendaryEffect.Midas)) g *= 2;
+            if (killer != null && SlotHasLegendary(killer.Slot, LegendaryEffect.Midas)) g *= 2;
             KwOnKill(e, killer, ref g);
             AddGold(g);
             EmitCombat(GameEventType.EnemyKilled, e.IsBoss ? 1 : 0, g, e.Key);
-            if (Rng.Chance(Balance.OreChancePerKill * (1 + 0.1 * S.HeroLevels[0] / 25.0))) S.Ore += Math.Max(1, Math.Floor(S.Zone / 3.0));
+            if (Rng.Chance(Balance.OreChancePerKill * (1 + 0.1 * LeadLevel(HeroClass.Digger) / 25.0))) S.Ore += Math.Max(1, Math.Floor(S.Zone / 3.0));
 
             double drop = e.IsBoss ? Balance.BossItemDropChance : Balance.ItemDropChance;
             if (PartyHasLegendary(LegendaryEffect.Fortune)) drop *= 1.5;
@@ -562,22 +561,22 @@ namespace RatRpg.Core
                 dmg = KwHeroHurt(target, e, dmg * TraitHurtMult(target) * RowHurtMult(target));
                 target.Hp -= dmg;
                 KwAfterHurt(target);
-                EmitCombat(GameEventType.HeroHurt, (int)target.Class, dmg, e.SpawnId.ToString()); // S = attacker (for its attack frame)
+                EmitHeroCombat(GameEventType.HeroHurt, target.Slot, dmg, e.SpawnId.ToString()); // S = attacker (for its attack frame)
                 if (e.Affix == EliteAffix.Draining && dmg > 0) EliteDrain(e);
                 if (e.Has(EnemyTrait.Poison) && target.Alive && !S.HasTradition(1, 1))
                 {
                     target.PoisonDps = Math.Max(target.PoisonDps, dmg * Balance.PoisonFraction * TrophyPoisonMult / Balance.PoisonDuration);
                     target.PoisonTimer = Balance.PoisonDuration;
-                    EmitCombat(GameEventType.HeroPoisoned, (int)target.Class);
+                    EmitHeroCombat(GameEventType.HeroPoisoned, target.Slot);
                 }
-                if (HasLegendary(target.Class, LegendaryEffect.Thorns))
+                if (SlotHasLegendary(target.Slot, LegendaryEffect.Thorns))
                 {
-                    e.Hp -= dmg * 0.5 * Math.Max(1, HeroDmg(target.Class) / Math.Max(1, e.Atk) * 0.1);
+                    e.Hp -= dmg * 0.5 * Math.Max(1, SlotDmg(target.Slot) / Math.Max(1, e.Atk) * 0.1);
                     if (!e.Alive) OnEnemyKilled(e, target);
                 }
                 if (!target.Alive)
                 {
-                    if (!target.SecondWindUsed && HasLegendary(target.Class, LegendaryEffect.SecondWind))
+                    if (!target.SecondWindUsed && SlotHasLegendary(target.Slot, LegendaryEffect.SecondWind))
                     {
                         target.SecondWindUsed = true;
                         target.Hp = target.MaxHp * 0.5;
@@ -587,7 +586,7 @@ namespace RatRpg.Core
             }
             // party wipe?
             bool anyAlive = false;
-            for (int i = 0; i < HeroDef.Count; i++) if (S.IsHired(Heroes[i].Class) && Heroes[i].Alive) { anyAlive = true; break; }
+            for (int i = 0; i < PartySlots; i++) if (S.IsHiredAt(i) && Heroes[i].Alive) { anyAlive = true; break; }
             if (!anyAlive) PartyWipe();
         }
 
@@ -595,24 +594,24 @@ namespace RatRpg.Core
         {
             double dmg = e.Atk * Balance.BossSlamMult * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
             EmitCombat(GameEventType.BossSlam, 0, dmg, e.SpawnId.ToString());
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var h = Heroes[i];
-                if (!S.IsHired(h.Class) || !h.Alive) continue;
+                if (!S.IsHiredAt(h.Slot) || !h.Alive) continue;
                 h.Hp -= dmg;
-                EmitCombat(GameEventType.HeroHurt, (int)h.Class, dmg);
+                EmitHeroCombat(GameEventType.HeroHurt, h.Slot, dmg);
                 if (h.Alive) continue;
-                if (!h.SecondWindUsed && HasLegendary(h.Class, LegendaryEffect.SecondWind)) { h.SecondWindUsed = true; h.Hp = h.MaxHp * 0.5; }
+                if (!h.SecondWindUsed && SlotHasLegendary(h.Slot, LegendaryEffect.SecondWind)) { h.SecondWindUsed = true; h.Hp = h.MaxHp * 0.5; }
                 else h.Hp = 0;
             }
         }
 
         private Unit PoisonedHero()
         {
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var u = Heroes[i];
-                if (S.IsHired(u.Class) && u.Alive && u.PoisonTimer > 0) return u;
+                if (S.IsHiredAt(u.Slot) && u.Alive && u.PoisonTimer > 0) return u;
             }
             return null;
         }
@@ -620,10 +619,10 @@ namespace RatRpg.Core
         private Unit MostWoundedHero()
         {
             Unit best = null;
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var u = Heroes[i];
-                if (!S.IsHired(u.Class) || !u.Alive) continue;
+                if (!S.IsHiredAt(u.Slot) || !u.Alive) continue;
                 if (best == null || u.HpFrac < best.HpFrac) best = u;
             }
             return best;
@@ -632,7 +631,7 @@ namespace RatRpg.Core
         /// <summary>Poison ticks; a hero killed by poison can still use Second Wind.</summary>
         private void TickPoison(double dt)
         {
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var u = Heroes[i];
                 if (u.PoisonTimer <= 0) continue;
@@ -642,7 +641,7 @@ namespace RatRpg.Core
                 if (u.PoisonTimer <= 0) u.PoisonDps = 0;
                 if (!u.Alive)
                 {
-                    if (!u.SecondWindUsed && HasLegendary(u.Class, LegendaryEffect.SecondWind)) { u.SecondWindUsed = true; u.Hp = u.MaxHp * 0.5; }
+                    if (!u.SecondWindUsed && SlotHasLegendary(u.Slot, LegendaryEffect.SecondWind)) { u.SecondWindUsed = true; u.Hp = u.MaxHp * 0.5; }
                     else u.Hp = 0;
                     u.PoisonTimer = 0; u.PoisonDps = 0;
                 }
@@ -718,10 +717,10 @@ namespace RatRpg.Core
             BossSpawned = false;
             TransitionTimer = Balance.StageTransitionTime;
             // fallen heroes dust themselves off between stages
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
                 var u = Heroes[i];
-                if (S.IsHired(u.Class) && !u.Alive && RespawnTimer <= 0) { u.Hp = u.MaxHp * Balance.StageReviveHpFraction; u.Cooldown = 0.5; }
+                if (S.IsHiredAt(u.Slot) && !u.Alive && RespawnTimer <= 0) { u.Hp = u.MaxHp * Balance.StageReviveHpFraction; u.Cooldown = 0.5; }
             }
         }
 

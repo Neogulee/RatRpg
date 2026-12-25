@@ -6,7 +6,7 @@ namespace RatRpg.Core
     /// <summary>Everything that is saved. Runtime-only combat state lives in <see cref="Game"/>.</summary>
     public sealed class GameState
     {
-        public const int CurrentVersion = 3; // 2: item keywords (L1), 3: burrow family members (F1)
+        public const int CurrentVersion = 4; // 2: item keywords (L1), 3: burrow family members (F1), 4: party slots (F3b)
         public int Version = CurrentVersion;
 
         // currencies
@@ -28,17 +28,19 @@ namespace RatRpg.Core
         public int WallStage;              // stage of the current wall
         public double WallBestHpFrac = 1;  // lowest boss/enemy hp fraction reached at that wall
 
-        // party
-        public int[] HeroLevels = new int[HeroDef.Count];       // live level of whoever is in each class slot (F1)
+        // party. Everything here is per party SLOT (F3b): slots 0..HeroDef.Count-1 are the home slots, one per class
+        // (slot number = class number, always a rat of that class); the slots after them are free (any class, may be empty).
+        public const int MaxPartySlots = 6;
+        public int[] HeroLevels = new int[MaxPartySlots];       // live level of whoever is in each slot (0 = not hired / empty)
         public List<Member> Members = new List<Member>();       // the burrow family (F1)
-        public long[] Party = new long[HeroDef.Count];          // member id in each class slot
+        public long[] Party = new long[MaxPartySlots];          // member id in each slot (0 = empty)
         public long NextMemberId = 1;
         public List<double> Nursery = new List<double>();       // F2: play time each rescued pup was brought home (grows into a member)
         public List<Member> Board = new List<Member>();         // F2: rats on the camp notice board (not members yet)
         public double BoardRefreshAt;
-        public bool[] BackRow = new bool[HeroDef.Count];        // F3: class slot in the back row
+        public bool[] BackRow = new bool[MaxPartySlots];        // F3: slot in the back row
         public double CampOreDug;                               // F3: lifetime ore from camp miners
-        public Item[] Equipped = new Item[HeroDef.Count * 3];
+        public Item[] Equipped = new Item[MaxPartySlots * 3];   // [slot * 3 + ItemSlot]: gear stays with the slot when rats swap
         public List<Item> Inventory = new List<Item>();
         public double ChestKeys;                              // toward the next boss chest (L2)
         public List<int> ChestZones = new List<int>();        // legacy: chests waiting on the shelf (pre 2026-12-18 saves; settled on load)
@@ -46,7 +48,7 @@ namespace RatRpg.Core
         public int ChestsOpened;
         public long HeirloomId;                               // L3: item marked to survive the next migration (0 = none)
         public Item HeirloomPending;                          // L3: heirloom waiting for its hero's hire after a migration
-        public int HeirloomHero = -1;
+        public int HeirloomHero = -1;                         // its party slot
         public long NextItemId = 1;
 
         // meta
@@ -56,7 +58,7 @@ namespace RatRpg.Core
         public double[] SkillCooldown = new double[SkillCount]; // seconds until usable again
         public double[] SkillActive = new double[SkillCount];   // seconds of effect left
         public int[] Traditions = { -1, -1, -1 };
-        public int[] HeroHats = { -1, -1, -1, -1 };  // cosmetic, -1 = none   // per tier: -1 = not chosen, 0 = A, 1 = B
+        public int[] HeroHats = { -1, -1, -1, -1, -1, -1 };  // per slot; cosmetic, -1 = none   // per tier: -1 = not chosen, 0 = A, 1 = B
         public List<string> Achievements = new List<string>();
         public Dictionary<string, double> Bestiary = new Dictionary<string, double>(); // base enemy key -> kills
 
@@ -67,8 +69,8 @@ namespace RatRpg.Core
         public int LegendariesFound;
         public int CartsSeen;
         public int HeroesEverHired;   // bitmask: rejoining after a migration is not news
-        public int[] LegendaryPowers = new int[HeroDef.Count]; // per hero: bitmask of legendary effects ever equipped (codex)
-        public int[] BestHeroLevels = new int[HeroDef.Count];  // per class slot: highest level ever (an awakening below it is a re-climb, not news)
+        public int[] LegendaryPowers = new int[HeroDef.Count]; // per class: bitmask of legendary effects ever equipped (codex)
+        public int[] BestHeroLevels = new int[MaxPartySlots];  // per slot: highest level ever (an awakening below it is a re-climb, not news)
         public const int LegendaryPowerKinds = 6;
         public int LegendaryCodexCount()
         {
@@ -110,7 +112,7 @@ namespace RatRpg.Core
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
         public bool AutoPush = true;
         public bool AutoMigrate;           // unlocked after AutoMigrateUnlockPrestiges migrations
-        public double[] HeroAutoWeights = (double[])AutoPlayer.HeroWeights.Clone(); // 0 = auto-training skips this hero
+        public double[] HeroAutoWeights = AutoPlayer.DefaultSlotWeights(); // per slot; 0 = auto-training skips it
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged
         public int FocusTag = -1;          // 12-25: the build tag the player asked for (KeywordTag index); -1 = follow the party's main tag
         public string Language = "ko";
@@ -155,7 +157,7 @@ namespace RatRpg.Core
             }
             if (LegendaryPowers == null || LegendaryPowers.Length != HeroDef.Count) LegendaryPowers = new int[HeroDef.Count];
             for (int i = 0; i < LegendaryPowers.Length; i++) LegendaryPowers[i] &= 0x7E; // bits 1..6
-            if (BestHeroLevels == null || BestHeroLevels.Length != HeroDef.Count) BestHeroLevels = new int[HeroDef.Count];
+            if (BestHeroLevels == null || BestHeroLevels.Length != MaxPartySlots) BestHeroLevels = new int[MaxPartySlots];
             for (int i = 0; i < BestHeroLevels.Length; i++) BestHeroLevels[i] = Math.Max(0, Math.Max(BestHeroLevels[i], i < HeroLevels.Length ? HeroLevels[i] : 0));
             for (int i = 0; i < Equipped.Length; i++)
             {
@@ -193,10 +195,18 @@ namespace RatRpg.Core
         private static double Num(double v) { return double.IsNaN(v) || double.IsInfinity(v) || v < 0 ? 0 : v; }
         private static int Clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
-        public Item GetEquipped(HeroClass h, ItemSlot s) { return Equipped[(int)h * 3 + (int)s]; }
-        public void SetEquipped(HeroClass h, ItemSlot s, Item it) { Equipped[(int)h * 3 + (int)s] = it; }
+        // ---- by slot (F3b); the class versions below mean the class's home slot (its first slot)
+        public Item GetEquippedAt(int slot, ItemSlot s) { return Equipped[slot * 3 + (int)s]; }
+        public void SetEquippedAt(int slot, ItemSlot s, Item it) { Equipped[slot * 3 + (int)s] = it; }
+        public bool IsHiredAt(int slot) { return HeroLevels[slot] > 0; }
+
+        public Item GetEquipped(HeroClass h, ItemSlot s) { return GetEquippedAt((int)h, s); }
+        public void SetEquipped(HeroClass h, ItemSlot s, Item it) { SetEquippedAt((int)h, s, it); }
         public bool HasTradition(int tier, int choice) { return Traditions[tier] == choice; }
-        public bool IsHired(HeroClass h) { return HeroLevels[(int)h] > 0; }
+        public bool IsHired(HeroClass h) { return IsHiredAt((int)h); }
+
+        /// <summary>How many party slots are open: the home slots for now (F3b step 2 opens the free ones).</summary>
+        public int PartySlots { get { return HeroDef.Count; } }
 
         public Member MemberById(long id)
         {
@@ -205,13 +215,14 @@ namespace RatRpg.Core
         }
 
         /// <summary>
-        /// Every class slot holds a member of that class; saves from before the family (v&lt;3) become the founding four
-        /// (3 stars, no quirk, no tag, their levels). Also writes the live levels back onto the party members.
+        /// Every home slot holds a member of its class; saves from before the family (v&lt;3) become the founding four
+        /// (3 stars, no quirk, no tag, their levels). Free slots hold a rat found nowhere else in the party, or nobody.
+        /// Also writes the live levels back onto the party members.
         /// </summary>
         public void EnsureFamily()
         {
-            if (Party == null || Party.Length != HeroDef.Count) Party = new long[HeroDef.Count];
-            if (BackRow == null || BackRow.Length != HeroDef.Count) BackRow = new bool[HeroDef.Count];
+            if (Party == null || Party.Length != MaxPartySlots) Array.Resize(ref Party, MaxPartySlots);
+            if (BackRow == null || BackRow.Length != MaxPartySlots) Array.Resize(ref BackRow, MaxPartySlots);
             Members.RemoveAll(m => m == null);
             var seen = new HashSet<long>();
             foreach (var m in Members)
@@ -235,6 +246,12 @@ namespace RatRpg.Core
                     if (m == null) { m = new Member { Id = NextMemberId++, Class = (HeroClass)i, Stars = 3, NameIndex = -1, Level = HeroLevels[i] }; Members.Add(m); }
                     Party[i] = m.Id;
                 }
+                m.Level = HeroLevels[i];
+            }
+            for (int i = HeroDef.Count; i < MaxPartySlots; i++)
+            {
+                var m = i < PartySlots && Party[i] != 0 && Array.IndexOf(Party, Party[i]) == i ? MemberById(Party[i]) : null;
+                if (m == null) { Party[i] = 0; HeroLevels[i] = 0; continue; }
                 m.Level = HeroLevels[i];
             }
         }
