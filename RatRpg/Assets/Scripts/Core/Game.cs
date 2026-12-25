@@ -181,6 +181,11 @@ namespace RatRpg.Core
             PupTimer = _pupRng.Range(Balance.PupFirstDelayMin, Balance.PupFirstDelayMax); // the first pup comes soon after the first walls
             _rareRng = new Rng((seed ?? state.RngState) ^ 0x165667B19E3779F9UL); // its own stream (it shared the keyword stream's seed until 12-25)
             RareTimer = _rareRng.Range(Balance.RareFirstDelayMin, Balance.RareFirstDelayMax);
+            if (S.TimersSaved) // rolled above all the same: the dice keep their order
+            {
+                CartTimer = S.CartTimer; PupTimer = S.PupTimer; RareTimer = S.RareTimer;
+                FrenzyTimer = S.FrenzyTimer; GoldPerSecEma = S.GoldPerSecEma;
+            }
             SettleLegacyChests();
         }
 

@@ -117,6 +117,10 @@ namespace RatRpg.Core
         public int FocusTag = -1;          // 12-25: the build tag the player asked for (KeywordTag index); -1 = follow the party's main tag
         public string Language = "ko";
 
+        // what the clocks of Game showed at the last save (Game.SyncRngToState): a relaunch must not re-roll them
+        public bool TimersSaved;           // false = a save from before 12-25: they start fresh
+        public double CartTimer, PupTimer, RareTimer, FrenzyTimer, GoldPerSecEma;
+
         // bookkeeping
         public ulong RngState = 0x1234567UL;
         public double LastSaveUnix;
@@ -137,6 +141,10 @@ namespace RatRpg.Core
             EndingPlayTime = Num(EndingPlayTime); FastestMigration = Num(FastestMigration); FastestEnding = Num(FastestEnding);
             if (EndingReached && FastestEnding <= 0) FastestEnding = EndingPlayTime; // saves from before the record existed
             RecordStage = Clamp(RecordStage, 0, MaxStageAllowed); Restarts = Math.Max(0, Restarts); BestMigrationGain = Math.Min(Num(BestMigrationGain), 1e12); FarmTimer = Math.Min(Num(FarmTimer), 3600); LastSaveUnix = Num(LastSaveUnix);
+            CartTimer = Math.Min(Num(CartTimer), Balance.CartIntervalMax); PupTimer = Math.Min(Num(PupTimer), Balance.PupIntervalMax); RareTimer = Math.Min(Num(RareTimer), Balance.RareIntervalMax);
+            int regular = Enums.TalentMaxLevel[(int)TalentType.CartRegular]; // the longest frenzy: that talent at its cap (Game.CartValueMult)
+            FrenzyTimer = Math.Min(Num(FrenzyTimer), Balance.CartFrenzyTime * (1 + Balance.CartRegularValuePerLevel * regular) * Math.Max(1, (1 + Balance.CartRegularFreqPerLevel * regular) / Balance.CartRegularFreqMax));
+            GoldPerSecEma = Math.Min(Num(GoldPerSecEma), Game.NumberCeiling);
             Stage = Clamp(Stage, 1, MaxStageAllowed);
             MaxStage = Clamp(MaxStage, Stage, MaxStageAllowed);
             BestStageEver = Clamp(BestStageEver, MaxStage, MaxStageAllowed);
