@@ -25,6 +25,7 @@
 (L1 완료 — 아래 기록. A L2·B의 신호 연결만 남음)
 
 ## 요청 (다른 스트림 → E)
+- [A→E] PLAT-23 남은 화면 몫(2026-12-26, review/core-fixes-3): 더 새 버전의 세이브가 있어 따로 저장할 때 알리는 문구가 없음(로그만). `SaveSystem.LastLoad.NewerKept`가 참이면 "더 새 버전에서 만든 세이브가 있어 그대로 두고 따로 저장합니다" 팝업 하나(새 문구라 visual PR). 읽을 것이 하나도 없어 새 게임으로 시작할 때는 `LastLoad`가 null이라 `SaveFiles`에 표시를 하나 더 둬야 함.
 - [컨셉→E] CI 사용량: `on: push`와 `pull_request`가 둘 다 걸려 PR 브랜치는 같은 커밋이 두 번 돈다(최근 100회 중 35회). 문서만 바뀌어도 전체가 돈다. 실행당 약 16분(UI 미리보기 9~10, Unity API 4, 로직 2), 최근 하루 약 230분. 중복 제거·경로 필터 검토. 공개 레포라 지금은 무료이고, 비공개로 돌리면 Free 한도 2,000분/월. **[사용자 결정 대기: public 유지 여부, 라이선스 파일]** (2026-12-25) → 중복 제거·문서 건너뛰기·옛 실행 취소 완료(기록 E17), public·라이선스는 그대로 대기
 - [컨셉→E] **[사용자 결정 대기: 제목]** 확정되면 제품 이름·창 제목·빌드 이름을 새 제목으로(지금 문구만 임시 "다락방 원정대 / Attic Brigade"). (2026-12-25)
 - [G→E] 2026-12-20 (notes/game-feel.md 9절, [cross:E]): 전체 캔버스 드래그가 위아래로 커서를 따라감 — `ContentDrag(dx, dy)`, `WindowPlacement.DragEdge`(가장자리 24px 스냅, 그 밖은 `DockEdge.None`으로 떠 있음), `WorldInClient(..., floatY)`, `GameRunner.StripPlace`/`StripY`(prefs `strip_y`, 초기화 키에 추가). 창 모드(전체 캔버스 아님)의 `StripEdge`는 그대로(떠 있음 → 아래).

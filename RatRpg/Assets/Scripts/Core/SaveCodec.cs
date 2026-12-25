@@ -5,6 +5,14 @@ using System.Text;
 
 namespace RatRpg.Core
 {
+    /// <summary>What a text claiming to be a save is (<see cref="SaveCodec.Inspect"/>).</summary>
+    public enum SaveKind
+    {
+        Damaged,   // not JSON, or JSON without what every save has
+        Ok,
+        Newer,     // written by a newer build: reading and saving it here would lose what this build does not know
+    }
+
     /// <summary>Dependency-free JSON save format (Unity's JsonUtility is not available in the simulator).</summary>
     public static class SaveCodec
     {
@@ -57,6 +65,22 @@ namespace RatRpg.Core
             var sb = new StringBuilder();
             Write(sb, o);
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Look before loading: <see cref="Deserialize"/> fills gaps with a new game's values, so "{}" would load as one.
+        /// Every save since the first version has a stage, gold and hero levels. Never throws.
+        /// </summary>
+        public static SaveKind Inspect(string json)
+        {
+            try
+            {
+                var o = new Parser(json ?? "").ParseValue() as Dictionary<string, object>;
+                if (o == null || !o.TryGetValue("stage", out var st) || !(st is double) || !o.TryGetValue("gold", out var gold) || !(gold is double)
+                    || !o.TryGetValue("heroes", out var h) || !(h is List<object> levels) || levels.Count == 0) return SaveKind.Damaged;
+                return I(o, "v", 1) > GameState.CurrentVersion ? SaveKind.Newer : SaveKind.Ok;
+            }
+            catch (Exception) { return SaveKind.Damaged; }
         }
 
         public static GameState Deserialize(string json)
@@ -150,7 +174,8 @@ namespace RatRpg.Core
             {
                 text = (text ?? "").Trim();
                 if (!text.StartsWith(SharePrefix, StringComparison.Ordinal)) return null;
-                return Deserialize(Encoding.UTF8.GetString(Convert.FromBase64String(text.Substring(SharePrefix.Length))));
+                string json = Encoding.UTF8.GetString(Convert.FromBase64String(text.Substring(SharePrefix.Length)));
+                return Inspect(json) == SaveKind.Ok ? Deserialize(json) : null;
             }
             catch (Exception) { return null; } // any malformed input means "not a save"
         }

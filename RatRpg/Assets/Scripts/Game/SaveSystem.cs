@@ -25,7 +25,9 @@ namespace RatRpg.Unity
         public static GameState Load()
         {
             GameState state = null;
-            LastLoad = Files.Load(text => (state = SaveCodec.Deserialize(text)) != null);
+            LastLoad = Files.Load(
+                text => (state = SaveCodec.Inspect(text) == SaveKind.Ok ? SaveCodec.Deserialize(text) : null) != null,
+                text => SaveCodec.Inspect(text) == SaveKind.Newer, "v" + GameState.CurrentVersion);
             if (LastLoad == null) return null;
             if (LastLoad.Recovered) Debug.LogWarning("Save recovered from " + System.IO.Path.GetFileName(LastLoad.Path));
             return state;

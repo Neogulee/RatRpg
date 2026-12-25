@@ -514,7 +514,7 @@ namespace RatRpg.Unity
         private void ShowSaveRecovered()
         {
             var r = SaveSystem.LastLoad;
-            if (r == null || !r.Recovered) return;
+            if (r == null || !r.Recovered || r.NewerKept) return; // NewerKept: nothing was damaged (its own notice: notes/platform.md)
             double age = Math.Max(0, SaveSystem.NowUnix() - _loadedSaveUnix);
             _ui.ShowPopup(Loc.Get("save_recovered_title"), Loc.F("save_recovered_body", NumberFormat.Duration(age)), Loc.Get("ok"), null, null, null);
         }
