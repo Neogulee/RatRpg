@@ -11,26 +11,28 @@ namespace RatRpg.Core
     {
         // ------------------------------------------------------------------ rows
 
-        /// <summary>Is this class slot in the back row? (default: everyone front — today's behavior)</summary>
-        public bool InBackRow(HeroClass h) { return S.BackRow[(int)h]; }
+        /// <summary>Is this slot in the back row? (default: everyone front)</summary>
+        public bool InBackRow(HeroClass h) { return InBackRowSlot((int)h); }
+        public bool InBackRowSlot(int slot) { return S.BackRow[slot]; }
 
-        public void SetBackRow(HeroClass h, bool back)
+        public void SetBackRow(HeroClass h, bool back) { SetBackRowSlot((int)h, back); }
+        public void SetBackRowSlot(int slot, bool back)
         {
-            if (S.BackRow[(int)h] == back) return;
-            S.BackRow[(int)h] = back;
-            Emit(GameEventType.RowChanged, (int)h, back ? 1 : 0);
+            if (S.BackRow[slot] == back) return;
+            S.BackRow[slot] = back;
+            EmitHero(GameEventType.RowChanged, slot, back ? 1 : 0);
         }
 
-        /// <summary>Who enemies swing at: the front row first (a front digger taunts), then the back row.</summary>
+        /// <summary>Who enemies swing at: the front row first (a front digger taunts — the first one standing), then the back row.</summary>
         private Unit RowTarget()
         {
-            var d = Heroes[0];
-            if (S.IsHired(HeroClass.Digger) && d.Alive && !S.BackRow[0]) return d;
+            for (int i = 0; i < PartySlots; i++)
+                if (Heroes[i].Class == HeroClass.Digger && S.IsHiredAt(i) && Heroes[i].Alive && !S.BackRow[i]) return Heroes[i];
             for (int pass = 0; pass < 2; pass++)
-                for (int i = 0; i < HeroDef.Count; i++)
+                for (int i = 0; i < PartySlots; i++)
                 {
                     var u = Heroes[i];
-                    if (S.IsHired(u.Class) && u.Alive && S.BackRow[i] == (pass == 1)) return u;
+                    if (S.IsHiredAt(u.Slot) && u.Alive && S.BackRow[i] == (pass == 1)) return u;
                 }
             return null;
         }
@@ -38,14 +40,14 @@ namespace RatRpg.Core
         /// <summary>Damage a hero takes, by row (back row is harder to reach; timid rats love it there).</summary>
         private double RowHurtMult(Unit u)
         {
-            if (!u.IsHero || !S.BackRow[(int)u.Class]) return 1;
+            if (!u.IsHero || !S.BackRow[u.Slot]) return 1;
             double m = 1 - Balance.BackRowHurtCut;
-            if (HasTrait(u.Class, MemberTrait.Timid)) m *= (1 - Balance.TraitTimidBackCut) / (1 - Balance.TraitTimidCut); // timid: 25% in back instead of 10%
+            if (HasTrait(u.Slot, MemberTrait.Timid)) m *= (1 - Balance.TraitTimidBackCut) / (1 - Balance.TraitTimidCut); // timid: 25% in back instead of 10%
             return m;
         }
 
         /// <summary>A melee digger in the back row hits softer.</summary>
-        private double RowDmgMult(Unit u) { return u.IsHero && u.Class == HeroClass.Digger && S.BackRow[0] ? 1 - Balance.BackRowMeleeCut : 1; }
+        private double RowDmgMult(Unit u) { return u.IsHero && u.Class == HeroClass.Digger && S.BackRow[u.Slot] ? 1 - Balance.BackRowMeleeCut : 1; }
 
         // ------------------------------------------------------------------ camp jobs
 

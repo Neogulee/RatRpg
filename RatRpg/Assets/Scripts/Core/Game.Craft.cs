@@ -108,11 +108,12 @@ namespace RatRpg.Core
         {
             var it = S.HeirloomPending;
             if (it == null) return;
-            if (S.HeirloomHero >= 0 && !S.IsHired((HeroClass)S.HeirloomHero)) return; // waits for that hero's hire
+            if (S.HeirloomHero >= 0 && !S.IsHiredAt(S.HeirloomHero)) return; // waits for that hero's hire
             S.HeirloomPending = null;
-            if (S.HeirloomHero >= 0) Equip((HeroClass)S.HeirloomHero, it);
+            if (S.HeirloomHero >= 0) EquipSlot(S.HeirloomHero, it);
             else if (!TryAutoEquip(it)) S.Inventory.Add(it);
-            Emit(GameEventType.HeirloomReturned, S.HeirloomHero, 0, it.Id.ToString());
+            if (S.HeirloomHero >= 0) EmitHero(GameEventType.HeirloomReturned, S.HeirloomHero, 0, it.Id.ToString());
+            else Emit(GameEventType.HeirloomReturned, -1, 0, it.Id.ToString());
             S.HeirloomHero = -1;
         }
     }

@@ -26,19 +26,20 @@ namespace RatRpg.Core
             // V: 0 = kept/salvaged, 1 = equipped as an upgrade, 2 = gave a hero a legendary power they lacked.
             // The UI only celebrates 2 — legendaries are common enough later that "found one" alone is noise.
             bool upgrade = TryAutoEquip(it);
-            int heroGot = -1;
+            int heroGot = -1; // slot
             if (upgrade)
-                for (int i = 0; i < HeroDef.Count && heroGot < 0; i++)
-                    if (S.GetEquipped((HeroClass)i, it.Slot) == it) heroGot = i;
+                for (int i = 0; i < PartySlots && heroGot < 0; i++)
+                    if (S.GetEquippedAt(i, it.Slot) == it) heroGot = i;
             // first time ever this hero wields this power (survives migrations): a codex entry
             bool newPower = false;
             if (upgrade && it.Legendary != LegendaryEffect.None && heroGot >= 0)
             {
                 int bit = 1 << (int)it.Legendary;
-                newPower = (S.LegendaryPowers[heroGot] & bit) == 0;
-                S.LegendaryPowers[heroGot] |= bit;
+                int cls = (int)Heroes[heroGot].Class; // the codex is per class
+                newPower = (S.LegendaryPowers[cls] & bit) == 0;
+                S.LegendaryPowers[cls] |= bit;
             }
-            Emit(GameEventType.ItemDropped, (int)it.Rarity, newPower ? 2 : upgrade ? 1 : 0, heroGot + ":" + (int)it.Legendary);
+            Events.Add(new GameEvent { Type = GameEventType.ItemDropped, Time = S.PlayTime, A = (int)it.Rarity, V = newPower ? 2 : upgrade ? 1 : 0, Slot = heroGot, S = (heroGot < 0 ? -1 : (int)Heroes[heroGot].Class) + ":" + (int)it.Legendary });
             if (upgrade) return;
             if ((it.HasKeywords || (int)it.Rarity >= S.KeepMinRarity) && S.Inventory.Count < Balance.InventoryCap)
             {
@@ -61,16 +62,16 @@ namespace RatRpg.Core
         public bool TryAutoEquip(Item it)
         {
             int best = -1; double bestGain = 0;
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
-                var h = (HeroClass)i;
-                if (!S.IsHired(h)) continue;
-                var cur = S.GetEquipped(h, it.Slot);
+                if (!S.IsHiredAt(i)) continue;
+                var h = Heroes[i].Class;
+                var cur = S.GetEquippedAt(i, it.Slot);
                 double gain = EquipScore(it, h) - (cur == null ? 0 : EquipScore(cur, h));
                 if (gain > bestGain) { bestGain = gain; best = i; }
             }
             if (best < 0) return false;
-            Equip((HeroClass)best, it);
+            EquipSlot(best, it);
             return true;
         }
 
@@ -84,12 +85,15 @@ namespace RatRpg.Core
             return s;
         }
 
-        public void Equip(HeroClass h, Item it)
+        public void Equip(HeroClass h, Item it) { EquipSlot((int)h, it); }
+
+        /// <summary>Put an item on the rat in a party slot; what it replaces goes to whoever it suits, else the bag / salvage.</summary>
+        public void EquipSlot(int slot, Item it)
         {
             S.Inventory.Remove(it);
-            var old = S.GetEquipped(h, it.Slot);
-            S.SetEquipped(h, it.Slot, it);
-            Emit(GameEventType.ItemEquipped, (int)h, (int)it.Rarity, it.Id.ToString());
+            var old = S.GetEquippedAt(slot, it.Slot);
+            S.SetEquippedAt(slot, it.Slot, it);
+            EmitHero(GameEventType.ItemEquipped, slot, (int)it.Rarity, it.Id.ToString());
             if (old != null)
             {
                 // the old item may fit someone else

@@ -60,7 +60,7 @@ namespace RatRpg.Core
                 {
                     if (c.Recruit != null) continue;
                     double sc = 0;
-                    for (int h = 0; h < HeroDef.Count; h++) if (S.IsHired((HeroClass)h)) sc = Math.Max(sc, c.Score((HeroClass)h));
+                    for (int h = 0; h < PartySlots; h++) if (S.IsHiredAt(h)) sc = Math.Max(sc, c.Score(SlotClass(h)));
                     if (sc > bestScore) { bestScore = sc; best = c; }
                 }
                 S.ChestOffer.Clear();

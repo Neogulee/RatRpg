@@ -8,7 +8,23 @@ namespace RatRpg.Core
     /// </summary>
     public static class AutoPlayer
     {
+        /// <summary>Per class.</summary>
         public static readonly double[] HeroWeights = { 1.0, 1.25, 0.8, 1.1 };
+
+        /// <summary>Auto-training weights per slot: home slots carry their class's weight, free slots 1 (x the class weight of whoever is there).</summary>
+        public static double[] DefaultSlotWeights()
+        {
+            var w = new double[GameState.MaxPartySlots];
+            for (int i = 0; i < w.Length; i++) w[i] = i < HeroWeights.Length ? HeroWeights[i] : 1;
+            return w;
+        }
+
+        /// <summary>Weight of a slot; a per-class array (HeroDef.Count long) applies to free slots by class.</summary>
+        public static double SlotWeight(double[] weights, int slot, HeroClass cls)
+        {
+            if (slot < HeroDef.Count) return weights[slot];
+            return slot < weights.Length ? weights[slot] * HeroWeights[(int)cls] : weights[(int)cls];
+        }
 
         /// <summary>Spend gold on hero levels. Returns number of levels bought.</summary>
         public static int SpendGold(Game g, double[] weights = null, int maxBuys = 2000)
@@ -18,21 +34,21 @@ namespace RatRpg.Core
             for (int iter = 0; iter < maxBuys; iter++)
             {
                 int best = -1; double bestScore = double.MaxValue;
-                for (int i = 0; i < HeroDef.Count; i++)
+                for (int i = 0; i < g.PartySlots; i++)
                 {
-                    var h = (HeroClass)i;
-                    if (weights[i] <= 0 || !g.IsHeroUnlocked(h)) continue;
+                    double weight = SlotWeight(weights, i, g.SlotClass(i));
+                    if (weight <= 0 || !g.SlotUnlocked(i)) continue;
                     int L = g.S.HeroLevels[i];
-                    double cost = g.CostOf(h, L);
+                    double cost = g.SlotCost(i, L);
                     if (L == 0) { if (g.S.Gold >= cost) { best = i; bestScore = -1; break; } continue; }
-                    double score = cost / weights[i];
+                    double score = cost / weight;
                     // close to a milestone? pull it forward
                     int toMilestone = Balance.MilestoneEvery - L % Balance.MilestoneEvery;
                     if (toMilestone <= 3) score *= 0.5;
                     if (score < bestScore) { bestScore = score; best = i; }
                 }
                 if (best < 0) break;
-                if (!g.LevelUp((HeroClass)best)) break;
+                if (!g.LevelUpSlot(best)) break;
                 bought++;
             }
             return bought;

@@ -24,9 +24,9 @@ namespace RatRpg.Core
         PupGrown,              // F2: a rescued pup grew into a member (A = class, V = stars, S = member id; MemberJoined also fires)
         BoardRefreshed,        // F2: new rats on the camp notice board (A = count)
         BurrowFull,            // F2: a newcomer couldn't fit — became acorns (V = acorns)
-        RowChanged,            // F3: a class slot moved row (A = class, V = 1 back / 0 front)
+        RowChanged,            // F3: a slot moved row (A = class, Slot, V = 1 back / 0 front)
         MembersMerged,         // F3: two rats became one (A = class, V = new stars, S = member id)
-        MemberAssigned,        // F1: a member took a class slot on the expedition (A = slot, V = arrival level, S = member id)
+        MemberAssigned,        // F1: a member took a slot on the expedition (A = class, Slot, V = arrival level, S = member id)
         SynergyTierUp,         // a tag synergy reached a new tier (A = KeywordTag, V = tier 1..3)
         ChestOpened,           // a boss chest opened (always by itself since 2026-12-18; V = 1, S = tag of its item's first keyword, "-1" = rat/none)
         RareAppeared,          // a golden runaway is on the field (A = zone, S = species key)
@@ -45,6 +45,9 @@ namespace RatRpg.Core
         public int A;          // hero index / stage / rarity etc.
         public double V;       // amount
         public string S;       // id
+        /// <summary>Hero events: the party slot they are about (F3b), -1 = none. A stays the rat's class.</summary>
+        public int Slot { get { return _slotPlus1 - 1; } set { _slotPlus1 = value + 1; } }
+        private int _slotPlus1;  // so a bare new GameEvent says "none"
 
         public override string ToString() { return Type + "(" + A + "," + V + "," + S + ")"; }
     }
@@ -53,6 +56,7 @@ namespace RatRpg.Core
     {
         public bool IsHero;
         public HeroClass Class;
+        public int Slot = -1;        // heroes: party slot (F3b)
         public string Key;
         public string SpriteKey;
         public bool IsBoss;
@@ -107,7 +111,7 @@ namespace RatRpg.Core
         public bool RecordCombatEvents = true;   // turn off in simulations for speed
         public bool Offline;                      // offline fast-forward: no cart
 
-        public readonly Unit[] Heroes = new Unit[HeroDef.Count];
+        public readonly Unit[] Heroes = new Unit[GameState.MaxPartySlots]; // by party slot (home slots first: Heroes[(int)class])
         public readonly List<Unit> Enemies = new List<Unit>();
 
         // transient run state
@@ -161,8 +165,11 @@ namespace RatRpg.Core
         {
             S = state;
             Rng = new Rng(seed ?? state.RngState);
-            for (int i = 0; i < HeroDef.Count; i++)
-                Heroes[i] = new Unit { IsHero = true, Class = (HeroClass)i, Key = HeroDef.All[i].Key };
+            for (int i = 0; i < Heroes.Length; i++)
+            {
+                int c = i < HeroDef.Count ? i : 0;
+                Heroes[i] = new Unit { IsHero = true, Slot = i, Class = (HeroClass)c, Key = HeroDef.All[c].Key, Interval = 1 };
+            }
             if (S.HeroLevels[0] <= 0) S.HeroLevels[0] = 1; // the digger is always with you
             S.EnsureFamily();
             RefreshHeroStats(true);
@@ -216,20 +223,22 @@ namespace RatRpg.Core
         }
 
         /// <summary>Level cost including the Thrift talent discount.</summary>
-        public double CostOf(HeroClass h, int currentLevel)
+        public double SlotCost(int slot, int currentLevel)
         {
-            return LevelCost(h, currentLevel) * Math.Pow(1 - Balance.ThriftDiscountPerLevel, S.Talents[(int)TalentType.Thrift]) * TraitCostMult(h);
+            return LevelCost(SlotClass(slot), currentLevel) * Math.Pow(1 - Balance.ThriftDiscountPerLevel, S.Talents[(int)TalentType.Thrift]) * TraitCostMult(slot);
         }
+        public double CostOf(HeroClass h, int currentLevel) { return SlotCost((int)h, currentLevel); }
 
         /// <summary>Auto-training (auto level-up) unlocks at zone 3 or after the first migration.</summary>
         public bool AutoLevelUnlocked { get { return S.Prestiges > 0 || ZoneOf(S.BestStageEver) >= Balance.AutoLevelUnlockZone; } }
 
-        public double LevelCostN(HeroClass h, int n)
+        public double LevelCostN(HeroClass h, int n) { return SlotLevelCostN((int)h, n); }
+        public double SlotLevelCostN(int slot, int n)
         {
             // geometric series cost for buying n levels
-            int L = S.HeroLevels[(int)h];
+            int L = S.HeroLevels[slot];
             double r = Balance.HeroCostGrowth;
-            return CostOf(h, L) * (Math.Pow(r, n) - 1) / (r - 1);
+            return SlotCost(slot, L) * (Math.Pow(r, n) - 1) / (r - 1);
         }
 
         public static double BaseHeroDmg(HeroClass h, int level)
@@ -255,12 +264,13 @@ namespace RatRpg.Core
 
         public double ForgeMult { get { return 1 + Balance.ForgePerLevel * S.Buildings[(int)BuildingType.Forge]; } }
 
-        public double GearSum(HeroClass h, AffixType t)
+        public double GearSum(HeroClass h, AffixType t) { return SlotGearSum((int)h, t); }
+        public double SlotGearSum(int slot, AffixType t)
         {
             double s = 0;
-            for (int slot = 0; slot < 3; slot++)
+            for (int part = 0; part < 3; part++)
             {
-                var it = S.GetEquipped(h, (ItemSlot)slot);
+                var it = S.GetEquippedAt(slot, (ItemSlot)part);
                 if (it == null) continue;
                 s += it.AffixSum(t);
                 if (t == AffixType.DmgPct && it.Slot == ItemSlot.Weapon) s += it.MainPct;
@@ -270,11 +280,12 @@ namespace RatRpg.Core
             return s;
         }
 
-        public bool HasLegendary(HeroClass h, LegendaryEffect e)
+        public bool HasLegendary(HeroClass h, LegendaryEffect e) { return SlotHasLegendary((int)h, e); }
+        public bool SlotHasLegendary(int slot, LegendaryEffect e)
         {
-            for (int slot = 0; slot < 3; slot++)
+            for (int part = 0; part < 3; part++)
             {
-                var it = S.GetEquipped(h, (ItemSlot)slot);
+                var it = S.GetEquippedAt(slot, (ItemSlot)part);
                 if (it != null && it.Legendary == e) return true;
             }
             return false;
@@ -282,7 +293,7 @@ namespace RatRpg.Core
 
         public bool PartyHasLegendary(LegendaryEffect e)
         {
-            for (int i = 0; i < HeroDef.Count; i++) if (S.IsHired((HeroClass)i) && HasLegendary((HeroClass)i, e)) return true;
+            for (int i = 0; i < PartySlots; i++) if (S.IsHiredAt(i) && SlotHasLegendary(i, e)) return true;
             return false;
         }
 
@@ -336,7 +347,7 @@ namespace RatRpg.Core
             get
             {
                 double gear = 0;
-                for (int i = 0; i < HeroDef.Count; i++) if (S.IsHired((HeroClass)i)) gear += GearSum((HeroClass)i, AffixType.GoldPct);
+                for (int i = 0; i < PartySlots; i++) if (S.IsHiredAt(i)) gear += SlotGearSum(i, AffixType.GoldPct);
                 return (1 + Balance.AcornGoldBonus * S.Acorns)
                      * (1 + Balance.TalentGoldPerLevel * S.Talents[(int)TalentType.GoldenWhiskers])
                      * (1 + Balance.TreasuryPerLevel * S.Buildings[(int)BuildingType.Treasury])
@@ -358,17 +369,19 @@ namespace RatRpg.Core
             }
         }
 
-        public double HeroDmg(HeroClass h)
+        public double HeroDmg(HeroClass h) { return SlotDmg((int)h); }
+        public double SlotDmg(int slot)
         {
-            var u = Heroes[(int)h];
-            double d = BaseHeroDmg(h, S.HeroLevels[(int)h]) * GlobalDmgMult * (1 + GearSum(h, AffixType.DmgPct) / 100.0) * StarMult(h);
-            if (u.Alive && u.HpFrac < 0.5 && HasLegendary(h, LegendaryEffect.Berserk)) d *= 2;
+            var u = Heroes[slot];
+            double d = BaseHeroDmg(u.Class, S.HeroLevels[slot]) * GlobalDmgMult * (1 + SlotGearSum(slot, AffixType.DmgPct) / 100.0) * StarMult(slot);
+            if (u.Alive && u.HpFrac < 0.5 && SlotHasLegendary(slot, LegendaryEffect.Berserk)) d *= 2;
             return double.IsNaN(d) ? 0 : Math.Min(d, NumberCeiling);
         }
 
-        public double HeroMaxHp(HeroClass h)
+        public double HeroMaxHp(HeroClass h) { return SlotMaxHp((int)h); }
+        public double SlotMaxHp(int slot)
         {
-            double v = BaseHeroHp(h, S.HeroLevels[(int)h]) * GlobalHpMult * HerbAura * (1 + GearSum(h, AffixType.HpPct) / 100.0) * StarMult(h) * TraitHpMult(h) * (1 + CampCookHp);
+            double v = BaseHeroHp(Heroes[slot].Class, S.HeroLevels[slot]) * GlobalHpMult * HerbAura * (1 + SlotGearSum(slot, AffixType.HpPct) / 100.0) * StarMult(slot) * TraitHpMult(slot) * (1 + CampCookHp);
             return double.IsNaN(v) ? 1 : Math.Min(v, NumberCeiling);
         }
 
@@ -377,7 +390,7 @@ namespace RatRpg.Core
         {
             get
             {
-                int L = S.HeroLevels[(int)HeroClass.Slinger];
+                int L = LeadLevel(HeroClass.Slinger);
                 if (L <= 0) return 1;
                 return 1 + Balance.SlingerMarkBase + Balance.SlingerMarkPerMilestone * (L / Balance.MilestoneEvery);
             }
@@ -388,7 +401,7 @@ namespace RatRpg.Core
         {
             get
             {
-                int L = S.HeroLevels[(int)HeroClass.EmberMage];
+                int L = LeadLevel(HeroClass.EmberMage);
                 if (L <= 0) return 1;
                 return 1 + Balance.EmberAuraBase + Balance.EmberAuraPerMilestone * (L / Balance.MilestoneEvery);
             }
@@ -399,7 +412,7 @@ namespace RatRpg.Core
         {
             get
             {
-                int L = S.HeroLevels[(int)HeroClass.Herbalist];
+                int L = LeadLevel(HeroClass.Herbalist);
                 if (L <= 0) return 1;
                 double per = Balance.HerbHastePerMilestone * (S.HasTradition(1, 1) ? Balance.TradAntidoteHaste : 1);
                 return 1 + per * (L / Balance.MilestoneEvery);
@@ -411,20 +424,22 @@ namespace RatRpg.Core
         {
             get
             {
-                int L = S.HeroLevels[(int)HeroClass.Herbalist];
+                int L = LeadLevel(HeroClass.Herbalist);
                 if (L <= 0) return 1;
                 return 1 + Balance.HerbAuraBase + Balance.HerbAuraPerMilestone * (L / Balance.MilestoneEvery);
             }
         }
 
-        public double HeroInterval(HeroClass h)
+        public double HeroInterval(HeroClass h) { return SlotInterval((int)h); }
+        public double SlotInterval(int slot)
         {
-            return HeroDef.Get(h).AttackInterval / (1 + GearSum(h, AffixType.AtkSpeedPct) / 100.0) / HerbHaste / SwarmHaste / TraitSpeed(h);
+            return HeroDef.Get(Heroes[slot].Class).AttackInterval / (1 + SlotGearSum(slot, AffixType.AtkSpeedPct) / 100.0) / HerbHaste / SwarmHaste / TraitSpeed(slot);
         }
 
-        public double HeroCrit(HeroClass h)
+        public double HeroCrit(HeroClass h) { return SlotCrit((int)h); }
+        public double SlotCrit(int slot)
         {
-            return Math.Min(0.75, Balance.CritChanceBase + GearSum(h, AffixType.CritChance) / 100.0 + (S.HasTradition(2, 0) ? Balance.TradSharpEyesCrit : 0));
+            return Math.Min(0.75, Balance.CritChanceBase + SlotGearSum(slot, AffixType.CritChance) / 100.0 + (S.HasTradition(2, 0) ? Balance.TradSharpEyesCrit : 0));
         }
 
         public double CritMult { get { return Balance.CritMult + (S.HasTradition(2, 0) ? 0.5 : 0); } }
@@ -433,11 +448,11 @@ namespace RatRpg.Core
         public double PartyDps()
         {
             double s = 0;
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
-                var h = (HeroClass)i;
-                if (!S.IsHired(h)) continue;
-                double d = HeroDmg(h) / HeroInterval(h) * (1 + HeroCrit(h) * (CritMult - 1));
+                if (!S.IsHiredAt(i)) continue;
+                var h = Heroes[i].Class;
+                double d = SlotDmg(i) / SlotInterval(i) * (1 + SlotCrit(i) * (CritMult - 1));
                 if (h == HeroClass.EmberMage) d *= 1.8; // aoe
                 if (h == HeroClass.Herbalist) d *= 0.5; // spends time healing
                 s += d;
@@ -448,7 +463,7 @@ namespace RatRpg.Core
         public double PartyEhp()
         {
             double s = 0;
-            for (int i = 0; i < HeroDef.Count; i++) if (S.IsHired((HeroClass)i)) s += HeroMaxHp((HeroClass)i);
+            for (int i = 0; i < PartySlots; i++) if (S.IsHiredAt(i)) s += SlotMaxHp(i);
             return s;
         }
 
@@ -467,6 +482,17 @@ namespace RatRpg.Core
             Events.Add(new GameEvent { Type = t, Time = S.PlayTime, A = a, V = v, S = s });
         }
 
+        /// <summary>An event about the rat in a party slot: A = its class, Slot = the slot.</summary>
+        private void EmitHero(GameEventType t, int slot, double v = 0, string s = null)
+        {
+            Events.Add(new GameEvent { Type = t, Time = S.PlayTime, A = (int)Heroes[slot].Class, Slot = slot, V = v, S = s });
+        }
+
+        private void EmitHeroCombat(GameEventType t, int slot, double v = 0, string s = null)
+        {
+            if (RecordCombatEvents) EmitHero(t, slot, v, s);
+        }
+
         private void EmitCombat(GameEventType t, int a = 0, double v = 0, string s = null)
         {
             if (RecordCombatEvents) Emit(t, a, v, s);
@@ -476,15 +502,15 @@ namespace RatRpg.Core
 
         public void RefreshHeroStats(bool fullHeal)
         {
+            SyncSlots();
             RefreshKeywords();
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < PartySlots; i++)
             {
-                var h = (HeroClass)i;
                 var u = Heroes[i];
-                if (!S.IsHired(h)) { u.Hp = 0; u.MaxHp = 0; continue; }
+                if (!S.IsHiredAt(i)) { u.Hp = 0; u.MaxHp = 0; continue; }
                 double frac = u.MaxHp > 0 ? u.Hp / u.MaxHp : 1;
-                u.MaxHp = HeroMaxHp(h);
-                u.Interval = HeroInterval(h);
+                u.MaxHp = SlotMaxHp(i);
+                u.Interval = SlotInterval(i);
                 if (fullHeal) { u.Hp = u.MaxHp; u.PoisonTimer = 0; u.PoisonDps = 0; }
                 else if (frac > 0) u.Hp = Math.Max(1e-9, frac * u.MaxHp);
                 // dead heroes stay dead until respawn

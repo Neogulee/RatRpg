@@ -101,7 +101,7 @@ namespace RatRpg.Sim
                                 case GameEventType.TrophyGained: text = Loc.F("trophy_gained", Loc.Get(TrophyDef.LocKey(e.A)), TrophyDef.Roman((int)e.V), Game.TrophyEffectText(e.A, (int)e.V)); break;
                             }
                             if (text == null || e.Time < fromH * 3600) continue;
-                            sb.AppendLine($"| {NumberFormat.Duration(e.Time)} | {text.Replace("|", "/")} | 지역 {g.S.Zone}, 영웅 Lv {string.Join("/", g.S.HeroLevels)} |");
+                            sb.AppendLine($"| {NumberFormat.Duration(e.Time)} | {text.Replace("|", "/")} | 지역 {g.S.Zone}, 영웅 Lv {string.Join("/", g.S.HeroLevels.Take(g.PartySlots))} |");
                             lines++;
                         }
                         g.Events.Clear();
@@ -127,7 +127,7 @@ namespace RatRpg.Sim
                             if (e.Type == GameEventType.ItemEquipped && e.V < 2) continue;
                             if (e.Type == GameEventType.ItemDropped && e.A < 3) continue;
                             if (e.Type == GameEventType.CartAppeared || e.Type == GameEventType.CartMissed) continue;
-                            Console.WriteLine($"{NumberFormat.Duration(e.Time),8}  {e.Type,-18} A={e.A} V={NumberFormat.Short(e.V)} {e.S}  | stage {g.S.Stage} gold {NumberFormat.Short(g.S.Gold)} lv {string.Join("/", g.S.HeroLevels)}");
+                            Console.WriteLine($"{NumberFormat.Duration(e.Time),8}  {e.Type,-18} A={e.A} V={NumberFormat.Short(e.V)} {e.S}  | stage {g.S.Stage} gold {NumberFormat.Short(g.S.Gold)} lv {string.Join("/", g.S.HeroLevels.Take(g.PartySlots))}");
                         }
                         g.Events.Clear();
                     }

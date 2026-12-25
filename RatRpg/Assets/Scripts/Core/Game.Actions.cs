@@ -8,13 +8,17 @@ namespace RatRpg.Core
     {
         // ============================================================== player actions
 
-        public bool CanLevel(HeroClass h) { return IsHeroUnlocked(h) && S.Gold >= CostOf(h, S.HeroLevels[(int)h]); }
+        public bool CanLevel(HeroClass h) { return CanLevelSlot((int)h); }
+        public bool CanLevelSlot(int slot) { return SlotUnlocked(slot) && S.Gold >= SlotCost(slot, S.HeroLevels[slot]); }
 
-        public bool LevelUp(HeroClass h)
+        public bool LevelUp(HeroClass h) { return LevelUpSlot((int)h); }
+
+        /// <summary>Train the rat in a slot one level (a home slot at level 0: hire it).</summary>
+        public bool LevelUpSlot(int i)
         {
-            if (!IsHeroUnlocked(h)) return false;
-            int i = (int)h;
-            double c = CostOf(h, S.HeroLevels[i]);
+            if (!SlotUnlocked(i)) return false;
+            int cls = (int)SlotClass(i);
+            double c = SlotCost(i, S.HeroLevels[i]);
             if (S.Gold < c) return false;
             S.Gold -= c;
             int before = S.HeroLevels[i];
@@ -22,19 +26,19 @@ namespace RatRpg.Core
             int L = S.HeroLevels[i];
             if (before == 0)
             {
-                bool first = (S.HeroesEverHired & (1 << i)) == 0;
-                S.HeroesEverHired |= 1 << i;
-                Emit(GameEventType.HeroHired, i, first ? 1 : 0); // V=1: the first time ever
+                bool first = (S.HeroesEverHired & (1 << cls)) == 0;
+                S.HeroesEverHired |= 1 << cls;
+                EmitHero(GameEventType.HeroHired, i, first ? 1 : 0); // V=1: the first time ever
                 var u = Heroes[i];
-                u.MaxHp = HeroMaxHp(h); u.Hp = RespawnTimer > 0 ? 0 : u.MaxHp; u.Cooldown = 0.5; u.Interval = HeroInterval(h);
+                u.MaxHp = SlotMaxHp(i); u.Hp = RespawnTimer > 0 ? 0 : u.MaxHp; u.Cooldown = 0.5; u.Interval = SlotInterval(i);
                 AutoEquipFromInventory();
                 PlaceHeirloom();
             }
-            else EmitCombat(GameEventType.LevelUp, i, L);
+            else EmitHeroCombat(GameEventType.LevelUp, i, L);
             bool bestEver = L > S.BestHeroLevels[i];
             if (bestEver) S.BestHeroLevels[i] = L;
-            if (L % Balance.MilestoneEvery == 0) Emit(GameEventType.HeroMilestone, i, L, bestEver ? "first" : null); // S="first": never been this high (re-climbs after a migration stay quiet)
-            if (L == Balance.SkillUnlockLevel || L == Balance.Skill2UnlockLevel) Emit(GameEventType.SkillUnlocked, i, L);
+            if (L % Balance.MilestoneEvery == 0) EmitHero(GameEventType.HeroMilestone, i, L, bestEver ? "first" : null); // S="first": never been this high (re-climbs after a migration stay quiet)
+            if (L == Balance.SkillUnlockLevel || L == Balance.Skill2UnlockLevel) EmitHero(GameEventType.SkillUnlocked, i, L);
             RefreshHeroStats(false);
             return true;
         }
@@ -53,10 +57,11 @@ namespace RatRpg.Core
         }
 
         /// <summary>Buy as many levels as affordable up to max; returns count bought.</summary>
-        public int LevelUpMany(HeroClass h, int max)
+        public int LevelUpMany(HeroClass h, int max) { return LevelUpManySlot((int)h, max); }
+        public int LevelUpManySlot(int slot, int max)
         {
             int n = 0;
-            while (n < max && LevelUp(h)) n++;
+            while (n < max && LevelUpSlot(slot)) n++;
             return n;
         }
 

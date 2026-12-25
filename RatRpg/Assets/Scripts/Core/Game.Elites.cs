@@ -193,7 +193,7 @@ namespace RatRpg.Core
             if (dmg <= 0) return;
             // a prick never lands the killing blow by itself: thorns wear a hero down, the boss's own hits finish it
             attacker.Hp = Math.Max(attacker.MaxHp * 0.01, attacker.Hp - dmg);
-            EmitCombat(GameEventType.HeroHurt, (int)attacker.Class, dmg, target.SpawnId.ToString());
+            EmitHeroCombat(GameEventType.HeroHurt, attacker.Slot, dmg, target.SpawnId.ToString());
         }
     }
 }
