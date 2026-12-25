@@ -249,8 +249,8 @@ namespace RatRpg.Core
 
         // ---------- Automation ----------
         // "housekeeping" (12-25, DES-01): the teahouse spends ore and acorns by itself, by the same rules as AutoPlayer
-        public static int AutoSpendUnlockPrestiges = 3;   // switched on by default when unlocked, like auto-migrate
-        public static double AutoTalentFraction = 0.3;     // right after a migration: a talent may cost up to this share of the held acorns
+        public static int AutoSpendUnlockPrestiges = 2;   // switched on when unlocked, like auto-migrate. At 3 the wait itself cost 17 % (untended_cost), at 2: 7 %
+        public static double AutoTalentFraction = 0.1;     // right after a migration: a talent may cost up to this share of the held acorns (0.3 slowed the idle ending 11.8 -> 15.2 h)
         public static double AutoTalentIdleFraction = 0.1; // during a run: hold on to more of the acorn bonus
         public static int AutoMigrateUnlockPrestiges = 5; // was 10; switched on by default when unlocked (A11: hands-off players, notes/gameplay.md)
 

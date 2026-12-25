@@ -168,13 +168,13 @@ public static partial class PreviewProgram
             RunnerEvent(new GameEvent { Type = GameEventType.AutoSpendUnlocked });
             FakeRuntime.Run(0.4f);
             ExpectOnScreen(Loc.Get("auto_spend_unlocked"), "housekeeping unlock notice");
-            if (lang == "en") Shot("desk_clear_1920_house_notice_en");
+            Shot("desk_clear_1920_house_unlocked_" + lang);
         }
         FakeRuntime.Run(61f);
         RunnerEvent(new GameEvent { Type = GameEventType.AutoSpent, A = 7, V = 3 });
         FakeRuntime.Run(0.4f);
         ExpectOnScreen(Loc.F("auto_spent", 7, 3), "housekeeping line");
-        Shot("desk_clear_1920_house_notice_ko");
+        Shot("desk_clear_1920_house_spent");
         RunnerEvent(new GameEvent { Type = GameEventType.AutoSpent, A = 11, V = 2 });
         FakeRuntime.Run(8f);
         ExpectNoText(Loc.F("auto_spent", 11, 2), "a second housekeeping line within the minute");

@@ -18,20 +18,21 @@ namespace RatRpg.Sim
 
         private static void Run(Game g, double seconds) { for (int i = 0; i < seconds * 10; i++) g.Tick(0.1); }
 
-        [Test] public static void AutoSpend_UnlocksOnThirdMigration_SwitchedOn()
+        [Test] public static void AutoSpend_UnlocksOnSecondMigration_SwitchedOn()
         {
             var g = Game.NewGame(4);
-            A.Eq(3, Balance.AutoSpendUnlockPrestiges);
+            const int at = 2;
+            A.Eq(at, Balance.AutoSpendUnlockPrestiges);
             for (int n = 1; n <= 4; n++)
             {
                 g.S.MaxStage = g.S.Stage = Balance.PrestigeMinZone * Balance.StagesPerZone;
                 g.S.RunGoldEarned = Balance.AcornGoldDivisor * 1e6 * Math.Pow(100, n);
                 g.Events.Clear();
                 A.True(g.Prestige(), "migration " + n);
-                A.Eq(n >= 3, g.S.AutoBuild && g.S.AutoTalents, "switched on after migration " + n);
-                A.Eq(n >= 3, g.AutoSpendUnlocked);
-                A.Eq(n == 3 ? 1 : 0, g.Events.Count(e => e.Type == GameEventType.AutoSpendUnlocked), "unlock event at migration " + n);
-                A.Eq(n >= 3, g.S.Talents.Sum() > 0, "acorns go into talents right after migration " + n);
+                A.Eq(n >= at, g.S.AutoBuild && g.S.AutoTalents, "switched on after migration " + n);
+                A.Eq(n >= at, g.AutoSpendUnlocked);
+                A.Eq(n == at ? 1 : 0, g.Events.Count(e => e.Type == GameEventType.AutoSpendUnlocked), "unlock event at migration " + n);
+                A.Eq(n >= at, g.S.Talents.Sum() > 0, "acorns go into talents right after migration " + n);
             }
         }
 
@@ -103,7 +104,7 @@ namespace RatRpg.Sim
             // "before the feature" = the unlock is out of reach; past the unlock, both switches off
             Func<bool, Game> play = feature =>
             {
-                Balance.AutoSpendUnlockPrestiges = feature ? 3 : int.MaxValue;
+                Balance.AutoSpendUnlockPrestiges = feature ? 2 : int.MaxValue;
                 var g = Game.NewGame(77);
                 g.S.Prestiges = 6; g.S.Acorns = 5000; g.S.Ore = 3000; g.S.AutoMigrate = true;
                 for (int i = 0; i < 30 * 60 * 10; i++) g.Tick(0.1);
