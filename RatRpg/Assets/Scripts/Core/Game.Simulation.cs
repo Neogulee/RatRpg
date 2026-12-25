@@ -32,7 +32,7 @@ namespace RatRpg.Core
         // The same in slices (CORE-11: 15 hours took half a second or more inside one frame): BeginOffline, StepOffline
         // once a frame until it says true, EndOffline. Do not Tick, save or spend in between.
         private OfflineReport _off;
-        private double _offT, _offDt;
+        private double _offT, _offDt, _offAutoOre, _offAutoAcorns;
         private bool _offPrevOffline, _offPrevRec;
         private int _offFirstEvent, _offPrevLevels;
 
@@ -52,6 +52,7 @@ namespace RatRpg.Core
             };
             _offT = 0; _offDt = dt;
             _offPrevOffline = Offline; _offPrevRec = RecordCombatEvents;
+            _offAutoOre = _autoOreSpent; _offAutoAcorns = _autoAcornsSpent;
             Offline = true; RecordCombatEvents = false;
             CartVisibleTimer = 0;
             _offFirstEvent = Events.Count; _offPrevLevels = _off.LevelsBefore;
@@ -84,13 +85,13 @@ namespace RatRpg.Core
             _off = null;
             Offline = _offPrevOffline; RecordCombatEvents = _offPrevRec;
             r.Gold = Math.Max(0, S.LifetimeGold - r.GoldBefore);
-            r.Ore = Math.Max(0, S.Ore - r.OreBefore);
+            r.Ore = Math.Max(0, S.Ore + (_autoOreSpent - _offAutoOre) - r.OreBefore);
             r.Kills = Math.Max(0, S.TotalKills - r.KillsBefore);
             r.Relics = Math.Max(0, S.Relics - r.RelicsBefore);
             r.BestZoneAfter = ZoneOf(S.BestStageEver);
             r.ZoneAfter = S.Zone;
             r.Legendaries = S.LegendariesFound - r.LegendsBefore;
-            r.MigrationGain = r.Migrations > 0 ? AcornDamageMult(S.Acorns) / AcornDamageMult(r.AcornsBefore) : 1;
+            r.MigrationGain = r.Migrations > 0 ? AcornDamageMult(S.Acorns + (_autoAcornsSpent - _offAutoAcorns)) / AcornDamageMult(r.AcornsBefore) : 1;
             LastOffline = r;
             return r;
         }
@@ -224,11 +225,12 @@ namespace RatRpg.Core
                 if (S.RunTime > 120) AcornRatePeak = Math.Max(AcornRatePeak, AcornRate);
                 CheckAchievements();
                 if (!_prestigeNotified && CanPrestige()) { _prestigeNotified = true; Emit(GameEventType.PrestigeAvailable, S.Prestiges); }
-                if (!_villageNotified && S.Ore >= BuildingCost(0) && TotalBuildingLevels() == 0) { _villageNotified = true; Emit(GameEventType.VillageAffordable); }
+                if (!_villageNotified && !AutoBuildOn && S.Ore >= BuildingCost(0) && TotalBuildingLevels() == 0) { _villageNotified = true; Emit(GameEventType.VillageAffordable); }
                 for (int t = 0; t < 3; t++)
                     if (CanChooseTradition(t) && !_traditionNotified[t]) { _traditionNotified[t] = true; Emit(GameEventType.TraditionAvailable, t); }
                 if (AutoSkillsUnlocked) AutoPlayer.UseSkillsSmart(this);
                 if (AutoMigrateUnlocked && S.AutoMigrate && AutoPlayer.ShouldPrestige(this, SecondsSinceProgress)) Prestige();
+                Housekeep(true, Balance.AutoTalentIdleFraction);
             }
 
             if (AutoLevelUnlocked && S.AutoLevel)

@@ -17,6 +17,7 @@ public static partial class PreviewProgram
         GearUpkeep();
         EmptyPlots();
         TabDots();
+        Housekeeping();
     }
 
     private static UiRoot MenuUi { get { return FakeRuntime.All<UiRoot>().First(); } }
@@ -106,6 +107,89 @@ public static partial class PreviewProgram
         g.S.Members.Clear(); g.S.Members.AddRange(members0);
         g.S.ChestsOpened = opened0;
         g.RefreshHeroStats(true);
+        FakeRuntime.Run(4f);
+        MenuUi.SetTransparent(clear0);
+        FakeRuntime.ClearBackground = bg0;
+        Screen.width = w0; Screen.height = h0;
+        FakeRuntime.Run(0.3f);
+    }
+
+    // 12-25 housekeeping (DES-01): the auto-build switch on the village tab and the auto-talents switch beside auto-migrate —
+    // locked (says when), on, off, clicked like a player would; English (the longer line) at all four text sizes; the notices.
+    private static void Housekeeping()
+    {
+        var g = G; var s = g.S;
+        int w0 = Screen.width, h0 = Screen.height;
+        bool clear0 = UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground;
+        int prest0 = s.Prestiges, size0 = MenuUi.TextSizeIndex; bool build0 = s.AutoBuild, tal0 = s.AutoTalents;
+        Runner.enabled = false; // hold the game still: only the screens are looked at
+        MenuUi.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1080 - 48;
+        string[] names = { "AutoBuild", "AutoTalents" }, keys = { "auto_build", "auto_talents" }, tabs = { "village", "migrate" };
+        Func<string, Button> button = n => FakeRuntime.All<Button>().First(b => b.gameObject.activeInHierarchy && b.gameObject.name == n);
+        Func<int, bool> isOn = t => t == 0 ? s.AutoBuild : s.AutoTalents;
+
+        for (int t = 0; t < 2; t++)
+        {
+            s.Prestiges = Balance.AutoSpendUnlockPrestiges - 1; s.AutoBuild = s.AutoTalents = false;
+            MenuUi.SetPanelOpen(true, 2 + t);
+            FakeRuntime.Run(0.5f);
+            ExpectOnScreen(Loc.F(keys[t] + "_locked", Balance.AutoSpendUnlockPrestiges), names[t] + " says when it unlocks");
+            if (button(names[t]).interactable) throw new Exception(names[t] + " can be clicked while locked");
+            Shot("desk_clear_1920_house_" + tabs[t] + "_locked");
+            s.Prestiges = Balance.AutoSpendUnlockPrestiges; s.AutoBuild = s.AutoTalents = true;
+            FakeRuntime.Run(0.5f);
+            ExpectOnScreen(Loc.F(keys[t], Loc.Get("on")), names[t] + " on");
+            Shot("desk_clear_1920_house_" + tabs[t] + "_on");
+            button(names[t]).onClick.Invoke();
+            FakeRuntime.Run(0.5f);
+            if (isOn(t) || !isOn(1 - t)) throw new Exception(names[t] + ": the click should switch off this one only");
+            ExpectOnScreen(Loc.F(keys[t], Loc.Get("off")), names[t] + " off");
+            Shot("desk_clear_1920_house_" + tabs[t] + "_off");
+            button(names[t]).onClick.Invoke();
+            if (!isOn(t)) throw new Exception(names[t] + " did not switch back on");
+        }
+
+        Runner.SetLanguage("en");
+        s.Prestiges = Balance.AutoSpendUnlockPrestiges - 1; // the locked line is the longest
+        for (int i = 0; i < UiRoot.TextScales.Length; i++)
+            for (int t = 0; t < 2; t++)
+            {
+                MenuUi.TextSizeIndex = i;
+                MenuUi.SetPanelOpen(true, 2 + t);
+                FakeRuntime.Run(0.5f);
+                ExpectOnScreen(Loc.F(keys[t] + "_locked", Balance.AutoSpendUnlockPrestiges), names[t] + " in English, text size " + i);
+                Shot("desk_clear_1920_house_" + tabs[t] + "_en_text" + i);
+            }
+        MenuUi.TextSizeIndex = size0;
+        MenuUi.SetPanelOpen(false, -1);
+
+        // the notices: unlocked (long), then at most one small line a minute that sums what was bought meanwhile
+        foreach (var lang in new[] { "en", "ko" })
+        {
+            Runner.SetLanguage(lang);
+            FakeRuntime.Run(9f);
+            RunnerEvent(new GameEvent { Type = GameEventType.AutoSpendUnlocked });
+            FakeRuntime.Run(0.4f);
+            ExpectOnScreen(Loc.Get("auto_spend_unlocked"), "housekeeping unlock notice");
+            Shot("desk_clear_1920_house_unlocked_" + lang);
+        }
+        FakeRuntime.Run(61f);
+        RunnerEvent(new GameEvent { Type = GameEventType.AutoSpent, A = 7, V = 3 });
+        FakeRuntime.Run(0.4f);
+        ExpectOnScreen(Loc.F("auto_spent", 7, 3), "housekeeping line");
+        Shot("desk_clear_1920_house_spent");
+        RunnerEvent(new GameEvent { Type = GameEventType.AutoSpent, A = 11, V = 2 });
+        FakeRuntime.Run(8f);
+        ExpectNoText(Loc.F("auto_spent", 11, 2), "a second housekeeping line within the minute");
+        FakeRuntime.Run(55f);
+        RunnerEvent(new GameEvent { Type = GameEventType.AutoSpent, A = 1, V = 0 });
+        FakeRuntime.Run(0.4f);
+        ExpectText(Loc.F("auto_spent", 12, 2), "the next line sums what was held back");
+
+        s.Prestiges = prest0; s.AutoBuild = build0; s.AutoTalents = tal0;
+        Runner.enabled = true;
         FakeRuntime.Run(4f);
         MenuUi.SetTransparent(clear0);
         FakeRuntime.ClearBackground = bg0;

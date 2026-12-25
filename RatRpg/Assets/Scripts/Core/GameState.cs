@@ -113,6 +113,7 @@ namespace RatRpg.Core
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
         public bool AutoPush = true;
         public bool AutoMigrate;           // unlocked after AutoMigrateUnlockPrestiges migrations
+        public bool AutoBuild, AutoTalents; // housekeeping: spend ore / acorns by itself, unlocked after AutoSpendUnlockPrestiges migrations
         public double[] HeroAutoWeights = AutoPlayer.DefaultSlotWeights(); // per slot; 0 = auto-training skips it
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged
         public int FocusTag = -1;          // 12-25: the build tag the player asked for (KeywordTag index); -1 = follow the party's main tag

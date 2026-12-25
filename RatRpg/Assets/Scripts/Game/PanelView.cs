@@ -212,7 +212,7 @@ namespace RatRpg.Unity
             }
             if (g.BoardUnlocked && RosterNotices.BoardNews) Because(ref party, Loc.Get("badge_board"));
             string builds = null, talents = null;
-            for (int b = 0; b < Enums.BuildingCount; b++)
+            for (int b = 0; b < Enums.BuildingCount && !g.AutoBuildOn; b++) // housekeeping on: the teahouse buys these itself
             {
                 double cost = Game.BuildingCost(g.S.Buildings[b]);
                 if (g.S.Ore >= cost) builds = (builds == null ? "" : builds + ", ") + Loc.Get("bld_" + b) + " " + NumberFormat.Short(cost);
@@ -220,7 +220,7 @@ namespace RatRpg.Unity
             if (builds != null) Because(ref village, Loc.F("badge_building", builds));
             if (!g.S.AutoMigrate && g.PendingAcorns() >= g.S.Acorns + 1) Because(ref migrate, Loc.F("badge_acorns", NumberFormat.Short(g.PendingAcorns())));
             if (g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2)) Because(ref migrate, Loc.Get("badge_tradition"));
-            for (int t = 0; t < Enums.TalentCount; t++)
+            for (int t = 0; t < Enums.TalentCount && !g.AutoTalentsOn; t++)
                 if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) talents = (talents == null ? "" : talents + ", ") + Loc.Get("talent_" + t);
             if (talents != null) Because(ref migrate, Loc.F("badge_talent", talents));
             return new[] { party, null, village, migrate, null, null };
@@ -244,6 +244,8 @@ namespace RatRpg.Unity
         private UiRoot _ui;
         private RectTransform _area;
         private Vector2 _laidFor = new Vector2(-1, -1);
+        private RectTransform _hint;
+        private Button _autoBuild;
         private readonly RectTransform[] _cards = new RectTransform[Enums.BuildingCount];
         private readonly Image[] _pics = new Image[Enums.BuildingCount];
         private readonly Image[] _ghosts = new Image[Enums.BuildingCount]; // behind an empty plot's sign: what will stand here, faint
@@ -261,7 +263,8 @@ namespace RatRpg.Unity
             _ui = ui;
             _area = area;
             var ht = UiKit.Text("Hint", area, Loc.Get("village_hint"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
-            UiKit.Place(ht.rectTransform, 0, 1, 1, 1, 6, -22, 6, 0);
+            _hint = ht.rectTransform;
+            _autoBuild = UiKit.Button("AutoBuild", area, "", () => _ui.Game.S.AutoBuild = !_ui.Game.S.AutoBuild, 10); // same look as auto-migrate
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int b = i;
@@ -287,7 +290,12 @@ namespace RatRpg.Unity
         private void Layout()
         {
             _laidFor = _area.rect.size;
-            CardGrid.Place(_area, _cards, 24);
+            // the hint and the auto-build switch share the top line; a narrow window gives the switch a line of its own
+            const float AutoW = 200;
+            bool oneLine = _area.rect.width >= 640;
+            UiKit.Place(_hint, 0, 1, 1, 1, 6, -24, oneLine ? AutoW + 12 : 6, 0);
+            UiKit.PlaceAt(_autoBuild.GetComponent<RectTransform>(), 1, 1, 0, oneLine ? 0 : -24, AutoW, 24, 1, 1);
+            CardGrid.Place(_area, _cards, oneLine ? 28 : 52);
             for (int i = 0; i < _cards.Length; i++)
             {
                 var size = _cards[i].sizeDelta; // what CardGrid just set (rect lags a layout pass behind)
@@ -339,6 +347,9 @@ namespace RatRpg.Unity
         {
             var g = _ui.Game;
             if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
+            bool auto = g.AutoSpendUnlocked;
+            UiKit.SetButton(_autoBuild, auto ? Loc.F("auto_build", Loc.Get(g.S.AutoBuild ? "on" : "off")) : Loc.F("auto_build_locked", Balance.AutoSpendUnlockPrestiges), auto);
+            _autoBuild.GetComponent<Image>().color = g.AutoBuildOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int lv = g.S.Buildings[i];

@@ -17,7 +17,7 @@ namespace RatRpg.Unity
         private Button _migrate, _heirloom;
         private RectTransform _heirloomTile;
         private string _heirloomShown;
-        private Button _autoMigrate;
+        private Button _autoMigrate, _autoTalents;
         private readonly Text[] _tText = new Text[Enums.TalentCount];
         private readonly Text[] _tradText = new Text[3];
         private readonly Button[,] _tradBtn = new Button[3, 2];
@@ -60,6 +60,10 @@ namespace RatRpg.Unity
                 }
             }
 
+            // housekeeping (#194): the switch sits at the head of what it buys, as auto-build does over the village cards
+            var auto = _page.Row("AutoTalentsRow", 28, 1, UiKit.WithAlpha(UiKit.Bg, 0f));
+            _autoTalents = UiKit.Button("AutoTalents", auto, "", () => _ui.Game.S.AutoTalents = !_ui.Game.S.AutoTalents, 10); // same look as auto-migrate
+            UiKit.Place(_autoTalents.GetComponent<RectTransform>(), 0, 0, 1, 1, 0, 2, 0, 2);
             var hint = _page.Row("Hint", 34, 1, UiKit.WithAlpha(UiKit.Bg, 0f));
             var ht = UiKit.Text("T", hint, Loc.Get("talent_hint"), 10, TextAnchor.MiddleLeft, UiKit.TextDim);
             UiKit.Place(ht.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
@@ -139,6 +143,9 @@ namespace RatRpg.Unity
             UiKit.SetButton(_migrate, Loc.F("migrate_btn", NumberFormat.Short(pending)), pending >= 1);
             bool amUnlocked = g.AutoMigrateUnlocked;
             UiKit.SetButton(_autoMigrate, amUnlocked ? Loc.F("auto_migrate", Loc.Get(g.S.AutoMigrate ? "on" : "off")) : Loc.F("auto_migrate_locked", Balance.AutoMigrateUnlockPrestiges), amUnlocked);
+            bool asUnlocked = g.AutoSpendUnlocked;
+            UiKit.SetButton(_autoTalents, asUnlocked ? Loc.F("auto_talents", Loc.Get(g.S.AutoTalents ? "on" : "off")) : Loc.F("auto_talents_locked", Balance.AutoSpendUnlockPrestiges), asUnlocked);
+            _autoTalents.GetComponent<Image>().color = g.AutoTalentsOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
             _autoMigrate.GetComponent<Image>().color = amUnlocked && g.S.AutoMigrate ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
 
             for (int tier = 0; tier < 3; tier++)

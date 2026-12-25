@@ -55,6 +55,13 @@ namespace RatRpg.Sim
                 jobs.Add(("skillOn", Persona.Active(), 2, (ulong)(1000 + i)));
                 jobs.Add(("skillOff", new Persona { Name = "skillOff", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, UsesSkills = false }, 2, (ulong)(1000 + i)));
             }
+            // housekeeping (DES-01): paired runs with and without ever opening the village / talent screens
+            for (int i = 0; i < (quick ? 4 : 24); i++)
+            {
+                var p = Persona.Active(); p.NeverVisitsMeta = true; p.Name = "untended";
+                jobs.Add(("tended", Persona.Active(), 8, (ulong)(6000 + i)));
+                jobs.Add(("untended", p, 8, (ulong)(6000 + i)));
+            }
             foreach (var s in ablationSeeds)
             {
                 jobs.Add(("active6", Persona.Active(), 6, s));
@@ -145,6 +152,8 @@ namespace RatRpg.Sim
             // skills are cast by hand only until auto-cast unlocks (6th migration, ~3h): after that "noskill" casts too, so measure the hand-cast window
             double ProgEarly(string k) { return by[k].Average(r => (r.BestStageAt(0.5) + r.BestStageAt(1) + r.BestStageAt(1.5) + r.BestStageAt(2)) / 4.0); }
             values["skill_value"] = (ProgEarly("skillOn") / ProgEarly("skillOff") - 1) * 100;
+            double Prog48(string k) { return by[k].Average(r => (r.BestStageAt(4) + r.BestStageAt(8)) / 2.0); }
+            values["untended_cost"] = (1 - Prog48("untended") / Prog48("tended")) * 100;
             values["run_length_min"] = Med(by["active"].SelectMany(r =>
             {
                 var ts = new List<double> { 0 };
