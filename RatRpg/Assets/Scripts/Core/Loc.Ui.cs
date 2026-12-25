@@ -61,6 +61,9 @@ namespace RatRpg.Core
             Add("push_hint", "켜면 이길 수 있는 만큼 앞 지역으로 나아가요", "When on, the party advances as far as it can win");
             Add("skill_active", "발동 중 {0}초", "Active {0}s");
             Add("skill_cooldown", "다시 쓸 때까지 {0}", "Ready in {0}");
+            Add("skill_bubble_0", "돌격 나팔! {1}초간 피해 x{0}", "Rally! Damage x{0} for {1}s");
+            Add("skill_bubble_1", "치즈 냄새! {1}초간 골드 x{0}", "Cheese! Gold x{0} for {1}s");
+            Add("skill_unlocked_icon", "새 기술: {0}! 원정대 머리 위 아이콘을 눌러요", "New skill: {0}! Click its icon over the party");
             Add("skill_ready", "준비됨 — 눌러서 사용", "Ready: click to use");
             Add("set_sec_window", "창", "Window");
             Add("set_sec_sound", "알림·소리", "Notifications & sound");

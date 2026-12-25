@@ -46,6 +46,7 @@ namespace RatRpg.Unity
             public int Slot;
             public Image Shield;
             public float LastBlocked = -9f;
+            public int FloatSide = 1;     // which side the last damage number started on
             public Sprite Idle, Attack;   // attack frame flashes when this enemy lands a hit
             public float Lunge;
             public float Knock;           // pushed back a little when hit (game feel)
@@ -71,6 +72,12 @@ namespace RatRpg.Unity
             public Text Text;
             public float T;
             public Vector2 Start;
+            public float W, H;            // drawn size in effects units
+            public float Lift;            // pushed up by a newer number that needs the spot
+            public long Enemy;            // damage on this enemy (0: anything else)
+            public double Sum;            // the damage it stands for: hits close together add up into one number
+            public float Born;
+            public bool Big;
         }
 
         private UiRoot _ui;
@@ -578,7 +585,6 @@ namespace RatRpg.Unity
             {
                 var f = _floaters[i];
                 f.T += dt;
-                f.Text.rectTransform.anchoredPosition = f.Start + new Vector2(0, f.T * 22); // a short hop, not a long climb
                 var c = f.Text.color; c.a = Mathf.Clamp01(1.4f - f.T * 2f); f.Text.color = c;
                 if (f.T > 0.7f)
                 {
@@ -587,6 +593,8 @@ namespace RatRpg.Unity
                     _floaters.RemoveAt(i);
                 }
             }
+
+            SpreadFloaters();
 
             // projectiles fly in a small arc and vanish
             for (int i = _projectiles.Count - 1; i >= 0; i--)

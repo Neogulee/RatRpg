@@ -100,8 +100,6 @@ namespace RatRpg.Core
             ["auto_skill_unlocked"] = new[] { "노련한 원정대! 이제 기술을 알아서 써요 (나팔은 보스 앞에서)", "Veteran brigade! Skills now fire on their own (Rally at bosses)" },
             ["skill_0"] = new[] { "돌격 나팔", "Rally" },
             ["skill_1"] = new[] { "치즈 냄새", "Sniff" },
-            ["skill_used_0"] = new[] { "돌격 나팔! 30초간 피해 x2", "Rally! Damage x2 for 30s" },
-            ["skill_used_1"] = new[] { "치즈 냄새! 45초간 골드 x2", "Cheese sniffed! Gold x2 for 45s" },
             ["skill_unlocked"] = new[] { "새 기술: {0}! 지역 제목 오른쪽 버튼을 눌러요", "New skill: {0}! Click it at the top of the battle" },
             ["lap_1"] = new[] { "고대의 {0}", "Ancient {0}" },
             ["lap_2"] = new[] { "전설의 {0}", "Legendary {0}" },

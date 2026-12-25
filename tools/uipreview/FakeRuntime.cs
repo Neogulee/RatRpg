@@ -235,19 +235,22 @@ public static class FakeRuntime
             float innerW = r.width - g.padding.left - g.padding.right, innerH = r.height - g.padding.top - g.padding.bottom;
             var main = kids.Select(k => Preferred(k, vertical ? 1 : 0)).ToList();
             float used = main.Sum() + g.spacing * Math.Max(0, kids.Count - 1);
-            bool expand = vertical ? g.childForceExpandHeight : g.childForceExpandWidth;
-            float extra = expand && kids.Count > 0 ? Math.Max(0, (vertical ? innerH : innerW) - used) / kids.Count : 0;
+            // Unity shares the leftover by each child's flexible size: 1 or more when the group force-expands, else the child's
+            // own (a layout group that force-expands ITS children is itself flexible — a lone notice filled its whole column)
+            int ax = vertical ? 1 : 0;
+            var flex = kids.Select(k => (vertical ? g.childForceExpandHeight : g.childForceExpandWidth) ? Math.Max(1f, Flexible(k, ax)) : Flexible(k, ax)).ToList();
+            float leftover = Math.Max(0, (vertical ? innerH : innerW) - used), flexSum = flex.Sum();
             bool fromEnd = vertical && (g.childAlignment == TextAnchor.LowerLeft || g.childAlignment == TextAnchor.LowerCenter || g.childAlignment == TextAnchor.LowerRight);
             float cursor = 0;
             var order = fromEnd ? Enumerable.Range(0, kids.Count).Reverse().ToList() : Enumerable.Range(0, kids.Count).ToList();
             foreach (int i in order)
             {
                 var k = kids[i];
-                float len = main[i] + extra;
+                float len = main[i] + (flexSum > 0 ? leftover * flex[i] / flexSum : 0);
                 Rect kr;
                 if (vertical)
                 {
-                    float w = g.childControlWidth ? (g.childForceExpandWidth ? innerW : Math.Min(innerW, Preferred(k, 0))) : k.sizeDelta.x;
+                    float w = g.childControlWidth ? (g.childForceExpandWidth || Flexible(k, 0) > 0 ? innerW : Math.Min(innerW, Preferred(k, 0))) : k.sizeDelta.x;
                     float y = fromEnd ? r.y + g.padding.bottom + cursor : r.y + r.height - g.padding.top - cursor - len;
                     kr = new Rect(r.x + g.padding.left, y, w, len);
                 }
@@ -264,6 +267,16 @@ public static class FakeRuntime
             return;
         }
         foreach (var k in rt.Children) LayoutNode(k as RectTransform, rt.WorldRect, false);
+    }
+
+    /// <summary>ILayoutElement.flexibleWidth/Height of a child: groups pass on what their own children ask for.</summary>
+    private static float Flexible(RectTransform rt, int axis)
+    {
+        var g = (HorizontalOrVerticalLayoutGroup)rt.GetComponent<VerticalLayoutGroup>() ?? rt.GetComponent<HorizontalLayoutGroup>();
+        if (g == null || rt.GetComponent<ContentSizeFitter>() != null) return 0;
+        bool expand = axis == 0 ? g.childForceExpandWidth : g.childForceExpandHeight;
+        var each = rt.Children.OfType<RectTransform>().Where(c => c.gameObject.activeSelf).Select(k => expand ? Math.Max(1f, Flexible(k, axis)) : Flexible(k, axis)).ToList();
+        return each.Count == 0 ? 0 : g is VerticalLayoutGroup == (axis == 1) ? each.Sum() : each.Max();
     }
 
     /// <summary>Simplified preferred size (axis 0 = width, 1 = height).</summary>

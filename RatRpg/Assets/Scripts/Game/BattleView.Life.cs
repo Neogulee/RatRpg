@@ -281,7 +281,7 @@ namespace RatRpg.Unity
             }
         }
 
-        private sealed class Critter { public Image Img; public string Kind; public float X, Y, T, Wait; public int Dir = 1; }
+        private sealed class Critter { public Image Img; public string Kind; public Sprite[] Frames; public float X, Y, T, Wait; public int Dir = 1; }
         private readonly List<Critter> _critters = new List<Critter>();
         private RectTransform _critterLayer;
 
@@ -302,11 +302,11 @@ namespace RatRpg.Unity
             foreach (var c in _critters)
             {
                 bool allowed = c.Kind == "snail" ? _biomeKey != "owltower" && _biomeKey != "catcastle" : c.Kind == "firefly" ? _look.Fireflies : Outdoors;
-                var sp0 = SpriteFactory.Get("hd_critter_" + c.Kind + "0");
+                var sp0 = c.Frames[0];
                 if (!allowed || sp0 == null) { if (c.Img.gameObject.activeSelf) c.Img.gameObject.SetActive(false); continue; }
                 c.T += dt;
                 float step = c.Kind == "butterfly" ? 0.15f : c.Kind == "bird" ? 0.12f : 0.5f; // fireflies 0.5 s like the snail
-                var sp = SpriteFactory.Get("hd_critter_" + c.Kind + ((int)(c.T / step) % 2)) ?? sp0;
+                var sp = c.Frames[(int)(c.T / step) % 2] ?? sp0;
                 float x, y;
                 if (c.Kind == "butterfly")
                 {
@@ -327,7 +327,8 @@ namespace RatRpg.Unity
                 {
                     // creeps one art pixel every half second near the right end of the field, then turns around
                     if (c.X == 0) c.X = Mathf.Max(40f, SceneOffset / Zoom + DesignWidth + 30f);
-                    c.X += c.Dir * 2f * U * dt;
+                    c.X += c.Dir * 2f * U * dt - _marchStep * U; // on the march it rides past with the ground it sits on
+                    if (c.X < -20f) { c.X = wUnits + 20f; c.Dir = -1; }
                     if (c.X > wUnits - 60f) c.Dir = -1; else if (c.X < SceneOffset / Zoom + DesignWidth) c.Dir = 1;
                     x = Mathf.Round(c.X / U) * U; y = feet - U;
                 }
@@ -358,7 +359,7 @@ namespace RatRpg.Unity
             var r = img.rectTransform;
             r.anchorMin = r.anchorMax = Vector2.zero; r.pivot = new Vector2(0.5f, 0);
             img.gameObject.SetActive(false);
-            return new Critter { Img = img, Kind = kind, Wait = wait, X = kind == "butterfly" ? 60f : 0f };
+            return new Critter { Img = img, Kind = kind, Frames = new[] { SpriteFactory.Get("hd_critter_" + kind + "0"), SpriteFactory.Get("hd_critter_" + kind + "1") }, Wait = wait, X = kind == "butterfly" ? 60f : 0f };
         }
 
         // ---- a flag planted when a stage is cleared (G2 #5) ----
@@ -387,13 +388,14 @@ namespace RatRpg.Unity
         private Image _goalRing, _goalIcon;
         private int _goalShown = -1;
 
+        private bool _signIsHd;
         private Image _signNum;
         private int _signNumZone = -1;
 
         /// <summary>The zone number on the signpost: a child of whichever pooled prop is the sign right now, filling it.</summary>
         private void UpdateSignNumber()
         {
-            bool show = _sign != null && _sign.gameObject.activeInHierarchy && _sign.sprite != null && _sign.sprite.name.StartsWith("hd_sign");
+            bool show = _sign != null && _sign.gameObject.activeInHierarchy && _signIsHd;
             if (!show) { if (_signNum != null) _signNum.gameObject.SetActive(false); return; }
             if (_signNum == null)
             {

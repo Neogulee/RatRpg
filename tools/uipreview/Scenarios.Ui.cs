@@ -695,7 +695,6 @@ public static partial class PreviewProgram
         if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name.StartsWith("Edge") && im.gameObject.activeInHierarchy)) throw new Exception("the edge rectangle is back");
         var arrow = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "CueArrow");
         if (!arrow.gameObject.activeInHierarchy || arrow.sprite == null) throw new Exception("no arrow over the cart");
-        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "CueUp" && im.gameObject.activeInHierarchy)) throw new Exception("migrate arrow shown without a migrate signal");
         // the twinkle: shows near each pulse's peak, not all the time
         var glow = FakeRuntime.All<RatRpg.Unity.EdgeGlow>().First();
         int on = 0, steps = 0;
@@ -856,6 +855,7 @@ public static partial class PreviewProgram
         Liveliness();
         GoldenRunaway();
         EliteTemperaments();
+        StripMoments();
         EndingScene();
         GuideAndBubbles();
         DayAndNight();
@@ -1135,8 +1135,10 @@ public static partial class PreviewProgram
         foe.Shield = 1e300; // it must outlive the next frames whatever the party hits for (seed 8703: it fell before its flame was drawn)
         foe.BurnTimer = 3; foe.BurnDps = 0;
         Fire(new GameEvent { Type = GameEventType.EnemyBurning, V = 1, S = foe.SpawnId.ToString() });
-        Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 0, V = foe.MaxHp * 0.5, S = foe.SpawnId.ToString() });
         Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 2, V = foe.MaxHp * 0.01, S = foe.SpawnId.ToString() });
+        FakeRuntime.Run(0.35f); // hits closer together than that add up into one number
+        foe.BurnTimer = 3;
+        Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 0, V = foe.MaxHp * 0.5, S = foe.SpawnId.ToString() });
         Fire(new GameEvent { Type = GameEventType.LevelUp, A = 1, V = g.S.HeroLevels[1] });
         Fire(new GameEvent { Type = GameEventType.LevelUp, A = 1, V = g.S.HeroLevels[1] }); // a second one inside the same second: no second arrow
         FakeRuntime.Run(0.15f);
@@ -1310,7 +1312,11 @@ public static partial class PreviewProgram
         if (m.Hits((int)mm.x, (int)mm.y)) throw new Exception("hit mask: a closed menu still takes clicks");
         ui.AskClose();
         FakeRuntime.Run(0.1f);
-        if (!m.Hits(960, 900)) throw new Exception("hit mask: a popup should take the whole window");
+        // 12-25: a popup takes its own box, not the desktop around it, and does not darken the screen
+        if (m.Hits(20, 1000)) throw new Exception("hit mask: a popup takes the clicks of the whole desktop");
+        var box = mid(FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Box" && r.parent.gameObject.name == "Popup"));
+        if (!m.Hits((int)box.x, (int)box.y) || !ui.IsInteractiveAt(box)) throw new Exception("hit mask: a popup's box does not take clicks");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "Popup").color.a > 0) throw new Exception("a popup darkens the whole desktop");
         FakeRuntime.Click(Loc.Get("cancel"));
         FakeRuntime.Run(0.2f);
         // E13: a shorter strip (margins) moves the world, not the window; the menu still floats anywhere

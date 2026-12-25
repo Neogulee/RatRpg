@@ -14,7 +14,8 @@ namespace RatRpg.Unity
         // far and middle bands swap to the phase's art, the world and the heroes are tinted, lamps and windows light up
         // (lit_ overlays), fireflies at night. A phase change eases over about a second.
         private DayNight.Look _look = DayNight.For("meadow", DayPhase.Day);
-        private string _lookKey = "";
+        private string _lookBiome;
+        private DayPhase _lookPhase;
         private Color _tintNow = Color.white, _tintTarget = Color.white, _heroTintNow = Color.white, _heroTintTarget = Color.white;
 
         /// <summary>The far/middle band art for this phase (C), falling back to the plain band.</summary>
@@ -85,15 +86,14 @@ namespace RatRpg.Unity
         private void ApplyTimeOfDay()
         {
             var phase = DayNight.PhaseOf(_biomeKey, (G.S.Zone - 1) % BiomeDef.ZonesPerBiome, BiomeDef.ZonesPerBiome);
-            string key = _biomeKey + "|" + phase;
-            if (key != _lookKey)
+            if (_biomeKey != _lookBiome || phase != _lookPhase)
             {
-                bool first = _lookKey == "";
-                _lookKey = key;
+                bool first = _lookBiome == null;
+                _lookBiome = _biomeKey; _lookPhase = phase;
                 _look = DayNight.For(_biomeKey, phase);
                 _tintTarget = UiKit.Hex(_look.World); _heroTintTarget = UiKit.Hex(_look.Hero);
                 if (first) { _tintNow = _tintTarget; _heroTintNow = _heroTintTarget; }
-                _worldKey = ""; // new bands and lit windows
+                _worldDirty = true; // new bands and lit windows
             }
             if (_biomeKey == "sewer" || _biomeKey == "owltower") { _sky.color = _skyBase; return; } // underground / already night
             int k = (G.S.Zone - 1) % BiomeDef.ZonesPerBiome;
@@ -121,7 +121,7 @@ namespace RatRpg.Unity
             }
             _skyBase = UiKit.Hex(sky);
             ApplyTimeOfDay();
-            _worldKey = ""; // new silhouettes, trees and gate
+            _worldDirty = true; // new silhouettes, trees and gate
         }
     }
 }
