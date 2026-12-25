@@ -27,15 +27,15 @@ namespace RatRpg.Unity
             public float LastLevelFx = -9f;  // level-up arrow at most once a second per hero
         }
 
-        private readonly HeroLife[] _life = new HeroLife[HeroDef.Count];
+        private readonly HeroLife[] _life = new HeroLife[Game.MaxPartySlots];
 
         /// <summary>The hero's frames for its current hat (C: _breathe, _walk0..3, _happy; a bare head under a cosmetic hat).</summary>
         private void LoadHeroFrames(int i, int hat)
         {
             var hv = _heroes[i];
             var l = Life(i);
-            var h = (HeroClass)i;
-            var m = G.PartyMember(h); // the rat in this slot: its own fur, hair and eyes
+            var h = G.SlotClass(i);
+            var m = G.SlotMember(i); // the rat in this slot: its own fur, hair and eyes
             hv.Idle = PartyTab.HeroFrame(h, "", hat, m);
             hv.Attack = PartyTab.HeroFrame(h, "_atk", hat, m) ?? hv.Idle;
             l.Windup = PartyTab.HeroFrame(h, "_windup", hat, m);
@@ -189,7 +189,7 @@ namespace RatRpg.Unity
         private void HeroStruck(int i) { var l = Life(i); l.SinceAttack = 0; l.IdleKind = 0; }
 
         /// <summary>A boss went down: everyone alive is happy for a moment.</summary>
-        private void PartyHappy(float seconds) { for (int i = 0; i < HeroDef.Count; i++) Life(i).HappyT = Mathf.Max(Life(i).HappyT, seconds); }
+        private void PartyHappy(float seconds) { for (int i = 0; i < _life.Length; i++) Life(i).HappyT = Mathf.Max(Life(i).HappyT, seconds); }
 
         /// <summary>Level up (auto training included): a small green arrow rises over the head — once a second per hero at most.</summary>
         private void LevelUpFx(int i)

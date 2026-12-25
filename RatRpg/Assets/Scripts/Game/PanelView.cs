@@ -160,6 +160,10 @@ namespace RatRpg.Unity
                 var h = (HeroClass)i;
                 if (g.IsHeroUnlocked(h) && !g.S.IsHired(h) && g.S.Gold >= g.CostOf(h, 0)) party = true;
             }
+            // F3b: ore for the next seat at the table, or a seat standing empty while somebody rests
+            if (g.CanUpgradeTable()) party = true;
+            for (int i = HeroDef.Count; i < g.PartySlots && !party; i++)
+                if (g.SlotEmpty(i) && RosterPicker.AnyResting(g, i)) party = true;
             bool village = false;
             for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= Game.BuildingCost(g.S.Buildings[b])) village = true;
             bool migrate = g.PendingAcorns() >= g.S.Acorns + 1 || g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2);

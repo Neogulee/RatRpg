@@ -26,7 +26,6 @@ KNOWN = {
     "ItemRefit": "B L2",
     "ItemRerolled": "B L2",
     "HeirloomReturned": "B L3",
-    "SlotUnlocked": "waiting for B3 (F3b: a new empty seat on the party tab + toast slot_opened)",
 }
 
 

@@ -122,8 +122,8 @@ namespace RatRpg.Sim
             if (s.Stage < 1 || s.Stage > s.MaxStage || s.MaxStage > s.BestStageEver || s.BestStageEver > GameState.MaxStageAllowed)
                 return "stage order " + s.Stage + "/" + s.MaxStage + "/" + s.BestStageEver;
             if (s.Prestiges < 0 || s.FailStreak < 0) return "prestiges/failstreak " + s.Prestiges + "/" + s.FailStreak;
-            // ---- heroes
-            for (int i = 0; i < HeroDef.Count; i++)
+            // ---- heroes (every party slot: the four classes' own and the table's free seats, F3b)
+            for (int i = 0; i < Game.MaxPartySlots; i++)
             {
                 int lv = s.HeroLevels[i];
                 if (lv < (i == 0 ? 1 : 0) || lv > GameState.MaxHeroLevel) return "hero " + i + " level " + lv;
@@ -134,7 +134,7 @@ namespace RatRpg.Sim
                     if (!(u.MaxHp > 0) || double.IsInfinity(u.MaxHp)) return "hero " + i + " max hp " + u.MaxHp;
                     if (u.Hp > u.MaxHp * (1 + 1e-9)) return "hero " + i + " hp " + u.Hp + " over max " + u.MaxHp;
                     if (!(u.Interval > 0) || double.IsInfinity(u.Interval)) return "hero " + i + " interval " + u.Interval;
-                    if (Bad(g.HeroDmg((HeroClass)i))) return "hero " + i + " dmg " + g.HeroDmg((HeroClass)i);
+                    if (Bad(g.SlotDmg(i))) return "hero " + i + " dmg " + g.SlotDmg(i);
                 }
                 else if (u.Hp != 0) return "unhired hero " + i + " has hp " + u.Hp;
             }
@@ -174,6 +174,13 @@ namespace RatRpg.Sim
                 var pm = s.MemberById(s.Party[i]);
                 if (pm == null || (int)pm.Class != i) return "party slot " + i + " -> " + (pm == null ? "nobody" : "class " + (int)pm.Class);
             }
+            for (int i = HeroDef.Count; i < Game.MaxPartySlots; i++)
+            {
+                if (i >= g.PartySlots && s.Party[i] != 0) return "locked seat " + i + " holds member " + s.Party[i];
+                if (s.Party[i] == 0) { if (s.HeroLevels[i] != 0) return "empty seat " + i + " has level " + s.HeroLevels[i]; continue; }
+                if (s.MemberById(s.Party[i]) == null) return "seat " + i + " holds nobody we know: " + s.Party[i];
+                for (int k = 0; k < i; k++) if (s.Party[k] == s.Party[i]) return "member " + s.Party[i] + " stands in slots " + k + " and " + i;
+            }
             for (int j = 1; j <= 3; j++) if (g.JobCount((CampJob)j) > Balance.CampJobMax) return "too many workers on job " + j + ": " + g.JobCount((CampJob)j);
             if (s.Nursery.Count > Balance.NurseryMax) return "nursery " + s.Nursery.Count;
             for (int i = 0; i < s.Nursery.Count; i++)
@@ -206,16 +213,16 @@ namespace RatRpg.Sim
             }
             // ---- the synergy counts the fight reads are what the party really wears and is
             var tags = new int[KeywordDef.TagCount];
-            for (int h = 0; h < HeroDef.Count; h++)
+            for (int h = 0; h < g.PartySlots; h++)
             {
-                if (!s.IsHired((HeroClass)h)) continue;
+                if (!g.SlotHired(h)) continue;
                 for (int sl = 0; sl < 3; sl++)
                 {
-                    var it = s.GetEquipped((HeroClass)h, (ItemSlot)sl);
+                    var it = g.SlotEquipped(h, (ItemSlot)sl);
                     if (it == null) continue;
                     foreach (var k in it.Keywords) if (k != Keyword.None) tags[(int)KeywordDef.TagOf(k)]++;
                 }
-                var pm = g.PartyMember((HeroClass)h);
+                var pm = g.SlotMember(h);
                 if (pm != null && pm.Tag.HasValue) tags[(int)pm.Tag.Value]++;
             }
             for (int t = 0; t < KeywordDef.TagCount; t++)
@@ -254,11 +261,11 @@ namespace RatRpg.Sim
             var l = new List<string>();
             var s = g.S;
             if (s.HeirloomId != 0 && g.Heirloom == null) l.Add("heirloom-lost: marked item #" + s.HeirloomId + " is neither worn nor in the bag");
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < g.PartySlots; i++)
             {
-                if (!s.IsHired((HeroClass)i)) continue;
+                if (!g.SlotHired(i)) continue;
                 var u = g.Heroes[i];
-                double hp = g.HeroMaxHp((HeroClass)i), iv = g.HeroInterval((HeroClass)i);
+                double hp = g.SlotMaxHp(i), iv = g.SlotInterval(i);
                 if (Math.Abs(u.MaxHp - hp) > 1e-9 * Math.Max(1, hp)) { l.Add("stale-maxhp: hero " + i + " fights with " + u.MaxHp + " but the rules say " + hp); break; }
                 if (Math.Abs(u.Interval - iv) > 1e-9 * Math.Max(1, iv)) { l.Add("stale-interval: hero " + i + " fights with " + u.Interval + " but the rules say " + iv); break; }
             }

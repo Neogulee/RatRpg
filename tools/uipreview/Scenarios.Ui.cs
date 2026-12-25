@@ -1269,8 +1269,8 @@ public static partial class PreviewProgram
             {
                 if (PixelArt.Get("hd_critter_firefly0") != null && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Critter_firefly")) throw new Exception("day/night: no fireflies at night");
                 if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Lit" && im.sprite != null)) throw new Exception("day/night: no lit windows at night");
-                var hero = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.transform.parent != null && im.transform.parent.gameObject.name.StartsWith("Hero_"));
-                if (hero.color.b < hero.color.r) throw new Exception("day/night: heroes are not tinted for the night");
+                // any of them: the one being hit this very moment is red (the foremost comes first since F3b)
+                if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.transform.parent != null && im.transform.parent.gameObject.name.StartsWith("Hero_") && im.color.b >= im.color.r && im.color.r < 1)) throw new Exception("day/night: heroes are not tinted for the night");
             }
             Shot("desk_clear_1920_" + name);
         }

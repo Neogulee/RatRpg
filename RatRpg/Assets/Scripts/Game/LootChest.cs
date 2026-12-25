@@ -99,11 +99,11 @@ namespace RatRpg.Unity
             }
             Item it = null; HeroClass? on = null;
             long id = G.S.NextItemId - 1;
-            for (int h = 0; h < HeroDef.Count && it == null; h++)
+            for (int h = 0; h < G.PartySlots && it == null; h++) // party slots: a free seat wears gear too (F3b)
                 for (int sl = 0; sl < 3; sl++)
                 {
-                    var x = G.S.GetEquipped((HeroClass)h, (ItemSlot)sl);
-                    if (x != null && x.Id == id) { it = x; on = (HeroClass)h; break; }
+                    var x = G.SlotEquipped(h, (ItemSlot)sl);
+                    if (x != null && x.Id == id) { it = x; on = G.SlotClass(h); break; }
                 }
             if (it == null) foreach (var x in G.S.Inventory) if (x.Id == id) it = x;
             if (it == null) return UiKit.Rich(Loc.Get("chest_title"), UiKit.Accent); // salvaged on a full bag: just say it happened

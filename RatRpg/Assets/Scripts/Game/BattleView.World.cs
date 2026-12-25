@@ -138,7 +138,7 @@ namespace RatRpg.Unity
             var flags = Goals.Flags(g);
             var camp = new int[4];
             for (int i = 0; i < camp.Length; i++) camp[i] = Goals.BuildingStage(g.S, (BuildingType)i);
-            string key = _biomeKey + "|" + Mathf.RoundToInt(wUnits) + "|" + _zoomInUse + "|" + Mathf.RoundToInt(SceneOffset) + "|" + camp[0] + camp[1] + camp[2] + camp[3] + "|" + flags.Cleared + "/" + flags.Current + "|" + Mathf.RoundToInt(dockU);
+            string key = _biomeKey + "|" + Mathf.RoundToInt(wUnits) + "|" + _zoomInUse + "|" + Mathf.RoundToInt(SceneOffset) + "|" + Mathf.RoundToInt(_partyBack) + "|" + camp[0] + camp[1] + camp[2] + camp[3] + "|" + flags.Cleared + "/" + flags.Current + "|" + Mathf.RoundToInt(dockU);
             if (key == _worldKey) return;
             _worldKey = key;
 
@@ -154,7 +154,8 @@ namespace RatRpg.Unity
             _propsUsed = 0;
             _sway.Clear();
             float feet = GroundY - U; // props stand one art pixel into the grass
-            float fieldL = SceneOffset / Zoom, fieldR = fieldL + DesignWidth;
+            float fieldR = SceneOffset / Zoom + DesignWidth;
+            float fieldL = SceneOffset / Zoom - (PartyBack - _partyBack); // five or six rats reach further left: the sign and the camp make room
             var taken = new List<Vector2>(); // occupied [x0, x1] spans for the fillers
 
             // signpost right behind the party (R5 hangs the zone name and goal on it)

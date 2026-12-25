@@ -66,7 +66,7 @@ namespace RatRpg.Unity
             float k = Zoom;
             // frenzy: a small timer over the party while it runs
             UiKit.SetText(_frenzy, G.FrenzyTimer > 0 ? Loc.F("frenzy", NumberFormat.Duration(G.FrenzyTimer)) : "");
-            float partyX = SceneOffset + (HeroX[0] + HeroX[HeroX.Length - 1]) / 2f * k;
+            float partyX = SceneOffset + (_partyBack + PartyFront) / 2f * k;
             UiKit.PlaceAt(_frenzy.rectTransform, 0, 0, partyX, (GroundY + 118) * k, 240, 18);
 
             // boss timer: a thin bar over the boss's head

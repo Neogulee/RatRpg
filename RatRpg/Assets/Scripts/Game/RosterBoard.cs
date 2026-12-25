@@ -148,6 +148,9 @@ namespace RatRpg.Unity
                     BoardNews = true;
                     if (!UiRoot.QuietToasts) _ui.Toast(Loc.F("roster_toast_board", e.A)); // routine: hidden with "fewer notifications"
                     break;
+                case GameEventType.SlotUnlocked: // F3b: one more seat at the table; the party tab's dot stays until somebody sits there
+                    _ui.Toast(UiKit.Rich(Loc.Get("slot_opened"), UiKit.Accent), 6f);
+                    break;
                 case GameEventType.BurrowFull:
                     _ui.Toast(UiKit.Rich(Loc.F("roster_toast_full", NumberFormat.Short(e.V)), UiKit.Accent), 6f);
                     break;
