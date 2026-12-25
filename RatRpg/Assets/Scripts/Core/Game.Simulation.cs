@@ -766,7 +766,7 @@ namespace RatRpg.Core
         private void StartFarming()
         {
             S.Farming = true;
-            S.FailStreak++;
+            S.FailStreak = Math.Min(GameState.MaxFailStreak, S.FailStreak + 1); // the wait stops growing long before
             S.FarmTimer = Math.Min(Balance.FarmRetryMaxSeconds, Balance.FarmRetrySeconds * Math.Pow(2, S.FailStreak - 1));
         }
 

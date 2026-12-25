@@ -172,6 +172,7 @@ namespace RatRpg.Core
                 Heroes[i] = new Unit { IsHero = true, Slot = i, Class = (HeroClass)c, Key = HeroDef.All[c].Key, Interval = 1 };
             }
             if (S.HeroLevels[0] <= 0) S.HeroLevels[0] = 1; // the digger is always with you
+            S.BestHeroLevels[0] = Math.Max(S.BestHeroLevels[0], S.HeroLevels[0]); // as a load would make it
             S.EnsureFamily();
             RefreshHeroStats(true);
             _lastProgressTime = S.PlayTime; // loading counts as progress: a run is only "stuck" by time played since then
