@@ -129,3 +129,10 @@ green background, no ground, no grass, no shadow.
 ## 길 잃은 아기 쥐 (36×36, 2안)
 영웅 공통 틀에서 `toddler girl`, `a tiny human baby girl … kemonomimi toddler`, 옷 `a cream-white baby smock dress with a small pink bow at the collar and tiny brown shoes`, 머리 `Short fluffy light-brown hair with rounded bangs`, 눈 `brown`, 표정 `a tiny worried open mouth`, 소품 `She hugs one big brown acorn against her chest with both arms`, 배경 light sky-blue. 귀가 머리색으로 나와 `tools/pup_tea.py`가 영웅 귀 색으로 바꾼다.
 
+## 앱 아이콘 후보 (32×32, 2안씩 — 적용 안 함, `tools/appicon_src/`)
+- A 얼굴: `A tiny app icon for a cozy idle game about a mouse-girl teahouse: the face of one super-deformed chibi anime girl seen from the front … chestnut-brown short bob hair with fluffy bangs, a small white frilled headband, huge round sparkling amber eyes … Only her head and ears, filling a round golden-yellow badge with a darker gold rim. … bold and readable at very small size. On a plain light sky-blue background.`
+- B 찻주전자: `… one round cream-white porcelain teapot with a band of small blue painted flowers, a red knob on its lid, a short curved spout and a round handle, with two big round light-gray mouse ears with pink insides peeking up from behind the lid, a tiny round wooden door and one small window glowing warm yellow … On a plain light pink background, no ground, no shadow.`
+
+## 영웅 소품 방향
+생성본은 소품을 어느 손에 들지 고르기 어렵다. 적은 오른쪽이므로 왼손(화면 왼쪽)에 든 그림은 `heroes_tea.MIRRORED`에 넣어 뒤집는다(정면 그림이라 뒤집어도 어색하지 않다).
+

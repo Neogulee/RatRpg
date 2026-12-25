@@ -1030,7 +1030,8 @@ for k in HEROES:
         for st in range(4):
             rows, pal = heroes48.build(k, 'idle', 'open', bare=bare, step=st).to_rows(); sprites.append(('hero_' + k + '_walk%d' % st + tail, rows, pal))
         # 12-25 liveliness: a blink (on both breathing frames), a wind-up before the strike, a cheer with the tool held high
-        for suffix, pose, mood in (('_blink', 'idle', 'blink'), ('_breathe_blink', 'breathe', 'blink'), ('_windup', 'windup', 'open'), ('_cheer', 'cheer', 'happy')):
+        # 12-25 (B1's request): _sit = resting on her heels, eyes shut, same canvas and feet, for the idle mix
+        for suffix, pose, mood in (('_blink', 'idle', 'blink'), ('_breathe_blink', 'breathe', 'blink'), ('_windup', 'windup', 'open'), ('_cheer', 'cheer', 'happy'), ('_sit', 'sit', 'open')):
             rows, pal = heroes48.build(k, pose, mood, bare=bare).to_rows(); sprites.append(('hero_' + k + suffix + tail, rows, pal))
 # world art for the diorama strip (style A pastel, chosen by the user 2026-12-17), drawn in tools/world_hd.py
 import world_hd
@@ -1198,6 +1199,8 @@ def needs_outline(name): return name.startswith('hero_') or name.startswith('ene
 import pup_tea
 for k, (rows, pal) in pup_tea.frames().items(): sprites.append((k, rows, pal))
 for k, rows in CUES.items(): sprites.append(('cue_' + k, rows, PAL_COMMON))
+import fx_art
+sprites.extend(fx_art.build_all())   # fx_poof_0..2, fx_burn_0/1, fx_levelup, fx_coin_0..3 (tools/fx_art.py)
 for k, rows in ICONS.items(): sprites.append(('icon_' + k, rows, PAL_COMMON))
 # ground_<biome> tiles now come from tools/world_hd.py (32x48, hero pixel density); GROUNDS/ground_tile kept for the palettes
 

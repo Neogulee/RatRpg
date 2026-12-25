@@ -29,7 +29,7 @@ HAIR = {'digger': ('9a6240', '6e4028'), 'slinger': ('a8443a', '7a2c26'), 'herbal
 IRIS = {'digger': '9a6a3a', 'slinger': 'a83c48', 'herbalist': '4a7a5a', 'embermage': 'c2662a'}
 
 
-def _spec(key):
+def _spec_raw(key):
     h1, h2 = HAIR[key]
     if key == 'digger':     # the keeper: chestnut bob, frilled headband, navy dress + apron, a silver tray held like a shield
         return dict(
@@ -47,7 +47,7 @@ def _spec(key):
             eye_clear=((17, 20, 22, 23), (18, 19, 22, 19), (28, 20, 33, 23), (28, 19, 32, 19)),
             mouth=((24, 26), (25, 27), (26, 26)), mouth_clear=((23, 26, 27, 26),),
             sweat=(35, 15),
-            prop=(12, 33, 37, 37), atk=(3, -1), windup=(-2, 0), cheer=(0, -4),
+            prop=(12, 33, 36, 37), atk=(3, -1), windup=(-3, -2), cheer=(0, -4), lean=2,
             bare=[((19, 6, 33, 9), {WHITE: h1, 'f2c040': h1, 'c8962a': h1})],
         )
     if key == 'slinger':    # the delivery girl: auburn twin tails with red ribbons, moss capelet, satchel, a small slingshot
@@ -63,9 +63,7 @@ def _spec(key):
             eye_clear=((17, 20, 22, 24), (28, 20, 33, 24)),
             mouth=((24, 26), (25, 27), (26, 27), (27, 26)), mouth_clear=((23, 26, 28, 27),),
             sweat=(36, 15),
-            draw=[('8a5a34', ((13, 29), (13, 30), (17, 30), (14, 31), (16, 31), (15, 32), (15, 33), (15, 34), (15, 35))),
-                  ('6e4428', ((14, 32), (16, 32)))],
-            prop=(13, 29, 17, 35), atk=(1, -3), windup=(-1, 1), cheer=(0, -4),
+            prop=(8, 31, 17, 43), atk=(-1, -2), windup=(1, 0), cheer=(0, -6), lean=0,      # the sling itself: SLING below (drawn after the flip)
             bare=[],
         )
     if key == 'herbalist':  # the tea brewer: long cream hair, a sprout tucked by one ear, sage dress + apron, a small teapot
@@ -83,7 +81,7 @@ def _spec(key):
             eye_clear=((18, 20, 22, 23), (19, 19, 22, 19), (29, 20, 33, 23), (29, 19, 32, 19)),
             mouth=((24, 25), (25, 26), (26, 26), (27, 25)), mouth_clear=((24, 25, 27, 26),),
             sweat=(35, 16),
-            prop=(20, 29, 31, 36), atk=(0, -2), windup=(0, 1), cheer=(0, -2),
+            prop=(20, 29, 31, 36), atk=(0, -3), windup=(0, 1), cheer=(0, -2), lean=0,
             bare=[((35, 10, 36, 11), {'*': EAR_IN}), ((34, 11, 34, 11), {'*': EAR}), ((34, 12, 34, 12), {'*': h1}),
                   ((35, 12, 36, 12), {'*': EAR}), ((35, 13, 35, 13), {'*': EAR_S})],
         )
@@ -103,7 +101,7 @@ def _spec(key):
             eye_clear=((17, 21, 22, 24), (18, 20, 22, 20), (29, 21, 34, 24), (29, 20, 33, 20)),
             mouth=((24, 26), (25, 27), (26, 27), (27, 26)), mouth_clear=((24, 26, 27, 27),),
             sweat=(35, 16),
-            prop=(6, 36, 16, 44), atk=(2, -4), windup=(-1, 1), cheer=(0, -5),
+            prop=(6, 36, 16, 44), atk=(0, -6), windup=(2, 1), cheer=(0, -5), lean=0,      # x moves are in the picture's own (unflipped) direction; the lantern already touches the frame's edge
             erase=((11, 18, 14, 30),),                       # the generated picture hung the lantern from a hairline pole
             bare=[((22, 2, 32, 6), {'*': None}), ((20, 7, 32, 8), {'*': None})],
         )
@@ -113,11 +111,59 @@ def _spec(key):
 HEROES = ('digger', 'slinger', 'herbalist', 'embermage')
 _base = {}
 
+# The party faces the viewer and the enemies stand to its right. The generated slinger and hearth keeper hold their
+# prop in the hand on the left, so their pictures are flipped: the sling and the lantern end up on the enemy side.
+MIRRORED = ('slinger', 'embermage')
+N = 52
+
+
+def _mbox(b):
+    return (N - 1 - b[2], b[1], N - 1 - b[0], b[3])
+
+
+def _spec(key):
+    sp = _spec_raw(key)
+    if key not in MIRRORED: return sp
+    m = dict(sp)
+    m['off'] = (N - W - sp['off'][0], sp['off'][1])
+    f = sp['feet']; m['feet'] = ((N - 1 - f[1][1], N - 1 - f[1][0]), (N - 1 - f[0][1], N - 1 - f[0][0]))
+    m['body'] = (N - 1 - sp['body'][1], N - 1 - sp['body'][0])
+    m['eyes'] = tuple(sorted((N - 1 - x1, N - 1 - x0, 'L' if side == 'R' else 'R') for (x0, x1, side) in sp['eyes']))
+    m['eye_clear'] = tuple(_mbox(b) for b in sp['eye_clear'])
+    m['mouth'] = tuple((N - 1 - x, y) for (x, y) in sp['mouth'])
+    m['mouth_clear'] = tuple(_mbox(b) for b in sp['mouth_clear'])
+    m['prop'] = _mbox(sp['prop'])
+    for k in ('atk', 'windup', 'cheer'): m[k] = (-sp[k][0], sp[k][1])
+    m['bare'] = [(_mbox(b), mm) for b, mm in sp['bare']]
+    return m
+
+
+WOOD, WOOD_S, BAND, STONE, STONE_S = '9a6238', '6e4428', 'e8d8b8', 'b8bcc8', '8a8e9c'
+# the delivery girl's slingshot (frame coordinates after the flip; her hand is at x 32-34, y 35-39): a proper Y fork
+# as tall as her arm, drawn by hand because the generator never drew one. Outlined below.
+SLING = [(WOOD, ((36, 42), (36, 41), (36, 40), (36, 39), (36, 38), (36, 37),                                 # handle
+                 (35, 36), (36, 36), (37, 36), (38, 36),                                                       # the fork's crotch
+                 (35, 35), (35, 34), (35, 33), (38, 35), (39, 34), (40, 33))),                                 # near prong, far prong
+         (WOOD_S, ((37, 42), (37, 41), (37, 40), (37, 39), (37, 38), (37, 37))),
+         ('d9475a', ((35, 32), (41, 32)))]                                                                     # rubber ties on the tips
+
+
+def _outlined(g, layers):
+    """Draw coloured points, then the dark outline in every empty cell next to them."""
+    pts = set()
+    for col, ps in layers:
+        for (x, y) in ps:
+            if 0 <= x < N and 0 <= y < N: g[y][x] = col; pts.add((x, y))
+    for (x, y) in pts:
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < N and 0 <= ny < N and g[ny][nx] is None: g[ny][nx] = OUT
+
 
 def _load(key):
     """The cleaned base frame as a 52x52 grid of hex strings / None (source coordinates)."""
     if key in _base: return [r[:] for r in _base[key]]
-    sp = _spec(key)
+    sp = _spec_raw(key)
     im = Image.open(os.path.join(SRC, key + '.png')).convert('RGBA'); px = im.load()
     n = im.size[0]
     g = [[None] * n for _ in range(n)]
@@ -136,6 +182,8 @@ def _load(key):
             for x in range(x0, x1 + 1): g[y][x] = None
     for col, pts in sp.get('draw', ()):
         for (x, y) in pts: g[y][x] = col
+    if key in MIRRORED: g = [r[::-1] for r in g]
+    if key == 'slinger': _outlined(g, SLING)
     _base[key] = g
     return [r[:] for r in g]
 
@@ -196,7 +244,7 @@ def _move_block(g, box, dx, dy, body):
     body (columns body[0]..body[1]), else they become empty."""
     x0, y0, x1, y1 = box
     n = len(g)
-    cut = {(x, y): g[y][x] for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if g[y][x] is not None}
+    cut = {(x, y): g[y][x] for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if g[y][x] is not None and g[y][x] not in (TAIL, TAIL_S)}
     for (x, y) in cut: g[y][x] = None
     for y in range(y1, y0 - 1, -1):
         for x in range(x0, x1 + 1):
@@ -226,6 +274,39 @@ def _lift_foot(g, keep, cols):
     for x in range(cols[0], cols[1] + 1):
         for y in range(keep, n - 1): g[y][x] = g[y + 1][x]
         g[n - 1][x] = None
+
+
+def _free(g, x, y, c):
+    if 0 <= x < N and 0 <= y < N and g[y][x] is None: g[y][x] = c
+
+
+def _strike(g, key, sp, lean):
+    """What the strike throws at the enemies (to the right), drawn only in empty cells so it never covers her."""
+    x0, y0, x1, y1 = sp['prop']
+    dx, dy = sp['atk']
+    rx, ry = x1 + dx + lean, (y0 + y1) // 2 + dy                      # the prop's leading edge after the move
+    lx = x0 + dx + lean
+    spark, pale, flame, ember = 'fff2b0', 'ffffff', 'ffd860', 'ff9a40'
+    if key == 'digger':                                               # tray bash: speed lines behind the rim, a star where it lands
+        for (ax, ay) in ((-2, -1), (-3, -1), (-4, -1), (-2, 1), (-3, 1)): _free(g, lx + ax, ry + ay, pale)
+        for (ax, ay) in ((2, 0), (3, 0), (1, 0), (2, -1), (2, 1), (2, -2), (2, 2), (1, -1), (3, 1), (1, 1), (3, -1)): _free(g, rx + ax, ry + ay, spark)
+    elif key == 'slinger':                                            # the stone is away: out past the fork, a streak behind it
+        for (x, y, c) in ((44, 31, STONE), (45, 31, STONE), (44, 32, STONE_S), (45, 32, STONE), (44, 30, OUT), (45, 30, OUT), (43, 31, OUT), (43, 32, OUT),
+                          (44, 33, OUT), (45, 33, OUT), (41, 28, pale), (42, 29, pale), (39, 30, BAND), (38, 31, BAND), (40, 29, BAND)):
+            _free(g, x, y, c)
+    elif key == 'herbalist':                                          # the pot is lifted: green sparkles of healing either side of her
+        for (cx, cy) in ((10, 37), (41, 35), (39, 41)):
+            for (ax, ay) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)): _free(g, cx + ax, cy + ay, 'a8e890' if (ax, ay) != (0, 0) else pale)
+    elif key == 'embermage':                                          # the lantern is thrust up: a gout of fire leaps from it toward the enemies
+        for (x, y, c) in ((41, 29, flame), (42, 29, flame), (43, 29, ember), (42, 28, pale), (43, 28, flame), (44, 28, ember), (43, 27, flame), (44, 27, flame),
+                          (45, 27, ember), (44, 26, flame), (45, 26, ember), (45, 25, ember), (41, 28, ember), (43, 25, ember), (40, 27, ember)):
+            _free(g, x, y, c)
+
+
+def _pull(g, sp):
+    """The sling drawn back: the band stretched from the fork tips to a stone pinched just under her chin."""
+    for (x, y) in ((35, 33), (34, 32), (40, 33), (39, 33), (38, 33), (37, 32), (36, 32)): _free(g, x - 1, y, BAND)
+    for (x, y, c) in ((33, 31, STONE), (34, 31, STONE_S)): _free(g, x, y, c)
 
 
 class Frame:
@@ -259,7 +340,7 @@ class Frame:
 
 
 def build(key, pose='idle', mood='open', bare=False, step=None):
-    """pose: idle | breathe | windup | atk | cheer. mood: open | blink | happy | hurt. bare: no job headwear (a cosmetic
+    """pose: idle | breathe | windup | atk | cheer | sit. mood: open | blink | happy | hurt. bare: no job headwear (a cosmetic
     hat is worn instead). step: walk frame 0-3 (left foot up / both down / right foot up / both down)."""
     sp = _spec(key)
     g = _load(key)
@@ -272,7 +353,7 @@ def build(key, pose='idle', mood='open', bare=False, step=None):
                     if c is None: continue
                     if '*' in m: g[y][x] = m['*']
                     elif c in m: g[y][x] = m[c]
-    eyes = 'happy' if pose == 'cheer' else mood
+    eyes = 'happy' if pose == 'cheer' else ('blink' if pose == 'sit' and mood == 'open' else mood)
     mouth = 'open' if pose == 'atk' else ('frown' if mood == 'hurt' else ('grin' if eyes == 'happy' else 'smile'))
     _face(g, key, sp, eyes, mouth)
     if mood == 'hurt':
@@ -281,8 +362,21 @@ def build(key, pose='idle', mood='open', bare=False, step=None):
     if pose in ('atk', 'windup', 'cheer') and sp.get('prop'):
         dx, dy = sp[pose]
         _move_block(g, sp['prop'], dx, dy, sp['body'])
-    if pose == 'atk': _shift_upper(g, sp['keep'], 1, 0)               # leans into the strike
-    if pose in ('breathe', 'windup'): _shift_upper(g, sp['keep'], 0, 1)   # breathing out / gathering: the body settles a pixel
+        if key == 'digger':                                           # the tail runs behind the tray's rim: close the gap it leaves
+            for y in range(33, 38):
+                if g[y][37] is None or g[y][37] == OUT: g[y][37] = TAIL
+                for x in (36, 38):
+                    if g[y][x] is None: g[y][x] = OUT
+    lean = sp.get('lean', 1)
+    if pose == 'atk':
+        if lean: _shift_upper(g, sp['keep'], lean, 0)                 # leans into the strike, toward the enemies
+        _strike(g, key, sp, lean)
+    if pose == 'windup':                                              # gathering: the body settles a pixel and leans back
+        _shift_upper(g, sp['keep'], -1 if lean else 0, 1)
+        if key == 'slinger': _pull(g, sp)
+    if pose == 'breathe': _shift_upper(g, sp['keep'], 0, 1)           # breathing out
+    if pose == 'sit':                                                 # resting: sunk down onto her heels, the shoes peeking out
+        _shift_upper(g, sp['keep'], 0, 3)
     if step == 0: _lift_foot(g, sp['keep'], sp['feet'][0])
     if step == 2: _lift_foot(g, sp['keep'], sp['feet'][1])
     return Frame(g, sp['off'])
@@ -293,7 +387,7 @@ if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else 'heroes_tea_sheet.png'
     frames = [('idle', 'open', False, None), ('breathe', 'open', False, None), ('idle', 'blink', False, None), ('idle', 'happy', False, None),
               ('idle', 'hurt', False, None), ('windup', 'open', False, None), ('atk', 'open', False, None), ('cheer', 'happy', False, None),
-              ('idle', 'open', False, 0), ('idle', 'open', False, 2), ('idle', 'open', True, None)]
+              ('idle', 'open', False, 0), ('idle', 'open', False, 2), ('sit', 'open', False, None), ('idle', 'open', True, None)]
     s = 4
     sheet = Image.new('RGBA', ((W + 4) * s * len(frames), (H + 4) * s * len(HEROES)), (236, 238, 242, 255))
     for j, k in enumerate(HEROES):
