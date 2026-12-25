@@ -279,10 +279,19 @@ def bush(biome):
 GATE_FIX = {'sewer': {(252, 209, 180): None}}                  # a pink rim the backdrop removal left around the lamp
 
 
+GATE_LIGHTS = {   # lantern boxes of the generated gates (the castle gate has none)
+    'meadow': ((28, 20, 35, 28),), 'mushroom': ((23, 34, 40, 42),), 'sewer': ((28, 13, 35, 19),),
+    'owltower': ((40, 33, 47, 39), (45, 28, 49, 32), (20, 30, 24, 34)),
+}
+
+
 def gate(biome):
     """The way on to the next area: an arch you can see through (generated pictures, teahouse concept 2026-12-25):
     rose trellis, leaning mushrooms with lanterns, mossy brick drain, cat-castle gatehouse, owl-tower doorway."""
-    return _outlined(picture('gate_%s.png' % biome, 64, 60, GATE_FIX.get(biome)))
+    c = picture('gate_%s.png' % biome, 64, 60, GATE_FIX.get(biome))
+    lit_windows(c, GATE_LIGHTS.get(biome, ()))              # lanterns shine at dusk and night (art.py LIT_RULES)
+    c.outline()
+    return c
 
 
 def _outlined(c):

@@ -1229,7 +1229,7 @@ sprites = [(n, outline_light(pad2(r), p) if n.startswith('hd_enemy_') else outli
 
 # day/night lights (style B, chosen 2026-12-18): lit_<sprite> = only the sprite's light pixels plus a 1px halo, same
 # size, drawn untinted on top of the tinted sprite (alpha = DayNight.Look.Lit) so windows, lamps and embers keep shining.
-LIT_RULES = [('hd_house_', ('ffe08a',)), ('hd_dock', ('ffe08a', 'ffcf70', 'fff2b0')), ('hero_digger', ('fff2b0',)), ('hero_embermage', ('ffd860',))]
+LIT_RULES = [('hd_house_', ('ffe08a',)), ('hd_gate_', ('ffe08a',)), ('hd_dock', ('ffe08a', 'ffcf70', 'fff2b0')), ('hero_digger', ('fff2b0',)), ('hero_embermage', ('ffd860',))]
 LIT_HALO = 'fff0b0'
 def lit(rows, pal, colours):
     h, w = len(rows), len(rows[0])
