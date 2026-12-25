@@ -62,6 +62,15 @@ namespace RatRpg.Unity
         /// <summary>A modal popup is open (the whole window takes clicks).</summary>
         public bool Modal { get { return _modal; } }
 
+        /// <summary>
+        /// Is a GPU read-back worth it now (PixelHit; it makes the CPU wait for the frame)? Never while a button is held
+        /// (click-through does not change then); else when the cursor moved, or 0.1 s passed (the picture moves too).
+        /// </summary>
+        public static bool ShouldSample(bool buttonHeld, int movedX, int movedY, float sinceLast)
+        {
+            return !buttonHeld && (movedX != 0 || movedY != 0 || sinceLast >= 0.1f || sinceLast < 0f);
+        }
+
         /// <summary>Does the game want a click at (x, y)?</summary>
         public bool Hits(int x, int y)
         {

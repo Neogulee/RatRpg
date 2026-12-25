@@ -158,6 +158,69 @@ namespace RatRpg.Sim
             finally { Watchdog.Stop(); System.Threading.Thread.Sleep(1100); Directory.Delete(dir, true); }
         }
 
+        [Test] public static void SaveWriter_NewestWins_FlushIsOnDisk_AndRecoversFromFailure()
+        {
+            InTemp(f =>
+            {
+                var w = new SaveWriter(f);
+                for (int i = 0; i < 100; i++) w.Request("ok" + i);
+                A.True(w.Flush(5000));
+                A.Eq("ok99", File.ReadAllText(f.MainPath));
+                // without a flush the worker gets there by itself
+                w.Request("ok100");
+                for (int i = 0; i < 50 && File.ReadAllText(f.MainPath) != "ok100"; i++) System.Threading.Thread.Sleep(20);
+                A.True(w.Flush(5000));
+                A.Eq("ok100", File.ReadAllText(f.MainPath));
+                // the temp path cannot be written: failures are counted, and the next good write clears them
+                Directory.CreateDirectory(f.TempPath);
+                w.Request("ok101");
+                A.True(!w.Flush(5000) || File.ReadAllText(f.MainPath) == "ok100");
+                A.True(w.FailuresInARow >= 1);
+                A.Eq("ok100", File.ReadAllText(f.MainPath));
+                Directory.Delete(f.TempPath);
+                w.Request("ok102");
+                A.True(w.Flush(5000));
+                A.Eq(0, w.FailuresInARow);
+                A.Eq("ok102", File.ReadAllText(f.MainPath));
+                w.Request("ok103");
+                w.DeleteAll();
+                System.Threading.Thread.Sleep(50);
+                A.True(!File.Exists(f.MainPath), "a waiting save must not come back after a data reset");
+            });
+        }
+
+        [Test] public static void Window_StepsBackOnlyForFullscreenApps()
+        {
+            var mon = new WinRect(0, 0, 1920, 1080);
+            var other = new WinRect(1920, 0, 1920, 1080);
+            const uint popup = 0x90000000, framed = 0x14CF0000;
+            A.True(WindowPlacement.IsFullscreenApp(2, mon, mon, popup, "Chrome_WidgetWin_1"), "F11 browser");
+            A.True(WindowPlacement.IsFullscreenApp(2, mon, mon, popup, "UnrealWindow"), "borderless game");
+            A.True(WindowPlacement.IsFullscreenApp(3, mon, mon, framed, "SomeGame"), "exclusive fullscreen");
+            A.True(!WindowPlacement.IsFullscreenApp(2, new WinRect(-8, -8, 1936, 1096), mon, framed, "Notepad"), "maximised over an auto-hidden taskbar");
+            A.True(!WindowPlacement.IsFullscreenApp(2, mon, mon, popup, "XamlExplorerHostIslandWindow"), "Alt+Tab");
+            A.True(!WindowPlacement.IsFullscreenApp(2, mon, mon, popup, "WorkerW"), "desktop");
+            A.True(!WindowPlacement.IsFullscreenApp(2, mon, mon, popup, "Windows.UI.Core.CoreWindow"), "Start menu");
+            A.True(!WindowPlacement.IsFullscreenApp(2, other, mon, popup, "vlc"), "fullscreen on the other monitor");
+            A.True(!WindowPlacement.IsFullscreenApp(5, mon, mon, popup, "vlc"), "the shell sees nothing special");
+        }
+
+        [Test] public static void Guards_SlowToStepBack_QuickToReturn()
+        {
+            var d = new Debounced(3f, 0.4f);
+            A.True(!d.Update(true, 0) && !d.Update(true, 2) && !d.Update(false, 2.5f) && !d.Update(true, 3) && !d.Update(true, 5.5f), "3 s in a row");
+            A.True(d.Update(true, 6) && d.Value);
+            A.True(!d.Update(false, 7) && d.Update(false, 7.4f) && !d.Value);
+        }
+
+        [Test] public static void PixelReads_OnlyWhenTheyCanChangeTheAnswer()
+        {
+            A.True(HitMask.ShouldSample(false, 1, 0, 0.01f), "the cursor moved");
+            A.True(!HitMask.ShouldSample(false, 0, 0, 0.05f), "still, and just read");
+            A.True(HitMask.ShouldSample(false, 0, 0, 0.1f), "still, but the picture moves");
+            A.True(!HitMask.ShouldSample(true, 5, 5, 1f), "a button is held");
+        }
+
         [Test] public static void Window_FrameRates()
         {
             A.Eq(30, WindowPlacement.FrameRate(true, false, false));
