@@ -34,6 +34,8 @@ namespace RatRpg.Unity
             _detail = UiKit.ScrollList("Detail", area, out sr, 3);
             _side = (RectTransform)sr.transform;
             _side.GetComponent<Image>().color = UiKit.PanelLight;
+            ScrollThumb.Add(_scroll);
+            ScrollThumb.Add(_side);
             Layout();
         }
 
@@ -245,7 +247,8 @@ namespace RatRpg.Unity
                 var icon = UiKit.Image("Icon", chip.transform, Color.white);
                 icon.sprite = SpriteFactory.Get(LootArt.TagIcon(tag));
                 icon.raycastTarget = false;
-                UiKit.PlaceAt(icon.rectTransform, 0, 0.5f, 3, 0, 18, 18, 0, 0.5f);
+                float ip = 12 * LootArt.Snap(icon.transform, 1.4f);
+                UiKit.PlaceAt(icon.rectTransform, 0, 0.5f, 12, 0, ip, ip);
                 var lt = UiKit.Text("Count", chip.transform, Loc.Get(KeywordDef.TagLocKey(tag)) + " " + UiKit.Rich(n.ToString(), UiKit.Accent), 11, TextAnchor.MiddleLeft);
                 UiKit.Place(lt.rectTransform, 0, 0, 1, 1, 25, 0, 3 * 7 + 6, 0);
                 for (int p = 0; p < 3; p++)
@@ -290,7 +293,8 @@ namespace RatRpg.Unity
                 var icon = UiKit.Image("Icon", b.transform, on || isAuto && g.MainTag() == tag ? Color.white : new Color(1, 1, 1, 0.8f));
                 icon.sprite = SpriteFactory.Get(LootArt.TagIcon(tag));
                 icon.raycastTarget = false;
-                UiKit.PlaceAt(icon.rectTransform, 0.5f, 0.5f, 0, 0, 18, 18, 0.5f, 0.5f);
+                float ip = 12 * LootArt.Snap(icon.transform, 1.4f);
+                UiKit.PlaceAt(icon.rectTransform, 0.5f, 0.5f, 0, 0, ip, ip);
                 UiKit.Tooltip(b.targetGraphic, () => Loc.F("gear_focus_tip", Loc.Get(KeywordDef.TagLocKey(tag))) + "\n\n" + SynergyTip(_ui.Game, tag));
                 x += 24 + 3;
             }

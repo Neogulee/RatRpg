@@ -49,7 +49,7 @@ namespace RatRpg.Core
                 ["bestLv"] = new List<object>(Array.ConvertAll(s.BestHeroLevels, x => (object)(double)x)),
                 ["trophies"] = new List<object>(Array.ConvertAll(s.Trophies, x => (object)(double)x)),
                 ["rares"] = s.RaresCaught, ["elites"] = s.ElitesSeen, ["guest1"] = s.FirstGuestCame, ["focusTag"] = s.FocusTag, ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
-                ["lang"] = s.Language,
+                ["lang"] = s.Language, ["numStyle"] = s.NumberStyle,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
                 ["saved"] = s.LastSaveUnix,
             };
@@ -126,6 +126,7 @@ namespace RatRpg.Core
             s.FocusTag = I(o, "focusTag", -1);
             s.RaresCaught = I(o, "rares", 0); s.ElitesSeen = I(o, "elites", 0); s.FirstGuestCame = B(o, "guest1", s.Prestiges > 0 && s.Members.Count > HeroDef.Count); // old saves: a family already = no first guest
             s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
+            s.NumberStyle = I(o, "numStyle", 0);
             s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
             if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;
             s.LastSaveUnix = D(o, "saved");

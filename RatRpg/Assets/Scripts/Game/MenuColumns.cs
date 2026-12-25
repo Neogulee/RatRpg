@@ -12,7 +12,7 @@ namespace RatRpg.Unity
     {
         private struct Block { public RectTransform Rt; public float H; public int Col; }
 
-        public const float TwoColumnsFrom = 560f, ColumnGap = 8f, RowGap = 2f;
+        public const float TwoColumnsFrom = 560f, ColumnGap = 8f, RowGap = 2f, ThumbRoom = 6f;
         private readonly RectTransform _area, _body;
         private readonly LayoutElement _size;
         private readonly List<Block> _blocks = new List<Block>();
@@ -24,6 +24,7 @@ namespace RatRpg.Unity
             ScrollRect sr;
             var list = UiKit.ScrollList("List", area, out sr);
             UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1);
+            ScrollThumb.Add((RectTransform)sr.transform);
             _body = UiKit.Row("Columns", list, 0, UiKit.WithAlpha(UiKit.Bg, 0f));
             _size = _body.GetComponent<LayoutElement>();
         }
@@ -61,9 +62,9 @@ namespace RatRpg.Unity
             if (_laid && two == _two) return;
             _two = two; _laid = true;
             float left = 0, right = 0;
-            foreach (var b in _blocks) if (b.Col == 0) left = Put(b, left, 0f, two ? 0.5f : 1f, 0, two ? ColumnGap / 2 : 0);
+            foreach (var b in _blocks) if (b.Col == 0) left = Put(b, left, 0f, two ? 0.5f : 1f, 0, two ? ColumnGap / 2 : ThumbRoom);
             if (!two) right = left;
-            foreach (var b in _blocks) if (b.Col != 0) right = Put(b, right, two ? 0.5f : 0f, 1f, two ? ColumnGap / 2 : 0, 0);
+            foreach (var b in _blocks) if (b.Col != 0) right = Put(b, right, two ? 0.5f : 0f, 1f, two ? ColumnGap / 2 : 0, ThumbRoom);
             _size.minHeight = _size.preferredHeight = Mathf.Max(left, right);
         }
 
@@ -71,6 +72,36 @@ namespace RatRpg.Unity
         {
             UiKit.Place(b.Rt, x0, 1, x1, 1, padL, -(y + b.H), padR, y);
             return y + b.H + RowGap;
+        }
+    }
+
+    /// <summary>A thin bar on a list's right edge showing there is more below and where you are; gone when everything fits.</summary>
+    public sealed class ScrollThumb : MonoBehaviour
+    {
+        private const float W = 4f;
+        private ScrollRect _list;
+        private Image _bar;
+        private float _y = -1, _h = -1;
+
+        public static void Add(RectTransform list)
+        {
+            var bar = UiKit.Image("ScrollThumb", list, UiKit.WithAlpha(UiKit.Accent, 0.6f));
+            var s = list.gameObject.AddComponent<ScrollThumb>();
+            s._list = list.GetComponent<ScrollRect>();
+            s._bar = bar;
+            bar.enabled = false;
+        }
+
+        private void Update()
+        {
+            float view = _list.viewport.rect.height, all = _list.content.rect.height;
+            bool show = view > 1 && all > view + 1;
+            if (_bar.enabled != show) _bar.enabled = show;
+            if (!show) return;
+            float h = Mathf.Max(16, view * view / all), y = Mathf.Clamp01(_list.content.anchoredPosition.y / (all - view)) * (view - h);
+            if (Mathf.Abs(h - _h) < 0.5f && Mathf.Abs(y - _y) < 0.5f) return;
+            _h = h; _y = y;
+            UiKit.PlaceAt(_bar.rectTransform, 1, 1, 0, -1 - y, W, h, 1, 1);
         }
     }
 }

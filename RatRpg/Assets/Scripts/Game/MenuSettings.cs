@@ -16,7 +16,6 @@ namespace RatRpg.Unity
     {
         private const float RowH = 26f, ControlW = 148f, ArrowW = 20f;
         private static readonly Color RowColor = UiKit.PanelLight, Well = UiKit.Hex("2f2736"), SwitchOn = UiKit.Hex("5f9a43"), SwitchOff = UiKit.Hex("6a5f74");
-        private static readonly int[] StripPercents = { 40, 60, 80, 100 };
 
         private sealed class Setting
         {
@@ -26,6 +25,7 @@ namespace RatRpg.Unity
             public Func<bool> On;           // switches
             public Func<int> Level;         // 0..10 bars
             public Func<bool> Usable;
+            public Func<bool> Faint;        // means nothing in this mode (its help says why)
             public Image Track, Knob;
             public Image[] Pips;
         }
@@ -40,27 +40,24 @@ namespace RatRpg.Unity
             _page = new MenuColumns(area);
             var run = _ui.Runner;
 
-            // ---- left: the window, then how things look
-            _page.Head(Loc.Get("set_sec_window"), 0);
-            Choice(0, d => run.WindowPreset = (WindowTools.SizePreset)(((int)run.WindowPreset + d + 3) % 3), () => Loc.F("set_size", Loc.Get(
-                run.WindowPreset == WindowTools.SizePreset.Bar ? "size_bar" : run.WindowPreset == WindowTools.SizePreset.Compact ? "size_compact" : "size_fullwidth")), "set_size_hint");
-            // centred; dragging the strip sideways moves it
-            Choice(0, d =>
-            {
-                int next = StripPercents[(Array.IndexOf(StripPercents, StripPercent()) + d + StripPercents.Length) % StripPercents.Length];
-                int m = Mathf.RoundToInt(Screen.width * (100 - next) / 200f);
-                run.SetStripMargins(m, m);
-            }, () => Loc.F("set_strip_length", StripPercent()), "settings_strip_length_hint");
-            Switch(0, () => run.AlwaysOnTop = !run.AlwaysOnTop, () => run.AlwaysOnTop, "set_ontop", "set_ontop_hint").Usable = () => WindowTools.SupportsAlwaysOnTop;
-            Switch(0, () => run.Transparent = !run.Transparent, () => run.Transparent, "set_transparent", "set_transparent_hint"); // rebuilds the UI (this tab too); falls back to off if unsupported
-            Switch(0, () => { run.Borderless = !run.Borderless; _ui.RefreshWindowChrome(); }, () => !run.Borderless, "settings_window_frame", "settings_window_frame_hint");
-            Switch(0, () => run.FlashTaskbar = !run.FlashTaskbar, () => run.FlashTaskbar, "settings_flash", "settings_flash_hint");
-            if (WindowTools.SupportsAutoStart) Switch(0, () => WindowTools.AutoStart = !WindowTools.AutoStart, () => WindowTools.AutoStart, "settings_autostart", "settings_autostart_hint");
-            if (WindowTools.SupportsCaptureHide) Switch(0, () => run.HideFromCapture = !run.HideFromCapture, () => run.HideFromCapture, "settings_hide_capture", "settings_hide_capture_hint");
-            Do(0, "settings_next_monitor", "settings_next_monitor_hint", () => { if (!run.NextMonitor()) _ui.Toast(Loc.Get("settings_one_monitor")); });
+            // ---- left: what is used most — sound and notices, then how things look
+            _page.Head(Loc.Get("set_sec_sound"), 0);
+            Choice(0, d => UiRoot.QuietToasts = !UiRoot.QuietToasts, () => Loc.Get(UiRoot.QuietToasts ? "set_toasts_quiet" : "set_toasts_all"), "set_toasts_hint");
+            Volume(0, () => Sfx.Volume, v => { Sfx.Volume = v; Sfx.Play("coin"); }, "set_volume", "set_volume_hint");
+            Volume(0, () => Music.Volume, v => Music.Volume = v, "set_music", "set_music_hint");
+            Volume(0, () => Ambience.Volume, v => Ambience.Volume = v, "set_ambience", "set_ambience_hint");
+            Switch(0, () => Music.BossLayerOn = !Music.BossLayerOn, () => Music.BossLayerOn, "set_boss_music", "set_boss_music_hint");
+            Switch(0, () => Music.Rests = !Music.Rests, () => Music.Rests, "set_music_rests", "set_music_rests_hint");
+            Choice(0, d => Music.BackgroundMode = Music.BackgroundMode + d, () => Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), "set_bg_hint");
+            Choice(0, d => Sfx.BackgroundMode = Sfx.BackgroundMode + d, () => Loc.F("set_bg_sfx", Loc.Get("bgmode_" + Sfx.BackgroundMode)), "set_bg_hint");
 
             _page.Head(Loc.Get("set_sec_display"), 0);
             Choice(0, d => _ui.TextSizeIndex = (_ui.TextSizeIndex + d + UiRoot.TextScales.Length) % UiRoot.TextScales.Length, () => Loc.F("set_textsize", Loc.Get("textsize_" + _ui.TextSizeIndex)), "set_textsize_hint");
+            Choice(0, d =>
+            {
+                int n = Loc.Lang == "ko" ? 3 : 2; // Korean units exist in Korean only
+                _ui.Game.S.NumberStyle = NumberFormat.Style = (Mathf.Min(_ui.Game.S.NumberStyle, n - 1) + d + n) % n;
+            }, () => Loc.F("set_numstyle", Loc.Get("numstyle_" + (Loc.Lang == "ko" ? NumberFormat.Style : NumberFormat.Style % 2))), "set_numstyle_hint", 196f);
             Choice(0, d => run.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"), () => Loc.Get("set_language"), "set_language_hint");
             Choice(0, d => _ui.UiScaleIndex = (_ui.UiScaleIndex + d + UiRoot.UiScales.Length) % UiRoot.UiScales.Length, () =>
             {
@@ -73,16 +70,21 @@ namespace RatRpg.Unity
                 BattleView.WorldZoom = z > BattleView.MaxZoom ? BattleView.MinZoom : z < BattleView.MinZoom ? BattleView.MaxZoom : z;
             }, () => Loc.F("set_worldzoom", BattleView.WorldZoom + "x"), "set_worldzoom_hint");
 
-            // ---- right: sound and notices, the game, the save
-            _page.Head(Loc.Get("set_sec_sound"), 1);
-            Choice(1, d => UiRoot.QuietToasts = !UiRoot.QuietToasts, () => Loc.Get(UiRoot.QuietToasts ? "set_toasts_quiet" : "set_toasts_all"), "set_toasts_hint");
-            Volume(1, () => Sfx.Volume, v => { Sfx.Volume = v; Sfx.Play("coin"); }, "set_volume", "set_volume_hint");
-            Volume(1, () => Music.Volume, v => Music.Volume = v, "set_music", "set_music_hint");
-            Volume(1, () => Ambience.Volume, v => Ambience.Volume = v, "set_ambience", "set_ambience_hint");
-            Switch(1, () => Music.BossLayerOn = !Music.BossLayerOn, () => Music.BossLayerOn, "set_boss_music", "set_boss_music_hint");
-            Switch(1, () => Music.Rests = !Music.Rests, () => Music.Rests, "set_music_rests", "set_music_rests_hint");
-            Choice(1, d => Music.BackgroundMode = Music.BackgroundMode + d, () => Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), "set_bg_hint");
-            Choice(1, d => Sfx.BackgroundMode = Sfx.BackgroundMode + d, () => Loc.F("set_bg_sfx", Loc.Get("bgmode_" + Sfx.BackgroundMode)), "set_bg_hint");
+            // ---- right: the window, the game, the save
+            _page.Head(Loc.Get("set_sec_window"), 1);
+            // one row for "how long": see-through, both the preset and the strip length moved the same strip and disagreed
+            // about it (UI-20), so there it is the length with its real pixels; opaque, the window's preset
+            Choice(1, StepWindow, () => run.FullCanvas ? StripLabel() : Loc.F("set_size", Loc.Get(
+                run.WindowPreset == WindowTools.SizePreset.Bar ? "size_bar" : run.WindowPreset == WindowTools.SizePreset.Compact ? "size_compact" : "size_fullwidth")),
+                () => Loc.Get(run.FullCanvas ? "settings_strip_length_hint" : "set_size_hint"));
+            Switch(1, () => run.AlwaysOnTop = !run.AlwaysOnTop, () => run.AlwaysOnTop, "set_ontop", "set_ontop_hint").Usable = () => WindowTools.SupportsAlwaysOnTop;
+            Switch(1, () => run.Transparent = !run.Transparent, () => run.Transparent, "set_transparent", "set_transparent_hint"); // rebuilds the UI (this tab too); falls back to off if unsupported
+            Switch(1, () => { run.Borderless = !run.Borderless; _ui.RefreshWindowChrome(); }, () => !run.Borderless, "settings_window_frame",
+                () => run.FullCanvas ? Loc.Get("set_frame_clear") : Loc.Get("settings_window_frame_hint")).Faint = () => run.FullCanvas;
+            Switch(1, () => run.FlashTaskbar = !run.FlashTaskbar, () => run.FlashTaskbar, "settings_flash", "settings_flash_hint");
+            if (WindowTools.SupportsAutoStart) Switch(1, () => WindowTools.AutoStart = !WindowTools.AutoStart, () => WindowTools.AutoStart, "settings_autostart", "settings_autostart_hint");
+            if (WindowTools.SupportsCaptureHide) Switch(1, () => run.HideFromCapture = !run.HideFromCapture, () => run.HideFromCapture, "settings_hide_capture", "settings_hide_capture_hint");
+            Do(1, "settings_next_monitor", "settings_next_monitor_hint", () => { if (!run.NextMonitor()) _ui.Toast(Loc.Get("settings_one_monitor")); });
 
             _page.Head(Loc.Get("set_sec_game"), 1);
             Choice(1, d =>
@@ -115,21 +117,22 @@ namespace RatRpg.Unity
 
         // ------------------------------------------------------------------ row kinds
 
-        private Setting Add(int col, Func<string> label, string hintKey, Action click)
+        private Setting Add(int col, Func<string> label, Func<string> hint, Action click, float controlW = ControlW)
         {
             var row = _page.Row("Opt", RowH, col, UiKit.WithAlpha(UiKit.Bg, 0f));
             var s = new Setting { Label = label, Row = UiKit.Button("B", row, "", () => { click(); Refresh(); }, 12, RowColor) };
             UiKit.Place((RectTransform)s.Row.transform, 0, 0, 1, 1);
             s.Name = UiKit.Label(s.Row);
             s.Name.alignment = TextAnchor.MiddleLeft;
-            UiKit.Place(s.Name.rectTransform, 0, 0, 1, 1, 8, 0, ControlW + 6, 0);
-            UiKit.Tooltip(s.Row, () => Loc.Get(hintKey));
+            UiKit.Place(s.Name.rectTransform, 0, 0, 1, 1, 8, 0, controlW + 6, 0);
+            UiKit.Tooltip(s.Row, hint);
             _rows.Add(s);
             return s;
         }
 
         /// <summary>On/off: a word and a switch, green with the knob to the right when on.</summary>
-        private Setting Switch(int col, Action flip, Func<bool> on, string key, string hintKey)
+        private Setting Switch(int col, Action flip, Func<bool> on, string key, string hintKey) { return Switch(col, flip, on, key, () => Loc.Get(hintKey)); }
+        private Setting Switch(int col, Action flip, Func<bool> on, string key, Func<string> hint)
         {
             // the names come from several streams: some end in ": {0}", some are the bare name
             Func<string> label = () =>
@@ -137,7 +140,7 @@ namespace RatRpg.Unity
                 string v = Loc.Get(on() ? "on" : "off"), full = Loc.F(key, v);
                 return full.EndsWith(": " + v) ? full : full + ": " + v;
             };
-            var s = Add(col, label, hintKey, flip);
+            var s = Add(col, label, hint, flip);
             s.On = on;
             UiKit.Place(s.Name.rectTransform, 0, 0, 1, 1, 8, 0, 78, 0);
             s.Value = UiKit.Text("Value", s.Row.transform, "", 12, TextAnchor.MiddleRight);
@@ -149,22 +152,28 @@ namespace RatRpg.Unity
         }
 
         /// <summary>One of several values: ◀ value ▶ (a click elsewhere on the row is ▶).</summary>
-        private Setting Choice(int col, Action<int> step, Func<string> label, string hintKey)
+        private Setting Choice(int col, Action<int> step, Func<string> label, string hintKey, float controlW = ControlW) { return Choice(col, step, label, () => Loc.Get(hintKey), controlW); }
+        private Setting Choice(int col, Action<int> step, Func<string> label, Func<string> hint, float controlW = ControlW)
         {
-            var s = Add(col, label, hintKey, () => step(1));
-            var well = Control(s, () => step(-1), () => step(1));
+            var s = Add(col, label, hint, () => step(1), controlW);
+            s.Row.gameObject.AddComponent<HoldRepeat>().Right = () => { step(-1); Refresh(); }; // right-click = back
+            var well = Control(s, () => step(-1), () => step(1), controlW);
             s.Value = UiKit.Text("Value", well, "", 12, TextAnchor.MiddleCenter, UiKit.Accent);
             UiKit.Place(s.Value.rectTransform, 0, 0, 1, 1, 1, 0, 1, 0);
             return s;
         }
 
-        /// <summary>A 0..10 level: ◀ ten bars and the number ▶ (the arrows stop at the ends, a click on the row wraps).</summary>
+        /// <summary>A 0..10 level: ◀ ten bars and the number ▶ (it stops at the ends; hold an arrow to keep going).</summary>
         private Setting Volume(int col, Func<float> get, Action<float> set, string key, string hintKey)
         {
             Func<int> level = () => Mathf.RoundToInt(get() * 10);
-            var s = Add(col, () => Loc.F(key, level()), hintKey, () => set(level() >= 10 ? 0f : (level() + 1) / 10f));
+            Action less = () => { if (level() > 0) set((level() - 1) / 10f); }, more = () => { if (level() < 10) set((level() + 1) / 10f); };
+            var s = Add(col, () => Loc.F(key, level()), () => Loc.Get(hintKey), more);
+            s.Row.gameObject.AddComponent<HoldRepeat>().Right = () => { less(); Refresh(); };
             s.Level = level;
-            var well = Control(s, () => set(Mathf.Max(0, level() - 1) / 10f), () => set(Mathf.Min(10, level() + 1) / 10f));
+            var well = Control(s, less, more);
+            s.Less.gameObject.AddComponent<HoldRepeat>().Repeat = () => { less(); Refresh(); };
+            s.More.gameObject.AddComponent<HoldRepeat>().Repeat = () => { more(); Refresh(); };
             s.Pips = new Image[10];
             for (int i = 0; i < 10; i++)
             {
@@ -176,10 +185,10 @@ namespace RatRpg.Unity
             return s;
         }
 
-        private RectTransform Control(Setting s, Action less, Action more)
+        private RectTransform Control(Setting s, Action less, Action more, float controlW = ControlW)
         {
             var box = UiKit.Rect("Control", s.Row.transform);
-            UiKit.Place(box, 1, 0, 1, 1, -ControlW, 3, 4, 3);
+            UiKit.Place(box, 1, 0, 1, 1, -controlW, 3, 4, 3);
             var well = UiKit.Image("Well", box, Well);
             UiKit.Place(well.rectTransform, 0, 0, 1, 1, ArrowW + 1, 0, ArrowW + 1, 0);
             s.Less = UiKit.Button("Less", box, "◀", () => { less(); Refresh(); }, 11);
@@ -213,6 +222,8 @@ namespace RatRpg.Unity
                 int cut = full.LastIndexOf(": ", StringComparison.Ordinal);
                 bool usable = s.Usable == null || s.Usable();
                 UiKit.SetButton(s.Row, cut < 0 ? full : full.Substring(0, cut), usable);
+                float a = s.Faint != null && s.Faint() ? 0.45f : 1f;
+                s.Name.color = UiKit.WithAlpha(UiKit.TextColor, a);
                 string value = cut < 0 ? "" : full.Substring(cut + 2);
                 if (s.On != null)
                 {
@@ -243,14 +254,36 @@ namespace RatRpg.Unity
                 last ? null : Loc.Get("close"), null);
         }
 
-        /// <summary>The strip's length as the nearest of the offered percents (margins are kept in screen pixels).</summary>
-        private int StripPercent()
+        /// <summary>◀▶ on the window row: the preset, or see-through the next shorter/longer of a few strip lengths (centred; drag it to move).</summary>
+        private void StepWindow(int d)
         {
-            float w = Mathf.Max(1, Screen.width);
-            float p = 100f * (1f - (_ui.Runner.StripMarginLeft + _ui.Runner.StripMarginRight) / w);
-            int best = StripPercents[0];
-            foreach (int s in StripPercents) if (Mathf.Abs(s - p) < Mathf.Abs(best - p)) best = s;
-            return best;
+            var run = _ui.Runner;
+            if (!run.FullCanvas) { run.WindowPreset = (WindowTools.SizePreset)(((int)run.WindowPreset + d + 3) % 3); return; }
+            var sizes = StripSizes();
+            int now = StripWidth(), to = -1;
+            if (d > 0) { for (int i = 0; i < sizes.Count && to < 0; i++) if (sizes[i] > now + 2) to = i; if (to < 0) to = 0; }
+            else { for (int i = sizes.Count - 1; i >= 0 && to < 0; i--) if (sizes[i] < now - 2) to = i; if (to < 0) to = sizes.Count - 1; }
+            int rest = Mathf.Max(0, Screen.width - sizes[to]);
+            run.SetStripMargins(rest / 2, rest - rest / 2);
+        }
+
+        /// <summary>Offered strip lengths in screen px, shortest first: 1000 px, 1280 px, 60 %, 80 %, the whole width.</summary>
+        private static List<int> StripSizes()
+        {
+            var l = new List<int>();
+            foreach (int w in new[] { 1000, 1280, Mathf.RoundToInt(Screen.width * 0.6f), Mathf.RoundToInt(Screen.width * 0.8f), Screen.width })
+                if (w <= Screen.width && !l.Exists(x => Mathf.Abs(x - w) <= 2)) l.Add(w);
+            l.Sort();
+            return l;
+        }
+
+        private int StripWidth() { return Mathf.RoundToInt(_ui.Runner.WorldRect.W); }
+
+        /// <summary>"Strip length: 60% · 1152px" — what is really on screen, whoever set it.</summary>
+        private string StripLabel()
+        {
+            int w = StripWidth();
+            return Loc.F("set_strip_length", Mathf.RoundToInt(100f * w / Mathf.Max(1, Screen.width)) + "% · " + w + "px");
         }
 
         public void OnGameEvent(GameEvent e) { }

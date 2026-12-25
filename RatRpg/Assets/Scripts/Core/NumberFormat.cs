@@ -16,6 +16,25 @@ namespace RatRpg.Core
             return l.ToArray();
         }
 
+        /// <summary>How big numbers are written (GameState.NumberStyle): 0 = letters (15.9ae), 1 = scientific (1.59e28),
+        /// 2 = Korean units (1.59양; letters while the language is not Korean).</summary>
+        public static int Style;
+
+        private static readonly string[] KoreanUnits = { "", "만", "억", "조", "경", "해", "자", "양", "구", "간", "정", "재", "극", "항하사", "아승기", "나유타", "불가사의", "무량대수" }; // each 10^4 times the last
+
+        private static string Scientific(double a) { return a.ToString("0.00e0", CultureInfo.InvariantCulture); }
+
+        private static string Korean(double a)
+        {
+            if (a >= 1e72) return Scientific(a);
+            int unit = Math.Min(KoreanUnits.Length - 1, (int)Math.Floor(Math.Log10(a) / 4));
+            double scaled = a / Math.Pow(10, 4 * unit);
+            if (scaled < 1 && unit > 0) { unit--; scaled *= 10000; } // Log10 rounded up just below a unit
+            if (scaled >= 9999.5 && unit < KoreanUnits.Length - 1) { unit++; scaled /= 10000; }
+            string fmt = scaled < 9.995 ? "0.00" : scaled < 99.95 ? "0.0" : "0";
+            return scaled.ToString(fmt, CultureInfo.InvariantCulture) + KoreanUnits[unit];
+        }
+
         /// <summary>Short human number: 999, 1.23K, 45.6M, 7.89aa ...</summary>
         public static string Short(double v)
         {
@@ -24,6 +43,8 @@ namespace RatRpg.Core
             bool neg = v < 0;
             double a = Math.Abs(v);
             string s;
+            if (a >= 1000 && Style == 1) return (neg ? "-" : "") + Scientific(a);
+            if (a >= 1000 && Style == 2 && Loc.Lang == "ko") return (neg ? "-" : "") + Korean(a);
             if (a < 1000)
             {
                 s = a < 10 && a != Math.Floor(a)

@@ -16,6 +16,7 @@ public static partial class PreviewProgram
         SettingsRows();
         GearUpkeep();
         EmptyPlots();
+        TabDots();
     }
 
     private static UiRoot MenuUi { get { return FakeRuntime.All<UiRoot>().First(); } }
@@ -249,8 +250,44 @@ public static partial class PreviewProgram
             Press(Row("set_textsize"), "More"); Press(Row("set_textsize"), "Less");
             if (MenuUi.TextSizeIndex != size) throw new Exception("text size ▶◀ did not come back");
             if (FakeRuntime.ButtonText(Named("Do_settings_next_monitor")).Contains(":")) throw new Exception("next monitor reads like a value");
-            // the background-sound rows belong to the sound group (the right column), not the window's
-            if (Row("set_bg_music").transform.parent.GetComponent<RectTransform>().WorldRect.x < Row("set_size").transform.parent.GetComponent<RectTransform>().WorldRect.x + 100) throw new Exception("background music is not in the sound column");
+            // the background-sound rows belong to the sound group (the left column), not the window's
+            if (Row("set_bg_music").GetComponent<RectTransform>().WorldRect.x > Row("settings_flash").GetComponent<RectTransform>().WorldRect.x - 100) throw new Exception("background music is not in the sound column");
+            // one row for the strip's length, and it says what is really on screen (UI-20)
+            if (Runner.FullCanvas)
+            {
+                var strip = Row("set_strip_length");
+                int l0 = Runner.StripMarginLeft, r0 = Runner.StripMarginRight;
+                foreach (var dir in new[] { "Less", "Less", "More" })
+                {
+                    Press(Row("set_strip_length"), dir);
+                    FakeRuntime.Run(0.3f);
+                    float real = 100f * Runner.WorldRect.W / Screen.width;
+                    ExpectButton(Loc.F("set_strip_length", Mathf.RoundToInt(real) + "%"), "strip length as it is");
+                }
+                Runner.SetStripMargins(200, 440); // dragged by hand: not one of the offered lengths
+                FakeRuntime.Run(0.3f);
+                ExpectButton(Loc.F("set_strip_length", "67% · 1280px"), "strip length set by hand");
+                Runner.SetStripMargins(l0, r0);
+                FakeRuntime.Run(0.3f);
+                string size0 = Prefix("set_size").Split(':')[0];
+                if (FakeRuntime.All<Button>().Any(b => b.gameObject.name == "B" && b.GetComponentInChildren<Text>().text == size0)) throw new Exception("window size and strip length both shown while see-through");
+            }
+            else throw new Exception("the settings check expects the see-through canvas");
+            if (!FakeRuntime.All<Image>().Any(i => i.gameObject.name == "ScrollThumb" && i.enabled)) throw new Exception("a page longer than the window shows no scroll bar");
+            // number style (DES-03): the row steps it, the whole UI follows
+            int ns = G.S.NumberStyle; double gold = G.S.Gold;
+            G.S.Gold = 1.59e28;
+            Press(Row("set_numstyle"), "More");
+            if (NumberFormat.Style != (ns + 1) % 3 || G.S.NumberStyle != NumberFormat.Style) throw new Exception("number style did not step");
+            foreach (int style in new[] { 1, 2 })
+            {
+                G.S.NumberStyle = NumberFormat.Style = style;
+                FakeRuntime.Run(0.5f);
+                ExpectOnScreen(style == 1 ? "1.59e28" : "1.59양", "gold in style " + style);
+                Shot("desk_clear_1920_settings_numbers_" + style);
+            }
+            G.S.NumberStyle = NumberFormat.Style = ns; G.S.Gold = gold;
+            FakeRuntime.Run(0.3f);
             int rows = FakeRuntime.All<Button>().Count(b => b.gameObject.name == "B" || b.gameObject.name.StartsWith("Do_"));
             int tips = FakeRuntime.All<TooltipSource>().Count(t => t.gameObject.name == "B" || t.gameObject.name.StartsWith("Do_"));
             if (rows != tips) throw new Exception("settings rows without help: " + rows + " rows, " + tips + " tips");
@@ -346,5 +383,60 @@ public static partial class PreviewProgram
             Shot("desk_clear_1920_village_plots");
             Array.Copy(was, G.S.Buildings, was.Length);
         });
+    }
+
+    // tabs: the open one stands out; a dot says why on hover, and waiting acorns are no dot while auto-migrate is on
+    private static void TabDots()
+    {
+        OnDesk(() =>
+        {
+            var g = G;
+            OpenTab(5);
+            var on = Named("Tab5").GetComponentsInKids<Image>("Band");
+            if (!on.enabled || Named("Tab1").GetComponentsInKids<Image>("Band").enabled) throw new Exception("the open tab is not marked");
+            float lit = Lum(Named("Tab5")), dark = Lum(Named("Tab1"));
+            if ((Math.Max(lit, dark) + 0.05) / (Math.Min(lit, dark) + 0.05) < 1.8) throw new Exception("the open tab looks like the others: " + lit + " / " + dark);
+
+            double cost = Game.BuildingCost(g.S.Buildings[0]);
+            g.S.Ore = cost;
+            FakeRuntime.Run(0.3f);
+            Named("Tab2").GetComponent<TooltipSource>().OnPointerEnter(null);
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.F("badge_building", Loc.Get("bld_0") + " " + NumberFormat.Short(cost)), "why the village has a dot");
+            Shot("desk_clear_1920_tab_reason");
+            FakeRuntime.Unhover();
+            g.S.Ore = 0;
+            if (PanelView.BadgeStates(g)[2]) throw new Exception("village dot without ore");
+
+            double run = g.S.RunGoldEarned, acorns = g.S.Acorns; int max = g.S.MaxStage; bool auto = g.S.AutoMigrate; var trad = (int[])g.S.Traditions.Clone();
+            g.S.MaxStage = Math.Max(max, 20 * Balance.StagesPerZone); g.S.RunGoldEarned = 1e30; g.S.Acorns = 0; g.S.AutoMigrate = false;
+            for (int i = 0; i < 3; i++) g.S.Traditions[i] = 0;
+            if (!PanelView.BadgeStates(g)[3]) throw new Exception("no migrate dot with acorns waiting");
+            g.S.AutoMigrate = true;
+            if (PanelView.BadgeStates(g)[3]) throw new Exception("migrate dot while auto-migrate looks after it: " + PanelView.BadgeReasons(g)[3]);
+            g.S.MaxStage = max; g.S.RunGoldEarned = run; g.S.Acorns = acorns; g.S.AutoMigrate = auto; Array.Copy(trad, g.S.Traditions, 3);
+
+            if (!FakeRuntime.HoverNamed("Value")) throw new Exception("the amounts have no help");
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.Get("res_gold_tip").Split('\n')[1], "what gold is for");
+            FakeRuntime.Unhover();
+        });
+    }
+
+    private static float Lum(Component c)
+    {
+        var img = c.GetComponent<Image>();
+        Color v = img.color;
+        if (img.sprite != null)
+        {
+            var px = img.sprite.Texture.Pixels[img.sprite.Texture.Pixels.Length / 2 + img.sprite.Texture.Width / 2]; // its middle
+            v = new Color(px.r / 255f, px.g / 255f, px.b / 255f, 1);
+        }
+        return (float)(0.2126 * Math.Pow(v.r, 2.2) + 0.7152 * Math.Pow(v.g, 2.2) + 0.0722 * Math.Pow(v.b, 2.2));
+    }
+
+    private static T GetComponentsInKids<T>(this Component c, string name) where T : Component
+    {
+        return FakeRuntime.All<T>().First(x => x.gameObject.name == name && Under(x.transform, c.transform));
     }
 }

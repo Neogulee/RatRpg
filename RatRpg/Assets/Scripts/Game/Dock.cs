@@ -70,7 +70,7 @@ namespace RatRpg.Unity
                 var ic = UiKit.Icon("Icon", b.transform, "icon_" + key, 2);
                 if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0.5f, 0.5f, 0, 0, 24, 24);
                 else UiKit.Label(b).text = Loc.Get(key).Substring(0, 1);
-                UiKit.Tooltip(b, () => Loc.Get(key));
+                UiKit.Tooltip(b, () => PanelView.TabTip(_ui.Game, idx)); // the name, and why the dot is there
                 var dot = UiKit.Icon("Badge", b.transform, "cue_badge", 1);
                 if (dot.sprite == null) dot.color = UiKit.Accent;
                 UiKit.PlaceAt(dot.rectTransform, 1, 1, 1, 1, 9, 8, 1, 1);
