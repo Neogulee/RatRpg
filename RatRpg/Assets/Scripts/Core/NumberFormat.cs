@@ -40,28 +40,31 @@ namespace RatRpg.Core
                 else
                 {
                     double scaled = a / Math.Pow(1000, tier);
-                    if (scaled >= 999.995) { tier++; scaled /= 1000; }
+                    // the format is picked by what the number rounds to: never "10.00K", "100.0K" or "1000K"
+                    // (ToString rounds from 15 digits, so a hair below the edge already goes up)
+                    double edge = scaled * (1 + 1e-13);
+                    string fmt = edge < 9.995 ? "0.00" : edge < 99.95 ? "0.0" : "0";
+                    if (edge >= 999.5) { tier++; scaled /= 1000; fmt = "0.00"; }
                     if (tier >= Suffixes.Length) s = a.ToString("0.00e0", CultureInfo.InvariantCulture);
                     else
-                    {
-                        string fmt = scaled < 10 ? "0.00" : scaled < 100 ? "0.0" : "0";
                         s = scaled.ToString(fmt, CultureInfo.InvariantCulture) + Suffixes[tier];
-                    }
                 }
             }
-            return neg ? "-" + s : s;
+            return neg && s != "0" ? "-" + s : s;
         }
 
         /// <summary>"m:ss" for short countdowns.</summary>
         public static string Clock(double seconds)
         {
-            int s = (int)Math.Ceiling(Math.Max(0, seconds));
+            if (double.IsNaN(seconds)) seconds = 0;
+            int s = (int)Math.Ceiling(Math.Min(359999, Math.Max(0, seconds)));
             return (s / 60) + ":" + (s % 60).ToString("00");
         }
 
         public static string Duration(double seconds)
         {
-            if (seconds < 0) seconds = 0;
+            if (double.IsNaN(seconds) || seconds < 0) seconds = 0;
+            seconds = Math.Min(seconds, 3.6e9);
             long t = (long)seconds;
             long h = t / 3600, m = (t % 3600) / 60, sec = t % 60;
             if (h > 0) return h + "h " + m.ToString("00") + "m";
@@ -71,6 +74,7 @@ namespace RatRpg.Core
 
         public static string Pct(double fraction)
         {
+            if (double.IsNaN(fraction) || double.IsInfinity(fraction)) return "0%";
             return (fraction * 100).ToString("0.#", CultureInfo.InvariantCulture) + "%";
         }
     }
