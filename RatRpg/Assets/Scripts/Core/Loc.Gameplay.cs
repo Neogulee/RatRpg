@@ -32,7 +32,7 @@ namespace RatRpg.Core
             Add("trait_0", "평범", "Plain"); Add("traitd_0", "특별한 버릇 없음", "No quirk");
             Add("trait_1", "먹보", "Glutton"); Add("traitd_1", "받는 회복 2배", "Healing received x2");
             Add("trait_2", "호기심", "Curious"); Add("traitd_2", "훈련 비용 -15%", "Training costs 15% less");
-            Add("trait_3", "부지런", "Diligent"); Add("traitd_3", "캠프 일 +50%", "Camp jobs +50%");
+            Add("trait_3", "부지런", "Diligent"); Add("traitd_3", "가게 일 +50%", "Shop jobs +50%");
             Add("trait_4", "겁쟁이", "Timid"); Add("traitd_4", "받는 피해 -10% (뒷줄이면 -25%)", "Takes 10% less damage (25% in the back row)");
             Add("trait_5", "용감", "Brave"); Add("traitd_5", "체력이 넉넉하면 피해 +15%", "+15% damage while healthy");
             Add("trait_6", "행운", "Lucky"); Add("traitd_6", "파티에 있으면 장비 운 +", "Better gear luck while in the party");
@@ -49,7 +49,7 @@ namespace RatRpg.Core
             Add("kw_8", "밤송이 돌", "Burr Stone"); Add("kwd_8", "맞으면 가시로 되받아쳐요", "Strikes back with spikes when hit");
             Add("kw_9", "돌 방패", "Stone Guard"); Add("kwd_9", "스테이지마다 첫 공격을 막아요", "Blocks the first hit each stage");
             Add("kw_10", "우르르", "Pile On"); Add("kwd_10", "동료가 공격할 때 가끔 같이 때려요", "Sometimes strikes along when an ally attacks");
-            Add("kw_11", "한 굴 식구", "Burrow Kin"); Add("kwd_11", "서 있는 동료마다 피해가 늘어요", "More damage for every ally standing");
+            Add("kw_11", "찻집 식구", "Teahouse Kin"); Add("kwd_11", "서 있는 동료마다 피해가 늘어요", "More damage for every ally standing");
             Add("kw_12", "찍찍 함성", "Squeak Rally"); Add("kwd_12", "동료가 처치하면 다음 공격이 빨라져요", "An ally's kill speeds up this hero's next attack");
             Add("kw_13", "보스 사냥꾼", "Boss Hunter"); Add("kwd_13", "원정대가 보스에게 주는 피해가 늘어요", "The whole party deals more damage to bosses");
             Add("kw_14", "정예 사냥꾼", "Elite Hunter"); Add("kwd_14", "원정대가 정예와 부하에게 주는 피해가 늘어요", "The whole party deals more damage to elites and minions");
@@ -85,7 +85,7 @@ namespace RatRpg.Core
             Add("boss_failed_left", "보스 실패 — 체력 {0} 남김. 잠시 훈련 후 재도전", "Boss failed with {0} health left. Training before retrying");
             Add("pup_appeared", "길 잃은 아기 쥐가 헤매고 있어요! 눌러서 데려다주기", "A lost pup is wandering by! Click to walk it home");
             Add("pup_rescued", "아기 쥐를 데려다줬어요! 고마움의 도토리 +{0}", "Pup walked home! Thank-you acorns +{0}");
-            Add("pup_missed", "아기 쥐는 혼자 굴로 돌아갔어요", "The pup found its own way home");
+            Add("pup_missed", "아기 쥐는 혼자 집으로 돌아갔어요", "The pup found its own way home");
             Add("auto_migrate_unlocked_on", "자동 이주가 켜졌어요! 막히면 알아서 이주해요. ([이주] 탭에서 끌 수 있어요)", "Auto-migrate is on! The brigade migrates by itself when stuck. (Turn it off in the Migrate tab)");
             Add("lap_echo_1", "세계의 끝 {0}: 독까지 묻혀 와요 (약초사가 해독)", "World's End {0}: venom too (herbs cleanse it)");
             Add("lap_echo_2", "세계의 끝 {0}: 갑옷까지 둘렀어요 (불씨술사가 녹여요)", "World's End {0}: armored too (embers melt it)");
