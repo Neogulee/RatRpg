@@ -27,25 +27,25 @@ namespace RatRpg.Core
         {
             // ---- idle mutterings: biome x hero (BattleView.Quips picks "quip_idle_<biome>_<hero>" half the time, else "quip_idle_<biome>")
             Add("quip_idle_meadow_digger", "소풍 가기 좋은 날|꽃차 재료가 많네|쟁반 반짝반짝", "Picnic weather|So many tea flowers|My tray is spotless");
-            Add("quip_idle_meadow_slinger", "참새 떼 조준 완료|바람이 딱 좋아", "Sparrows in my sights|Perfect wind");
-            Add("quip_idle_meadow_herbalist", "민들레 따 갈게|여긴 약초 천국이야", "Picking dandelions|Herbs everywhere!");
-            Add("quip_idle_meadow_embermage", "풀밭에선 불 조심…|불꽃 작게, 작게", "Careful, dry grass…|Small flames, small");
+            Add("quip_idle_meadow_slinger", "참새 떼 조준 완료|바람이 딱 좋아|오늘 배달은 들판까지", "Sparrows in my sights|Perfect wind|Today's route: the meadow");
+            Add("quip_idle_meadow_herbalist", "민들레 따 갈게|여긴 약초 천국이야|민들레차 어때?", "Picking dandelions|Herbs everywhere!|Dandelion tea, anyone?");
+            Add("quip_idle_meadow_embermage", "풀밭에선 불 조심…|불꽃 작게, 작게|찻물 끓일 만큼만", "Careful, dry grass…|Small flames, small|Just enough to boil tea");
             Add("quip_idle_mushroom_digger", "버섯차도 팔아 볼까|발밑 미끄러워", "Mushroom tea, maybe?|Slippery underfoot");
             Add("quip_idle_mushroom_slinger", "갓 위에서 쏘면 딱|포자 때문에 눈 따가워", "Nice perch, that cap|Spores in my eyes");
             Add("quip_idle_mushroom_herbalist", "이건 약, 저건 독|아무거나 먹지 마!", "This heals, that kills|Don't eat anything!");
             Add("quip_idle_mushroom_embermage", "축축해서 불이 안 붙어|구운 버섯 먹을래?", "Too damp to burn|Grilled mushroom?");
             Add("quip_idle_sewer_digger", "찻잔 씻을 물은 아니네|옷에 냄새 배겠어", "Not for washing cups|This smell will stick");
-            Add("quip_idle_sewer_slinger", "메아리 때문에 헷갈려|어둠 속에 눈이…", "Echoes mess up my aim|Eyes in the dark…");
+            Add("quip_idle_sewer_slinger", "메아리 때문에 헷갈려|어둠 속에 눈이…|주소가… 하수도 3번지?", "Echoes mess up my aim|Eyes in the dark…|Address… 3 Sewer Lane?");
             Add("quip_idle_sewer_herbalist", "손 씻고 다니자|상처 덧나면 안 돼", "Wash your paws|Keep those cuts clean");
             Add("quip_idle_sewer_embermage", "횃불은 내가 할게|가스 냄새… 조심!", "I'll be the torch|Smells like gas… careful");
             Add("quip_idle_catcastle_digger", "쟁반 뒤로 숨어|성벽 두껍다…", "Hide behind my tray|Thick walls…");
-            Add("quip_idle_catcastle_slinger", "궁수 위치 확인|높은 곳은 저쪽", "Archers spotted|High ground's that way");
+            Add("quip_idle_catcastle_slinger", "궁수 위치 확인|높은 곳은 저쪽|고양이 성엔 배달 안 해", "Archers spotted|High ground's that way|We don't deliver to cats");
             Add("quip_idle_catcastle_herbalist", "고양이 털 알레르기…|에취!", "Allergic to cat hair…|Achoo!");
             Add("quip_idle_catcastle_embermage", "커튼이 잘 타겠다|수염 그을릴 각오해", "Curtains look flammable|Singed whiskers ahead");
             Add("quip_idle_owltower_digger", "계단이 끝이 없어|높은 데 무서워…", "So many stairs|I don't like heights…");
-            Add("quip_idle_owltower_slinger", "위로 쏘기 힘들어|깃털 하나 득템!", "Shooting upward is hard|Got a feather!");
-            Add("quip_idle_owltower_herbalist", "숨 고르고 올라가자|다들 물 마셔", "Catch your breath|Everyone, drink water");
-            Add("quip_idle_owltower_embermage", "깃털은 잘 타지…|꼭대기에 불 밝히자", "Feathers burn nicely…|Let's light the top");
+            Add("quip_idle_owltower_slinger", "위로 쏘기 힘들어|깃털 하나 득템!|꼭대기 배달은 추가 요금", "Shooting upward is hard|Got a feather!|Top floor costs extra");
+            Add("quip_idle_owltower_herbalist", "숨 고르고 올라가자|다들 물 마셔|보온병에 차 담아 왔어", "Catch your breath|Everyone, drink water|I brought a flask of tea");
+            Add("quip_idle_owltower_embermage", "깃털은 잘 타지…|꼭대기에 불 밝히자|화덕보다 뜨겁게 간다", "Feathers burn nicely…|Let's light the top|Hotter than my oven");
 
             // ---- named bosses speak when they first show up in a zone ("bossline_<boss key>"), then a rat answers
             Add("bossline_toad_chief", "개굴! 내 연못이다!|꼬마 쥐들이군, 개굴", "Croak! My pond!|Little mice… croak");
@@ -61,11 +61,11 @@ namespace RatRpg.Core
             // ---- bestiary: one line of story per species ("enemylore_<key>")
             Add("enemylore_beetle", "등껍질에 햇살을 모아 두는 들판의 문지기. 사실 겁이 많다.", "Meadow gatekeeper that stores sunlight in its shell. Secretly timid.");
             Add("enemylore_slug", "지나간 자리마다 반짝이는 길이 남는다. 따라가고 싶진 않다.", "Leaves a shiny trail wherever it goes. Nobody wants to follow it.");
-            Add("enemylore_sparrow", "쥐의 빵부스러기를 노리는 날쌘 도둑. 셋만 모여도 시끄럽다.", "Quick thief of rat crumbs. Three of them make a racket.");
+            Add("enemylore_sparrow", "찻집 과자 부스러기를 노리는 날쌘 도둑. 셋만 모여도 시끄럽다.", "Quick thief of teahouse crumbs. Three of them make a racket.");
             Add("enemylore_toad_chief", "들판 연못의 주인. 울음 한 번에 개구리 마흔 마리가 모인다.", "Lord of the meadow pond. One croak summons forty frogs.");
             Add("enemylore_shroomling", "만지면 독, 밟으면 더 독. 약초사 모모의 오랜 골칫거리.", "Poison to touch, worse to step on. Momo's oldest nuisance.");
             Add("enemylore_spider", "버섯 갓 사이에 줄을 치고 이슬을 모은다. 이빨에 독이 있다.", "Strings webs between caps to catch dew. Venomous fangs.");
-            Add("enemylore_mole_bandit", "굴 파는 솜씨는 도토 못지않다. 훔친 반지를 굴 벽에 걸어둔다.", "Digs as well as Doto. Hangs stolen rings on its burrow walls.");
+            Add("enemylore_mole_bandit", "찻집 은수저를 노리는 땅속 도둑. 훔친 반지는 제 방 벽에 걸어둔다.", "Eyes the teahouse silver. Hangs stolen rings on its den walls.");
             Add("enemylore_spider_queen", "숲의 모든 거미줄은 그녀에게 이어진다. 손님을 좋아한다—저녁으로.", "Every web in the grove leads to her. She loves guests—for dinner.");
             Add("enemylore_roach", "하수도에서 가장 오래 살아남은 종족. 불씨만은 무서워한다.", "The sewer's great survivor. Afraid of embers and nothing else.");
             Add("enemylore_sludge", "오래된 기름과 잃어버린 양말이 뭉쳐 생겼다. 질겨서 잘 안 베인다.", "Old grease and lost socks rolled together. Too tough to cut.");
@@ -78,7 +78,7 @@ namespace RatRpg.Core
             Add("enemylore_bat", "탑 그늘에 거꾸로 매달린 정찰병. 약한 자를 먼저 문다.", "Tower scout that hangs upside down. Bites the weakest first.");
             Add("enemylore_snake", "탑 계단 틈에 숨어 산다. 독니에 물리면 오래 욱신거린다.", "Hides in cracks of the tower stairs. Its bite aches for a long time.");
             Add("enemylore_owl_sage", "깃털 보호막으로 동료를 감싼다. 밤마다 별을 센다.", "Wraps its allies in feather shields. Counts the stars every night.");
-            Add("enemylore_great_owl", "부엉이 탑 꼭대기의 주인. 오래전부터 굴을 내려다보고 있었다.", "Master of the Owl Tower's peak. It has watched the burrow for ages.");
+            Add("enemylore_great_owl", "부엉이 탑 꼭대기의 주인. 오래전부터 다락방 창을 노려보고 있었다.", "Master of the Owl Tower's peak. It has eyed the attic window for ages.");
 
             // ---- achievement titles (flavour; the condition text stays in Loc.AchievementName)
             Add("achtitle_zone_2", "첫 발걸음", "First Steps");
@@ -92,19 +92,19 @@ namespace RatRpg.Core
             Add("achtitle_zone_50", "탑 아래에서", "Foot of the Tower");
             Add("achtitle_zone_60", "꼭대기", "The Summit");
             Add("achtitle_zone_75", "오래된 길 위에", "On Ancient Roads");
-            Add("achtitle_zone_100", "백 번째 굴", "Hundredth Burrow");
+            Add("achtitle_zone_100", "백 번째 찻잔", "Hundredth Cup");
             Add("achtitle_zone_150", "머나먼 길", "The Long Road");
             Add("achtitle_zone_200", "전설 너머", "Beyond Legend");
-            Add("achtitle_zone_300", "가장 깊은 굴", "The Deepest Burrow");
+            Add("achtitle_zone_300", "가장 먼 길", "The Farthest Road");
             Add("achtitle_kills_100", "첫 사냥", "First Hunt");
             Add("achtitle_kills_1000", "노련한 앞니", "Seasoned Incisors");
             Add("achtitle_kills_10000", "꼬리 휘날리며", "Tail in the Wind");
-            Add("achtitle_kills_100000", "굴의 수호자", "Burrow Warden");
+            Add("achtitle_kills_100000", "찻집의 수호자", "Teahouse Warden");
             Add("achtitle_kills_1000000", "백만 대군", "A Million Foes");
             Add("achtitle_prestige_1", "첫 이사", "First Move");
             Add("achtitle_prestige_3", "짐 싸기 달인", "Packing Pro");
             Add("achtitle_prestige_5", "철새 쥐", "Migratory Mice");
-            Add("achtitle_prestige_10", "굴 부동산", "Burrow Realtor");
+            Add("achtitle_prestige_10", "다락방 부동산", "Attic Realtor");
             Add("achtitle_prestige_25", "영원한 유목민", "Eternal Nomads");
             Add("achtitle_legend_1", "번쩍!", "Shiny!");
             Add("achtitle_legend_5", "보물 수집가", "Treasure Hoarder");
@@ -134,9 +134,26 @@ namespace RatRpg.Core
             Add("hat_horns", "전설의 뿔투구", "Legend's Horned Helm");
             Add("hat_tiara", "신화의 별관", "Mythic Star Tiara");
 
-            Add("quip_boss_meet_great_owl", "드디어 꼭대기다!|굴의 평화를 위해!", "The top at last!|For the burrow!");
+            Add("quip_boss_meet_great_owl", "드디어 꼭대기다!|찻집의 평화를 위해!", "The top at last!|For the teahouse!");
 
-            // ---- more burrow family names (12-25): the list was 16 for a burrow of 24, so late joiners showed as "#17"; keys continue Loc.Gameplay's rat_name_0..15
+            // ---- teahouse voices (12-25, concept.md): each job speaks as shop staff. A "quip_<event>_<hero key>" line is picked
+            //      half the time over the shared "quip_<event>" (BattleView.Quips), so these need no code. Keeper = waitress at the
+            //      door, slinger = delivery girl, herbalist = brews the tea, ember mage = keeps the oven.
+            Add("quip_hired_digger", "어서 오세요!|도토리 찻집 문 열어요", "Welcome in!|Acorn Teahouse is open!");
+            Add("quip_hired_slinger", "배달 왔습니다!|새총도 챙겨 왔어", "Delivery!|Brought my slingshot too");
+            Add("quip_hired_herbalist", "차 달일 사람 왔어요|찻잎 따 왔어", "Your tea brewer is here|Fresh leaves, just picked");
+            Add("quip_hired_embermage", "화덕은 내게 맡겨|불 지필 사람 왔어", "Leave the oven to me|Need a fire lit?");
+            Add("quip_boss_meet_digger", "진상 손님이다!|찻집엔 한 발도 못 들여놔", "A rowdy customer!|Not one step past my door");
+            Add("quip_boss_down_digger", "쟁반에 흠집도 없어|영업 방해는 사절!", "Not a dent in my tray|No trouble in my shop!");
+            Add("quip_boss_down_herbalist", "다친 데 없지?|이제 차 한 잔 하자", "Anyone hurt?|Now, time for tea");
+            Add("quip_boss_fail_herbalist", "따뜻한 차부터 마시자", "Warm tea first");
+            Add("quip_boss_fail_embermage", "화력이 모자랐어…", "Not enough heat…");
+            Add("quip_cart_digger", "치즈 케이크 재료다!", "Cheesecake supplies!");
+            Add("quip_cart_slinger", "저 수레, 내 배달인데!", "Hey, that's my delivery!");
+            Add("quip_cart_embermage", "치즈는 구워야 제맛", "Cheese is best toasted");
+            Add("quip_new_zone_slinger", "여기도 배달 되나?|지름길 찾았다", "Do we deliver here?|Found a shortcut");
+
+            // ---- more family names (12-25): the list was 16 for a house of 24, so late joiners showed as "#17"; keys continue Loc.Gameplay's rat_name_0..15
             Add("rat_name_16", "감자", "Spud");
             Add("rat_name_17", "꿀떡", "Honey");
             Add("rat_name_18", "토리", "Tori");
@@ -169,6 +186,19 @@ namespace RatRpg.Core
             Add("rat_name_45", "수염", "Whisker");
             Add("rat_name_46", "솜털", "Downy");
             Add("rat_name_47", "콩고물", "Crumb");
+            // teahouse names (12-25): things off the menu; same length limit as above (3 Korean / 8 Latin letters) so the cards keep their width
+            Add("rat_name_48", "유자", "Yuja");
+            Add("rat_name_49", "계피", "Cinnamon");
+            Add("rat_name_50", "박하", "Mint");
+            Add("rat_name_51", "말차", "Matcha");
+            Add("rat_name_52", "우롱", "Oolong");
+            Add("rat_name_53", "생강", "Ginger");
+            Add("rat_name_54", "스콘", "Scone");
+            Add("rat_name_55", "머핀", "Muffin");
+            Add("rat_name_56", "와플", "Waffle");
+            Add("rat_name_57", "푸딩", "Pudding");
+            Add("rat_name_58", "타르트", "Tart");
+            Add("rat_name_59", "각설탕", "Sugar");
 
             // ---- 12-25: a fourth species per biome and each biome's golden runaway
             Add("enemy_hopper", "메뚜기", "Grasshopper");
