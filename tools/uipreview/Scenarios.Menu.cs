@@ -12,6 +12,10 @@ public static partial class PreviewProgram
     private static void MenuScenarios()
     {
         ChestOpens();
+        MenuPages();
+        SettingsRows();
+        GearUpkeep();
+        EmptyPlots();
     }
 
     private static UiRoot MenuUi { get { return FakeRuntime.All<UiRoot>().First(); } }
@@ -116,4 +120,231 @@ public static partial class PreviewProgram
         if (d != null) d(e);
     }
 
+    // ------------------------------------------------------------------ the menu window on a desktop (12-25)
+
+    /// <summary>Run a check in the see-through 1920 window with the simulation still, then put window, gear, text size and language back.</summary>
+    private static void OnDesk(Action body)
+    {
+        var g = G;
+        int w0 = Screen.width, h0 = Screen.height, size0 = MenuUi.TextSizeIndex;
+        bool clear0 = UiRoot.Transparent, bg0 = FakeRuntime.ClearBackground, run0 = Runner.enabled, open0 = UiRoot.PanelOpen;
+        string lang0 = Loc.Lang;
+        var worn = g.S.Equipped.Select(i => i == null ? null : i.Clone()).ToArray();
+        var bag = g.S.Inventory.Select(i => i.Clone()).ToList();
+        double ore = g.S.Ore; long heirloom = g.S.HeirloomId; int prestiges = g.S.Prestiges;
+        MenuUi.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 1920; Screen.height = 1080 - 48;
+        FakeRuntime.Run(5f); // old toasts leave
+        Runner.enabled = false;
+        body();
+        Array.Copy(worn, g.S.Equipped, worn.Length);
+        g.S.Inventory.Clear(); g.S.Inventory.AddRange(bag);
+        g.S.Ore = ore; g.S.HeirloomId = heirloom; g.S.Prestiges = prestiges;
+        g.RefreshHeroStats(true);
+        g.Events.Clear();
+        MenuUi.TextSizeIndex = size0;
+        if (Loc.Lang != lang0) Runner.SetLanguage(lang0);
+        Runner.enabled = run0;
+        MenuUi.SetTransparent(clear0);
+        FakeRuntime.ClearBackground = bg0;
+        Screen.width = w0; Screen.height = h0;
+        MenuUi.SetPanelOpen(open0, 0);
+        FakeRuntime.Run(0.3f);
+    }
+
+    private static void OpenTab(int tab)
+    {
+        MenuUi.SetPanelOpen(true, tab == 0 ? 1 : 0); // away and back: a fresh page
+        MenuUi.SetPanelOpen(true, tab);
+        FakeRuntime.Run(0.5f);
+    }
+
+    /// <summary>
+    /// Every page of the menu in both languages and all four text sizes (render.py finds words that leave their box).
+    /// The everyday run keeps the two ends; PREVIEW_MENU_SWEEP=1 draws all of them.
+    /// </summary>
+    private static void MenuPages()
+    {
+        bool all = Environment.GetEnvironmentVariable("PREVIEW_MENU_SWEEP") == "1";
+        string[] names = { "party", "gear", "village", "migrate", "records", "settings" };
+        OnDesk(() =>
+        {
+            foreach (var lang in new[] { "ko", "en" })
+            {
+                if (Loc.Lang != lang) Runner.SetLanguage(lang);
+                for (int size = 0; size < UiRoot.TextScales.Length; size++)
+                {
+                    if (!all && !(lang == "ko" && size == 1) && !(lang == "en" && size == 3)) continue;
+                    MenuUi.TextSizeIndex = size;
+                    FakeRuntime.Run(0.3f);
+                    for (int tab = 1; tab < names.Length; tab++)
+                    {
+                        OpenTab(tab);
+                        Shot("desk_clear_1920_menu_" + names[tab] + "_" + lang + "_" + size);
+                    }
+                }
+            }
+        });
+    }
+
+    private static Button Named(string name, int n = 0)
+    {
+        var b = FakeRuntime.All<Button>().Where(x => x.gameObject.name == name).Skip(n).FirstOrDefault();
+        if (b == null) throw new Exception("no button named " + name + " #" + n);
+        return b;
+    }
+
+    /// <summary>The settings row whose name is this (its own label, before the value).</summary>
+    private static Button Row(string key)
+    {
+        string name = Prefix(key).Split(new[] { ": " }, StringSplitOptions.None)[0];
+        var b = FakeRuntime.All<Button>().FirstOrDefault(x => x.gameObject.name == "B" && x.GetComponentInChildren<Text>().text == name);
+        if (b == null) throw new Exception("no settings row named " + name);
+        return b;
+    }
+
+    private static void Press(Component row, string child)
+    {
+        FakeRuntime.All<Button>().First(b => b.gameObject.name == child && Under(b.transform, row.transform)).onClick.Invoke();
+        FakeRuntime.Run(0.1f);
+    }
+
+    private static bool Under(Transform t, Transform top)
+    {
+        for (; t != null; t = t.parent) if (t == top) return true;
+        return false;
+    }
+
+    // settings: name left, state right; switches flip, arrows step both ways and volumes stop at the ends; what acts is a
+    // wooden button and never reads like a value; the sound rows sit together and every row explains itself
+    private static void SettingsRows()
+    {
+        OnDesk(() =>
+        {
+            OpenTab(5);
+            var flash = Row("settings_flash");
+            bool was = Runner.FlashTaskbar;
+            flash.onClick.Invoke(); FakeRuntime.Run(0.1f);
+            if (Runner.FlashTaskbar == was) throw new Exception("the taskbar flash row did not flip");
+            ExpectButton(Loc.Get("settings_flash") + ": " + Loc.Get(was ? "off" : "on"), "flash row's state");
+            flash.onClick.Invoke(); FakeRuntime.Run(0.1f);
+
+            float v0 = Music.Volume;
+            Music.Volume = 0.1f; FakeRuntime.Run(0.3f);
+            Press(Row("set_music"), "Less");
+            if (Mathf.RoundToInt(Music.Volume * 10) != 0) throw new Exception("music ◀ did not go down");
+            var less = FakeRuntime.All<Button>().First(b => b.gameObject.name == "Less" && Under(b.transform, Row("set_music").transform));
+            if (less.interactable) throw new Exception("music ◀ should stop at 0");
+            Press(Row("set_music"), "More");
+            if (Mathf.RoundToInt(Music.Volume * 10) != 1) throw new Exception("music ▶ did not go up");
+            Music.Volume = v0;
+
+            bool boss = Music.BossLayerOn, rests = Music.Rests;
+            Row("set_boss_music").onClick.Invoke(); Row("set_music_rests").onClick.Invoke(); FakeRuntime.Run(0.1f);
+            if (Music.BossLayerOn == boss || Music.Rests == rests) throw new Exception("boss drums / music breaks rows did not flip");
+            Music.BossLayerOn = boss; Music.Rests = rests;
+
+            int size = MenuUi.TextSizeIndex;
+            Press(Row("set_textsize"), "More"); Press(Row("set_textsize"), "Less");
+            if (MenuUi.TextSizeIndex != size) throw new Exception("text size ▶◀ did not come back");
+            if (FakeRuntime.ButtonText(Named("Do_settings_next_monitor")).Contains(":")) throw new Exception("next monitor reads like a value");
+            // the background-sound rows belong to the sound group (the right column), not the window's
+            if (Row("set_bg_music").transform.parent.GetComponent<RectTransform>().WorldRect.x < Row("set_size").transform.parent.GetComponent<RectTransform>().WorldRect.x + 100) throw new Exception("background music is not in the sound column");
+            int rows = FakeRuntime.All<Button>().Count(b => b.gameObject.name == "B" || b.gameObject.name.StartsWith("Do_"));
+            int tips = FakeRuntime.All<TooltipSource>().Count(t => t.gameObject.name == "B" || t.gameObject.name.StartsWith("Do_"));
+            if (rows != tips) throw new Exception("settings rows without help: " + rows + " rows, " + tips + " tips");
+            foreach (var t in FakeRuntime.All<TooltipSource>().Where(t => t.gameObject.name == "B")) if (t.Text().Contains("_")) throw new Exception("missing help string " + t.Text());
+            Row("set_boss_music").GetComponent<TooltipSource>().OnPointerEnter(null);
+            FakeRuntime.Run(0.3f);
+            ExpectOnScreen(Loc.Get("set_boss_music_hint"), "boss drums help");
+            Shot("desk_clear_1920_settings_help");
+            FakeRuntime.Unhover();
+        });
+    }
+
+    // gear upkeep (L3): pick a tile, see its card; refit, reroll, heirloom, equip — each answers on the tile, and the
+    // heirloom's return after a move is told in a toast
+    private static void GearUpkeep()
+    {
+        var g = G;
+        OnDesk(() =>
+        {
+            var rng = new Rng(99);
+            int zone = g.S.Zone;
+            var hired = Enumerable.Range(0, HeroDef.Count).Where(i => g.S.IsHired((HeroClass)i)).ToList();
+            g.S.Inventory.Clear();
+            g.S.Prestiges = Math.Max(1, g.S.Prestiges);
+            var old = ItemGen.GenerateKeyworded(rng, rng, g.S.NextItemId++, Math.Max(1, zone - 8), 0, Rarity.Legendary, KeywordTag.Stone, 2);
+            old.Slot = ItemSlot.Charm;
+            g.S.Inventory.Add(old);
+            for (int i = 0; i < 12; i++) g.S.Inventory.Add(ItemGen.Generate(rng, g.S.NextItemId++, Math.Max(1, zone - i % 4), 0, false, (Rarity)(2 + i % 3)));
+            g.S.Ore = 1e9;
+            OpenTab(1);
+            if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Slot") != hired.Count * 3) throw new Exception("hero cards should show three tiles each");
+            Named("Item").onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.Get(KeywordDef.DescLocKey(old.Keywords[0])), "keyword text on the item card");
+            if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Equip") != hired.Count) throw new Exception("one equip button per hero");
+            ExpectButton(Loc.F("gear_refit", zone, NumberFormat.Short(g.RefitCost(old))), "refit button with its price");
+            Shot("desk_clear_1920_gear_card");
+
+            Named("Refit").onClick.Invoke();
+            FakeRuntime.Run(0.07f);
+            if (old.Zone != zone) throw new Exception("refit did nothing");
+            if (!Active("Flash")) throw new Exception("nothing lit up after a refit");
+            FakeRuntime.Run(0.8f);
+            if (Active("Flash")) throw new Exception("the glint stayed");
+            if (Active("Refit")) throw new Exception("refit offered for an item of this zone");
+
+            var before = old.Affixes[0].Type;
+            Named("Reroll").onClick.Invoke();
+            FakeRuntime.Run(0.07f);
+            if (old.Affixes[0].Type == before || old.Rerolls != 1) throw new Exception("reroll did not change the option");
+            if (!Active("Flash")) throw new Exception("nothing lit up after a reroll");
+            ExpectButton(Loc.F("gear_reroll", NumberFormat.Short(g.RerollCost(old))), "the next reroll's price");
+            g.S.Ore = 0;
+            FakeRuntime.Run(0.5f);
+            if (Named("Reroll").interactable) throw new Exception("reroll offered without ore");
+            g.S.Ore = 1e9;
+
+            Named("Heirloom").onClick.Invoke();
+            FakeRuntime.Run(0.8f);
+            if (g.Heirloom != old || !Active("HeirloomMark")) throw new Exception("heirloom not marked");
+            Named("Heirloom").GetComponent<TooltipSource>().OnPointerEnter(null);
+            FakeRuntime.Run(0.3f);
+            Shot("desk_clear_1920_gear_heirloom");
+            FakeRuntime.Unhover();
+            OpenTab(3);
+            ExpectText(Loc.F("migrate_heirloom", GearTab.BaseName(old)), "the heirloom on the migrate page");
+            Named("HeirloomRow").onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+
+            Named("Item").onClick.Invoke();
+            FakeRuntime.Run(0.2f);
+            Named("Equip").onClick.Invoke();
+            FakeRuntime.Run(0.07f);
+            if (g.S.GetEquipped((HeroClass)hired[0], ItemSlot.Charm) != old) throw new Exception("equip button did not equip");
+            if (!Active("Flash")) throw new Exception("nothing lit up after equipping");
+            ExpectText(Loc.F("gear_worn_by", Loc.HeroName((HeroClass)hired[0]).Split(' ').Last()), "who wears it");
+            RunnerEvent(new GameEvent { Type = GameEventType.HeirloomReturned, A = hired[0], S = old.Id.ToString() });
+            FakeRuntime.Run(0.5f);
+            ExpectOnScreen(Loc.Get("heirloom_back").Split('{')[0], "heirloom toast");
+        });
+    }
+
+    // an empty plot shows what will stand there, faintly; it goes once the building does
+    private static void EmptyPlots()
+    {
+        OnDesk(() =>
+        {
+            var was = (int[])G.S.Buildings.Clone();
+            for (int i = 0; i < was.Length; i++) G.S.Buildings[i] = i < 2 ? 0 : 3;
+            OpenTab(2);
+            int ghosts = FakeRuntime.All<Image>().Count(i => i.gameObject.name == "Ghost" && i.enabled);
+            if (ghosts != 2) throw new Exception("ghost buildings on empty plots: " + ghosts);
+            Shot("desk_clear_1920_village_plots");
+            Array.Copy(was, G.S.Buildings, was.Length);
+        });
+    }
 }

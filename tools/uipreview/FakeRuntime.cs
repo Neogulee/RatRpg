@@ -314,13 +314,26 @@ public static class FakeRuntime
                 foreach (var c in go.Components) if (c is T t && !c._destroyed) yield return t;
     }
 
+    /// <summary>What a button reads as: its labels joined, so a settings row with a name and a value is "name: value".</summary>
+    public static string ButtonText(Button b)
+    {
+        var parts = new List<string>();
+        void Collect(Transform t)
+        {
+            var x = t.GetComponent<Text>();
+            if (x != null && x.gameObject.activeInHierarchy && !string.IsNullOrEmpty(x.text)) parts.Add(StripTags(x.text));
+            foreach (var c in t.Children) Collect(c);
+        }
+        Collect(b.transform);
+        return string.Join(": ", parts);
+    }
+
     /// <summary>Click the first active, interactable button whose label contains the text.</summary>
     public static bool Click(string labelContains)
     {
         foreach (var b in All<Button>())
         {
-            var t = b.GetComponentInChildren<Text>();
-            if (t == null || !StripTags(t.text).Contains(labelContains) || !b.interactable) continue;
+            if (!ButtonText(b).Contains(labelContains) || !b.interactable) continue;
             try { b.onClick.Invoke(); }
             catch (Exception e) { Record("click " + labelContains, e); }
             return true;

@@ -120,6 +120,27 @@ namespace RatRpg.Unity
         public void OnGameEvent(GameEvent e)
         {
             if (_tab != null) _tab.OnGameEvent(e);
+            switch (e.Type)
+            {
+                // the upkeep on the gear page answers with a sound (the tile lights up in GearTab)
+                case GameEventType.ItemRefit: Sfx.Play("slot", 0.8f); break;
+                case GameEventType.ItemRerolled: Sfx.Play("card", 0.7f); break;
+                // the heirloom came through the move: worth a line whatever is on screen
+                case GameEventType.HeirloomReturned:
+                    var it = FindItem(_ui.Game, e.S);
+                    if (it == null) break;
+                    string name = UiKit.Rich(GearTab.BaseName(it), UiKit.RarityColors[(int)it.Rarity]);
+                    _ui.Toast(e.A >= 0 ? Loc.F("heirloom_back", name, Loc.HeroName((HeroClass)e.A)) : Loc.F("heirloom_back_bag", name), 5f);
+                    Sfx.Play("merge", 0.6f);
+                    break;
+            }
+        }
+
+        private static Item FindItem(Game g, string id)
+        {
+            foreach (var it in g.S.Equipped) if (it != null && it.Id.ToString() == id) return it;
+            foreach (var it in g.S.Inventory) if (it.Id.ToString() == id) return it;
+            return null;
         }
 
         private void Update()
@@ -178,6 +199,7 @@ namespace RatRpg.Unity
         private Vector2 _laidFor = new Vector2(-1, -1);
         private readonly RectTransform[] _cards = new RectTransform[Enums.BuildingCount];
         private readonly Image[] _pics = new Image[Enums.BuildingCount];
+        private readonly Image[] _ghosts = new Image[Enums.BuildingCount]; // behind an empty plot's sign: what will stand here, faint
         private readonly int[] _picStage = { -9, -9, -9, -9 };
         private readonly Text[] _names = new Text[Enums.BuildingCount];
         private readonly Text[] _texts = new Text[Enums.BuildingCount];
@@ -198,6 +220,8 @@ namespace RatRpg.Unity
                 int b = i;
                 var card = UiKit.Image("Building", area, UiKit.PanelLight).rectTransform;
                 _cards[i] = card;
+                _ghosts[i] = UiKit.Image("Ghost", card, new Color(1, 1, 1, 0.6f));
+                _ghosts[i].sprite = WorldArt.House((BuildingType)i, 2);
                 _pics[i] = UiKit.Image("Pic", card, Color.white);
                 _names[i] = UiKit.Text("Name", card, "", 14, TextAnchor.UpperLeft);
                 _texts[i] = UiKit.Text("T", card, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
@@ -223,7 +247,8 @@ namespace RatRpg.Unity
                 bool tall = size.y >= 150;
                 float k = tall ? 3 : 2, pw = 34 * k, ph = 30 * k;
                 UiKit.PlaceAt(_pics[i].rectTransform, 0, 1, 8, -8, pw, ph, 0, 1);
-                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -26, 8, 8);
+                UiKit.PlaceAt(_ghosts[i].rectTransform, 0, 1, 8, -8, pw, ph, 0, 1);
+                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -29, 8, 7);
                 UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 46, 8, 30);
                 UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, 8, 8, -36);
                 // growth path between the description and the button, only where the card has room for it
@@ -266,7 +291,7 @@ namespace RatRpg.Unity
                 UiKit.SetText(_names[i], Loc.Get("bld_" + i) + "  " + UiKit.Rich(Loc.F("level", lv), UiKit.Accent));
                 UiKit.SetText(_texts[i], desc);
                 int stage = Goals.BuildingStage(g.S, (BuildingType)i);
-                if (stage != _picStage[i]) { _picStage[i] = stage; _pics[i].sprite = WorldArt.House((BuildingType)i, stage); }
+                if (stage != _picStage[i]) { _picStage[i] = stage; _pics[i].sprite = WorldArt.House((BuildingType)i, stage); _ghosts[i].enabled = stage < 0; }
                 if (stage != _pathStage[i])
                 {
                     _pathStage[i] = stage;

@@ -67,8 +67,8 @@ namespace RatRpg.Core
             Add("set_sec_display", "화면·언어", "Display & language");
             Add("set_sec_game", "게임", "Game");
             Add("set_sec_data", "데이터", "Data");
-            Add("set_bg_music", "다른 창 볼 때 음악: {0}", "Music in the background: {0}");
-            Add("set_bg_sfx", "다른 창 볼 때 효과음: {0}", "Sounds in the background: {0}");
+            Add("set_bg_music", "다른 창 볼 때 음악: {0}", "Music when away: {0}");
+            Add("set_bg_sfx", "다른 창 볼 때 효과음: {0}", "Sounds when away: {0}");
             Add("bgmode_0", "그대로", "same");
             Add("bgmode_1", "작게", "quieter");
             Add("bgmode_2", "끄기", "off");
