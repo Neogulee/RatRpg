@@ -14,7 +14,19 @@ public static partial class PreviewProgram
     private static Game G;
     private static int _shots;
 
+    /// <summary>Runs the tour; a failed check leaves one last picture of the screen as it was (zz_failure) for the CI artifact.</summary>
     public static int Main(string[] args)
+    {
+        try { return Tour(args); }
+        catch (Exception e)
+        {
+            Console.WriteLine("Unhandled exception: " + e);
+            try { File.WriteAllText(Path.Combine(_out, "zz_failure.json"), FakeRuntime.DrawList()); } catch (Exception) { } // too early to draw
+            return 1;
+        }
+    }
+
+    private static int Tour(string[] args)
     {
         _out = args.Length > 0 ? args[0] : "preview_out";
         Directory.CreateDirectory(_out);

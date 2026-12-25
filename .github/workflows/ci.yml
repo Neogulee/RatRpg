@@ -1,7 +1,11 @@
 name: CI
 
+# One run per change: branches are checked through their pull request only (a push event as well ran every PR commit twice).
+# main and v* tags run on push: that is where the Windows build comes from. No PR yet = no run; use "Run workflow".
 on:
   push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
     inputs:
@@ -10,9 +14,48 @@ on:
         type: boolean
         default: false
 
+# a newer push to the same PR cancels its older run; main, tags and manual runs are never cancelled (own group each)
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Documentation-only changes skip the jobs below with a job-level `if`, not with `paths-ignore`: a skipped job still
+  # reports to the PR (as "skipped", which satisfies a required check), while an ignored workflow leaves it waiting forever.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # a PR is checked out as its merge commit: the first parent is the base branch
+      - name: Compare with the base
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          if [ "$EVENT" = pull_request ]; then
+            base="HEAD^1"
+          elif [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
+            if git fetch --no-tags --depth=1 origin "$BEFORE"; then base="$BEFORE"; fi
+          fi
+          code=true # tags, manual runs, and anything we cannot compare: check everything
+          if [ -n "$base" ] && git -c core.quotePath=off diff --name-only --no-renames "$base" HEAD > /tmp/changed.txt; then
+            head -50 /tmp/changed.txt
+            code="$(bash .github/scripts/needs_checks.sh < /tmp/changed.txt)"
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          if [ "$code" != true ]; then echo "Documentation only: the checks are skipped." >> "$GITHUB_STEP_SUMMARY"; fi
+
   logic:
     name: Logic tests + balance gate
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -44,6 +87,8 @@ jobs:
 
   ui-preview:
     name: UI preview (game UI on a fake Unity runtime, screenshots)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -54,22 +99,42 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
           pip install --quiet pillow
-      - name: Run scripted UI session with three seeds (fails on any exception)
+      - name: Build the preview
+        run: dotnet build tools/uipreview -c Release
+      - name: Scripted UI session + strict render, three seeds (fails on any exception, overflowing text, overlaps)
         run: |
-          dotnet build tools/uipreview -c Release
-          for seed in 1 2 3; do
-            PREVIEW_SEED=$((seed * 7919 + GITHUB_RUN_NUMBER)) dotnet run --project tools/uipreview -c Release --no-build -- preview_out/seed$seed
-          done
-      - name: Render screenshots (fails on overflowing text / overlaps)
-        run: for d in preview_out/seed*; do python3 tools/uipreview/render.py "$d" --strict || exit 1; done
+          seeds=()
+          for n in 1 2 3; do seeds+=("$((n * 7919 + GITHUB_RUN_NUMBER))"); done
+          bash .github/scripts/ui_preview.sh preview_out "${seeds[@]}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ui-preview
-          path: preview_out/**/*.png
+          path: |
+            preview_out/seed*/*.png
+      - name: Upload the failing shots
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-preview-failed
+          path: preview_out/failed/
+          if-no-files-found: ignore
+      # last step on purpose: the end of the job log says which seed failed and how to replay it
+      - name: How to reproduce
+        if: failure()
+        run: |
+          f=preview_out/failed/reproduce.txt
+          if [ -f "$f" ]; then
+            { echo '```'; cat "$f"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            cat "$f"
+          else
+            echo "The preview did not get as far as a seed (build or setup failed); see the step above."
+          fi
 
   unity-api-check:
     name: Unity API type-check (real editor DLLs, no license)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       # the 6000.5 editor image does not fit next to the runner's preinstalled toolchains
