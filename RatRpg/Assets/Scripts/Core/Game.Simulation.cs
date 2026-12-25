@@ -10,7 +10,7 @@ namespace RatRpg.Core
 
         public void ResetCombat()
         {
-            Enemies.Clear();
+            ClearField();
             KillsThisStage = 0;
             SpawnedThisStage = 0;
             SpawnTimer = 0.3;
@@ -747,7 +747,7 @@ namespace RatRpg.Core
                     }
                 }
             }
-            Enemies.Clear();
+            ClearField();
             KillsThisStage = 0;
             SpawnedThisStage = 0;
             SpawnTimer = 0.4;
@@ -799,7 +799,7 @@ namespace RatRpg.Core
             double remaining = IsBossStage(S.Stage) && Enemies.Count > 0 ? Enemies[0].HpFrac : 1 - Math.Min(1, KillsThisStage / (double)KillsNeeded);
             RecordWallAttempt(remaining);
             Emit(GameEventType.PartyWiped, S.Stage);
-            Enemies.Clear();
+            ClearField();
             RespawnTimer = Balance.PartyRespawnTime;
             StartFarming();
             // fall back to the stage before, but never onto a boss stage: beating that boss again ends the farming
