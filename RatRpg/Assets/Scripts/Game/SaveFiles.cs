@@ -69,7 +69,11 @@ namespace RatRpg.Unity
                 if (p == MainPath) mainBad = true;
                 Warn("save: " + Path.GetFileName(p) + " is not a valid save");
             }
-            if (anyFile) Warn("save: no readable save file; starting fresh");
+            if (anyFile)
+            {
+                Warn("save: no readable save file; starting fresh");
+                if (mainBad) KeepCorrupt(); // the new game is about to overwrite it
+            }
             return null;
         }
 
@@ -87,7 +91,12 @@ namespace RatRpg.Unity
 
         private void KeepCorrupt()
         {
-            try { File.Copy(MainPath, CorruptPath, true); }
+            // moved, not copied: left in place, the next save would rotate the broken file into the backups
+            try
+            {
+                if (File.Exists(CorruptPath)) File.Delete(CorruptPath);
+                File.Move(MainPath, CorruptPath);
+            }
             catch (Exception e) { Warn("save: could not keep the corrupt file: " + e.Message); }
         }
 
@@ -97,6 +106,8 @@ namespace RatRpg.Unity
             try
             {
                 Directory.CreateDirectory(Dir);
+                // an earlier swap stopped half-way: the temp file is the only newest save, and we are about to truncate it
+                if (!File.Exists(MainPath) && File.Exists(TempPath)) File.Move(TempPath, MainPath);
                 using (var fs = new FileStream(TempPath, FileMode.Create, FileAccess.Write, FileShare.None))
                 {
                     var bytes = new UTF8Encoding(false).GetBytes(text);
@@ -105,10 +116,11 @@ namespace RatRpg.Unity
                 }
                 if (File.Exists(MainPath))
                 {
-                    if (RotationDue()) Rotate();
-                    File.Delete(MainPath);
+                    // a locked backup (cloud sync, antivirus) must not cost the save itself
+                    try { if (RotationDue()) Rotate(); }
+                    catch (Exception e) { Warn("save: backup rotation failed: " + e.Message); }
                 }
-                File.Move(TempPath, MainPath);
+                Swap();
                 return true;
             }
             catch (Exception e)
@@ -118,12 +130,34 @@ namespace RatRpg.Unity
             }
         }
 
-        /// <summary>True if the newest backup is missing or older than <see cref="BackupEvery"/>.</summary>
+        /// <summary>Temp file → save.json in one step (File.Replace), so there is no moment without a save.json. Where the
+        /// file system cannot do that: delete, then rename (a crash in between leaves the temp file, which loading reads).</summary>
+        private void Swap()
+        {
+            if (File.Exists(MainPath))
+            {
+                try { File.Replace(TempPath, MainPath, null); return; }
+                catch (Exception e) { if (!File.Exists(TempPath)) throw; Warn("save: atomic replace failed, renaming instead: " + e.Message); }
+                File.Delete(MainPath);
+            }
+            File.Move(TempPath, MainPath);
+        }
+
+        /// <summary>Seconds since the last save, never negative: 0 with no save time, or when the clock was set back.</summary>
+        public static double AwaySeconds(double nowUnix, double lastSaveUnix)
+        {
+            double away = nowUnix - lastSaveUnix;
+            return lastSaveUnix > 0 && away > 0 ? away : 0;
+        }
+
+        /// <summary>True if the newest backup is missing, older than <see cref="BackupEvery"/>, or from the future (the
+        /// clock was set back: waiting for it to catch up could mean no backups for months).</summary>
         public bool RotationDue()
         {
             string b1 = BackupPath(1);
             if (!File.Exists(b1)) return true;
-            return UtcNow() - File.GetLastWriteTimeUtc(b1) >= BackupEvery;
+            var age = UtcNow() - File.GetLastWriteTimeUtc(b1);
+            return age >= BackupEvery || age < -BackupEvery;
         }
 
         /// <summary>bak2→bak3, bak1→bak2, save.json→bak1 (copy, so save.json stays until the new one replaces it).</summary>

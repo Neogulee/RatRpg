@@ -1,0 +1,98 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using RatRpg.Unity;
+using UnityEngine;
+
+/// <summary>Stream E: window behaviour that shows in the fake runtime (the Win32 calls themselves do not run here).</summary>
+public static partial class PreviewProgram
+{
+    private static void PlatformScenarios()
+    {
+        DragStrip(true);
+        DragStrip(false);
+        RestoreFrameRate();
+    }
+
+    private static WindowDragHandle HandleAt(Vector2 p)
+    {
+        var go = FakeRuntime.TopRaycast(p);
+        for (var t = go != null ? go.transform : null; t != null; t = t.parent)
+        {
+            var h = t.gameObject.Components.OfType<WindowDragHandle>().FirstOrDefault();
+            if (h != null) return h;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The whole path of a drag (12-22 playtest P1): a press on bare ground must land on a drag handle in both modes (the
+    /// handle used to sit on the sky, which see-through mode switches off), and in the full canvas the world must follow.
+    /// </summary>
+    private static void DragStrip(bool transparent)
+    {
+        int w0 = Screen.width, h0 = Screen.height;
+        bool clear0 = UiRoot.Transparent, open0 = UiRoot.PanelOpen;
+        string mode = transparent ? "see-through" : "opaque";
+        FakeRuntime.All<UiRoot>().First().SetPanelOpen(false, -1);
+        Runner.Transparent = transparent;
+        Screen.width = 1920; Screen.height = transparent ? 1032 : 300;
+        FakeRuntime.Run(0.4f);
+        var world = Runner.WorldRect;
+        int grabbed = 0, tried = 0;
+        WindowDragHandle handle = null;
+        for (int x = world.X + 20; x < world.Right - 20; x += 40, tried++) // the soil under the fighters' feet, end to end
+        {
+            var h = HandleAt(new Vector2(x, world.Y + 6));
+            if (h != null) { grabbed++; handle = h; }
+        }
+        if (grabbed < tried * 0.8) throw new Exception("drag (" + mode + "): the ground is a drag handle at only " + grabbed + " of " + tried + " points");
+        if (!WindowDragHandle.Enabled) throw new Exception("drag (" + mode + "): handles are off in a frameless window");
+        if (transparent)
+        {
+            if (!Runner.FullCanvas) throw new Exception("drag: see-through should be the full canvas");
+            if (world.Y != 0) throw new Exception("drag: the strip should start at the bottom, got " + world);
+            var battle = (RectTransform)FakeRuntime.All<BattleView>().First().transform;
+            float b0 = battle.WorldRect.y * FakeRuntime.CanvasScale;
+            WindowTools.SimulatedCursorX = 900; WindowTools.SimulatedCursorY = 1000;
+            handle.OnPointerDown(null);
+            WindowTools.SimulatedCursorY -= 300;
+            handle.OnDrag(null);
+            FakeRuntime.Run(0.1f);
+            if (Runner.WorldRect.Y != 300) throw new Exception("drag: 300 px up moved the strip to " + Runner.WorldRect);
+            float b1 = battle.WorldRect.y * FakeRuntime.CanvasScale;
+            if (Math.Abs(b1 - b0 - 300) > 1) throw new Exception("drag: the drawing did not follow the strip (" + b0 + " -> " + b1 + ")");
+            // the 20 s autosave landing in the middle of a drag must not disturb it (the next step used to count twice)
+            typeof(GameRunner).GetMethod("SaveAll", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Runner, null);
+            WindowTools.SimulatedCursorY -= 50;
+            handle.OnDrag(null);
+            FakeRuntime.Run(0.1f);
+            if (Runner.WorldRect.Y != 350) throw new Exception("drag: an autosave in mid-drag made the strip jump to " + Runner.WorldRect);
+            handle.OnPointerUp(null);
+            FakeRuntime.Run(0.1f);
+            if (Runner.StripPlace != WindowPlacement.DockEdge.None || Runner.StripY != 350 || Runner.WorldRect.Y != 350) throw new Exception("drag: the drop was not remembered: " + Runner.StripPlace + " " + Runner.StripY + ", " + Runner.WorldRect);
+            handle.OnPointerDown(null);
+            WindowTools.SimulatedCursorY += 340; // 10 px short of the bottom: it sticks
+            handle.OnDrag(null);
+            handle.OnPointerUp(null);
+            FakeRuntime.Run(0.1f);
+            if (Runner.StripPlace != WindowPlacement.DockEdge.Bottom || Runner.WorldRect.Y != 0) throw new Exception("drag: near the bottom the strip should stick to it, got " + Runner.WorldRect);
+        }
+        Runner.Transparent = clear0;
+        Screen.width = w0; Screen.height = h0;
+        FakeRuntime.Run(0.4f);
+        FakeRuntime.All<UiRoot>().First().SetPanelOpen(open0, open0 ? 0 : -1);
+        FakeRuntime.Run(0.3f);
+    }
+
+    /// <summary>Back from the taskbar (12-22 playtest P2): full speed on the very first frame, not after the 1 s policy check.</summary>
+    private static void RestoreFrameRate()
+    {
+        WindowTools.SimulatedMinimized = true;
+        FakeRuntime.Run(1.2f);
+        if (Application.targetFrameRate != WindowPlacement.MinimizedFps) throw new Exception("minimized: expected " + WindowPlacement.MinimizedFps + " fps, got " + Application.targetFrameRate);
+        WindowTools.SimulatedMinimized = false;
+        FakeRuntime.Run(0.05f); // exactly one frame at 30 fps
+        if (Application.targetFrameRate != 30) throw new Exception("restored: still at " + Application.targetFrameRate + " fps on the first frame");
+    }
+}

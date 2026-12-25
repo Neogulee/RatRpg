@@ -380,7 +380,7 @@ namespace RatRpg.Unity
         {
             if (_root == null) return;
             bool open = PanelOpen;
-            WindowDragHandle.Enabled = Runner != null && Runner.Borderless;
+            WindowDragHandle.Enabled = Runner != null && (Runner.Borderless || Runner.Transparent);
             var size = _root.rect.size;
             _laidFor = size;
             // E13: the battle is the platform's world rect inside the (full-canvas) window — length, edge and position are

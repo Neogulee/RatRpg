@@ -1,0 +1,136 @@
+using System;
+using System.IO;
+using RatRpg.Unity;
+
+namespace RatRpg.Sim
+{
+    // Stream E: save files on disk and window placement math (Game/ files that do not use UnityEngine).
+    public static class PlatformTests
+    {
+        private static void InTemp(Action<SaveFiles> body)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ratrpg-save-" + Guid.NewGuid().ToString("N"));
+            try { body(new SaveFiles(dir)); }
+            finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+        }
+
+        private static bool Good(string s) { return s.StartsWith("ok"); }
+
+        [Test] public static void Save_ReplacesInOneStep_AndRotatesEveryTenMinutes()
+        {
+            InTemp(f =>
+            {
+                var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                f.UtcNow = () => now;
+                for (int i = 0; i < 100; i++, now = now.AddMinutes(1)) A.True(f.Write("ok" + i));
+                A.Eq("ok99", File.ReadAllText(f.MainPath));
+                A.True(!File.Exists(f.TempPath), "no temp file left");
+                A.Eq("ok90", File.ReadAllText(f.BackupPath(1))); // the save before the 10-minute mark's write
+                A.Eq("ok80", File.ReadAllText(f.BackupPath(2)));
+                A.Eq("ok70", File.ReadAllText(f.BackupPath(3)));
+            });
+        }
+
+        [Test] public static void Save_KilledAtAnyPoint_NewestCompleteSaveSurvives()
+        {
+            InTemp(f =>
+            {
+                f.Write("ok1");
+                File.WriteAllText(f.TempPath, "o"); // killed while writing the temp file
+                A.Eq("ok1", f.Load(Good).Text);
+                f.Write("ok2");
+                File.Move(f.MainPath, f.TempPath); // killed between delete and rename (file systems without replace)
+                var r = f.Load(Good);
+                A.Eq("ok2", r.Text);
+                A.True(!r.Recovered, "the temp file is the newest save, not a step back");
+                // the next save fails half-way (disk full): the only good copy must not be the file it truncated
+                using (new FileStream(f.TempPath, FileMode.Open, FileAccess.Read, FileShare.Read)) { }
+                A.True(f.Write("ok3"));
+                A.Eq("ok3", f.Load(Good).Text);
+            });
+        }
+
+        [Test] public static void Save_BrokenFile_IsKeptAside_AndNeverEntersTheBackups()
+        {
+            InTemp(f =>
+            {
+                var now = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                f.UtcNow = () => now;
+                f.Write("ok1"); f.Write("ok2"); // bak1 = ok1
+                File.WriteAllText(f.MainPath, "broken");
+                var r = f.Load(Good);
+                A.True(r.Recovered && r.MainWasCorrupt);
+                A.Eq("ok1", r.Text);
+                A.Eq("broken", File.ReadAllText(f.CorruptPath));
+                now = now.AddHours(1);
+                f.Write("ok3"); now = now.AddHours(1); f.Write("ok4");
+                for (int i = 1; i <= SaveFiles.BackupCount; i++) if (File.Exists(f.BackupPath(i))) A.True(Good(File.ReadAllText(f.BackupPath(i))), "bak" + i + " is broken");
+            });
+            InTemp(f =>
+            {
+                // nothing readable at all: a new game starts, and the old file is kept for a look
+                Directory.CreateDirectory(f.Dir);
+                File.WriteAllText(f.MainPath, "broken");
+                A.True(f.Load(Good) == null);
+                f.Write("ok1");
+                A.Eq("broken", File.ReadAllText(f.CorruptPath));
+            });
+        }
+
+        [Test] public static void Save_BackupTrouble_DoesNotCostTheSave()
+        {
+            InTemp(f =>
+            {
+                f.Write("ok1");
+                Directory.CreateDirectory(f.BackupPath(1)); // a backup path that cannot be written
+                A.True(f.Write("ok2"));
+                A.Eq("ok2", File.ReadAllText(f.MainPath));
+            });
+        }
+
+        [Test] public static void Save_ClockSetBack_KeepsBackingUp_AndGivesNoNegativeTime()
+        {
+            InTemp(f =>
+            {
+                var now = new DateTime(2027, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+                f.UtcNow = () => now;
+                f.Write("ok1"); f.Write("ok2");
+                now = now.AddYears(-1);
+                A.True(f.RotationDue(), "a backup from the future must not stop the rotation");
+                f.Write("ok3");
+                A.Eq("ok2", File.ReadAllText(f.BackupPath(1)));
+                A.True(!f.RotationDue());
+            });
+            A.Near(0, SaveFiles.AwaySeconds(1000, 5000), 0);
+            A.Near(0, SaveFiles.AwaySeconds(1000, 0), 0);
+            A.Near(0, SaveFiles.AwaySeconds(1000, double.NaN), 0);
+            A.Near(400, SaveFiles.AwaySeconds(1000, 600), 0);
+        }
+
+        [Test] public static void Window_DroppedStrip_StaysWhereItWasDropped()
+        {
+            var area = new WinRect(0, 0, 1920, 1032);
+            int l, r, y; WindowPlacement.DockEdge e; bool refit;
+            // full width, slipped 120 px sideways and 400 up: still full width, at that height
+            WindowPlacement.DropStrip(new WinRect(120, 452, 1920, 180), area, true, out l, out r, out e, out y, out refit);
+            A.True(l == 0 && r == 0 && e == WindowPlacement.DockEdge.None && y == 400 && refit, l + " " + r + " " + e + " " + y + " " + refit);
+            var back = WindowPlacement.StripRect(area, l, r, 180, e, 640, y);
+            A.True(back.X == 0 && back.Y == 452 && back.W == 1920, back.ToString());
+            // a shorter strip pushed off the right end keeps its width
+            WindowPlacement.DropStrip(new WinRect(1000, 852, 1200, 180), area, false, out l, out r, out e, out y, out refit);
+            A.True(l == 720 && r == 0 && e == WindowPlacement.DockEdge.Bottom && y == 0 && refit, l + " " + r + " " + e + " " + y + " " + refit);
+            // dropped cleanly: nothing to re-fit
+            WindowPlacement.DropStrip(new WinRect(300, 0, 1200, 180), area, false, out l, out r, out e, out y, out refit);
+            A.True(l == 300 && r == 420 && e == WindowPlacement.DockEdge.Top && !refit);
+        }
+
+        [Test] public static void Window_FrameRates()
+        {
+            A.Eq(30, WindowPlacement.FrameRate(true, false, false));
+            A.Eq(20, WindowPlacement.FrameRate(false, false, false));
+            A.Eq(10, WindowPlacement.FrameRate(true, true, false), "minimized: the restore message must not wait half a second");
+            A.Eq(2, WindowPlacement.FrameRate(false, false, true));
+            A.Eq(2, WindowPlacement.FrameRate(false, true, true));
+        }
+    }
+}

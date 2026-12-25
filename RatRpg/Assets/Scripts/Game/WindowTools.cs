@@ -403,10 +403,12 @@ namespace RatRpg.Unity
         /// <summary>Start moving the window with the mouse (call on pointer-down on an empty part of the game).</summary>
         public static void BeginDrag()
         {
-            WinRect win;
+            WinRect win = default(WinRect);
             POINT p;
-            if (!TryGetWindowRect(out win) || !GetCursorPos(out p)) return;
+            if (!GetCursorPos(out p)) return;
+            // full canvas: only the world inside moves, so the window's own rectangle does not matter
             _contentDrag = DragsContent != null && DragsContent();
+            if (!_contentDrag && !TryGetWindowRect(out win)) return;
             _dragging = true;
             _dragCursor0 = p;
             _dragWin0 = win;
@@ -477,6 +479,26 @@ namespace RatRpg.Unity
 
         public static bool IsDragging { get { return _dragging; } }
 
+        [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+        private const int SM_SWAPBUTTON = 23, VK_RBUTTON = 0x02;
+
+        /// <summary>The main mouse button is down. GetAsyncKeyState knows physical buttons only: with "switch primary and
+        /// secondary buttons" on, the main one is the right one (else a drag ended on the frame after it began).</summary>
+        public static bool LeftButtonHeld
+        {
+            get
+            {
+                try { return (GetAsyncKeyState(GetSystemMetrics(SM_SWAPBUTTON) != 0 ? VK_RBUTTON : VK_LBUTTON) & 0x8000) != 0; }
+                catch (Exception) { return false; }
+            }
+        }
+
+        /// <summary>The game is the foreground window (for the [drag] log).</summary>
+        public static bool IsForeground { get { try { return GetForegroundWindow() == Handle; } catch (Exception) { return false; } } }
+
+        /// <summary>Clicks currently go to the window behind.</summary>
+        public static bool IsClickThrough { get { return _transparent && _clickThrough; } }
+
         /// <summary>
         /// Escape hatch that needs no UI: hold Alt and drag anywhere in the (focused) window. Call once per frame.
         /// Returns true on the frame a drag ends.
@@ -485,16 +507,14 @@ namespace RatRpg.Unity
         {
             try
             {
-                bool lmb = (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0;
+                bool lmb = LeftButtonHeld;
                 if (_dragging) { if (lmb) { Drag(); return false; } return EndDrag(); }
                 if (!lmb || (GetAsyncKeyState(VK_MENU) & 0x8000) == 0 || GetForegroundWindow() != Handle) return false;
                 // see-through: only over something drawn (the window spans the whole work area; Alt+drag in another
                 // app's empty-looking spot must stay that app's)
                 if (_transparent && _clickThrough) return false;
-                WinRect win;
-                POINT p;
-                if (!TryGetWindowRect(out win) || !GetCursorPos(out p)) return false;
-                if (p.X < win.X || p.Y < win.Y || p.X >= win.Right || p.Y >= win.Bottom) return false;
+                int cx, cy;
+                if (!TryCursorClient(out cx, out cy)) return false;
                 BeginDrag();
             }
             catch (Exception e) { Debug.LogWarning("Alt-drag failed: " + e.Message); }
@@ -568,7 +588,7 @@ namespace RatRpg.Unity
             try
             {
                 var h = Handle;
-                if (_dragging || (GetAsyncKeyState(VK_LBUTTON) & 0x8000) != 0) return;
+                if (_dragging || LeftButtonHeld) return;
                 POINT p;
                 if (!GetCursorPos(out p) || !ScreenToClient(h, ref p)) return;
                 RECT c;
@@ -750,27 +770,25 @@ namespace RatRpg.Unity
         // ---- staying nearby (redesign R3) ------------------------------------------------------------------------
 
         /// <summary>Put the full-width strip at its margins on the given edge of the monitor it is on (size already set).</summary>
-        public static void PlaceStrip(int left, int right, WindowPlacement.DockEdge edge)
+        public static void PlaceStrip(int left, int right, WindowPlacement.DockEdge edge, int floatY = 0)
         {
             try
             {
                 WinRect win, area;
                 if (!TryGetWindowRect(out win) || !TryDockArea(win, out area)) return;
-                MoveTo(WindowPlacement.StripRect(area, left, right, win.H, edge, MinWidth));
+                MoveTo(WindowPlacement.StripRect(area, left, right, win.H, edge, MinWidth, floatY));
                 _lastDockArea = area;
             }
             catch (Exception e) { Debug.LogWarning("PlaceStrip failed: " + e.Message); }
         }
 
-        /// <summary>Where the strip sits now as margins + edge (after a drag), and whether it now overhangs the
-        /// monitor it is on (dragged to another monitor: needs a re-size).</summary>
-        public static bool TryStripState(out int left, out int right, out WindowPlacement.DockEdge edge, out bool widthStale)
+        /// <summary>The opaque strip as it sits now, in the terms it is remembered by (see WindowPlacement.DropStrip).</summary>
+        public static bool TryStripDrop(bool keepFull, out int left, out int right, out WindowPlacement.DockEdge edge, out int floatY, out bool refit)
         {
-            left = right = 0; edge = WindowPlacement.DockEdge.Bottom; widthStale = false;
+            left = right = floatY = 0; edge = WindowPlacement.DockEdge.Bottom; refit = false;
             WinRect win, area;
             if (!TryGetWindowRect(out win) || !TryDockArea(win, out area)) return false;
-            WindowPlacement.MarginsOf(win, area, out left, out right, out edge);
-            widthStale = win.Right > area.Right || win.X < area.X;
+            WindowPlacement.DropStrip(win, area, keepFull, out left, out right, out edge, out floatY, out refit);
             return true;
         }
 
@@ -878,9 +896,9 @@ namespace RatRpg.Unity
         public static bool GrowUp(int extra) { return false; }
         public static bool UnGrow() { return false; }
         public static bool IsGrown { get { return false; } }
-        public static void PlaceStrip(int left, int right, WindowPlacement.DockEdge edge) { }
-        public static bool TryStripState(out int left, out int right, out WindowPlacement.DockEdge edge, out bool widthStale)
-        { left = right = 0; edge = WindowPlacement.DockEdge.Bottom; widthStale = false; return false; }
+        public static void PlaceStrip(int left, int right, WindowPlacement.DockEdge edge, int floatY = 0) { }
+        public static bool TryStripDrop(bool keepFull, out int left, out int right, out WindowPlacement.DockEdge edge, out int floatY, out bool refit)
+        { left = right = floatY = 0; edge = WindowPlacement.DockEdge.Bottom; refit = false; return false; }
         public static bool TryMarginAtCursor(bool leftEnd, int otherMargin, out int margin) { margin = 0; return false; }
         public static bool MoveToNextMonitor() { return false; }
         public static bool SupportsCaptureHide { get { return false; } }
@@ -891,7 +909,8 @@ namespace RatRpg.Unity
         public static void FlashTaskbar() { }
         public static string LastFullscreenClass = "";
         public static bool OtherAppFullscreen() { return false; }
-        public static bool IsMinimized() { return false; }
+        public static bool SimulatedMinimized; // tests: the restore path
+        public static bool IsMinimized() { return SimulatedMinimized; }
         /// <summary>Not a Windows player (editor, fake preview runtime): nothing to do at window level, so it "works" —
         /// the drawing decides what shows (shipping is Windows-only). Tests set this false to exercise the fallback.</summary>
         public static bool SimulatedTransparencySupport = true;
@@ -901,10 +920,17 @@ namespace RatRpg.Unity
         public static bool TryCursorClient(out int x, out int y) { x = y = -1; return false; }
         public static bool IsTransparent { get { return false; } }
         public static void SetBorderless(bool on) { }
-        public static void BeginDrag() { }
-        public static void Drag() { }
-        public static bool EndDrag() { return false; }
-        public static bool IsDragging { get { return false; } }
+        // no window to move here, but the full-canvas world does move: tests set the cursor and send pointer events
+        public static int SimulatedCursorX, SimulatedCursorY; // screen px, y down
+        private static bool _dragging;
+        private static int _dragX0, _dragY0;
+        public static void BeginDrag() { _dragging = true; _dragX0 = SimulatedCursorX; _dragY0 = SimulatedCursorY; }
+        public static void Drag()
+        {
+            if (_dragging && DragsContent != null && DragsContent() && ContentDrag != null) ContentDrag(SimulatedCursorX - _dragX0, SimulatedCursorY - _dragY0);
+        }
+        public static bool EndDrag() { bool was = _dragging; _dragging = false; return was; }
+        public static bool IsDragging { get { return _dragging; } }
         public static bool TickAltDrag() { return false; }
         public static bool KeepDocked(SizePreset preset, out bool areaChanged, bool follow = false) { areaChanged = false; return false; }
         private static int DockAreaWidth(int fallback) { return fallback; }
