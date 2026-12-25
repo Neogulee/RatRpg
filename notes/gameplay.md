@@ -378,5 +378,5 @@ F3b. 원정 칸 5·6(같은 직업 여럿 포함): Core의 직업 번호(HeroCla
 - **B3 질문의 답**: ① 빈 자유 칸 합류 레벨 = 파티 평균 레벨의 80%(`Balance.EmptySlotJoinFrac`)와 자기 레벨 중 높은 쪽, `ArrivalLevel(member, slot)`. ② `UnassignSlot(slot)`은 자유 칸만(직업 자리는 늘 채워져 있음). ③ `SetBackRowSlot` + `RowChanged`(Slot). ④ `SwapSlots(a, b)`: **식구와 레벨만 옮겨 가고 장비·모자·줄·자동 훈련은 칸에 남는다**(지금 교체와 같은 규칙). ⑤ 칸 판 전부 있음. ⑥ 직업 버프는 **겹치지 않음**: 그 직업에서 레벨이 가장 높은 한 명만(`LeadSlot`), 화면은 `SlotBuffActive(slot)`. ⑦ `SlotUnlocked` 이벤트는 2단계에서. ⑧ 띠 순서 = 앞줄 먼저, 줄 안에선 칸 번호 순(`StripOrder()`, 고용 안 된 칸·빈 칸 제외).
 - **이벤트**: `GameEvent.Slot` 추가(영웅 이벤트의 칸, 없으면 -1). `A`는 계속 직업 번호 — `MemberAssigned`·`RowChanged`도 A = 직업(예전엔 칸이라 했지만 값은 같았음).
 - **세이브 v4**: 칸별 배열(레벨·식구·줄·장비·모자·자동 훈련·최고 레벨)이 6칸. v3은 짧은 배열을 그대로 읽어 뒤를 빈 칸으로 채운다(테스트 `OldSave_V3_KeepsTheFourInTheirSlots`). 전설 도감(`LegendaryPowers`)·첫 고용 비트는 직업별 그대로.
-- **같음 확인**(칸은 아직 4): `balance` 리포트가 생성 시각 줄만 다르고 `latest.json`은 같음. 단위 테스트 136 → 140. 미리보기 `PREVIEW_SEED=77`: PVRESULT
+- **같음 확인**(칸은 아직 4): `balance` 리포트가 생성 시각 줄만 다르고 `latest.json`은 같음. 단위 테스트 136 → 140. 미리보기 `PREVIEW_SEED=77`: JSON 135장이 전부 같음(단, 임시 복사본 양쪽에서 풍경 씨앗 한 줄을 고정 해시로 바꾸고 비교 — 바로 아래 줄 참고).
 - 찾은 것: 미리보기 JSON은 원래 실행마다 다르다 — `BattleView.World.cs:218`이 풍경 배치 씨앗을 `string.GetHashCode()`로 뽑는데 .NET은 실행마다 바뀜(NOTES.md의 "결정적"이 지금은 사실이 아님). B1 요청 칸에 적음.
