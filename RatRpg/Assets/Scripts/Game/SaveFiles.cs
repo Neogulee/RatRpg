@@ -10,6 +10,8 @@ namespace RatRpg.Unity
     /// <c>save.json</c> is written atomically (temp file, then swap). Before the swap the previous save is rotated into
     /// <c>save.bak1.json</c> → <c>bak2</c> → <c>bak3</c>, at most once per <see cref="BackupEvery"/> so the three backups
     /// span a useful stretch of time instead of the last minute of autosaves. Loading falls back through the backups.
+    /// If a newer build's save is found, none of those files is touched any more: this build keeps its own set beside them
+    /// (<c>save.v4.json</c>, <c>save.v4.bak1.json</c> …), so neither build loses anything (PLAT-23).
     /// </summary>
     public sealed class SaveFiles
     {
@@ -23,12 +25,13 @@ namespace RatRpg.Unity
 
         public SaveFiles(string dir) { Dir = dir; }
 
-        public string MainPath { get { return Path.Combine(Dir, "save.json"); } }
+        private string _stem = "save"; // "save.v4" once a newer build's save was found
+        public string MainPath { get { return Path.Combine(Dir, _stem + ".json"); } }
         public string TempPath { get { return MainPath + ".tmp"; } }
-        public string BackupPath(int i) { return Path.Combine(Dir, "save.bak" + i + ".json"); }
+        public string BackupPath(int i) { return Path.Combine(Dir, _stem + ".bak" + i + ".json"); }
         /// <summary>Single backup written by builds before rotation existed; still read as a last resort.</summary>
-        public string LegacyBackupPath { get { return Path.Combine(Dir, "save.bak.json"); } }
-        public string CorruptPath { get { return Path.Combine(Dir, "save.corrupt.json"); } }
+        public string LegacyBackupPath { get { return Path.Combine(Dir, _stem + ".bak.json"); } }
+        public string CorruptPath { get { return Path.Combine(Dir, _stem + ".corrupt.json"); } }
 
         /// <summary>Where a load came from.</summary>
         public sealed class LoadResult
@@ -39,16 +42,59 @@ namespace RatRpg.Unity
             public bool Recovered;
             /// <summary>save.json existed but could not be parsed (it is kept as save.corrupt.json).</summary>
             public bool MainWasCorrupt;
+            /// <summary>A newer build's save is here and was left alone; this build saves to its own files.</summary>
+            public bool NewerKept;
         }
 
         /// <summary>
         /// Return the newest save that <paramref name="parse"/> accepts (it returns false or throws for a bad file).
-        /// Null if there is no usable save at all (first launch).
+        /// Null if there is no usable save at all (first launch). <paramref name="isNewer"/> spots a newer build's save (must
+        /// not throw); <paramref name="ownTag"/> names this build's own files in that case.
         /// </summary>
-        public LoadResult Load(Func<string, bool> parse)
+        public LoadResult Load(Func<string, bool> parse, Func<string, bool> isNewer = null, string ownTag = null)
+        {
+            _stem = "save";
+            var shared = Candidates();
+            if (isNewer == null || !NewerComesFirst(shared, parse, isNewer)) return LoadFrom(shared, parse);
+            _stem = "save." + ownTag;
+            Warn("save: a newer version's save is here; it stays as it is, this version uses " + Path.GetFileName(MainPath));
+            var r = LoadFrom(Candidates(), parse);
+            if (r == null)
+            {
+                // first time: go on from the newest shared file this build can read (a backup from before the update)
+                foreach (var p in shared)
+                {
+                    string text;
+                    if (TryRead(p, parse, out text)) { r = new LoadResult { Text = text, Path = p, Recovered = true }; break; }
+                }
+            }
+            if (r != null) r.NewerKept = true;
+            return r;
+        }
+
+        private static bool TryRead(string path, Func<string, bool> parse, out string text)
+        {
+            text = null;
+            try { return File.Exists(path) && !string.IsNullOrWhiteSpace(text = File.ReadAllText(path, Encoding.UTF8)) && parse(text); }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>Walking the files newest first, is a newer build's save met before one this build can read?</summary>
+        private static bool NewerComesFirst(string[] files, Func<string, bool> parse, Func<string, bool> isNewer)
+        {
+            foreach (var p in files)
+            {
+                string text;
+                if (TryRead(p, isNewer, out text)) return true;
+                if (TryRead(p, parse, out text)) return false;
+            }
+            return false;
+        }
+
+        private LoadResult LoadFrom(string[] files, Func<string, bool> parse)
         {
             bool mainBad = false, anyFile = false;
-            foreach (var p in Candidates())
+            foreach (var p in files)
             {
                 if (!File.Exists(p)) continue;
                 anyFile = true;

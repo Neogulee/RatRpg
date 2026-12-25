@@ -24,6 +24,7 @@ namespace RatRpg.Core
         public int BestStageEver = 1;
         public bool Farming;
         public double FarmTimer;
+        public const int MaxFailStreak = 30;
         public int FailStreak;             // consecutive failures at the current wall (retry backs off)
         public int WallStage;              // stage of the current wall
         public double WallBestHpFrac = 1;  // lowest boss/enemy hp fraction reached at that wall
@@ -149,7 +150,7 @@ namespace RatRpg.Core
             MaxStage = Clamp(MaxStage, Stage, MaxStageAllowed);
             BestStageEver = Clamp(BestStageEver, MaxStage, MaxStageAllowed);
             WallBestHpFrac = Math.Min(1, Num(WallBestHpFrac)); WallStage = Clamp(WallStage, 0, MaxStageAllowed);
-            Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, 30);
+            Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, MaxFailStreak);
             KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
             if (FocusTag < -1 || FocusTag >= KeywordDef.TagCount) FocusTag = -1;
             for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);
@@ -186,7 +187,7 @@ namespace RatRpg.Core
             foreach (var it in ChestOffer) SanitizeItem(it);
             if (HeirloomPending != null) SanitizeItem(HeirloomPending);
             if (HeirloomHero < -1 || HeirloomHero >= PartySlots) HeirloomHero = -1; // no such slot: it goes to the bag
-            Board.RemoveAll(m => m == null || (int)m.Class < 0 || (int)m.Class >= HeroDef.Count);
+            Board.RemoveAll(m => m == null);
             foreach (var m in Board) SanitizeMember(m);
             var known = new HashSet<string>();
             foreach (var a in AchievementDef.All) known.Add(a.Id);

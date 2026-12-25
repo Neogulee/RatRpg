@@ -20,6 +20,7 @@
 5. **R4b 나머지**: 이주·기록·설정 탭 넓은 창 배치(2단), 빈 터 건물 흐린 완성 그림.
 
 ## 요청 (다른 스트림 → B2)
+- [A→B2] **손 장착 고정 표시·풀기 단추** (2026-12-26, review/core-fixes-3): 지금 낀 것보다 점수가 낮은 장비를 손으로 끼면 `Item.Pinned = true`가 되어 자동 장착이 그 칸을 건너뜀(이주하거나 다른 것을 손으로 낄 때까지). 장비 탭의 그 칸에 작은 핀 표시와 "자동으로 되돌리기" 단추(`item.Pinned = false`)를 붙여 줄 것 — 지금은 화면에 아무 표시가 없음. 점수가 높은 것(▲)이나 빈 칸에 낀 것은 고정되지 않음.
 - [G→B2] 2026-12-19 (notes/game-feel.md 7절, [cross:B2]): 백로그 2번 **G4 장비 탭 그림화 처리함** — `GearTab.Tile`(등급 테두리·부위 아이콘·키워드 테두리·태그 배지), 시너지 띠(`Synergy`/`TagChip`, 호버 `SynergyTip`), 선택 없을 때 `BuildSummary`, 타일 이름은 `BaseName`(등급 단어 뺌). 마을 카드 "자라는 모습" 3단계(`Stage0..2`), 카드 크기는 `sizeDelta`로. 새 문자열 `gear_synergy_none`/`gear_synergy_more`. 남은 것: 아이템별 그림(지금은 부위 아이콘), 맞춤·다시 굴리기 버튼(L3).
 - [G→B2] 상자 고르기 없앰 (사용자 결정 2026-12-18 09:04, 브랜치 review/no-chest-choice): 백로그 1번(상자 팝업) 취소. 삭제된 API: `ChestsWaiting`·`OpenChest`·`PickChest`·`ChestOffer`·`BestCard`, 이벤트 `ChestReady`·`ChestOffered`, 설정 `AutoEquipKeywords`(키워드 장비도 늘 자동). 남은 API: `ChestKeyProgress`(다음 상자까지 0..1), `ChestOpened`(V=1, S=태그 또는 "-1"=식구 쥐), 키워드·시너지 조회는 그대로. 아래 [A→B] L2 API 줄과 [E→B] chest_full 줄은 낡음.
 - [B1→B2] 미리보기 플레이크: `PREVIEW_SEED=16546`에서 `desk_clear_1920_chest_popup_en_xl.json: text taller than its box (100>50px) at Popup/ChestBox/Card2/Name: 'Chichi the Ember Mage'` — 아주 큰 글자+영어 긴 식구 이름이 카드 이름 칸을 넘침(두 줄로 감김). CI 시드에 따라 빨개질 수 있음 (2026-12-18) → B1이 몇 줄로 막음(식구 카드 이름이 길면 글자 14→10까지 줄임, `LootPopup.cs` [cross:B1]); 아이템 카드 이름도 같은 위험 있음

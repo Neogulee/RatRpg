@@ -60,5 +60,24 @@ namespace RatRpg.Sim
             re.Equip(HeroClass.Digger, re.S.Inventory[0]);
             A.True(!re.S.Inventory.Exists(x => x.Pinned), "what was taken off is no longer the player's pick");
         }
+
+        [Test] public static void ManualEquip_OfAnUpgrade_DoesNotStopAutoEquip()
+        {
+            var g = Game.NewGame(3);
+            Item W(double main) { return new Item { Id = g.S.NextItemId++, Slot = ItemSlot.Weapon, Rarity = Rarity.Epic, Zone = 5, MainPct = main }; }
+            var a = W(50); var b = W(100); var c = W(200); var low = W(20);
+            g.Equip(HeroClass.Digger, a); // onto an empty hook
+            A.True(!a.Pinned, "nothing was passed over");
+            g.S.Inventory.Add(b);
+            g.Equip(HeroClass.Digger, b);
+            A.True(!b.Pinned, "an upgrade needs no pin");
+            g.ReceiveItem(c);
+            A.True(g.S.GetEquipped(HeroClass.Digger, ItemSlot.Weapon) == c, "a better drop goes on by itself");
+            g.S.Inventory.Add(low);
+            g.Equip(HeroClass.Digger, low);
+            A.True(low.Pinned, "a lower one put on by hand is a choice");
+            g.ReceiveItem(W(300));
+            A.True(g.S.GetEquipped(HeroClass.Digger, ItemSlot.Weapon) == low, "and stays");
+        }
     }
 }

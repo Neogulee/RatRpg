@@ -52,6 +52,7 @@ namespace RatRpg.Core
         {
             if (m == null || InParty(m) || !S.Members.Contains(m)) return false;
             S.Members.Remove(m);
+            if (m.Job != CampJob.None) RefreshHeroStats(false); // a cook's bonus leaves with the cook
             return true;
         }
 
