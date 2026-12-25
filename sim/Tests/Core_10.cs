@@ -62,8 +62,8 @@ namespace RatRpg.Sim
             s.HeirloomHero = 99;
             var re = Reload(s);
             A.True((int)re.ChestOffer[0].Slot <= 2 && (int)re.ChestOffer[0].Rarity <= 4, "card slot " + (int)re.ChestOffer[0].Slot + " rarity " + (int)re.ChestOffer[0].Rarity);
-            A.Eq(1, re.Board.Count, "the rat of no known class is gone:");
-            A.True(re.Board[0].Stars == MemberDef.MaxStars && re.Board[0].Trait == MemberTrait.None && re.Board[0].Look == 0, "the other one is in range");
+            A.True(re.Board.Count == 2 && re.Board[0].Class == HeroClass.Digger, "the rat of no known class becomes one of the first, as in the burrow");
+            A.True(re.Board[1].Stars == MemberDef.MaxStars && re.Board[1].Trait == MemberTrait.None && re.Board[1].Look == 0, "the other one is in range");
             A.Eq(-1, re.HeirloomHero);
         }
 

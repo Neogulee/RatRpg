@@ -186,7 +186,7 @@ namespace RatRpg.Core
             foreach (var it in ChestOffer) SanitizeItem(it);
             if (HeirloomPending != null) SanitizeItem(HeirloomPending);
             if (HeirloomHero < -1 || HeirloomHero >= PartySlots) HeirloomHero = -1; // no such slot: it goes to the bag
-            Board.RemoveAll(m => m == null || (int)m.Class < 0 || (int)m.Class >= HeroDef.Count);
+            Board.RemoveAll(m => m == null);
             foreach (var m in Board) SanitizeMember(m);
             var known = new HashSet<string>();
             foreach (var a in AchievementDef.All) known.Add(a.Id);
