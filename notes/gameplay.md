@@ -380,3 +380,10 @@ F3b. 원정 칸 5·6(같은 직업 여럿 포함): Core의 직업 번호(HeroCla
 - **세이브 v4**: 칸별 배열(레벨·식구·줄·장비·모자·자동 훈련·최고 레벨)이 6칸. v3은 짧은 배열을 그대로 읽어 뒤를 빈 칸으로 채운다(테스트 `OldSave_V3_KeepsTheFourInTheirSlots`). 전설 도감(`LegendaryPowers`)·첫 고용 비트는 직업별 그대로.
 - **같음 확인**(칸은 아직 4): `balance` 리포트가 생성 시각 줄만 다르고 `latest.json`은 같음. 단위 테스트 136 → 140. 미리보기 `PREVIEW_SEED=77`: JSON 135장이 전부 같음(단, 임시 복사본 양쪽에서 풍경 씨앗 한 줄을 고정 해시로 바꾸고 비교 — 바로 아래 줄 참고).
 - 찾은 것: 미리보기 JSON은 원래 실행마다 다르다 — `BattleView.World.cs:218`이 풍경 배치 씨앗을 `string.GetHashCode()`로 뽑는데 .NET은 실행마다 바뀜(NOTES.md의 "결정적"이 지금은 사실이 아님). B1 요청 칸에 적음.
+
+### 테스트 보강: 퍼즈·세이브 왕복·경계 (review/tests-1225, 2026-12-25, 테스트 담당) [cross:A]
+- `sim/Tests/`에 새 파일만 추가(Core는 안 건드림): `TestKit.cs`(상태 불변식 `Kit.Check` + 무작위 플레이어 `FuzzRun`), `PropertyFuzzTests.cs`, `SaveRobustnessTests.cs`, `BoundaryTests.cs`, `EventContractTests.cs`, `FormatAndLocTests.cs`. 테스트 140 → 191개.
+- 퍼즈가 실패하면 메시지에 시드·시작 상태·걸음 수·마지막 행동 40개가 나온다(결정적이라 그대로 재현). 불변식을 넓힐 때는 `Kit.Check`에, 아직 main에서 깨지는 약속은 `Kit.StrictErrors`에(고치면 `Check`로 옮긴다).
+- `RATRPG_TEST=<이름 일부> dotnet bin/Release/net8.0/RatRpg.Sim.dll test` — 테스트 하나만 돌리기(`sim/TestRunner.cs`, 없으면 전부).
+- main에서 실패하는 테스트(=찾은 버그)는 레포에 넣지 않고 조율 채팅 쪽 `reports/an-test.md`와 `failing_tests/Test_*.cs`에 따로 뒀다.
+- 새 이벤트 방출 도우미를 만들면 `EventContractTests.Events_EveryType_HasAnEmitSite_InTheRules`의 정규식(`Emit\w*(` 또는 `Type = GameEventType.X`)에 걸리는지 확인.
