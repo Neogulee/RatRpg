@@ -281,16 +281,16 @@ namespace RatRpg.Core
         // 12-25 regulars' orders (Game.Orders.cs): three orders that fill and pay by themselves — something always moving at a wall.
         public static int OrderFirstZone = 6;            // best zone ever before the board opens (the first boss failures start here)
         public static int OrderSlots = 3;
-        public static int[] OrderHuntNeeds = { 80, 160, 300 };
-        public static int[] OrderBossNeeds = { 12, 20, 35 };
+        public static int[] OrderHuntNeeds = { 80, 180, 320 };
+        public static int[] OrderBossNeeds = { 15, 25, 40 };
         public static int[] OrderGoldenNeeds = { 3, 4 };
-        public static int[] OrderCartNeeds = { 4, 6 };
-        public static int[] OrderAwakenNeeds = { 50, 100 };
+        public static int[] OrderCartNeeds = { 5, 7 };
+        public static int[] OrderAwakenNeeds = { 60, 120 };
         public static int OrderEasyStamps = 5;           // the first few orders ask for less: the first wall (10-40 min) should already see one filled
         public static double OrderEasyFrac = 0.3;
-        public static double OrderGoldSeconds = 90;      // gold = this many seconds of income
+        public static double OrderGoldSeconds = 60;      // gold = this many seconds of income
         public static double OrderOreBase = 20, OrderOrePerZone = 0.15; // ore = base x (1 + this x (zone - 1))
-        public static double OrderKeys = 3;              // toward the next boss chest
+        public static double OrderKeys = 2;              // toward the next boss chest
         public static double OrderSwapSeconds = 1800;    // play time between swaps by hand
         public static double OrderStaleSeconds = 1800;   // no progress for this long (left the biome, never clicks carts): a new order comes by itself
         public static int OrderStampsPerTier = 10;

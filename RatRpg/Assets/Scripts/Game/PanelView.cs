@@ -226,9 +226,10 @@ namespace RatRpg.Unity
                 bool tall = size.y >= 150;
                 float k = tall ? 3 : 2, pw = 34 * k, ph = 30 * k;
                 UiKit.PlaceAt(_pics[i].rectTransform, 0, 1, 8, -8, pw, ph, 0, 1);
-                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -26, 8, 8);
-                UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 46, 8, 30);
-                UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, 8, 8, -36);
+                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -27, 8, 6);
+                bool low = size.y < 96; // a short window under the order board: a flatter button, so the description keeps its line
+                UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, low ? 29 : 46, 8, low ? 27 : 30);
+                UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, low ? 4 : 8, 8, low ? -27 : -36);
                 // growth path between the description and the button, only where the card has room for it
                 float pk = size.y >= 52 + 16 + 30 * 1.5f + 62 ? 1.5f : 1f; // under the order board the cards are lower: the looks at 1x
                 float tw = 34 * pk, th = 30 * pk, gap = 12, by = pk > 1 ? 52 : 38;

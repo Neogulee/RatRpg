@@ -328,7 +328,7 @@ namespace RatRpg.Unity
                 case GameEventType.PupRescued: Play("rescue", 0.8f); break;   // PupMissed stays silent: no point nagging
                 case GameEventType.NewSpecies: case GameEventType.RelicFound: Play("discover", 0.7f); break;
                 case GameEventType.TrophyGained: Play("discover"); break;
-                case GameEventType.OrderDone: PlayLoot("card"); break;                    // an order slip comes off the board
+                case GameEventType.OrderDone: Play("coin", 0.5f); break;                   // an order slip comes off the board
                 case GameEventType.RegularTierUp: Play("coin"); break;                    // a full stamp card, like an achievement
                 case GameEventType.ItemDropped:
                     if (e.V >= 2) Play("legend"); // fanfare only for upgrades
