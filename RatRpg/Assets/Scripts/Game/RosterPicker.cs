@@ -86,7 +86,7 @@ namespace RatRpg.Unity
             row.GetComponent<Image>().raycastTarget = true;
             var mm = m;
             UiKit.Tooltip(row.GetComponent<Image>(), () => RowTip(mm));
-            var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1);
+            var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1, false);
             face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
             RosterKit.PlaceFace(face, 8, 72);
             string lv = g.LevelOf(m) > 0 ? Loc.F("level", g.LevelOf(m)) : Loc.Get("roster_rookie");

@@ -41,7 +41,7 @@ namespace RatRpg.Unity
                 UiKit.Place(box, j / 3f, 0, (j + 1) / 3f, 1, j == 0 ? 0 : 3, 0, j == 2 ? 0 : 3, 0);
                 var job = Jobs[j];
                 UiKit.Tooltip(box.GetComponent<Image>(), () => JobDesc(job));
-                var icon = UiKit.Icon("Icon", box, JobIcons[j], 2);
+                var icon = UiKit.Icon("Icon", box, JobIcons[j], 2, false);
                 if (icon.sprite != null) { float ik = RosterKit.ArtScale(box, 24f / icon.sprite.rect.width); UiKit.PlaceAt(icon.rectTransform, 0, 1, 8, -8, icon.sprite.rect.width * ik, icon.sprite.rect.height * ik, 0, 1); } // whole screen pixels (UI-22)
                 var name = UiKit.Text("Name", box, Loc.Get("roster_job_" + (int)job), 13, TextAnchor.MiddleLeft);
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, 40, -32, 70, 8);
@@ -135,7 +135,7 @@ namespace RatRpg.Unity
                 row.GetComponent<Image>().raycastTarget = true;
                 var mm = m;
                 UiKit.Tooltip(row.GetComponent<Image>(), () => m.Trait != MemberTrait.None ? RosterKit.TraitTip(mm) : RosterKit.StarsTip(mm.Stars));
-                var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1);
+                var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1, false);
                 face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
                 RosterKit.PlaceFace(face, 8, 64);
                 var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars), 13, TextAnchor.LowerLeft);

@@ -83,7 +83,7 @@ namespace RatRpg.Unity
                 UiKit.Tooltip(card.GetComponent<Image>(), () => Tip(mm));
                 bool tall = cols > 1 && ch >= 230;
                 float k = RosterKit.ArtScale(_cards, tall ? 2 : 1); // whole screen pixels (UI-22)
-                var face = UiKit.Icon("Face", card, "hero_" + HeroDef.Get(m.Class).Key, k);
+                var face = UiKit.Icon("Face", card, "hero_" + HeroDef.Get(m.Class).Key, k, false);
                 face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
                 if (tall) UiKit.PlaceAt(face.rectTransform, 0.5f, 1, 0, -8, 42 * k, 49 * k, 0.5f, 1);
                 else UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -8, 42 * k, 49 * k, 0, 1);
@@ -129,9 +129,23 @@ namespace RatRpg.Unity
         {
             _ui = ui;
             ui.Runner.OnEvent += OnEvent;
+            ui.Runner.OnReset += OnReset;
         }
 
-        private void OnDestroy() { if (_ui != null && _ui.Runner != null) _ui.Runner.OnEvent -= OnEvent; }
+        private void OnDestroy()
+        {
+            if (_ui == null || _ui.Runner == null) return;
+            _ui.Runner.OnEvent -= OnEvent;
+            _ui.Runner.OnReset -= OnReset;
+        }
+
+        /// <summary>Another game was loaded or a new one started: the news and the names waiting belong to the old one.</summary>
+        private void OnReset()
+        {
+            BoardNews = false;
+            _joined.Clear();
+            _pups.Clear();
+        }
 
         private void OnEvent(GameEvent e)
         {

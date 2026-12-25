@@ -15,6 +15,9 @@ public static partial class PreviewProgram
         var g = G; var runner = Runner;
             {
                 var digger = (HeroClass)0;
+                double auto0 = g.S.HeroAutoWeights[0];
+                g.S.HeroAutoWeights[0] = 0; // the level-up buttons show while this hero does not train by itself (UI-28) [cross:B1]
+                FakeRuntime.Run(0.3f);
                 if (!FakeRuntime.Hover(Prefix("levelup"))) throw new Exception("no level-up button to hover");
                 FakeRuntime.Run(0.3f);
                 ExpectText(Loc.HeroName(digger) + "  " + Loc.F("level", g.S.HeroLevels[0]) + " → ", "level-up tooltip header");
@@ -35,6 +38,7 @@ public static partial class PreviewProgram
                     Shot("02f_tooltip_hire");
                     FakeRuntime.Unhover();
                 }
+                g.S.HeroAutoWeights[0] = auto0;
                 FakeRuntime.Run(0.3f);
             }
     }

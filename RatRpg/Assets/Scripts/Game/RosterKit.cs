@@ -88,7 +88,8 @@ namespace RatRpg.Unity
         /// <summary>
         /// Canvas units per art pixel nearest to <paramref name="units"/> that make one art pixel a whole number of screen
         /// pixels at this text size (UI-22: the canvas runs at x1, x5/3, x2 or x2.5, so a plain 2 drew the faces at x3.33).
-        /// Lay out around the size it gives, not around the asked one.
+        /// Lay out around the size it gives, not around the asked one — and make the icon with track: false, or UiKit puts
+        /// the size it was made with back every few hundred labels (portraits shrank under their hats).
         /// </summary>
         public static float ArtScale(Transform on, float units)
         {
@@ -121,12 +122,22 @@ namespace RatRpg.Unity
         /// </summary>
         public static Text Chip(string name, Transform parent, out Image box, Func<string> tip)
         {
-            box = UiKit.Image(name, parent, UiKit.WithAlpha(UiKit.Bg, 0.55f), true);
+            box = UiKit.Image(name, parent, UiKit.WithAlpha(UiKit.Bg, 0.8f), true);
             var t = UiKit.Text("T", box.transform, "", 11, TextAnchor.MiddleCenter);
             t.horizontalOverflow = HorizontalWrapMode.Overflow; // one line, always (the box is sized from the text)
             UiKit.Place(t.rectTransform, 0, 0, 1, 1, 4, 0, 4, 0);
             if (tip != null) UiKit.Tooltip(box, tip);
             return t;
+        }
+
+        /// <summary>A light top edge and a dark bottom edge: this one can be pressed (the chips beside it are flat and dark, only to read).</summary>
+        public static Button Raised(Button b)
+        {
+            var lit = UiKit.Image("EdgeTop", b.transform, new Color(1, 1, 1, 0.16f));
+            UiKit.Place(lit.rectTransform, 0, 1, 1, 1, 0, -2, 0, 0);
+            var dark = UiKit.Image("EdgeBottom", b.transform, new Color(0, 0, 0, 0.34f));
+            UiKit.Place(dark.rectTransform, 0, 0, 1, 0, 0, 0, 0, -2);
+            return b;
         }
 
         /// <summary>Width a chip needs for its text (approximate, same metric everywhere: CJK ~1 em, Latin ~0.55 em).</summary>

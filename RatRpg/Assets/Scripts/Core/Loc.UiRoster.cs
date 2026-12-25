@@ -27,6 +27,10 @@ namespace RatRpg.Core
             Add("roster_merged", "{0}: 별 {1}개가 됐어요!", "{0} is now {1}★!");
             Add("roster_row_back", "뒷줄", "Back");
             Add("roster_row_front", "앞줄", "Front");
+            Add("roster_max", "×최대", "×Max");
+            Add("roster_max_tip", "가진 골드로 살 수 있는 만큼 한 번에 올려요 (+{0})", "Buys as many levels as your gold allows (+{0})");
+            Add("roster_training", "자동 훈련 중", "Auto-training");
+            Add("roster_training_tip", "골드가 모이면 알아서 레벨을 올려요. 누르면 꺼지고 직접 올릴 수 있어요.", "Levels up by itself as gold comes in. Click to turn it off and level by hand.");
             Add("roster_rookie", "새내기", "Rookie");
 
             // F2: pups, the notice board, notices, releasing
