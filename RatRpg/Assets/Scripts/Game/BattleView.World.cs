@@ -215,7 +215,9 @@ namespace RatRpg.Unity
             _sceneryUsed = 0;
             float period = (float)System.Math.Ceiling(Mathf.Max(wUnits, 160f) / (16 * U)) * 16 * U;
             _sceneryPeriodPx = Mathf.Max(1, Mathf.RoundToInt(period / U));
-            var rng = new System.Random(_biomeKey.GetHashCode() & 0xffff);
+            int seed = 0; // from the name's letters: string.GetHashCode differs per process on .NET, so the same preview seed drew other trees
+            foreach (char ch in _biomeKey) seed = (seed * 31 + ch) & 0xffff;
+            var rng = new System.Random(seed);
             var trees = new List<KeyValuePair<Sprite, float>>();
             for (float fx = 30; fx < period - 20; fx += 70 + (float)rng.NextDouble() * 50)
             {
@@ -267,7 +269,7 @@ namespace RatRpg.Unity
         private void SlideWorld(float dt)
         {
             if (_far == null) return;
-            if (G.Marching) _march += dt * MarchSpeed;
+            if (G.Marching && !PartyCheering) _march += dt * MarchSpeed;
             Slide(_far, 0.2f); Slide(_mid, 0.45f); Slide(_edge, 1f);
             if (_scenery != null) _scenery.anchoredPosition = new Vector2(-((int)_march % _sceneryPeriodPx) * U * Zoom, 0); // with the ground
             int t = (int)_march % 16; // the 16-px ground tile

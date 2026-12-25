@@ -95,7 +95,7 @@ namespace RatRpg.Unity
         }
 
         /// <summary>
-        /// One hero's frame and lift this frame: attack > walk cycle > happy > breathing. While nothing happens (no strike for
+        /// One hero's frame and lift this frame: ending cheer > attack > walk cycle > happy > breathing. While nothing happens (no strike for
         /// a while, not marching) each hero now and then looks back, hops or cheers, on its own clock. Frenzy: fast hops.
         /// Returns the lift in actor units; sets the frame and facing.
         /// </summary>
@@ -112,6 +112,7 @@ namespace RatRpg.Unity
             // wind-up: the tool goes back just before the blow lands (12-25: a strike was one frame for 0.12 s)
             bool windup = l.Windup != null && u.Alive && !walking && _enemies.Count > 0 && u.Cooldown > 0 && u.Cooldown < System.Math.Min(0.16, beat * 0.3);
             if (!u.Alive) { l.IdleKind = 0; frame = hv.Idle; }
+            else if (CheerLift(i) >= 0f) { l.IdleKind = 0; lift = CheerLift(i); frame = l.Cheer ?? hv.Idle; } // the ending scene: over a march or a blow
             else if (atk || (l.AtkShow > 0 && !walking)) { l.IdleKind = 0; frame = hv.Attack; } // the strike stays a beat after the lunge
             else if (walking)
             {
@@ -119,7 +120,6 @@ namespace RatRpg.Unity
                 if (l.Walk != null) { frame = l.Walk[(int)(_walk / 0.12f + i) % 4]; lift = Mathf.Abs(Mathf.Sin(_walk * 13f + i)) < 0.5f ? HeroScale : 0f; }
                 else lift = Mathf.Abs(Mathf.Sin((_walk * 9f) + i)) * 5f;
             }
-            else if (CheerLift(i) >= 0f) { l.IdleKind = 0; lift = CheerLift(i); frame = l.Cheer ?? hv.Idle; } // the ending scene
             else if (windup) { l.IdleKind = 0; frame = l.Windup; }
             else
             {

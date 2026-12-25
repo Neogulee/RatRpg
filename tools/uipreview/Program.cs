@@ -32,6 +32,7 @@ public static partial class PreviewProgram
         Directory.CreateDirectory(_out);
         if (Directory.Exists(FakeRuntime.DataPath)) Directory.Delete(FakeRuntime.DataPath, true);
         Directory.CreateDirectory(FakeRuntime.DataPath);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) => { try { Directory.Delete(FakeRuntime.DataPath, true); } catch (IOException) { } };
         Screen.width = 1600; Screen.height = 300;
 
         // reproducible runs: PREVIEW_SEED=<n> replays a CI failure exactly
@@ -459,8 +460,21 @@ public static partial class PreviewProgram
         if (FakeRuntime.DrawList().Contains(probe)) throw new Exception(what + ": did not expect \"" + probe + "\"");
     }
 
+    // the pictures the quality gates judge (render.py "quiet"): the strip with nothing going on
+    private static readonly System.Text.RegularExpressions.Regex QuietShot = new System.Text.RegularExpressions.Regex(
+        @"^desk_clear_\d+(_(camp|meadow|mushroom|sewer|catcastle|owltower|dawn|dusk|night|short_strip))?$");
+
+    /// <summary>Take down notices still on screen. Which ones are up depends on the seed (a runaway caught by chance a moment
+    /// ago = three pills = 4% of the air: gate Q1 failed at 21% with PREVIEW_SEED=24568).</summary>
+    private static void ClearNotices()
+    {
+        var area = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Toasts");
+        for (int i = area.childCount - 1; i >= 0; i--) UnityEngine.Object.DestroyImmediate(area.GetChild(i).gameObject);
+    }
+
     private static void Shot(string name)
     {
+        if (QuietShot.IsMatch(name)) ClearNotices();
         bool popupOpen = FakeRuntime.All<UnityEngine.UI.Image>().Any(i => i.gameObject.name == "Popup");
         if (!popupOpen)
             foreach (var b in FakeRuntime.BlockedButtons())

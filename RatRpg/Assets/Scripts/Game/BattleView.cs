@@ -467,7 +467,7 @@ namespace RatRpg.Unity
             }
 
             // walking between stages
-            bool walking = G.TransitionTimer > 0;
+            bool walking = G.TransitionTimer > 0 && !PartyCheering; // the ending: everyone stops to cheer, the next march goes on unseen
             if (walking) _walk += dt;
             LayoutWorld();
 
@@ -486,7 +486,7 @@ namespace RatRpg.Unity
                 var who = G.PartyMember((HeroClass)i);
                 long whoId = who != null ? who.Id : 0;
                 if (hat != hv.HatShown || whoId != hv.MemberShown) { hv.HatShown = hat; hv.MemberShown = whoId; PartyTab.ShowHat(hv.Hat, hat, HeroScale); LoadHeroFrames(i, hat); } // bare head under a cosmetic hat [cross:C]
-                float lunge = hv.Lunge > 0 ? Mathf.Round(10f * Mathf.Sqrt(hv.Lunge / 0.12f) / HeroScale) * HeroScale : 0f; // snap forward, ease back
+                float lunge = hv.Lunge > 0 && !PartyCheering ? Mathf.Round(10f * Mathf.Sqrt(hv.Lunge / 0.12f) / HeroScale) * HeroScale : 0f; // snap forward, ease back
                 bool atk = hv.Lunge > 0 && u.Alive;
                 hv.ShowingAttack = atk;
                 float bob = AnimateHero(i, hv, u, walking, atk, dt); // frames: breathe / walk / happy / idle acts (R6)
