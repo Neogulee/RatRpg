@@ -286,7 +286,7 @@ namespace RatRpg.Unity
             {
                 bool done = s.Achievements.Contains(a.Id);
                 string words = (done ? "★ " : "☆ ") + Loc.AchievementFull(a);
-                var row = _page.Row("Ach", LootArt.Lines(words, 12, 322) > 1 ? 34 : 19, 1, done ? UiKit.PanelLight : UiKit.Panel);
+                var row = _page.Row("Ach", LootArt.Lines(words, 12, 304) > 1 ? 34 : 19, 1, done ? UiKit.PanelLight : UiKit.Panel);
                 var t = UiKit.Text("T", row, words, 11, TextAnchor.MiddleLeft, done ? UiKit.Accent : UiKit.TextDim);
                 UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
             }

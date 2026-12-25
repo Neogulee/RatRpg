@@ -300,8 +300,8 @@ namespace RatRpg.Unity
                 UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 46, 8, 30);
                 UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, 8, 8, -36);
                 // growth path between the description and the button, only where the card has room for it
-                float tw = 56, th = Mathf.Clamp(size.y - 130, 44, 58), gap = 6;
-                bool room = size.y >= 52 + 16 + th + 62 && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
+                float tw = 56, th = Mathf.Clamp(size.y - 134, 44, 58), gap = 6;
+                bool room = size.y >= 134 + th && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
                 if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 52 + 16 + th + 4, 8, 30);
                 for (int st = 0; st < 3; st++)
                 {
