@@ -180,6 +180,7 @@ namespace RatRpg.Core
             if (it.Rerolls > 0) d["rr"] = it.Rerolls;
             if (it.Recruit != null) d["rec"] = MemberTo(it.Recruit);
             if (it.Heirloom) d["hl"] = true;
+            if (it.Pinned) d["pin"] = true;
             if (it.Keywords.Count > 0) { var kw = new List<object>(); foreach (var k in it.Keywords) kw.Add((int)k); d["kw"] = kw; }
             return d;
         }
@@ -195,7 +196,7 @@ namespace RatRpg.Core
                 foreach (var x in al)
                     if (x is List<object> pair && pair.Count == 2)
                         it.Affixes.Add(new Affix((AffixType)(int)(double)pair[0], (double)pair[1]));
-            it.Rerolls = Math.Max(0, I(o, "rr", 0)); it.Heirloom = B(o, "hl");
+            it.Rerolls = Math.Max(0, I(o, "rr", 0)); it.Heirloom = B(o, "hl"); it.Pinned = B(o, "pin");
             if (o.TryGetValue("rec", out var rec) && rec is Dictionary<string, object> recd) it.Recruit = MemberFrom(recd);
             // v2+: keywords. Older saves have none; unknown numbers (a newer build's keyword) are dropped, not crashed on.
             if (o.TryGetValue("kw", out var kwo) && kwo is List<object> kl)

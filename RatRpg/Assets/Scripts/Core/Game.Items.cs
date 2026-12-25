@@ -67,11 +67,12 @@ namespace RatRpg.Core
                 if (!S.IsHiredAt(i)) continue;
                 var h = Heroes[i].Class;
                 var cur = S.GetEquippedAt(i, it.Slot);
+                if (cur != null && cur.Pinned) continue; // the player's own pick stays
                 double gain = EquipScore(it, h) - (cur == null ? 0 : EquipScore(cur, h));
                 if (gain > bestGain) { bestGain = gain; best = i; }
             }
             if (best < 0) return false;
-            EquipSlot(best, it);
+            EquipSlotAuto(best, it);
             return true;
         }
 
@@ -87,13 +88,38 @@ namespace RatRpg.Core
 
         public void Equip(HeroClass h, Item it) { EquipSlot((int)h, it); }
 
-        /// <summary>Put an item on the rat in a party slot; what it replaces goes to whoever it suits, else the bag / salvage.</summary>
+        /// <summary>
+        /// The player puts an item on the rat in a party slot. It stays there whatever its score (<see cref="Item.Pinned"/>);
+        /// what it replaces waits in the bag, never handed on or melted (the item it swaps with has just left the bag).
+        /// </summary>
         public void EquipSlot(int slot, Item it)
+        {
+            var old = S.GetEquippedAt(slot, it.Slot);
+            it.Pinned = true;
+            if (old == it) return;
+            Wear(slot, it);
+            if (old != null)
+            {
+                if (S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(old);
+                else Salvage(old); // only when the new item did not come out of the bag
+            }
+            RefreshHeroStats(false);
+        }
+
+        private void Wear(int slot, Item it)
         {
             S.Inventory.Remove(it);
             var old = S.GetEquippedAt(slot, it.Slot);
+            if (old != null) old.Pinned = false;
             S.SetEquippedAt(slot, it.Slot, it);
             EmitHero(GameEventType.ItemEquipped, slot, (int)it.Rarity, it.Id.ToString());
+        }
+
+        /// <summary>The game puts an item on; what it replaces goes to whoever it suits, else the bag / salvage.</summary>
+        private void EquipSlotAuto(int slot, Item it)
+        {
+            var old = S.GetEquippedAt(slot, it.Slot);
+            Wear(slot, it);
             if (old != null)
             {
                 // the old item may fit someone else

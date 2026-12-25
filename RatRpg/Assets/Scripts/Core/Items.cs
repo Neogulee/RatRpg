@@ -24,6 +24,7 @@ namespace RatRpg.Core
         public List<Keyword> Keywords = new List<Keyword>(); // trigger options with a tag (L1); empty on numeric gear
         public int Rerolls;        // L3: times an option was rerolled (raises the next cost)
         public bool Heirloom;      // L3: came across a migration (cheaper refits)
+        public bool Pinned;        // put on by hand: auto-equip leaves it alone until the player changes it (or a migration)
         public Member Recruit;     // F2: a chest card that is a rat, not gear (picking it adds the rat; it is never equipped)
         public bool HasKeywords { get { return Keywords.Count > 0; } }
 
