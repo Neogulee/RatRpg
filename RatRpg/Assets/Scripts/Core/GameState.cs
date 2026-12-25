@@ -127,10 +127,13 @@ namespace RatRpg.Core
         /// <summary>Clamp anything a damaged or hand-edited save could contain into a playable state.</summary>
         public void Sanitize()
         {
-            Gold = Num(Gold); Ore = Num(Ore); Acorns = Num(Acorns); Relics = Math.Min(Num(Relics), 100000); TotalAcornsEarned = Num(TotalAcornsEarned);
+            Gold = Num(Gold); Ore = Num(Ore); Acorns = Num(Acorns); Relics = Math.Min(Num(Relics), Balance.WorldEndZone - Balance.FinalZone); /* one per zone past the ending */ TotalAcornsEarned = Num(TotalAcornsEarned);
             RunGoldEarned = Num(RunGoldEarned); LifetimeGold = Num(LifetimeGold);
             ChestKeys = Math.Min(Num(ChestKeys), Balance.ChestKeysNeeded * 4); ChestsOpened = Math.Max(0, ChestsOpened);
-            TotalKills = Num(TotalKills); BossKills = Num(BossKills); PlayTime = Num(PlayTime); RunTime = Num(RunTime);
+            TotalKills = Num(TotalKills); BossKills = Num(BossKills);
+            PlayTime = Math.Min(Num(PlayTime), 3.2e9); /* a century: far below where adding a tick stops counting */ RunTime = Math.Min(Num(RunTime), PlayTime);
+            BoardRefreshAt = Math.Min(Num(BoardRefreshAt), PlayTime + Balance.BoardRefreshSeconds);
+            for (int i = 0; i < Nursery.Count; i++) Nursery[i] = Math.Min(Num(Nursery[i]), PlayTime);
             EndingPlayTime = Num(EndingPlayTime); FastestMigration = Num(FastestMigration); FastestEnding = Num(FastestEnding);
             if (EndingReached && FastestEnding <= 0) FastestEnding = EndingPlayTime; // saves from before the record existed
             RecordStage = Clamp(RecordStage, 0, MaxStageAllowed); Restarts = Math.Max(0, Restarts); BestMigrationGain = Math.Min(Num(BestMigrationGain), 1e12); FarmTimer = Math.Min(Num(FarmTimer), 3600); LastSaveUnix = Num(LastSaveUnix);
@@ -143,7 +146,7 @@ namespace RatRpg.Core
             if (FocusTag < -1 || FocusTag >= KeywordDef.TagCount) FocusTag = -1;
             for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);
             EnsureFamily();
-            for (int i = 0; i < Buildings.Length; i++) Buildings[i] = Clamp(Buildings[i], 0, 10000);
+            for (int i = 0; i < Buildings.Length; i++) Buildings[i] = Clamp(Buildings[i], 0, 100); // costs grow x1.6 a level: nobody gets near this
             for (int i = 0; i < HeroHats.Length; i++) HeroHats[i] = Clamp(HeroHats[i], -1, Hats.Keys.Length - 1);
             for (int i = 0; i < Traditions.Length; i++) Traditions[i] = Clamp(Traditions[i], -1, 1);
             for (int i = 0; i < Talents.Length; i++) Talents[i] = Clamp(Talents[i], 0, Enums.TalentMaxLevel[i]);
@@ -164,19 +167,52 @@ namespace RatRpg.Core
                 var it = Equipped[i];
                 if (it == null) continue;
                 SanitizeItem(it);
-                if ((int)it.Slot != i % 3) Equipped[i] = null; // item in the wrong slot
+                if ((int)it.Slot != i % 3) { Equipped[i] = null; continue; } // item in the wrong slot
+                // powers worn before the codex counted chests and hand-equips
+                var wearer = it.Legendary == LegendaryEffect.None ? null : MemberById(Party[i / 3]);
+                if (wearer != null) LegendaryPowers[(int)wearer.Class] |= 1 << (int)it.Legendary;
             }
-            foreach (var it in Inventory) SanitizeItem(it);
             Inventory.RemoveAll(x => x == null);
+            foreach (var it in Inventory) SanitizeItem(it);
+            ChestOffer.RemoveAll(x => x == null);
+            foreach (var it in ChestOffer) SanitizeItem(it);
+            if (HeirloomPending != null) SanitizeItem(HeirloomPending);
+            if (HeirloomHero < -1 || HeirloomHero >= PartySlots) HeirloomHero = -1; // no such slot: it goes to the bag
+            Board.RemoveAll(m => m == null || (int)m.Class < 0 || (int)m.Class >= HeroDef.Count);
+            foreach (var m in Board) SanitizeMember(m);
+            var known = new HashSet<string>();
+            foreach (var a in AchievementDef.All) known.Add(a.Id);
+            Achievements.RemoveAll(id => !known.Remove(id)); // unknown ids and repeats (each one is worth gold)
             while (Inventory.Count > Balance.InventoryCap) Inventory.RemoveAt(Inventory.Count - 1);
-            if (NextItemId < 1) NextItemId = 1;
+            // the next id is above every id in use (two items with one id confuse the heirloom mark)
+            if (NextItemId < 1 || NextItemId > MaxItemId) NextItemId = 1;
+            foreach (var it in Equipped) if (it != null) NextItemId = Math.Max(NextItemId, it.Id + 1);
+            foreach (var it in Inventory) NextItemId = Math.Max(NextItemId, it.Id + 1);
+            foreach (var it in ChestOffer) NextItemId = Math.Max(NextItemId, it.Id + 1);
+            if (HeirloomPending != null) NextItemId = Math.Max(NextItemId, HeirloomPending.Id + 1);
             var keys = new List<string>(Bestiary.Keys);
             foreach (var k in keys) if (!BiomeDef.IsKnownEnemy(k)) Bestiary.Remove(k); else Bestiary[k] = Num(Bestiary[k]);
             if (Language != "ko" && Language != "en") Language = "ko";
         }
 
+        private const long MaxItemId = 1L << 53; // ids are saved as doubles
+
+        /// <summary>A rat's own fields (not its id): the party, the notice board, a chest card.</summary>
+        private static void SanitizeMember(Member m)
+        {
+            m.Stars = Clamp(m.Stars, 1, MemberDef.MaxStars);
+            m.Level = Clamp(m.Level, 0, MaxHeroLevel);
+            if ((int)m.Class < 0 || (int)m.Class >= HeroDef.Count) m.Class = HeroClass.Digger;
+            if ((int)m.Trait < 0 || (int)m.Trait >= MemberDef.TraitCount) m.Trait = MemberTrait.None;
+            if (m.Tag.HasValue && ((int)m.Tag.Value < 0 || (int)m.Tag.Value >= KeywordDef.TagCount)) m.Tag = null;
+            if ((int)m.Job < 0 || (int)m.Job > 3) m.Job = CampJob.None;
+            if (m.Look == int.MinValue) m.Look = 0; // has no positive twin (MemberLook negates)
+        }
+
         private static void SanitizeItem(Item it)
         {
+            if (it.Id < 0 || it.Id > MaxItemId) it.Id = 0;
+            if (it.Recruit != null) SanitizeMember(it.Recruit);
             it.Slot = (ItemSlot)Clamp((int)it.Slot, 0, 2);
             it.Rarity = (Rarity)Clamp((int)it.Rarity, 0, 4);
             it.Legendary = (LegendaryEffect)Clamp((int)it.Legendary, 0, 6);
@@ -230,12 +266,7 @@ namespace RatRpg.Core
                 if (m.Id <= 0 || seen.Contains(m.Id)) m.Id = NextMemberId++;
                 seen.Add(m.Id);
                 if (m.Id >= NextMemberId) NextMemberId = m.Id + 1;
-                m.Stars = Clamp(m.Stars, 1, MemberDef.MaxStars);
-                m.Level = Clamp(m.Level, 0, MaxHeroLevel);
-                if ((int)m.Class < 0 || (int)m.Class >= HeroDef.Count) m.Class = HeroClass.Digger;
-                if ((int)m.Trait < 0 || (int)m.Trait >= MemberDef.TraitCount) m.Trait = MemberTrait.None;
-                if (m.Tag.HasValue && ((int)m.Tag.Value < 0 || (int)m.Tag.Value >= KeywordDef.TagCount)) m.Tag = null;
-                if ((int)m.Job < 0 || (int)m.Job > 3) m.Job = CampJob.None;
+                SanitizeMember(m);
             }
             for (int i = 0; i < HeroDef.Count; i++)
             {

@@ -99,6 +99,7 @@ namespace RatRpg.Core
             S.Inventory.Remove(it);
             ItemGen.Rescale(it, 1);
             it.Heirloom = true;
+            it.Pinned = false; // a new run: free to be outgrown again
             S.HeirloomPending = it;
             S.HeirloomHero = hero;
         }
@@ -110,7 +111,7 @@ namespace RatRpg.Core
             if (it == null) return;
             if (S.HeirloomHero >= 0 && !S.IsHiredAt(S.HeirloomHero)) return; // waits for that hero's hire
             S.HeirloomPending = null;
-            if (S.HeirloomHero >= 0) EquipSlot(S.HeirloomHero, it);
+            if (S.HeirloomHero >= 0) EquipSlotAuto(S.HeirloomHero, it);
             else if (!TryAutoEquip(it)) S.Inventory.Add(it);
             if (S.HeirloomHero >= 0) EmitHero(GameEventType.HeirloomReturned, S.HeirloomHero, 0, it.Id.ToString());
             else Emit(GameEventType.HeirloomReturned, -1, 0, it.Id.ToString());

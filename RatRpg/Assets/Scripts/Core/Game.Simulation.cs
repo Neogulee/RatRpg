@@ -68,9 +68,10 @@ namespace RatRpg.Core
         /// <summary>The most recent offline fast-forward, for the welcome-back summary.</summary>
         public OfflineReport LastOffline;
 
+        private const double MaxOfflineHours = 72; // about a million ticks to catch up on: the most one return may cost
         public double OfflineCapSeconds
         {
-            get { return (Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * S.Buildings[(int)BuildingType.Granary]) * 3600; }
+            get { return Math.Min(MaxOfflineHours, Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * S.Buildings[(int)BuildingType.Granary]) * 3600; }
         }
 
         public void Tick(double dt)
@@ -459,6 +460,8 @@ namespace RatRpg.Core
         private void OnEnemyKilled(Unit e, Unit killer)
         {
             if (e.IsBoss && EliteStandsUp(e)) return; // a stubborn boss: not yet
+            if (e.KillCounted) return;
+            e.KillCounted = true;
             if (!e.IsMinion) KillsThisStage++;
             if (e.Rare) OnRareCaught(e);
             string species = e.Key.StartsWith("elite:") ? e.Key.Substring(6) : e.Key;
@@ -483,8 +486,10 @@ namespace RatRpg.Core
             if (e.IsBoss)
             {
                 S.BossKills++;
-                Emit(GameEventType.BossKilled, S.Stage, S.Stage >= S.BestStageEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
-                OnBossKilledForChest(S.Stage >= S.BestStageEver);
+                // never beaten before; the last boss of all is fought again and again, but falls for the first time once
+                bool firstEver = S.Stage >= S.BestStageEver && !(S.WorldEndReached && S.Stage >= WorldEndStage);
+                Emit(GameEventType.BossKilled, S.Stage, firstEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
+                OnBossKilledForChest(firstEver);
                 if (e.Named) OnNamedBossKilledForTrophy(S.Zone);
                 ScatterHelpers();
 
@@ -569,7 +574,7 @@ namespace RatRpg.Core
                     target.PoisonTimer = Balance.PoisonDuration;
                     EmitHeroCombat(GameEventType.HeroPoisoned, target.Slot);
                 }
-                if (SlotHasLegendary(target.Slot, LegendaryEffect.Thorns))
+                if (e.Alive && SlotHasLegendary(target.Slot, LegendaryEffect.Thorns)) // a stone reflect may have felled it already
                 {
                     e.Hp -= dmg * 0.5 * Math.Max(1, SlotDmg(target.Slot) / Math.Max(1, e.Atk) * 0.1);
                     if (!e.Alive) OnEnemyKilled(e, target);

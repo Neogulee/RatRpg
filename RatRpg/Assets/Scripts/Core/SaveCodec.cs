@@ -60,7 +60,8 @@ namespace RatRpg.Core
 
         public static GameState Deserialize(string json)
         {
-            var o = (Dictionary<string, object>)new Parser(json).ParseValue();
+            var o = new Parser(json ?? "").ParseValue() as Dictionary<string, object>;
+            if (o == null) throw new FormatException("Not a save");
             var s = new GameState();
             int savedVersion = I(o, "v", 1); // older saves: items without keywords (read as empty)
             s.Version = Math.Max(savedVersion, GameState.CurrentVersion);
@@ -180,6 +181,7 @@ namespace RatRpg.Core
             if (it.Rerolls > 0) d["rr"] = it.Rerolls;
             if (it.Recruit != null) d["rec"] = MemberTo(it.Recruit);
             if (it.Heirloom) d["hl"] = true;
+            if (it.Pinned) d["pin"] = true;
             if (it.Keywords.Count > 0) { var kw = new List<object>(); foreach (var k in it.Keywords) kw.Add((int)k); d["kw"] = kw; }
             return d;
         }
@@ -195,7 +197,7 @@ namespace RatRpg.Core
                 foreach (var x in al)
                     if (x is List<object> pair && pair.Count == 2)
                         it.Affixes.Add(new Affix((AffixType)(int)(double)pair[0], (double)pair[1]));
-            it.Rerolls = Math.Max(0, I(o, "rr", 0)); it.Heirloom = B(o, "hl");
+            it.Rerolls = Math.Max(0, I(o, "rr", 0)); it.Heirloom = B(o, "hl"); it.Pinned = B(o, "pin");
             if (o.TryGetValue("rec", out var rec) && rec is Dictionary<string, object> recd) it.Recruit = MemberFrom(recd);
             // v2+: keywords. Older saves have none; unknown numbers (a newer build's keyword) are dropped, not crashed on.
             if (o.TryGetValue("kw", out var kwo) && kwo is List<object> kl)
@@ -335,18 +337,27 @@ namespace RatRpg.Core
         {
             private readonly string _s;
             private int _p;
+            private int _depth;
+            private const int MaxDepth = 256; // a save nests 5 deep; a stack overflow cannot be caught
 
             public Parser(string s) { _s = s; }
 
             private void Ws() { while (_p < _s.Length && char.IsWhiteSpace(_s[_p])) _p++; }
 
+            /// <summary>The character here; past the end = a cut-off save.</summary>
+            private char Peek() { if (_p >= _s.Length) throw new FormatException("Unexpected end"); return _s[_p]; }
+
             public object ParseValue()
             {
                 Ws();
-                if (_p >= _s.Length) throw new FormatException("Unexpected end");
-                char c = _s[_p];
-                if (c == '{') return ParseObject();
-                if (c == '[') return ParseArray();
+                char c = Peek();
+                if (c == '{' || c == '[')
+                {
+                    if (++_depth > MaxDepth) throw new FormatException("Nested too deep at " + _p);
+                    object v = c == '{' ? (object)ParseObject() : ParseArray();
+                    _depth--;
+                    return v;
+                }
                 if (c == '"') return ParseString();
                 if (c == 't') { Expect("true"); return true; }
                 if (c == 'f') { Expect("false"); return false; }
@@ -365,18 +376,18 @@ namespace RatRpg.Core
                 var d = new Dictionary<string, object>();
                 _p++;
                 Ws();
-                if (_s[_p] == '}') { _p++; return d; }
+                if (Peek() == '}') { _p++; return d; }
                 while (true)
                 {
                     Ws();
                     string k = ParseString();
                     Ws();
-                    if (_s[_p] != ':') throw new FormatException("Expected : at " + _p);
+                    if (Peek() != ':') throw new FormatException("Expected : at " + _p);
                     _p++;
                     d[k] = ParseValue();
                     Ws();
-                    if (_s[_p] == ',') { _p++; continue; }
-                    if (_s[_p] == '}') { _p++; return d; }
+                    if (Peek() == ',') { _p++; continue; }
+                    if (Peek() == '}') { _p++; return d; }
                     throw new FormatException("Expected , or } at " + _p);
                 }
             }
@@ -386,34 +397,34 @@ namespace RatRpg.Core
                 var l = new List<object>();
                 _p++;
                 Ws();
-                if (_s[_p] == ']') { _p++; return l; }
+                if (Peek() == ']') { _p++; return l; }
                 while (true)
                 {
                     l.Add(ParseValue());
                     Ws();
-                    if (_s[_p] == ',') { _p++; continue; }
-                    if (_s[_p] == ']') { _p++; return l; }
+                    if (Peek() == ',') { _p++; continue; }
+                    if (Peek() == ']') { _p++; return l; }
                     throw new FormatException("Expected , or ] at " + _p);
                 }
             }
 
             private string ParseString()
             {
-                if (_s[_p] != '"') throw new FormatException("Expected string at " + _p);
+                if (Peek() != '"') throw new FormatException("Expected string at " + _p);
                 _p++;
                 var sb = new StringBuilder();
-                while (_s[_p] != '"')
+                while (Peek() != '"')
                 {
-                    char c = _s[_p++];
+                    char c = Peek(); _p++;
                     if (c == '\\')
                     {
-                        char e = _s[_p++];
+                        char e = Peek(); _p++;
                         switch (e)
                         {
                             case 'n': sb.Append('\n'); break;
                             case 'r': sb.Append('\r'); break;
                             case 't': sb.Append('\t'); break;
-                            case 'u': sb.Append((char)Convert.ToInt32(_s.Substring(_p, 4), 16)); _p += 4; break;
+                            case 'u': if (_p + 4 > _s.Length) throw new FormatException("Unexpected end"); sb.Append((char)Convert.ToInt32(_s.Substring(_p, 4), 16)); _p += 4; break;
                             default: sb.Append(e); break;
                         }
                     }

@@ -25,6 +25,7 @@ namespace RatRpg.Core
             if (it.Rarity == Rarity.Legendary) S.LegendariesFound++;
             // V: 0 = kept/salvaged, 1 = equipped as an upgrade, 2 = gave a hero a legendary power they lacked.
             // The UI only celebrates 2 — legendaries are common enough later that "found one" alone is noise.
+            var had = it.Legendary != LegendaryEffect.None ? (int[])S.LegendaryPowers.Clone() : null;
             bool upgrade = TryAutoEquip(it);
             int heroGot = -1; // slot
             if (upgrade)
@@ -32,13 +33,7 @@ namespace RatRpg.Core
                     if (S.GetEquippedAt(i, it.Slot) == it) heroGot = i;
             // first time ever this hero wields this power (survives migrations): a codex entry
             bool newPower = false;
-            if (upgrade && it.Legendary != LegendaryEffect.None && heroGot >= 0)
-            {
-                int bit = 1 << (int)it.Legendary;
-                int cls = (int)Heroes[heroGot].Class; // the codex is per class
-                newPower = (S.LegendaryPowers[cls] & bit) == 0;
-                S.LegendaryPowers[cls] |= bit;
-            }
+            if (had != null && heroGot >= 0) newPower = (had[(int)Heroes[heroGot].Class] & (1 << (int)it.Legendary)) == 0;
             Events.Add(new GameEvent { Type = GameEventType.ItemDropped, Time = S.PlayTime, A = (int)it.Rarity, V = newPower ? 2 : upgrade ? 1 : 0, Slot = heroGot, S = (heroGot < 0 ? -1 : (int)Heroes[heroGot].Class) + ":" + (int)it.Legendary });
             if (upgrade) return;
             if ((it.HasKeywords || (int)it.Rarity >= S.KeepMinRarity) && S.Inventory.Count < Balance.InventoryCap)
@@ -67,11 +62,12 @@ namespace RatRpg.Core
                 if (!S.IsHiredAt(i)) continue;
                 var h = Heroes[i].Class;
                 var cur = S.GetEquippedAt(i, it.Slot);
+                if (cur != null && cur.Pinned) continue; // the player's own pick stays
                 double gain = EquipScore(it, h) - (cur == null ? 0 : EquipScore(cur, h));
                 if (gain > bestGain) { bestGain = gain; best = i; }
             }
             if (best < 0) return false;
-            EquipSlot(best, it);
+            EquipSlotAuto(best, it);
             return true;
         }
 
@@ -87,13 +83,40 @@ namespace RatRpg.Core
 
         public void Equip(HeroClass h, Item it) { EquipSlot((int)h, it); }
 
-        /// <summary>Put an item on the rat in a party slot; what it replaces goes to whoever it suits, else the bag / salvage.</summary>
+        /// <summary>
+        /// The player puts an item on the rat in a party slot. It stays there whatever its score (<see cref="Item.Pinned"/>);
+        /// what it replaces waits in the bag, never handed on or melted (the item it swaps with has just left the bag).
+        /// </summary>
         public void EquipSlot(int slot, Item it)
+        {
+            var old = S.GetEquippedAt(slot, it.Slot);
+            it.Pinned = true;
+            if (old == it) return;
+            Wear(slot, it);
+            if (old != null)
+            {
+                if (S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(old);
+                else Salvage(old); // only when the new item did not come out of the bag
+            }
+            RefreshHeroStats(false);
+        }
+
+        private void Wear(int slot, Item it)
         {
             S.Inventory.Remove(it);
             var old = S.GetEquippedAt(slot, it.Slot);
+            if (old != null) old.Pinned = false;
             S.SetEquippedAt(slot, it.Slot, it);
+            // the codex (per class) counts every way of coming to wear a power: drop, chest, by hand, heirloom, handed on
+            if (it.Legendary != LegendaryEffect.None) S.LegendaryPowers[(int)Heroes[slot].Class] |= 1 << (int)it.Legendary;
             EmitHero(GameEventType.ItemEquipped, slot, (int)it.Rarity, it.Id.ToString());
+        }
+
+        /// <summary>The game puts an item on; what it replaces goes to whoever it suits, else the bag / salvage.</summary>
+        private void EquipSlotAuto(int slot, Item it)
+        {
+            var old = S.GetEquippedAt(slot, it.Slot);
+            Wear(slot, it);
             if (old != null)
             {
                 // the old item may fit someone else
