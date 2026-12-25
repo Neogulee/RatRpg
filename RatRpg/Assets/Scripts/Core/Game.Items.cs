@@ -84,14 +84,16 @@ namespace RatRpg.Core
         public void Equip(HeroClass h, Item it) { EquipSlot((int)h, it); }
 
         /// <summary>
-        /// The player puts an item on the rat in a party slot. It stays there whatever its score (<see cref="Item.Pinned"/>);
+        /// The player puts an item on the rat in a party slot. One that scores lower than what it replaces is a choice for its
+        /// keyword or power: it is pinned (<see cref="Item.Pinned"/>) and stays. An upgrade is what auto-equip would do anyway: no pin.
         /// what it replaces waits in the bag, never handed on or melted (the item it swaps with has just left the bag).
         /// </summary>
         public void EquipSlot(int slot, Item it)
         {
             var old = S.GetEquippedAt(slot, it.Slot);
-            it.Pinned = true;
             if (old == it) return;
+            var h = Heroes[slot].Class;
+            it.Pinned = old != null && EquipScore(it, h) < EquipScore(old, h);
             Wear(slot, it);
             if (old != null)
             {
