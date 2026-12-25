@@ -333,6 +333,10 @@ public static partial class PreviewProgram
     {
         bool wasRunning = Runner.enabled;
         Runner.enabled = false;   // the game holds still (no boss arriving mid-check); the music driver keeps ticking
+        // ...and stands on an ordinary stage: a boss that happened to be on the field held every rest off (seed 639337619327160944)
+        int stageBefore = G.S.Stage;
+        G.S.Stage = (G.S.Zone - 1) * Balance.StagesPerZone + 1; G.ResetCombat();
+        Music.Rests = false; Music.Rests = true; // no rest already under way
         Music.SetRestSpans(6f, 8f);    // rest starts at 6 s, silent at 10 s, ends at 14 s, full again at 17 s, next rest at 20 s
         FakeRuntime.Run(10.5f);
         bool resting = Music.Resting; float restLevel = Music.RestLevel, amb = Ambience.Level;
@@ -351,6 +355,7 @@ public static partial class PreviewProgram
         bool offNoRest = !Music.Resting && Music.RestLevel > 0.99f;
         Music.Rests = true;
         Music.SetRestSpans(180f, 120f);
+        G.S.Stage = stageBefore; G.ResetCombat();
         Runner.enabled = wasRunning;
         Console.WriteLine($"[audio] music rests: resting {resting} (music {restLevel:0.00}, ambience {amb:0.00}), back after the rest {backAfterRest}, rest again {resting2}, new biome ends it {newBiomeEnds}, setting off keeps playing {offNoRest}");
         if (!resting || restLevel > 0.01f || amb <= 0f || !backAfterRest || !resting2 || !newBiomeEnds || !offNoRest) throw new Exception("music rests wrong");
