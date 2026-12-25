@@ -70,9 +70,9 @@ class Canvas:
                 r, g, b, a = px[x, y]
                 if a < 128: continue
                 col = (r, g, b)
-                if max(col) < 40: col = OUT
-                elif remap and col in remap: col = remap[col]
-                self.put(ox + x, oy + y, col)
+                if remap and col in remap: col = remap[col]      # None erases (a leftover of the removed backdrop)
+                elif max(col) < 40: col = OUT
+                if col is not None: self.put(ox + x, oy + y, col)
 
     def rows(self):
         chars = 'kabcdefghijlmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
@@ -89,6 +89,33 @@ class Canvas:
                 r.append(rev[c])
             out.append(''.join(r))
         return out, pal
+
+
+def picture(name, w, h, remap=None):
+    """A generated picture (tools/world_src) on a w x h canvas, centred and resting on the bottom row, outlined."""
+    from PIL import Image
+    im = Image.open(os.path.join(SRC, name)).convert('RGBA'); px = im.load()
+    drop = set(k for k, v in (remap or {}).items() if v is None)
+    xs = [x for y in range(im.size[1]) for x in range(im.size[0]) if px[x, y][3] >= 128 and px[x, y][:3] not in drop]
+    ys = [y for y in range(im.size[1]) for x in range(im.size[0]) if px[x, y][3] >= 128 and px[x, y][:3] not in drop]
+    c = Canvas(w, h)
+    c.paste(name, (w - 1 - max(xs) - min(xs)) // 2 if im.size[0] != w else 0, h - 1 - max(ys), remap)
+    return c
+
+
+def lit_windows(c, boxes, glow=(255, 224, 138)):
+    """Window panes of a generated building -> the game's lit-window colour (art.py LIT_RULES makes them shine at
+    night): the bright yellow pixels inside the given boxes (x0, y0, x1, y1)."""
+    import colorsys
+    n = 0
+    for (x0, y0, x1, y1) in boxes:
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                col = c.get(x, y)
+                if col is None or col == OUT: continue
+                h, l, s_ = colorsys.rgb_to_hls(*(v / 255 for v in col))
+                if 0.08 <= h <= 0.19 and l >= 0.55 and s_ >= 0.5: c.put(x, y, glow); n += 1
+    return n
 
 
 def wave(x, cycles, phase):
@@ -243,39 +270,30 @@ def bush(biome):
     return c
 
 
+GATE_FIX = {'sewer': {(252, 209, 180): None}}                  # a pink rim the backdrop removal left around the lamp
+
+
 def gate(biome):
-    c = Canvas(64, 60)
-    L1, L2 = P(biome, 'leaf'), P(biome, 'leaf2')
-    dark = hx('3a2a30')
-    if biome == 'meadow':                                  # hedge arch
-        c.ell(32, 59, 30, 34, L1, clip=lambda x, y: y <= 59); c.ell(28, 40, 20, 14, L2, clip=lambda x, y: y <= 40)
-        c.ell(32, 59, 14, 20, dark, clip=lambda x, y: y <= 59)
-        for (x, y) in ((12, 30), (50, 34), (22, 22), (44, 20)): c.ell(x, y, 2, 2, P(biome, 'accent'))
-    elif biome == 'mushroom':                              # two mushrooms leaning into an arch
-        c.rect(10, 26, 16, 59, hx('e8d8b8')); c.rect(48, 26, 54, 59, hx('e8d8b8'))
-        c.ell(20, 22, 18, 9, P(biome, 'accent')); c.ell(44, 20, 18, 9, hx('9a6ad0'))
-        c.ell(32, 59, 13, 26, dark, clip=lambda x, y: y <= 59)
-    elif biome == 'sewer':                                 # big pipe mouth
-        c.ell(32, 34, 26, 26, hx('6aa0a0')); c.ell(32, 34, 20, 20, hx('5a8a8a')); c.ell(32, 36, 16, 16, dark)
-        c.rect(6, 52, 58, 59, hx('6a7a74'))
-        for x in range(14, 52, 6): c.put(x, 46, hx('8ac8f0')); c.put(x + 1, 47, hx('8ac8f0'))
-    elif biome == 'catcastle':                             # castle gate with a portcullis
-        c.rect(4, 10, 59, 59, hx('b0a090')); c.rect(4, 10, 8, 14, None); c.rect(18, 4, 26, 10, hx('b0a090')); c.rect(38, 4, 46, 10, hx('b0a090'))
-        for x in range(4, 60, 10): c.rect(x, 6, x + 4, 10, hx('b0a090'))
-        c.ell(32, 59, 14, 26, dark, clip=lambda x, y: y <= 59)
-        for x in range(22, 44, 4): c.rect(x, 36, x, 59, hx('8a8a96'))
-        c.rect(28, 14, 36, 22, P(biome, 'accent'))
-    else:                                                  # tower door with a lantern
-        c.rect(10, 4, 53, 59, hx('6a6a90')); c.tri(32, 4, 24, 4, hx('6a6a90'))
-        c.ell(32, 59, 12, 26, dark, clip=lambda x, y: y <= 59)
-        c.rect(48, 26, 50, 34, hx('3a2a20')); c.ell(49, 36, 2.4, 3, P(biome, 'accent'))
-        for y in range(10, 58, 8): c.rect(10, y, 53, y, hx('5a5a80'))
+    """The way on to the next area: an arch you can see through (generated pictures, teahouse concept 2026-12-25):
+    rose trellis, leaning mushrooms with lanterns, mossy brick drain, cat-castle gatehouse, owl-tower doorway."""
+    return _outlined(picture('gate_%s.png' % biome, 64, 60, GATE_FIX.get(biome)))
+
+
+def _outlined(c):
     c.outline()
     return c
 
 
 # ---------------------------------------------------------------- camp: grass-dome burrows that grow with the building's stage
 BUILDINGS = ['Forge', 'TrainingHall', 'Granary', 'Treasury']   # order of Core BuildingType
+
+
+HOUSE_WINDOWS = {   # (building, stage) -> window boxes of the generated teacup houses (stage 0 has none)
+    (0, 1): ((17, 40, 25, 49), (35, 40, 44, 49)), (0, 2): ((18, 44, 26, 52), (44, 44, 52, 52)),
+    (1, 2): ((20, 43, 27, 53), (41, 43, 49, 54)),
+    (2, 1): ((19, 40, 27, 49), (34, 40, 42, 49)), (2, 2): ((22, 40, 29, 47), (39, 40, 46, 47)),
+    (3, 1): ((18, 41, 24, 49), (37, 41, 43, 49)), (3, 2): ((20, 44, 29, 51), (38, 44, 47, 51)),
+}
 
 
 def house(b, stage):
@@ -288,6 +306,13 @@ def house(b, stage):
         return c
     widths = (48, 60, 68)
     w, hgt = widths[stage], 40 + stage * 8
+    if os.path.exists(os.path.join(SRC, 'house_%d_%d.png' % (b, stage))):
+        # teahouse concept: each building is a teacup house (generated pictures, one per building and stage: forge
+        # with a chimney, training hall with a pennant and target, granary full of wheat, treasury heaped with coins)
+        c = picture('house_%d_%d.png' % (b, stage), w, hgt + 16)
+        lit_windows(c, HOUSE_WINDOWS.get((b, stage), ()))
+        c.outline()
+        return c
     c = Canvas(w, hgt + 16)
     H = hgt + 15                                          # ground row
     # concept revision 2026-12-25 (notes/concept.md): the camp is the teahouse's yard, so each building is an upturned
