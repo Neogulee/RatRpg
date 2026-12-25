@@ -35,7 +35,7 @@ SPECIES = {
                     down=3, lunge=3,
                     atk=[((11, 14, 14, 15), 'b0322e'), ((11, 16, 13, 16), 'c0602a')]),          # the beak opens to peck
     'beetle': dict(fx='snap'),
-    'hopper': dict(fx='kick', keep=('fef69d',)),
+    'hopper': dict(fx='punch', keep=('fef69d',)),
     'toad_chief': dict(fx='tongue'),
     'gold_beetle': dict(fx='startle', keep=('feeeb9', 'eec291', 'd79d63')),
     # ---- mushroom forest
@@ -227,53 +227,80 @@ def _stretch(g, n):
     return out
 
 
+RANGED = ('tongue', 'venom', 'spores', 'splash', 'gust', 'arrow', 'orb', 'embers', 'blob')   # these throw something: the body rocks back
+
+
+def _squash(g, n):
+    """Crouch into the pounce: n rows of the lower body are dropped and everything above them comes down."""
+    x0, y0, x1, y1 = _bbox(g)
+    hgt = y1 - y0
+    drop = sorted(set(y0 + int(round(hgt * f)) for f in (0.72, 0.86)[:n]))
+    keep = [y for y in range(y0, y1 + 1) if y not in drop]
+    out = [[None] * W for _ in range(H)]
+    for i, y in enumerate(reversed(keep)):
+        out[y1 - i] = g[y][:]
+    for y in range(y1 + 1, H): out[y] = g[y][:]
+    return out
+
+
+def _recoil(g, n):
+    """Rock back to throw: the whole body n pixels away from the party (as far as the canvas allows)."""
+    x0, y0, x1, y1 = _bbox(g)
+    n = min(n, W - 1 - x1)
+    if n <= 0: return g
+    return [[None] * n + r[:W - n] for r in g]
+
+
 def _fx(g, kind, sp):
     """The strike itself, drawn in the free space in front of the creature (and never over it unless it says so)."""
     x0, y0, x1, y1 = _bbox(g)
     mid = (y0 + y1) // 2
     fx, fy = sp.get('at') or _front(g, mid - 2, y1 - 4)
     spark, pale = 'fff2b0', 'ffffff'
-    if kind == 'snap':                                            # mandibles click shut: two little arcs and a spark
-        _line(g, fx - 1, fy - 3, fx - 3, fy - 1, OUT); _line(g, fx - 1, fy + 3, fx - 3, fy + 1, OUT)
-        for (dx, dy) in ((-5, 0), (-6, 0), (-5, -1), (-5, 1), (-4, 0)): _put(g, fx + dx, fy + dy, spark)
+    if kind == 'snap':                                            # mandibles click shut: two arcs and a spark between them
+        for i in range(4):
+            _put(g, fx - 1 - i, fy - 4 + i // 2, OUT); _put(g, fx - 1 - i, fy + 4 - i // 2, OUT)
+        for (dx, dy) in ((-3, 0), (-4, 0), (-5, 0), (-4, -1), (-4, 1), (-6, 0), (-4, -2), (-4, 2)): _put(g, fx + dx, fy + dy, spark)
     elif kind == 'bite':                                          # fangs flash
-        for i in range(3): _put(g, fx - 2 - i, fy - 2 + i // 2, pale); _put(g, fx - 2 - i, fy + 2 - i // 2, pale)
-        _put(g, fx - 5, fy, spark); _put(g, fx - 6, fy, spark); _put(g, fx - 5, fy - 1, spark); _put(g, fx - 5, fy + 1, spark)
-    elif kind == 'kick':                                          # a kicked-up arc and dust
-        for i in range(5): _put(g, fx - 1 - i, y1 - 1 - (i * i) // 5, pale)
-        for (dx, dy) in ((-6, -6), (-7, -5), (-5, -7)): _put(g, fx + dx, y1 + dy, spark)
+        for i in range(4): _put(g, fx - 1 - i, fy - 3 + i // 2, pale); _put(g, fx - 1 - i, fy + 3 - i // 2, pale)
+        for (dx, dy) in ((-3, 0), (-4, 0), (-5, 0), (-4, -1), (-4, 1)): _put(g, fx + dx, fy + dy, spark)
     elif kind == 'swipe' or kind == 'slash':                      # a weapon arc; the captain's is a wide double one
-        n = 9 if kind == 'slash' else 6
+        n = 11 if kind == 'slash' else 8
         for i in range(n):
             t = i / (n - 1)
-            _put(g, fx - 2 - int(round(3 * (1 - (2 * t - 1) ** 2))), fy - n // 2 + i, pale)
+            _put(g, fx - 1 - int(round(3 * (1 - (2 * t - 1) ** 2))), fy - n // 2 + i, pale)
+            if 0.2 < t < 0.8: _put(g, fx - 2 - int(round(3 * (1 - (2 * t - 1) ** 2))), fy - n // 2 + i, pale)      # thicker in the middle
             if kind == 'slash': _put(g, fx - 4 - int(round(4 * (1 - (2 * t - 1) ** 2))), fy - n // 2 + i, 'e8e8f0' if i % 2 else pale)
     elif kind == 'punch':                                         # impact star
-        for (dx, dy) in ((-3, 0), (-4, 0), (-5, 0), (-4, -1), (-4, 1), (-4, -2), (-4, 2), (-2, -2), (-6, -2), (-2, 2), (-6, 2)): _put(g, fx + dx, fy + dy, spark)
+        for (dx, dy) in ((-3, 0), (-4, 0), (-5, 0), (-2, 0), (-6, 0), (-4, -1), (-4, 1), (-4, -2), (-4, 2), (-4, -3), (-4, 3), (-2, -2), (-6, -2), (-2, 2), (-6, 2)): _put(g, fx + dx, fy + dy, spark)
+        if 0 <= fx - 4 and g[fy][fx - 4] == spark: g[fy][fx - 4] = pale
     elif kind == 'blob':                                          # flung droplets of itself
-        for (dx, dy) in ((-2, -3), (-4, -1), (-3, 2), (-6, -4), (-6, 1)): _put(g, fx + dx, fy + dy, 'a'); _put(g, fx + dx, fy + dy + 1, 'A')
+        for (dx, dy) in ((-2, -3), (-4, -1), (-3, 3), (-6, -4), (-7, 1)):
+            for (ax, ay, c) in ((0, 0, 'a'), (1, 0, 'a'), (0, 1, 'A'), (1, 1, 'A')): _put(g, fx + dx + ax, fy + dy + ay, c)
     elif kind == 'spores':                                        # a puff of spores drifts at the party
-        for (dx, dy) in ((-2, -4), (-4, -2), (-3, 1), (-6, -5), (-6, 0), (-5, 3)): _put(g, fx + dx, fy + dy, 'fff2b0' if (dx + dy) % 2 else 'e8d080')
+        for (dx, dy) in ((-2, -4), (-4, -2), (-3, 1), (-6, -5), (-6, 0), (-5, 3), (-8, -2), (-8, 2)):
+            _put(g, fx + dx, fy + dy, 'fff2b0' if (dx + dy) % 2 else 'e8d080'); _put(g, fx + dx - 1, fy + dy, 'e8d080')
     elif kind == 'venom':                                         # the queen spits venom drops
-        for (dx, dy) in ((-2, 0), (-4, -3), (-5, 1), (-7, -1), (-3, 3)):
-            _put(g, fx + dx, fy + dy, '8ed07a'); _put(g, fx + dx, fy + dy + 1, '5aa04a'); _put(g, fx + dx - 1, fy + dy, '8ed07a')
-    elif kind == 'tongue':                                        # the chief's tongue lashes out to the edge
-        for x in range(0, fx): _put(g, x, fy, RED); _put(g, x, fy + 1, 'b0322e')
-        for (dx, dy) in ((0, -1), (1, -1), (0, 2), (1, 2)): _put(g, dx, fy + dy, RED)
+        for (dx, dy) in ((-2, 0), (-4, -3), (-5, 1), (-8, -1), (-3, 3), (-7, 3)):
+            _put(g, fx + dx, fy + dy, '8ed07a'); _put(g, fx + dx, fy + dy + 1, '5aa04a'); _put(g, fx + dx - 1, fy + dy, '8ed07a'); _put(g, fx + dx - 1, fy + dy + 1, '8ed07a')
+    elif kind == 'tongue':                                        # the chief's tongue lashes out to the edge, a round tip on it
+        for x in range(1, fx): _put(g, x, fy, RED); _put(g, x, fy + 1, 'b0322e')
+        for (dx, dy) in ((0, -1), (1, -1), (0, 0), (0, 1), (0, 2), (1, 2), (2, -1)): _put(g, dx, fy + dy, RED)
     elif kind == 'splash':                                        # the eel throws sewer water
-        for (dx, dy) in ((-2, -5), (-4, -2), (-3, 2), (-6, -6), (-6, 0), (-5, 4), (-1, 5)):
-            _put(g, fx + dx, fy + dy, '8ac8f0'); _put(g, fx + dx, fy + dy + 1, '5a9ad0')
+        for (dx, dy) in ((-2, -5), (-4, -2), (-3, 2), (-6, -6), (-7, 0), (-5, 4), (-1, 5), (-8, -3)):
+            _put(g, fx + dx, fy + dy, '8ac8f0'); _put(g, fx + dx, fy + dy + 1, '5a9ad0'); _put(g, fx + dx - 1, fy + dy, 'bfe6ff')
     elif kind == 'gust':                                          # the great owl beats up a wind
-        for i, dy in enumerate((-7, -2, 3)): _line(g, fx - 2, fy + dy, fx - 8 + i % 2, fy + dy - 2, pale); _put(g, fx - 2, fy + dy + 1, 'd8e8f8')
+        for i, dy in enumerate((-8, -3, 2, 7)):
+            _line(g, fx - 1, fy + dy, fx - 7 + i % 2, fy + dy - 2, pale); _line(g, fx - 1, fy + dy + 1, fx - 5, fy + dy, 'd8e8f8')
     elif kind == 'arrow':                                         # the arrow is loosed
-        _line(g, fx - 2, fy, fx - 8, fy, '8a5a34'); _put(g, fx - 9, fy, 'e8e8f0'); _put(g, fx - 8, fy - 1, 'e8e8f0'); _put(g, fx - 8, fy + 1, 'e8e8f0')
-        _put(g, fx - 2, fy - 1, 'd9475a'); _put(g, fx - 2, fy + 1, 'd9475a')
+        _line(g, fx - 1, fy, fx - 7, fy, '8a5a34'); _put(g, fx - 8, fy, 'e8e8f0'); _put(g, fx - 9, fy, 'e8e8f0'); _put(g, fx - 8, fy - 1, 'e8e8f0'); _put(g, fx - 8, fy + 1, 'e8e8f0')
+        _put(g, fx - 1, fy - 1, 'd9475a'); _put(g, fx - 1, fy + 1, 'd9475a'); _put(g, fx - 2, fy - 1, 'd9475a'); _put(g, fx - 2, fy + 1, 'd9475a')
     elif kind == 'orb':                                           # a bead of blue light leaves the wing
-        for (dx, dy) in ((-3, 0), (-4, 0), (-3, 1), (-4, 1)): _put(g, fx + dx, fy + dy, '8ad8f0')
-        _put(g, fx - 4, fy, pale)
-        for (dx, dy) in ((-6, -2), (-7, 1), (-2, -3)): _put(g, fx + dx, fy + dy, 'bfeaff')
+        for (dx, dy) in ((-3, 0), (-4, 0), (-3, 1), (-4, 1), (-5, 0), (-5, 1), (-4, -1), (-4, 2)): _put(g, fx + dx, fy + dy, '8ad8f0')
+        if 0 <= fx - 4 and g[fy][fx - 4] == '8ad8f0': g[fy][fx - 4] = pale
+        for (dx, dy) in ((-7, -2), (-8, 2), (-2, -3), (-1, 3)): _put(g, fx + dx, fy + dy, 'bfeaff')
     elif kind == 'embers':                                        # the wisp flares
-        for (dx, dy) in ((-2, -4), (-4, -1), (-3, 3), (-6, -3), (-6, 1)): _put(g, fx + dx, fy + dy, 'ffd860'); _put(g, fx + dx, fy + dy - 1, 'ff9a40')
+        for (dx, dy) in ((-2, -4), (-4, -1), (-3, 3), (-6, -3), (-6, 1), (-8, -1)): _put(g, fx + dx, fy + dy, 'ffd860'); _put(g, fx + dx, fy + dy - 1, 'ff9a40'); _put(g, fx + dx - 1, fy + dy, 'ff9a40')
     elif kind == 'startle':                                       # the golden runaways never strike: a startled glint
         for (dx, dy) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (0, 2), (0, -2), (2, 0), (-2, 0)): _put(g, x1 - 2 + dx if x1 < W - 4 else x1 - 3 + dx, max(2, y0 - 1) + dy, pale if (dx, dy) == (0, 0) else spark)
     return g
@@ -300,8 +327,10 @@ def rows(key, pose):
         if sp['fx'] == 'startle':                                                  # a little jump instead of a lean
             up = min(2, _bbox(out)[1])
             out = out[up:] + [[None] * W for _ in range(up)]
+        elif sp['fx'] in RANGED:
+            out = _recoil(out, sp.get('recoil', 3))
         else:
-            out = _stretch(_lean(out, sp.get('lean', 3)), sp.get('reach', 2))
+            out = _stretch(_lean(_squash(out, sp.get('squash', 2)) if not sp.get('float') else out, sp.get('lean', 3)), sp.get('reach', 2))
         out = _fx(out, sp['fx'], sp)
     if key in FACES_RIGHT: out = [r[::-1] for r in out]
     pool = 'bcdefghijlmnopqrstuvwxyBCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
