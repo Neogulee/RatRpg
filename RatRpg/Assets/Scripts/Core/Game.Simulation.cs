@@ -486,8 +486,10 @@ namespace RatRpg.Core
             if (e.IsBoss)
             {
                 S.BossKills++;
-                Emit(GameEventType.BossKilled, S.Stage, S.Stage >= S.BestStageEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
-                OnBossKilledForChest(S.Stage >= S.BestStageEver);
+                // never beaten before; the last boss of all is fought again and again, but falls for the first time once
+                bool firstEver = S.Stage >= S.BestStageEver && !(S.WorldEndReached && S.Stage >= WorldEndStage);
+                Emit(GameEventType.BossKilled, S.Stage, firstEver ? 1 : 0, e.Key); // V=1: a boss never beaten before
+                OnBossKilledForChest(firstEver);
                 if (e.Named) OnNamedBossKilledForTrophy(S.Zone);
                 ScatterHelpers();
 
