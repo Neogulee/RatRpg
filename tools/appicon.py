@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""App icon: pixel grids hand-tuned at 16, 24 and 32 px (original rat-folk face), written as exact-size PNGs.
+"""App icon: the teahouse keeper's face. 16 and 24 px are hand-tuned grids, 32 px is a generated picture on a gold badge
+(see TEA16 / TEA24 / tea32 below); the older grids and the old-sprite crops above them are kept for reference.
 
 Bigger sizes are whole-number enlargements of a tuned grid, so they stay crisp:
 48 = 24 x2, 128 = 32 x4, 256 = 32 x8 (also written as icon.png), 512 = 32 x16, 1024 = 32 x32.
@@ -208,11 +209,85 @@ def doto_icons():
     return i24, i32
 
 
+# ---- 2026-12-25 teahouse concept (notes/concept.md): Doto is the keeper now (chestnut bob, white frilled headband), and
+# the hero sprite grew to 40x48, so the crops in doto_grids() above no longer fit an icon (kept for reference only).
+# 32 px and up: a generated picture of her face on the gold badge (tools/appicon_src/icon_face_a.png, Retro Diffusion
+# RD Lite 32x32, candidate A1 of docs/art/appicon_tea_candidates.png), its black line swapped for the game's outline.
+# 16 and 24 px: hand-tuned grids of the same face without the badge, so it still reads on a taskbar.
+TEA = {'.': None, 'k': (58, 36, 32), 'e': (196, 188, 200), 'p': (242, 166, 180), 'g': (154, 98, 64), 'f': (248, 220, 198),
+       'b': (58, 36, 48), 'w': (255, 255, 255), 'y': (242, 192, 64), 'a': (154, 106, 58), 'm': (184, 86, 78), 'c': (244, 154, 168)}
+
+TEA16 = [
+ "................",
+ ".kkk........kkk.",
+ "keeek......keeek",
+ "kepek.kkkk.kepek",
+ "keppkkwwwwkkppek",
+ ".kkkgwwywwwgkkk.",
+ "..kggggggggggk..",
+ ".kggfggffggfggk.",
+ ".kgfbwffffbwfgk.",
+ ".kgfbbffffbbfgk.",
+ ".kgcffffffffcgk.",
+ ".kggfffmmfffggk.",
+ "..kgffffffffgk..",
+ "...kkffffffkk...",
+ ".....kkkkkk.....",
+ "................",
+]
+
+TEA24 = [
+ "........................",
+ "........................",
+ ".....kk..........kk.....",
+ "...kkeekk......kkeekk...",
+ "..keeeeeek....keeeeeek..",
+ ".keeeeeeeek..keeeeeeeek.",
+ ".keeppppeek..keeppppeek.",
+ ".keeppppeekkkkeeppppeek.",
+ ".keeppppkkkwwkkkppppeek.",
+ "..keppkkwwwywwwwkkppek..",
+ "..keekkggggggggggkkeek..",
+ "...kkkggggggggggggkkk...",
+ "...kggggggggggggggggk...",
+ "...kggggfffggfffggggk...",
+ "...kggfbwffffffbwfggk...",
+ "...kggfbbffffffbbfggk...",
+ "...kggfaaffffffaafggk...",
+ "...kggccffffffffccggk...",
+ "...kgggffffmmffffgggk...",
+ "....kggffffffffffggk....",
+ "....kkkkffffffffkkkk....",
+ "........kkkkkkkk........",
+ "........................",
+ "........................",
+]
+
+
+def tea32():
+    im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'appicon_src', 'icon_face_a.png')).convert('RGBA')
+    assert im.size == (32, 32), im.size
+    px = im.load()
+    for y in range(32):
+        for x in range(32):
+            r, g, b, a = px[x, y]
+            if a < 128: px[x, y] = (0, 0, 0, 0)
+            elif max(r, g, b) < 70: px[x, y] = TEA['k'] + (255,)       # the generator's near-black line -> the game's outline
+            else: px[x, y] = (r, g, b, 255)
+    return im
+
+
+def grid(rows, pal):
+    n = len(rows)
+    assert all(len(r) == n for r in rows), [len(r) for r in rows]
+    return paint(n, [(rows, pal, 0, 0)])
+
+
 def main():
     art = sys.argv[1] if len(sys.argv) > 1 else 'RatRpg/Assets/Art'
-    i24, i32 = doto_icons()
+    i16, i24, i32 = grid(TEA16, TEA), grid(TEA24, TEA), tea32()
     up = lambda im, k: im.resize((im.size[0] * k, im.size[1] * k), Image.NEAREST)
-    out = {16: image(ICON16, 1), 24: i24, 32: i32, 48: up(i24, 2), 128: up(i32, 4), 256: up(i32, 8), 512: up(i32, 16), 1024: up(i32, 32)}
+    out = {16: i16, 24: i24, 32: i32, 48: up(i24, 2), 128: up(i32, 4), 256: up(i32, 8), 512: up(i32, 16), 1024: up(i32, 32)}
     for size, im in out.items():
         assert im.size == (size, size), size
         write_png(os.path.join(art, 'icon_%d.png' % size), im)
