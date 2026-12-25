@@ -489,6 +489,7 @@ namespace RatRpg.Unity
                 string body = y < up ? none : src.Rows[y - up];
                 string mid = y < signRows ? src.Rows[y].Substring(x0, x1 - x0 + 1) : y < signRows + up ? none.Substring(0, x1 - x0 + 1) : body.Substring(x0, x1 - x0 + 1);
                 var row = (body.Substring(0, x0) + mid + body.Substring(x1 + 1)).ToCharArray();
+                if (knob && y == signRows - 1) for (int i = x0; i <= x1; i++) if (row[i] != '.') row[i] = 'k'; // the sign's lower outline ran through the lid: all outline now
                 int k = y - signRows;
                 if (knob && k >= 0 && k < Knob.Length)
                     for (int i = 0; i < Knob[k].Length; i++) if (Knob[k][i] != '.') row[KnobX + i] = Knob[k][i];
