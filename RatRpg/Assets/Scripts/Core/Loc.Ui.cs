@@ -45,7 +45,7 @@ namespace RatRpg.Core
             Add("mini_expand", "◀ 펼치기", "◀ Open");
             Add("mini_fold", "×", "×");
             Add("menu_title", "도토리 찻집", "Acorn Teahouse");
-            Add("dock_door", "본부 들어가기 (메뉴)", "Enter the HQ (menu)");
+            Add("dock_door", "찻집 들어가기 (메뉴)", "Enter the teahouse (menu)"); // 12-25 [cross:C]: the building is the teapot teahouse (menu_title)
             Add("menu_close_hint", "닫기 (Esc)", "Close (Esc)");
             Add("set_textsize", "글자 크기: {0}", "Text size: {0}");
             Add("set_textsize_hint", "메뉴 창·툴팁·알림 창의 글자 크기 (창도 같이 커져요, 화면 밖으로는 안 나가요)", "Text size in the menu window, tooltips and pop-ups (the window grows with it, never off the screen)");

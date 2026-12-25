@@ -244,6 +244,21 @@ namespace RatRpg.Sim
             }
         }
 
+        [Test] public static void Text_KeepsTheTeahousePremise()
+        {
+            // 12-25 concept (notes/concept.md): the burrow became the attic teahouse; the old words must not drift back in.
+            // "굴" also sits inside innocent words (개굴 = croak, 굴러 = rolling), so it only counts as a word of its own.
+            var old = new System.Text.RegularExpressions.Regex("(^|[^가-힣])굴($|[^가-힣]|[은을이의로에도과])|굴착|땅굴|쥐굴|캠프");
+            foreach (var kv in Loc.Entries)
+            {
+                // still on its owner's list (request line in notes/ui-roster.md): drop it when the roster wording lands
+                // (kw_11, pup_missed and traitd_3 were on this list until #183 reworded them)
+                if (kv.Key.StartsWith("roster_")) continue;
+                A.True(!old.IsMatch(kv.Value[0]), kv.Key + " ko is back in the burrow: " + kv.Value[0]);
+                A.True(kv.Value[1].IndexOf("burrow", StringComparison.OrdinalIgnoreCase) < 0, kv.Key + " en is back in the burrow: " + kv.Value[1]);
+            }
+        }
+
         [Test] public static void LapHat_AnnouncedWhenLapReached_CrownEventPointsAtCrown()
         {
             var g = Game.NewGame(12);

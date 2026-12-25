@@ -50,7 +50,7 @@ F2. 별 등급 표시, 성격 아이콘(첫 묶음 8개), 이름 목록 한/영 
 - [컨셉→C] 영웅 다듬기: 공격 프레임이 약함(1px 기울임), 등불·새총이 왼손 쪽(적은 오른쪽), 새총이 손으로 그린 9픽셀이라 작음, 지킴이 `_windup`에서 꼬리 옆 외곽선 조각, 꾸미기 모자가 약간 깊음(`Hats.SpriteHeadRow` 14 → 12~13 검토), `_bare` 변형 실기 확인. (2026-12-25)
 - [컨셉→C] 적 넓히기: 들판 나머지(딱정벌레·메뚜기·두꺼비 대장·황금 딱정벌레)부터 바이옴 순서로. 40×36으로 뽑아 `tools/enemies_src/<키>.png`, `enemies_gen.SPECIES`에 몸 색 세 묶음과 공격 변화. 보스는 `NamedBosses_HaveTheirOwnAttackPose` 주의. 그림 생성 비용은 통합 진행 규칙(notes/README.md)대로 보고. (2026-12-25)
 - [컨셉→C] 세계: 다음 지역 입구 `hd_gate_*`가 아직 굴 모양, 찻잔 집은 도형으로 그린 임시, 길 잃은 아기 쥐 `pup`과 앱 아이콘이 옛 화풍. (2026-12-25)
-- [컨셉→C] 문구: `Loc.cs` 11줄·`Loc.Content.cs` 10줄에 "굴"이 남음(새 굴로 이주, 굴 전통, 가장 깊은 굴, 혼잣말 등). `notes/concept.md` 3절 이름 바꾸기 표대로. README 소개 문단·DESIGN 본문·업적 이름도. **[사용자 결정 대기: 제목(임시 "다락방 원정대"), 광석 이름]** (2026-12-25)
+- [컨셉→C] 문구: `Loc.cs` 11줄·`Loc.Content.cs` 10줄에 "굴"이 남음(새 굴로 이주, 굴 전통, 가장 깊은 굴, 혼잣말 등). `notes/concept.md` 3절 이름 바꾸기 표대로. README 소개 문단·DESIGN 본문·업적 이름도. **[사용자 결정 대기: 제목(임시 "다락방 원정대"), 광석 이름]** (2026-12-25) → 문구는 완료(기록 "C 문구: 찻집 이름 정리", 브랜치 `stream/content-visual-text`, 사용자 확인 대기). 제목·광석은 그대로 대기
 - [컨셉→C] 식구 외형: 지금은 같은 직업이면 머리·털·눈 색만 다름(`MemberLook`). 머리 모양 조합은 없음. (2026-12-25)
 - [B1→C] 대기 동작 프레임(사용자 실기 12-17 #6 "앉기 등"): 영웅마다 `hero_<k>_sit`(앉아 쉬기, 같은 48px 칸, 발 위치 그대로)·`hero_<k>_cheer`(G3 엔딩 만세, 두 팔 위) + `_bare`. B1이 대기 동작(두리번·깡충·기쁨)에 이미 섞어 쓸 자리 있음(`BattleView.Life.cs` AnimateHero, 프레임 있으면 자동) (2026-12-18)
 - [G→C] 게임다움 재검토 (2026-12-18, notes/game-feel.md): G2·G3용 소재 — ① 처치 연기 `fx_poof_0..2`(16x16, 지금은 반짝이로 대신) ② 화상 불꽃 `fx_burn_0/1`(적 머리 위, 8x10) ③ 레벨업 `fx_levelup`(작은 위 화살표+반짝, 8x8) ④ 영웅 4명 만세 프레임 `hero_<key>_cheer`(48px, 엔딩·보스 처치·바이옴 첫 돌파용) ⑤ 동전 `fx_coin_0..3`(돌아가는 동전 4프레임, 지금은 `icon_gold` 정지 그림이 날아감). 우선순위 ④ > ① > ⑤ > ② > ③.
@@ -246,3 +246,25 @@ F2. 별 등급 표시, 성격 아이콘(첫 묶음 8개), 이름 목록 한/영 
 ### C 전리품 그림 5개 (review/trophies, 2026-12-25) — 사용자 확인 대기 [cross]
 - `tools/art.py` PROPS `trophy_drum`·`trophy_silk`·`trophy_tooth`·`trophy_bell`·`trophy_feather`, 12x12. 깃털은 어두운 바탕에서 잘 안 보임(갈색) — 밝은 테두리가 필요할 수 있음.
 
+
+### C 문구: 찻집 이름 정리 (stream/content-visual-text, 2026-12-25) — 사용자 확인 대기 [cross:A·B1]
+`Loc.cs`·`Loc.Content.cs`에 남은 "굴"을 `notes/concept.md` 3절 표대로 한국어·영어 둘 다 바꿨다(고쳐 쓴 키 22개: `Loc.cs` 13, `Loc.Content.cs` 8, `Loc.Ui.cs` 1 [cross:B1] `dock_door` 본부 → 찻집). 남은 "굴" 글자는 개굴(2)·굴러다니기(1)뿐이다. 직업마다 찻집 일꾼 목소리를 보탰다(말풍선 33줄: 지킴이 8 · 투석꾼 10 · 약초사 8 · 불씨술사 7 — 새 키 13개에 21줄, 기존 키 12개 끝에 한 줄씩). 새 키 `quip_<사건>_<영웅 키>`(hired·boss_meet·boss_down·boss_fail·cart·new_zone)는 `BattleView.Quips`가 반반으로 고르는 기존 규칙에 얹혀 코드 변경이 없다. 식구 이름은 main에 이미 48개라(요청 "40개 이상"은 충족) 찻집 메뉴 이름 12개만 더했다(`rat_name_48..59`, 한 3자·영 8자 이하 — 카드 폭 그대로). README 소개 문단과 DESIGN 맨 위 전제 문단을 찻집으로 고쳤고(DESIGN은 [cross:A], 규칙·수치 서술은 그대로 두고 옛 이름 읽는 법 한 줄을 붙임), 되돌아오지 않게 테스트 `Text_KeepsTheTeahousePremise`([cross:A], 낱말로 선 "굴"·굴착·땅굴·쥐굴·캠프·burrow 금지, B3·A가 아직 들고 있는 `roster_*`·`kw_11`·`pup_missed`·`traitd_3`만 예외)를 넣었다. 키·식별자(`digger`, `HeroClass.Digger`, `trad_*`, `migrate_*`)는 그대로다. 전후 대조표는 PR 본문.
+
+표에 없어서 규칙을 늘려 정한 낱말:
+
+| 옛 말 | 새 말 (한 / 영) | 근거 |
+|---|---|---|
+| 굴(돌아갈 집: 우리 굴, 굴의 평화, 굴의 수호자) | 찻집 / the teahouse | 표의 "굴 식구 → 찻집 식구", "캠프 → 찻집" |
+| 굴(이사 가는 곳: 굴 부동산, 이번 굴) | 다락방 / attic | 표의 "새 굴로 이주 → 새 다락방으로 이사". 영어 `migrate_title`은 Move to a new attic, 알림은 Moved to a new attic! |
+| 알뜰한 굴 / Hoarders, Burrow Traditions | 알뜰한 가게 / Thrifty Shop, Shop Traditions | 표의 "굴 전통 → 가게 전통", main의 가게 일 = Shop jobs |
+| 가장 깊은 굴 · 이 아래엔 · 더 깊이 / deepest burrow · below · push deeper | 가장 먼 길 · 이 너머엔 · 더 멀리 / the farthest road · beyond · push farther | 표의 "가장 먼 길". 깊이 대신 거리로 센다 |
+| 백 번째 굴 / Hundredth Burrow | 백 번째 찻잔 / Hundredth Cup | 지역을 세는 말을 찻집 것으로 |
+| 굴착(광석이 나오는 곳) / digging | 전투 / battle | 실제 규칙이 처치 때 광석(`Balance.OreChancePerKill`). 광석 이름은 손대지 않음 |
+| 굴을 내려다보다(대왕 부엉이) | 다락방 창을 노려보다 / eyed the attic window | 보금자리가 다락방 |
+| 굴 파는 솜씨는 도토 못지않다(두더지) | 찻집 은수저를 노리는 땅속 도둑 / Eyes the teahouse silver | 도토가 굴착병이 아니게 됨. 두더지의 집은 "제 방 / den" |
+| 본부 / HQ (독 문 툴팁) | 찻집 / the teahouse | 메뉴 제목 "도토리 찻집"과 같은 말 |
+| 여기 고향 같아(하수도) · 쥐의 빵부스러기 | 차 향기가 그립다 · 찻집 과자 부스러기 | 하수도가 고향인 쥐 → 찻집 식구 |
+
+그대로 둔 것: 제목(`title` 임시 "다락방 원정대")·광석·"광석 캐기"(광석 이름 결정에 묶임), 탭·단추의 "이주 / Migrate"(표가 유지 가능이라 함), "마을", 무기 "못 곡괭이 / Bent-Nail Pick"(`icon_item_weapon_5` 그림과 순서가 묶여 있어 그림과 같이 바꿔야 함), `rat_name_11` "도랑 / Ditch"(A 파일).
+제목이 어긋나는 곳(정해지면 한 번에): 게임 안 `title` = 다락방 원정대 / Attic Brigade(지금 화면 어디에도 쓰이지 않음), 메뉴 창 제목줄 `menu_title` = 도토리 찻집 / Acorn Teahouse(사용자 실기 샷의 "창 제목"이 이것 — OS 창 제목이 아니라 게임이 그린 제목줄), 제품 이름·exe·레지스트리·CI 산출물 = Burrow Brigade / BurrowBrigade(`ProjectSettings.asset`, `Editor/BuildScript.cs`, `WindowTools.cs` RunValue, `.github/workflows/ci.yml`, `.github/scripts/itch_push.sh`, README 빌드 절), README·DESIGN 큰제목 = 쥐굴 원정대 (Burrow Brigade).
+검사: 단위 테스트 137(새 1), 미리보기 시드 77 135장 예외 0, `render.py --strict` 넘침·겹침 0. 실기 확인은 못 함.
