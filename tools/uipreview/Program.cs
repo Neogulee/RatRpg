@@ -341,6 +341,7 @@ public static partial class PreviewProgram
         Console.WriteLine("[preview] live objects per minute: " + string.Join(",", counts));
         int early = counts.Take(5).Max(), late = counts.Skip(15).Max();
         if (late > early * 1.3 + 50) throw new Exception($"UI object leak: {early} -> {late}");
+        IconRegistryStaysSmall();
 
         // [audio] boss music layer: fades in on a boss stage, out again after
         AudioBossLayer();

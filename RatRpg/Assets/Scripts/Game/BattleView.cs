@@ -189,7 +189,7 @@ namespace RatRpg.Unity
         private static Image ReplaceIcon(Image old, RectTransform parent, string key, float scale)
         {
             Destroy(old.gameObject);
-            return UiKit.Icon("Sprite", parent, key, scale);
+            return UiKit.Icon("Sprite", parent, key, scale, false);
         }
 
         private static Color LapTint(int lap)
@@ -265,7 +265,7 @@ namespace RatRpg.Unity
             // post-ending laps: body recolored per lap by PixelArt ("@lap<n>"); falls back to the plain sprite + tint
             int lap = BiomeDef.Lap(G.S.Zone);
             string suffix = lap > 0 ? "@lap" + lap : "";
-            v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey + suffix, scale);
+            v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey + suffix, scale, false);
             v.Recolored = lap > 0 && v.Sprite.sprite != null;
             if (v.Sprite.sprite == null) v.Sprite = ReplaceIcon(v.Sprite, v.Root, "enemy_" + u.SpriteKey, scale);
             v.Idle = v.Sprite.sprite;
@@ -278,7 +278,7 @@ namespace RatRpg.Unity
             if (_transparent) SpriteHalo.Attach(v.Sprite, v.Root);
             if (u.IsBoss)
             {
-                var crown = UiKit.Icon("Crown", v.Root, "prop_crown", 3); // 3 units per art pixel like everything zoomed
+                var crown = UiKit.Icon("Crown", v.Root, "prop_crown", 3, false); // 3 units per art pixel like everything zoomed
                 crown.rectTransform.anchorMin = crown.rectTransform.anchorMax = new Vector2(0.5f, 0);
                 crown.rectTransform.pivot = new Vector2(0.5f, 0);
                 crown.rectTransform.anchoredPosition = new Vector2(0, EnemyArtH * scale - 6);
@@ -293,14 +293,14 @@ namespace RatRpg.Unity
             foreach (var t in new[] { EnemyTrait.Armored, EnemyTrait.Poison })
             {
                 if (!u.Has(t) && u.LapEcho != t) continue; // the final lap's echo trick shows like any other
-                var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", HeroScale); // whole pixels at even zooms (2 was 2.67 at 4x)
+                var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", HeroScale, false); // whole pixels at even zooms (2 was 2.67 at 4x)
                 UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8 - slot * 13, 0, ic.sprite != null ? ic.sprite.rect.width * HeroScale : 12, ic.sprite != null ? ic.sprite.rect.height * HeroScale : 12);
                 slot++;
             }
             if (u.Affix != EliteAffix.None)
             {
                 // the temperament's badge at the right end of the hp bar (traits sit at the left)
-                var badge = UiKit.Icon("Elite", hpBg.transform, EliteDef.IconKey(u.Affix), BossScale); // 7 px art at 3 units: readable at a glance
+                var badge = UiKit.Icon("Elite", hpBg.transform, EliteDef.IconKey(u.Affix), BossScale, false); // 7 px art at 3 units: readable at a glance
                 UiKit.PlaceAt(badge.rectTransform, 1, 0.5f, 14, 0, badge.sprite != null ? badge.sprite.rect.width * BossScale : 21, badge.sprite != null ? badge.sprite.rect.height * BossScale : 21);
             }
             return v;

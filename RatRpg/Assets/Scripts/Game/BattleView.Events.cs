@@ -209,7 +209,7 @@ namespace RatRpg.Unity
         private void Shoot(string sprite, Vector2 from, Vector2 to, float dur, float scale = 3f, float arc = 18f, bool fade = false)
         {
             if (_projectiles.Count > 24) return;
-            var img = UiKit.Icon("Proj", _fx, sprite, scale);
+            var img = UiKit.Icon("Proj", _fx, sprite, scale, false);
             img.rectTransform.anchorMin = img.rectTransform.anchorMax = Vector2.zero;
             img.rectTransform.anchoredPosition = from;
             _projectiles.Add(new Projectile { Img = img, From = from, To = to, Dur = dur, Arc = arc, Fade = fade });

@@ -14,6 +14,15 @@ public static partial class PreviewProgram
         RestoreFrameRate();
     }
 
+    /// <summary>Destroyed icons must not pile up in UiKit's registry (playtest P8: the heap grew 4-6 MB every ten minutes).
+    /// Called after the 20 minute soak.</summary>
+    private static void IconRegistryStaysSmall()
+    {
+        int alive = FakeRuntime.All<UnityEngine.UI.Image>().Count(), tracked = UiKit.TrackedIcons;
+        Console.WriteLine("[preview] icons tracked " + tracked + ", images alive " + alive);
+        if (tracked > alive + 300) throw new Exception("UiKit remembers " + tracked + " icons with only " + alive + " images alive: destroyed ones are kept");
+    }
+
     private static WindowDragHandle HandleAt(Vector2 p)
     {
         var go = FakeRuntime.TopRaycast(p);

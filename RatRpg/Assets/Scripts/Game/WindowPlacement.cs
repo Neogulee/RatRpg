@@ -118,6 +118,15 @@ namespace RatRpg.Unity
         }
 
         /// <summary>
+        /// Is an auto-hidden taskbar possible on this monitor? Only if nothing reserves room on it (work area = whole
+        /// monitor); a visible taskbar answers the question without asking Explorer.
+        /// </summary>
+        public static bool NeedsAutoHideQuery(WinRect work, WinRect full)
+        {
+            return work.X == full.X && work.Y == full.Y && work.W == full.W && work.H == full.H;
+        }
+
+        /// <summary>
         /// Leave a 2 px strip free on an edge where an auto-hidden taskbar lives, so the mouse can still reveal it
         /// even when this window sits there (and is always-on-top).
         /// </summary>
