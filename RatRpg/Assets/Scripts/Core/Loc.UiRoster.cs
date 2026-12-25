@@ -7,7 +7,7 @@ namespace RatRpg.Core
         static partial void AddUiRoster()
         {
             // F1: party tab by member, the swap list
-            Add("roster_head", "굴 식구 {0}/{1} · 쉬는 식구 {2}", "Burrow {0}/{1} · resting {2}");
+            Add("roster_head", "찻집 식구 {0}/{1} · 쉬는 식구 {2}", "Teahouse {0}/{1} · resting {2}");
             Add("roster_tags", "파티 태그", "Party tags");
             Add("roster_tags_none", "파티 태그 없음", "No party tags yet");
             Add("roster_swap", "바꾸기", "Swap");
@@ -31,7 +31,7 @@ namespace RatRpg.Core
 
             // F2: pups, the notice board, notices, releasing
             Add("roster_pups", "아기 쥐 {0} 자라는 중 {1}", "{0} pup(s) growing {1}");
-            Add("roster_pups_tip", "구출한 아기 쥐는 시간이 지나면 굴 식구로 자라요. 가장 먼저 온 아기가 {0} 자랐어요.", "Rescued pups grow into burrow rats over time. The oldest one is {0} grown.");
+            Add("roster_pups_tip", "구출한 아기 쥐는 시간이 지나면 찻집 식구로 자라요. 가장 먼저 온 아기가 {0} 자랐어요.", "Rescued pups grow into teahouse hands over time. The oldest one is {0} grown.");
             Add("roster_board", "게시판", "Notice board");
             Add("roster_board_n", "게시판 {0}", "Board {0}");
             Add("roster_board_locked_tip", "첫 이주 뒤에 캠프 게시판이 열려요: 도토리로 새 식구를 데려와요.", "The camp notice board opens after your first migration: hire new rats with acorns.");
@@ -45,7 +45,7 @@ namespace RatRpg.Core
             Add("roster_board_acorns", "가진 도토리 {0} · 데려온 쥐는 레벨 없이 굴에서 쉬어요(바꾸기로 원정에 보내요)", "Acorns: {0} · hired rats rest in the burrow untrained (send them with Swap)");
             Add("roster_board_full", "굴이 가득 찼어요 ({0}/{1}) — 바꾸기 목록에서 쉬는 식구를 내보내면 자리가 나요", "The burrow is full ({0}/{1}) — release a resting rat from a Swap list to make room");
             Add("roster_board_empty", "모두 데려왔어요. 새 얼굴을 기다려요.", "Everyone's hired. New faces will come.");
-            Add("roster_toast_pup", "아기 쥐가 자라 굴 식구가 됐어요: {0}", "A pup grew up and joined the burrow: {0}");
+            Add("roster_toast_pup", "아기 쥐가 자라 찻집 식구가 됐어요: {0}", "A pup grew up and joined the teahouse: {0}");
             Add("roster_toast_join", "새 식구: {0}", "New rat in the burrow: {0}");
             Add("roster_toast_board", "캠프 게시판에 새 얼굴 {0}", "{0} new faces on the camp notice board");
             Add("roster_toast_full", "굴이 가득 차서 새 식구 대신 도토리 +{0} (쉬는 식구를 내보내면 자리가 나요)", "The burrow is full: +{0} acorns instead of a new rat (release a resting rat to make room)");
@@ -54,11 +54,11 @@ namespace RatRpg.Core
             Add("roster_release_body", "{0}\n굴을 떠나면 다시 돌아오지 않아요.", "{0}\nOnce gone, it won't come back.");
 
             // F3: front/back row, camp jobs
-            Add("roster_row_tip", "누르면 줄을 바꿔요.\n앞줄이 먼저 맞고, 뒷줄은 받는 피해 -20%.\n굴착병이 뒷줄이면 도발이 꺼지고 주는 피해 -20%.\n겁쟁이는 뒷줄에서 받는 피해 -25%.", "Click to change rows.\nThe front row gets hit first; the back row takes 20% less.\nA digger in the back row stops taunting and deals 20% less.\nTimid rats take 25% less in the back row.");
-            Add("roster_camp", "캠프 일", "Camp jobs");
+            Add("roster_row_tip", "누르면 줄을 바꿔요.\n앞줄이 먼저 맞고, 뒷줄은 받는 피해 -20%.\n지킴이가 뒷줄이면 도발이 꺼지고 주는 피해 -20%.\n겁쟁이는 뒷줄에서 받는 피해 -25%.", "Click to change rows.\nThe front row gets hit first; the back row takes 20% less.\nA keeper in the back row stops taunting and deals 20% less.\nTimid rats take 25% less in the back row.");
+            Add("roster_camp", "가게 일", "Shop jobs");
             Add("roster_camp_n", "캠프 {0}", "Camp {0}");
             Add("roster_camp_tip", "쉬는 식구에게 일을 맡겨요: 광석 캐기·요리·정찰 (일마다 {0}명). 결과는 숫자로만 보여요.", "Give resting rats a job: mining, cooking, scouting ({0} per job). Results show as numbers only.");
-            Add("roster_camp_title", "캠프 일: 쉬는 식구에게 맡기기", "Camp jobs for resting rats");
+            Add("roster_camp_title", "가게 일: 쉬는 식구에게 맡기기", "Shop jobs for resting hands");
             Add("roster_camp_hint", "일마다 {0}명 · 원정에 보내면 일은 끝나요 · 부지런한 쥐는 +50%", "{0} per job · going on the expedition ends the job · diligent rats +50%");
             Add("roster_camp_empty", "굴에서 쉬는 식구가 없어요. 게시판·아기 쥐로 식구를 모아요.", "Nobody is resting in the burrow. The notice board and pups bring rats.");
             Add("roster_job_0", "쉬기", "Rest");

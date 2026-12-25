@@ -12,7 +12,7 @@ namespace RatRpg.Core
         private static readonly Dictionary<string, string[]> T = new Dictionary<string, string[]>
         {
             // ---------- title / general
-            ["title"] = new[] { "쥐굴 원정대", "Burrow Brigade" },
+            ["title"] = new[] { "다락방 원정대", "Attic Brigade" },
             ["zone_stage"] = new[] { "지역 {0}-{1}", "Zone {0}-{1}" },
             ["boss"] = new[] { "보스", "BOSS" },
             ["farming"] = new[] { "훈련 중 (재도전 {0})", "Training (retry in {0})" },
@@ -47,11 +47,11 @@ namespace RatRpg.Core
             ["tab_settings"] = new[] { "설정", "Settings" },
 
             // ---------- heroes
-            ["hero_digger"] = new[] { "굴착병 도토", "Doto the Digger" },
+            ["hero_digger"] = new[] { "지킴이 도토", "Doto the Keeper" },
             ["hero_slinger"] = new[] { "투석꾼 체리", "Cherry the Slinger" },
             ["hero_herbalist"] = new[] { "약초사 모모", "Momo the Herbalist" },
             ["hero_embermage"] = new[] { "불씨술사 루루", "Lulu the Ember Mage" },
-            ["herodesc_digger"] = new[] { "적의 공격을 끌어모으는 든든한 방패. 4번째 공격마다 굴착 일격.", "Draws every attack. Every 4th swing is a Tunnel Strike." },
+            ["herodesc_digger"] = new[] { "적의 공격을 끌어모으는 든든한 방패. 4번째 공격마다 쟁반 내려치기.", "Draws every attack. Every 4th swing is a Tray Slam." },
             ["herodesc_slinger"] = new[] { "약한 적부터 노린다. 약점 표시로 모든 피해 증가.", "Picks off the weakest. Marks weak spots for everyone." },
             ["herodesc_herbalist"] = new[] { "치유, 쓰러진 동료 소생, 각성마다 파티 체력·공격 속도 증가.", "Heals, revives the fallen, and brews tonics for HP and speed." },
             ["herodesc_embermage"] = new[] { "모든 적을 태우고 그을린 적은 약해진다. 각성마다 파티 피해 증가.", "Burns every enemy and weakens them. Kindles party damage." },
@@ -92,7 +92,7 @@ namespace RatRpg.Core
             ["enemy_great_owl"] = new[] { "대왕 부엉이", "The Great Owl" },
             ["biome_tip_mushroom"] = new[] { "버섯 숲: 독 공격 주의! 약초사의 치유가 독을 씻어내요.", "Mushroom Grove: poison! The herbalist's healing cleanses it." },
             ["biome_tip_sewer"] = new[] { "낡은 하수도: 단단한 적은 피해를 절반만 받아요. 불씨는 갑옷을 녹여요!", "Old Sewers: armored foes take half damage. Embers melt armor!" },
-            ["biome_tip_catcastle"] = new[] { "고양이 성: 궁수는 굴착병을 무시하고 다친 영웅을 노려요.", "Cat Castle: archers ignore the digger and shoot the wounded." },
+            ["biome_tip_catcastle"] = new[] { "고양이 성: 궁수는 지킴이를 무시하고 다친 영웅을 노려요.", "Cat Castle: archers ignore the keeper and shoot the wounded." },
             ["biome_tip_owltower"] = new[] { "부엉이 탑: 현자 부엉이가 동료에게 보호막을 걸어요.", "Owl Tower: owl sages shield their allies." },
             ["goal_hire"] = new[] { "다음 목표: {0} 고용  ({1})", "Next: hire {0}  ({1})" },
             ["goal_awaken"] = new[] { "다음 목표: {0} Lv.{1} 각성  ({2})", "Next: {0} awakens at Lv.{1}  ({2})" },
@@ -118,7 +118,7 @@ namespace RatRpg.Core
             ["quip_sniff"] = new[] { "킁킁… 금 냄새|여기 뭔가 있어|코가 근질근질", "Sniff… gold|Something here|My nose itches" },
             ["quip_hired"] = new[] { "합류했어!|잘 부탁해!|나도 끼워줘!", "Reporting in!|Count me in!|Hello, team!" },
             ["quip_new_zone"] = new[] { "처음 보는 곳이야|어디까지 가지?|지도에 표시!", "Never been here|How far now?|Mark the map!" },
-            ["quip_idle_hero_digger"] = new[] { "삽은 내가 든다|앞은 맡겨|흙냄새 좋네", "I've got the shovel|Leave the front to me|Good honest dirt" },
+            ["quip_idle_hero_digger"] = new[] { "쟁반은 내가 든다|앞은 맡겨|차 식기 전에 끝내자", "I've got the tray|Leave the front to me|Back before the tea cools" },
             ["quip_idle_hero_slinger"] = new[] { "백발백중!|저기 약점 보여|돌멩이 더 없나?", "Never miss!|I see a weak spot|Got more pebbles?" },
             ["quip_idle_hero_herbalist"] = new[] { "다들 다치지 마|약초 챙겼어|천천히 가자", "Don't get hurt|Herbs are packed|Easy does it" },
             ["quip_idle_hero_embermage"] = new[] { "다 태워버려!|꼬리 끝이 뜨거워|불씨 하나면 돼", "Burn it all!|My tail's warm|One spark is enough" },
@@ -338,7 +338,7 @@ namespace RatRpg.Core
             ["help_1_t"] = new[] { "원정대 (1/5)", "The brigade (1/5)" },
             ["help_1"] = new[] { "원정대는 스스로 싸우고, 처치할 때마다 골드를 벌어요.\n골드로 영웅 레벨을 올리면 더 깊이 나아가요. 25레벨마다 '각성'해서 크게 강해져요.\n지역 3부터는 자동 훈련이 골드를 대신 써 줘요.", "The brigade fights on its own and earns gold from every kill.\nSpend gold on hero levels to push deeper. Every 25 levels a hero 'awakens' and gets much stronger.\nFrom zone 3, auto-training spends gold for you." },
             ["help_2_t"] = new[] { "영웅 (2/5)", "Heroes (2/5)" },
-            ["help_2"] = new[] { "굴착병은 적의 공격을 받아내고, 투석꾼·불씨술사·약초사는 각성할 때마다 파티 전체를 강하게 해요.\n모두 고르게 키우는 게 좋아요. 장비는 자동으로 가장 좋은 것을 입어요.", "The digger soaks hits; the slinger, ember mage and herbalist buff the whole party as they awaken.\nKeep everyone growing. Gear is equipped automatically." },
+            ["help_2"] = new[] { "지킴이는 적의 공격을 받아내고, 투석꾼·불씨술사·약초사는 각성할 때마다 파티 전체를 강하게 해요.\n모두 고르게 키우는 게 좋아요. 장비는 자동으로 가장 좋은 것을 입어요.", "The keeper soaks hits; the slinger, ember mage and herbalist buff the whole party as they awaken.\nKeep everyone growing. Gear is equipped automatically." },
             ["help_3_t"] = new[] { "이주 (3/5)", "Migration (3/5)" },
             ["help_3"] = new[] { "막혀서 나아가지 못하면 [이주] 탭에서 새 굴로 이주하세요.\n레벨·골드·장비는 사라지지만 유산 도토리를 얻어 다음엔 훨씬 빨라요.\n기록보다 한참 아래 구간은 '질주'로 빠르게 지나가요.\n이주를 거듭하면 영구 선택지 '굴 전통'이 열려요.", "When you stop making progress, migrate in the Migrate tab.\nLevels, gold and gear reset, but Heirloom Acorns make the next run much faster.\nStages far below your record are rushed through.\nRepeated migrations unlock permanent Burrow Traditions." },
             ["help_4_t"] = new[] { "마을과 수레 (4/5)", "Village & cart (4/5)" },

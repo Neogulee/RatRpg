@@ -44,7 +44,7 @@ namespace RatRpg.Core
             Add("offline_relics", "유물 조각 +{0}", "Relic shards +{0}");
             Add("mini_expand", "◀ 펼치기", "◀ Open");
             Add("mini_fold", "×", "×");
-            Add("menu_title", "땅굴 본부", "Burrow HQ");
+            Add("menu_title", "도토리 찻집", "Acorn Teahouse");
             Add("dock_door", "본부 들어가기 (메뉴)", "Enter the HQ (menu)");
             Add("menu_close_hint", "닫기 (Esc)", "Close (Esc)");
             Add("set_textsize", "글자 크기: {0}", "Text size: {0}");
