@@ -1092,7 +1092,8 @@ ICONS = {
  'gold': ['............', '....kkkk....', '..kkyyyykk..', '.kyywwyyyok.', '.kywyyyyyok.', 'kyyyyyyyyyok', 'kyyyyyyyyyok', 'kyyyyyyyyook', '.kyyyyyyyok.', '.kooyyyyook.', '..kkooookk..', '....kkkk....'],
  'ore': ['............', '.....kk.....', '....kuuk....', '...kuwuuk...', '..kuwuuuuk..', '..kuuuuuMk..', '.kmuuuuMMMk.', '.kmmuuMMMMk.', 'kmmmmMMMMMMk', 'kMMMMMMMMMMk', '.kkkkkkkkkk.', '............'],
  'acorn': ['.....kk.....', '....kGk.....', '..kkGGGkk...', '.kGgGgGgGk..', '.kGGGGGGGk..', '..kgggggk...', '..kgyggggk..', '..kgyggggk..', '...kgggk....', '....kgk.....', '.....k......', '............'],
- 'tab_party': ['.kkk....kkk.', 'keeek..keeek', 'keppekkeppek', '.kepffffpek.', '..kffffffk..', '.kfbffffbfk.', 'kkffffffffkk', '.kfffppfffk.', 'kkfffkkfffkk', '..kffffffk..', '...kkkkkk...', '............'],
+ # 12-26: the party tab is the keeper's face (chestnut bob, white headband) like the app icon; it was the old pink rat face
+ 'tab_party': ['.kkk....kkk.', 'keeek..keeek', 'keppekkeppek', '.kekwwwwkek.', '..kggggggk..', '.kggfggfggk.', '.kgbffffbgk.', '.kgbffffbgk.', '.kgpffffpgk.', '..kgffffgk..', '...kkkkkk...', '............'],
  'tab_gear': ['..........kk', '.........kwk', '........kwmk', '.......kwmk.', '......kwmk..', '..k..kwmk...', '..kkkwmk....', '...kymk.....', '..kykkk.....', '.kGk..kk....', 'kGk.........', 'kk..........'],
  'tab_village': ['.....kk.....', '....krrk....', '...krrrrk...', '..krrrrrrk..', '.krrrrrrrrk.', 'kkkkkkkkkkkk', '.kggggggggk.', '.kguukgGGgk.', '.kguukgGGgk.', '.kggggggGGk.', '.kkkkkkkkkk.', '............'],
  'tab_migrate': ['............', '......kk....', '......klk...', '......kllk..', 'kkkkkkklllk.', 'kllllllllllk', 'kLLLLLLLLLLk', 'kkkkkkkLLLk.', '......kLLk..', '......kLk...', '......kk....', '............'],

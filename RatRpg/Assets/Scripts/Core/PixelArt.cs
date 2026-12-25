@@ -20667,18 +20667,18 @@ namespace RatRpg.Core
                 ".....k......",
                 "............",
             });
-            Add("icon_tab_party", new Dictionary<char, string> { {'.', null}, {'b', "1a1220"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'k', "2b1d24"}, {'p', "f2a0b0"} }, new[]
+            Add("icon_tab_party", new Dictionary<char, string> { {'.', null}, {'b', "1a1220"}, {'e', "b8aeb8"}, {'f', "f6dcc8"}, {'g', "9a6a3c"}, {'k', "2b1d24"}, {'p', "f2a0b0"}, {'w', "ffffff"} }, new[]
             {
                 ".kkk....kkk.",
                 "keeek..keeek",
                 "keppekkeppek",
-                ".kepffffpek.",
-                "..kffffffk..",
-                ".kfbffffbfk.",
-                "kkffffffffkk",
-                ".kfffppfffk.",
-                "kkfffkkfffkk",
-                "..kffffffk..",
+                ".kekwwwwkek.",
+                "..kggggggk..",
+                ".kggfggfggk.",
+                ".kgbffffbgk.",
+                ".kgbffffbgk.",
+                ".kgpffffpgk.",
+                "..kgffffgk..",
                 "...kkkkkk...",
                 "............",
             });
