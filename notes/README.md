@@ -134,7 +134,7 @@ B에게 요청할 때는 주제에 맞는 파일의 `## 요청` 칸에: 띠·세
 | E | `stream/platform` |
 
 1. 시작: `git fetch origin && git checkout -B stream/<이름> origin/stream/<이름> 2>/dev/null || git checkout -b stream/<이름> origin/main` 후 `git rebase origin/main`.
-2. 작게 커밋하며 작업. 브랜치에 푸시하면 CI가 브랜치에서도 돈다(`on: push`).
+2. 작게 커밋하며 작업. CI는 PR에서만 돈다(브랜치 푸시만으로는 안 돎; 충돌 중인 PR도 안 돎). 문서만 바뀌면 검사 잡은 건너뛴다.
 3. 항목 하나가 끝나면: `git fetch origin && git rebase origin/main` → 검사 한 바퀴(`NOTES.md` 맨 위 명령, `set -o pipefail`) → `git push --force-with-lease`.
 4. PR 만들고 CI 초록이면 머지: `gh pr create --base main --head stream/<이름> --fill` → `gh pr checks --watch` → `gh pr merge --merge`. (PR이 이미 열려 있으면 푸시만 하면 PR이 갱신된다.)
 5. 머지 뒤 다음 항목은 1번부터(main의 다른 스트림 변경을 받아 시작).
