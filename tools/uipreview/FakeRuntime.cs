@@ -11,7 +11,7 @@ using UnityEngine.UI;
 /// <summary>Drives the fake Unity: component lifecycle, frames, simplified layout, and draw-list export.</summary>
 public static class FakeRuntime
 {
-    public static string DataPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ratrpg_preview");
+    public static string DataPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ratrpg_preview_" + Environment.ProcessId); // its own folder: two previews at once overwrote each other's save
     public static readonly List<string> Exceptions = new List<string>();
     private static readonly List<MonoBehaviour> Behaviours = new List<MonoBehaviour>();
     private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;

@@ -922,6 +922,7 @@ public static partial class PreviewProgram
             int zone = Enumerable.Range(1, Balance.FinalZone).First(z => BiomeDef.ForZone(z).Key == b.Key);
             g.S.Stage = (zone - 1) * Balance.StagesPerZone + 4;
             g.ResetCombat();
+            g.RareTimer = 600; // no golden runaway by chance in a picture of an ordinary moment
             FakeRuntime.Run(0.6f);
             Shot("desk_clear_1920_" + b.Key);
         }
@@ -1171,11 +1172,19 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.4f);
         Func<bool> popup = () => FakeRuntime.All<UnityEngine.UI.Text>().Any(t => t.gameObject.activeInHierarchy && t.text == Loc.Get("ending_title"));
         var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+        g.ResetCombat(); // everyone on their feet, whatever the fight before this did
         Fire(new GameEvent { Type = GameEventType.Ending });
         FakeRuntime.Run(0.1f);
         if (popup()) throw new Exception("ending: the popup came before the scene");
         if (!battle.EndingPlaying) throw new Exception("ending: no scene");
-        FakeRuntime.Run(2.4f);
+        FakeRuntime.Run(1.9f);
+        // the hard case on purpose: the party is marching to the next stage right now (seed 24576 hit it by chance) — the cheer wins
+        g.TransitionTimer = Balance.StageTransitionTime;
+        var ground = FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "GroundEdgeLayer");
+        float ground0 = ground.anchoredPosition.x;
+        FakeRuntime.Run(0.5f);
+        if (!g.Marching) throw new Exception("ending: the march to test against is over already");
+        if (ground.anchoredPosition.x != ground0) throw new Exception("ending: the ground slides under the cheering party");
         if (FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.activeInHierarchy && im.gameObject.name == "EndingStar") < 6) throw new Exception("ending: too few stars over the party");
         if (SpriteFactory.Get("hero_digger_happy") != null && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null && (im.sprite.name.Contains("_happy") || im.sprite.name.Contains("_cheer"))))
             throw new Exception("ending: the party does not cheer");

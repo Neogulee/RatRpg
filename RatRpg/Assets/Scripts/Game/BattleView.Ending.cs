@@ -104,10 +104,14 @@ namespace RatRpg.Unity
             if (_endT >= EndingLength) FinishEnding();
         }
 
+        /// <summary>The cheering part of the scene. The fight goes on underneath (the next stage may already be marching), but the
+        /// strip shows the cheer: no walk cycle, no lunges, no sliding ground (12-25: a march hid the cheer).</summary>
+        private bool PartyCheering { get { return EndingPlaying && _endT >= 0.6f; } }
+
         /// <summary>Cheering lift for a hero during the scene: everyone jumps, out of step (whole art pixels).</summary>
         private float CheerLift(int i)
         {
-            if (!EndingPlaying || _endT < 0.6f) return -1f;
+            if (!PartyCheering) return -1f;
             return Mathf.Round(Mathf.Abs(Mathf.Sin(_endT * 6.5f + i * 0.8f)) * 7f) * HeroScale;
         }
     }
