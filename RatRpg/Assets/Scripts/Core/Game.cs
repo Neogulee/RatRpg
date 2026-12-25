@@ -89,6 +89,7 @@ namespace RatRpg.Core
         public double PoisonTimer;
         public int AttackCount;
         public long SpawnId;
+        public bool KillCounted;     // its death has been paid out: one enemy never counts twice
         // keywords (L1)
         public double BurnDps, BurnTimer;  // enemies: keyword burn
         public bool Kindled;               // enemies: already hit once (Kindling burns the first hit only)

@@ -111,6 +111,7 @@ namespace RatRpg.Sim
             if (Bad(s.LifetimeGold)) return "LifetimeGold " + s.LifetimeGold;
             if (Bad(s.ChestKeys) || s.ChestKeys >= Balance.ChestKeysNeeded) return "ChestKeys " + s.ChestKeys;
             if (Bad(s.TotalKills) || Bad(s.BossKills)) return "kills " + s.TotalKills + "/" + s.BossKills;
+            if (g.KillsThisStage > g.SpawnedThisStage) return "kill-twice: " + g.KillsThisStage + " kills from " + g.SpawnedThisStage + " spawns on stage " + s.Stage; // CORE-02
             if (Bad(s.PlayTime) || Bad(s.RunTime) || s.RunTime > s.PlayTime + 1e-6) return "time " + s.PlayTime + "/" + s.RunTime;
             if (Bad(s.CampOreDug)) return "CampOreDug " + s.CampOreDug;
             if (Bad(g.GoldPerSecEma)) return "GoldPerSecEma " + g.GoldPerSecEma;
@@ -253,7 +254,6 @@ namespace RatRpg.Sim
             var l = new List<string>();
             var s = g.S;
             if (s.HeirloomId != 0 && g.Heirloom == null) l.Add("heirloom-lost: marked item #" + s.HeirloomId + " is neither worn nor in the bag");
-            if (g.KillsThisStage > g.SpawnedThisStage) l.Add("kill-twice: " + g.KillsThisStage + " kills from " + g.SpawnedThisStage + " spawns on stage " + s.Stage);
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 if (!s.IsHired((HeroClass)i)) continue;
