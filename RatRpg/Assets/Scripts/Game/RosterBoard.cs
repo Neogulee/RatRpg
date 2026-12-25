@@ -16,7 +16,7 @@ namespace RatRpg.Unity
         private readonly UiRoot _ui;
         private readonly RectTransform _root, _cards;
         private readonly Text _title, _timer, _note;
-        private string _builtFor = "";
+        private ulong _builtFor;
         private readonly List<KeyValuePair<Button, int>> _hire = new List<KeyValuePair<Button, int>>();
 
         public RosterBoard(UiRoot ui, RectTransform area, Action onClose)
@@ -46,8 +46,8 @@ namespace RatRpg.Unity
             string note = g.BurrowFull ? UiKit.Rich(Loc.F("roster_board_full", g.Members.Count, Balance.MemberCap), UiKit.BadText) : Loc.F("roster_board_acorns", NumberFormat.Short(g.S.Acorns));
             UiKit.SetText(_note, note);
             // rebuild when the offer changes; the hire buttons follow the acorns every frame
-            string sig = Loc.Lang + "|" + RosterKit.CanvasScale(_cards) + "|" + _cards.rect.width + "x" + _cards.rect.height;
-            foreach (var m in g.Board) sig += "|" + (int)m.Class + ":" + m.Stars + ":" + m.NameIndex + ":" + (int)m.Trait + ":" + (m.Tag.HasValue ? (int)m.Tag.Value : -1);
+            ulong sig = RosterKit.Sig(RosterKit.Sig(RosterKit.Sig(RosterKit.SigStart, Loc.Lang.GetHashCode() + (long)(RosterKit.CanvasScale(_cards) * 1000) * 7919), (long)(_cards.rect.width * 16)), (long)(_cards.rect.height * 16));
+            for (int i = 0; i < g.Board.Count; i++) sig = RosterKit.Sig(RosterKit.Sig(sig, g.Board[i]), (int)g.Board[i].Class);
             if (sig != _builtFor) { _builtFor = sig; Build(g); }
             foreach (var kv in _hire)
             {

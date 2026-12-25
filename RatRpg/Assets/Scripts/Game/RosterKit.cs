@@ -85,6 +85,21 @@ namespace RatRpg.Unity
             return string.Join(" ", parts.ToArray());
         }
 
+        // ---- "did what the list shows change?" as one number (UI-29): the open lists ask five times a second, and used to
+        // sort the burrow and glue a string together each time to find out that nothing had
+        public const ulong SigStart = 14695981039346656037UL;
+        public static ulong Sig(ulong h, long v)
+        {
+            unchecked { for (int i = 0; i < 8; i++) { h = (h ^ (byte)(v >> (i * 8))) * 1099511628211UL; } return h; }
+        }
+
+        /// <summary>Everything a list row says about a rat besides its level and job.</summary>
+        public static ulong Sig(ulong h, Member m)
+        {
+            h = Sig(Sig(Sig(h, m.Id), m.Stars), (int)m.Trait);
+            return Sig(Sig(Sig(h, m.Tag.HasValue ? (int)m.Tag.Value : -1), m.NameIndex), m.Look);
+        }
+
         /// <summary>
         /// Canvas units per art pixel nearest to <paramref name="units"/> that make one art pixel a whole number of screen
         /// pixels at this text size (UI-22: the canvas runs at x1, x5/3, x2 or x2.5, so a plain 2 drew the faces at x3.33).

@@ -47,6 +47,7 @@ public static partial class PreviewProgram
             RosterCampAndRows();
             RosterLevelRow();
             RosterTextSizes();
+            RosterRefreshCost();
         }
         finally
         {
@@ -386,6 +387,32 @@ public static partial class PreviewProgram
     private static void RosterSizeShot(string view, string at)
     {
         if (at == "en_t0" || at == "en_t3" || Environment.GetEnvironmentVariable("ROSTER_ALL_SIZES") == "1") Shot("desk_clear_1920_roster_" + view + "_" + at);
+    }
+
+    /// <summary>UI-29: a refresh of an open list that finds nothing new stays cheap (bytes made per refresh; the burrow full).</summary>
+    private static void RosterRefreshCost()
+    {
+        while (G.Members.Count < Balance.MemberCap) G.AddMember((HeroClass)(G.Members.Count % HeroDef.Count), 2, MemberTrait.Brave, KeywordTag.Stone);
+        G.Events.Clear();
+        FakeRuntime.All<PanelView>().First().Select(1); FakeRuntime.All<PanelView>().First().Select(0);
+        FakeRuntime.Run(0.4f);
+        var tab = RosterTab();
+        Func<long> bytes = () =>
+        {
+            tab.Refresh(); tab.Refresh();
+            long b0 = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 100; i++) tab.Refresh();
+            return (GC.GetAllocatedBytesForCurrentThread() - b0) / 100;
+        };
+        long cards = bytes();
+        RosterButton("Swap", 0).onClick.Invoke(); FakeRuntime.Run(0.3f);
+        long picker = bytes() - cards;
+        FakeRuntime.Click(Loc.Get("roster_close")); FakeRuntime.Run(0.2f);
+        RosterButton("Camp").onClick.Invoke(); FakeRuntime.Run(0.3f);
+        long camp = bytes() - cards;
+        FakeRuntime.Click(Loc.Get("roster_close")); FakeRuntime.Run(0.2f);
+        Console.WriteLine("[roster] refresh bytes: cards " + cards + ", swap list +" + picker + ", jobs +" + camp);
+        if (picker > 1000) throw new Exception("roster: an open swap list makes " + picker + " bytes per refresh with nothing new to show (it rebuilt or sorted: was 4256, now ~130)");
     }
 
     /// <summary>Let the game's queued events reach every listener the way GameRunner does (UI, sounds, roster notices).</summary>
