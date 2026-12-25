@@ -108,6 +108,7 @@ namespace RatRpg.Core
 
         public void Tick(double dt)
         {
+            if (!(dt > 0) || double.IsInfinity(dt)) return; // also NaN: it would stick in the play time for good
             S.PlayTime += dt;
             S.RunTime += dt;
             if (FrenzyTimer > 0) FrenzyTimer -= dt;
