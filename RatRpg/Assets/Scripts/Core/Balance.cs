@@ -248,6 +248,10 @@ namespace RatRpg.Core
         public static double RelicMult = 1.2;            // per relic shard (one per new best zone after the ending), damage and gold
 
         // ---------- Automation ----------
+        // "housekeeping" (12-25, DES-01): the teahouse spends ore and acorns by itself, by the same rules as AutoPlayer
+        public static int AutoSpendUnlockPrestiges = 3;   // switched on by default when unlocked, like auto-migrate
+        public static double AutoTalentFraction = 0.3;     // right after a migration: a talent may cost up to this share of the held acorns
+        public static double AutoTalentIdleFraction = 0.1; // during a run: hold on to more of the acorn bonus
         public static int AutoMigrateUnlockPrestiges = 5; // was 10; switched on by default when unlocked (A11: hands-off players, notes/gameplay.md)
 
         // ---------- Burrow traditions (pick one of two per tier) ----------

@@ -48,7 +48,7 @@ namespace RatRpg.Core
                 ["legPowers"] = new List<object>(Array.ConvertAll(s.LegendaryPowers, x => (object)(double)x)),
                 ["bestLv"] = new List<object>(Array.ConvertAll(s.BestHeroLevels, x => (object)(double)x)),
                 ["trophies"] = new List<object>(Array.ConvertAll(s.Trophies, x => (object)(double)x)),
-                ["rares"] = s.RaresCaught, ["elites"] = s.ElitesSeen, ["guest1"] = s.FirstGuestCame, ["focusTag"] = s.FocusTag, ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
+                ["rares"] = s.RaresCaught, ["elites"] = s.ElitesSeen, ["guest1"] = s.FirstGuestCame, ["focusTag"] = s.FocusTag, ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["autoBuild"] = s.AutoBuild, ["autoTalents"] = s.AutoTalents, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
                 ["saved"] = s.LastSaveUnix,
@@ -126,7 +126,9 @@ namespace RatRpg.Core
             else Game.SettleTrophies(s); // an older save: the bosses it has passed have left theirs
             s.FocusTag = I(o, "focusTag", -1);
             s.RaresCaught = I(o, "rares", 0); s.ElitesSeen = I(o, "elites", 0); s.FirstGuestCame = B(o, "guest1", s.Prestiges > 0 && s.Members.Count > HeroDef.Count); // old saves: a family already = no first guest
-            s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
+            s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false);
+            { bool on = s.Prestiges >= Balance.AutoSpendUnlockPrestiges; s.AutoBuild = B(o, "autoBuild", on); s.AutoTalents = B(o, "autoTalents", on); } // older saves past the unlock: on, as if they had just unlocked it
+            s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
             s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
             if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;
             s.LastSaveUnix = D(o, "saved");

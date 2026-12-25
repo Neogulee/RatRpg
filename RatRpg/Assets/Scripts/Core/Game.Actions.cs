@@ -71,8 +71,9 @@ namespace RatRpg.Core
             double c = BuildingCost(lv);
             if (S.Ore < c) return false;
             S.Ore -= c;
+            if (_autoSpending) _autoOreSpent += c;
             S.Buildings[(int)b]++;
-            Emit(GameEventType.BuildingUp, (int)b, lv + 1);
+            Emit(GameEventType.BuildingUp, (int)b, lv + 1, _autoSpending ? "auto" : null);
             RefreshHeroStats(false);
             return true;
         }
@@ -87,9 +88,10 @@ namespace RatRpg.Core
         {
             if (!CanBuyTalent(t)) return false;
             int lv = S.Talents[(int)t];
+            if (_autoSpending) _autoAcornsSpent += TalentCost(t, lv);
             S.Acorns -= TalentCost(t, lv);
             S.Talents[(int)t]++;
-            Emit(GameEventType.TalentUp, (int)t, lv + 1);
+            Emit(GameEventType.TalentUp, (int)t, lv + 1, _autoSpending ? "auto" : null);
             RefreshHeroStats(false);
             return true;
         }
@@ -99,6 +101,27 @@ namespace RatRpg.Core
             int n = 0;
             foreach (var b in S.Buildings) n += b;
             return n;
+        }
+
+        // ------------------------------------------------------------ housekeeping (auto-build, auto-talents)
+        public bool AutoSpendUnlocked { get { return S.Prestiges >= Balance.AutoSpendUnlockPrestiges; } }
+        /// <summary>The teahouse is buying buildings / talents by itself right now (unlocked and switched on): no need to point the player at them.</summary>
+        public bool AutoBuildOn { get { return AutoSpendUnlocked && S.AutoBuild; } }
+        public bool AutoTalentsOn { get { return AutoSpendUnlocked && S.AutoTalents; } }
+        private bool _autoSpending;                         // purchases made now are the teahouse's own
+        private double _autoOreSpent, _autoAcornsSpent;     // running totals this session, so reports can tell "earned" from "left over"
+        /// <summary>Acorns the last migration put straight into talents: the held acorns right after it were this much higher.</summary>
+        public double AcornsSpentAtMigration { get; private set; }
+
+        /// <summary>Spend ore and acorns the way the bots do, for whichever switch is on. Quiet: one AutoSpent for the lot.</summary>
+        private void Housekeep(bool build, double talentFraction)
+        {
+            if (!AutoSpendUnlocked) return;
+            _autoSpending = true;
+            int b = build && AutoBuildOn ? AutoPlayer.SpendOre(this) : 0;
+            int t = AutoTalentsOn ? AutoPlayer.SpendAcorns(this, talentFraction) : 0;
+            _autoSpending = false;
+            if (b + t > 0) Emit(GameEventType.AutoSpent, b, t);
         }
 
         public bool AutoMigrateUnlocked { get { return S.Prestiges >= Balance.AutoMigrateUnlockPrestiges; } }
@@ -208,6 +231,10 @@ namespace RatRpg.Core
             PlaceHeirloom();
             if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) { S.AutoMigrate = true; Emit(GameEventType.AutoMigrateUnlocked); } // on by default: hands-off players shouldn't need to find the toggle
             if (S.Prestiges == Balance.AutoSkillUnlockPrestiges) Emit(GameEventType.SkillReady, -1, 2); // V=2: skills now auto-cast
+            if (S.Prestiges == Balance.AutoSpendUnlockPrestiges) { S.AutoBuild = S.AutoTalents = true; Emit(GameEventType.AutoSpendUnlocked); } // on by default, same reason
+            double spentBefore = _autoAcornsSpent;
+            Housekeep(false, Balance.AutoTalentFraction);
+            AcornsSpentAtMigration = _autoAcornsSpent - spentBefore;
             _lastProgressTime = S.PlayTime;
             return true;
         }

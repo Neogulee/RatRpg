@@ -20,6 +20,7 @@ namespace RatRpg.Sim
         public double[] HeroWeightsAfterEnding; // switch to these once the ending is reached (post-ending ablation)
         public bool Crafts;                 // keeps an heirloom marked and refits keyword gear that fell behind (L3)
         public AutoPlayer.RosterStrategy Roster = AutoPlayer.RosterStrategy.None; // burrow family (F4)
+        public bool NeverVisitsMeta;        // never opens the village or the talent list: ore and acorns are spent only by the game itself (untended_cost)
         public bool NoGear;                 // ablation: never equip items
         public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
@@ -159,7 +160,7 @@ namespace RatRpg.Sim
                 case GameEventType.SynergyTierUp: return "tier:" + e.A + ":" + e.V;
                 case GameEventType.TraditionAvailable: return "trad:" + e.A; // each tier is a new choice
                 case GameEventType.Prestige: case GameEventType.PrestigeAvailable:
-                case GameEventType.AutoLevelUnlocked: case GameEventType.AutoMigrateUnlocked: case GameEventType.RelicFound:
+                case GameEventType.AutoLevelUnlocked: case GameEventType.AutoMigrateUnlocked: case GameEventType.AutoSpendUnlocked: case GameEventType.RelicFound:
                 case GameEventType.ChestOpened: case GameEventType.PupAppeared: case GameEventType.MemberJoined: case GameEventType.BoardRefreshed:
                 case GameEventType.BossSummoned: case GameEventType.BossEnraged: case GameEventType.BossSlamWindup: case GameEventType.Ending: case GameEventType.WorldEnd: case GameEventType.VillageAffordable: case GameEventType.TalentUp:
                     return e.Type.ToString(); // the first one only
@@ -191,14 +192,15 @@ namespace RatRpg.Sim
                 case GameEventType.SkillUnlocked:
                 case GameEventType.Prestige:
                 case GameEventType.Achievement:
-                case GameEventType.BuildingUp:
-                case GameEventType.TalentUp:
                 case GameEventType.Ending:
                 case GameEventType.HeroUnlocked:
                 case GameEventType.NewSpecies:
                 case GameEventType.WallCloser:
                 case GameEventType.RelicFound:
                     return true;
+                case GameEventType.BuildingUp:
+                case GameEventType.TalentUp:
+                    return e.S != "auto"; // the teahouse buying by itself is quiet
                 case GameEventType.ItemEquipped:
                     return e.V >= (int)Rarity.Rare;
                 case GameEventType.ItemDropped:
@@ -405,17 +407,16 @@ namespace RatRpg.Sim
             if (p.Crafts) AutoPlayer.KeepFavorites(g, g.MainTag());
             AutoPlayer.ManageRoster(g, p.Roster, rng, (b, a) => { if (b > 0) res.SwapDpsRatio.Add(a / b); });
             AutoPlayer.SpendGold(g, Weights(g, p));
-            AutoPlayer.SpendOre(g);
+            if (!p.NeverVisitsMeta) AutoPlayer.SpendOre(g);
             AutoPlayer.TidyInventory(g);
             AutoPlayer.ChooseTraditions(g, p.TraditionPolicy);
             if (AutoPlayer.ShouldPrestige(g, sinceProgress))
             {
                 g.Prestige();
-                AutoPlayer.SpendAcorns(g);
-                AutoPlayer.SpendOre(g);
+                if (!p.NeverVisitsMeta) { AutoPlayer.SpendAcorns(g); AutoPlayer.SpendOre(g); }
                 AutoPlayer.SpendGold(g, Weights(g, p));
             }
-            else AutoPlayer.SpendAcorns(g, 0.1);
+            else if (!p.NeverVisitsMeta) AutoPlayer.SpendAcorns(g, 0.1);
         }
 
         /// <summary>Share of the damage multiplier (excluding hero levels) coming from gear, in log space.</summary>

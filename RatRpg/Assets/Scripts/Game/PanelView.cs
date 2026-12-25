@@ -161,9 +161,9 @@ namespace RatRpg.Unity
                 if (g.IsHeroUnlocked(h) && !g.S.IsHired(h) && g.S.Gold >= g.CostOf(h, 0)) party = true;
             }
             bool village = false;
-            for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= Game.BuildingCost(g.S.Buildings[b])) village = true;
+            for (int b = 0; b < Enums.BuildingCount && !g.AutoBuildOn; b++) if (g.S.Ore >= Game.BuildingCost(g.S.Buildings[b])) village = true;
             bool migrate = g.PendingAcorns() >= g.S.Acorns + 1 || g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2);
-            for (int t = 0; t < Enums.TalentCount && !migrate; t++) if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) migrate = true;
+            for (int t = 0; t < Enums.TalentCount && !migrate && !g.AutoTalentsOn; t++) if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) migrate = true;
             return new[] { party, false, village, migrate, false, false };
         }
     }
@@ -176,6 +176,8 @@ namespace RatRpg.Unity
         private UiRoot _ui;
         private RectTransform _area;
         private Vector2 _laidFor = new Vector2(-1, -1);
+        private RectTransform _hint;
+        private Button _autoBuild;
         private readonly RectTransform[] _cards = new RectTransform[Enums.BuildingCount];
         private readonly Image[] _pics = new Image[Enums.BuildingCount];
         private readonly int[] _picStage = { -9, -9, -9, -9 };
@@ -192,7 +194,8 @@ namespace RatRpg.Unity
             _ui = ui;
             _area = area;
             var ht = UiKit.Text("Hint", area, Loc.Get("village_hint"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
-            UiKit.Place(ht.rectTransform, 0, 1, 1, 1, 6, -22, 6, 0);
+            _hint = ht.rectTransform;
+            _autoBuild = UiKit.Button("AutoBuild", area, "", () => _ui.Game.S.AutoBuild = !_ui.Game.S.AutoBuild, 10); // same look as auto-migrate
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int b = i;
@@ -216,14 +219,19 @@ namespace RatRpg.Unity
         private void Layout()
         {
             _laidFor = _area.rect.size;
-            CardGrid.Place(_area, _cards, 24);
+            // the hint and the auto-build switch share the top line; a narrow window gives the switch a line of its own
+            const float AutoW = 200;
+            bool oneLine = _area.rect.width >= 640;
+            UiKit.Place(_hint, 0, 1, 1, 1, 6, -24, oneLine ? AutoW + 12 : 6, 0);
+            UiKit.PlaceAt(_autoBuild.GetComponent<RectTransform>(), 1, 1, 0, oneLine ? 0 : -24, AutoW, 24, 1, 1);
+            CardGrid.Place(_area, _cards, oneLine ? 28 : 52);
             for (int i = 0; i < _cards.Length; i++)
             {
                 var size = _cards[i].sizeDelta; // what CardGrid just set (rect lags a layout pass behind)
                 bool tall = size.y >= 150;
                 float k = tall ? 3 : 2, pw = 34 * k, ph = 30 * k;
                 UiKit.PlaceAt(_pics[i].rectTransform, 0, 1, 8, -8, pw, ph, 0, 1);
-                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -26, 8, 8);
+                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -28, 8, 8);
                 UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 46, 8, 30);
                 UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, 8, 8, -36);
                 // growth path between the description and the button, only where the card has room for it
@@ -252,6 +260,9 @@ namespace RatRpg.Unity
         {
             var g = _ui.Game;
             if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
+            bool auto = g.AutoSpendUnlocked;
+            UiKit.SetButton(_autoBuild, auto ? Loc.F("auto_build", Loc.Get(g.S.AutoBuild ? "on" : "off")) : Loc.F("auto_build_locked", Balance.AutoSpendUnlockPrestiges), auto);
+            _autoBuild.GetComponent<Image>().color = g.AutoBuildOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int lv = g.S.Buildings[i];

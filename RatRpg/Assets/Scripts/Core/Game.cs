@@ -36,6 +36,8 @@ namespace RatRpg.Core
         BossMended,            // a mending boss closed some wounds (V = hp, S = spawn id)
         TrophyGained,          // a named boss left its keepsake (A = trophy 0..4, V = tier 1..5, S = boss key)
         EliteActed,            // a temperament's one-off move (A = EliteAffix: Splitting = a twin stepped out, Stubborn = it got up; S = spawn id)
+        AutoSpendUnlocked,     // housekeeping unlocked and switched on (auto-build + auto-talents)
+        AutoSpent,             // housekeeping bought something (A = building levels, V = talent levels); its BuildingUp/TalentUp carry S = "auto"
     }
 
     public struct GameEvent

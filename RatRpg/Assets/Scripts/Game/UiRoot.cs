@@ -56,6 +56,7 @@ namespace RatRpg.Unity
                 case GameEventType.HatUnlocked:
                 case GameEventType.AutoLevelUnlocked:
                 case GameEventType.AutoMigrateUnlocked:
+                case GameEventType.AutoSpendUnlocked:
                 case GameEventType.PrestigeAvailable:
                 case GameEventType.VillageAffordable:
                 case GameEventType.TraditionAvailable:
@@ -150,6 +151,9 @@ namespace RatRpg.Unity
         // "so close!" bundling: one per window; better tries inside it wait and only the best one is shown
         public const float CloserWindow = 45f;
         private float _lastCloserToast = -999f;
+        private const float AutoSpentWindow = 60f; // housekeeping: one small line a minute at most, summing what it bought
+        private float _lastAutoSpent = -999f;
+        private int _autoBuilt, _autoLearned;
         private double _pendingCloser = -1; // best remaining fraction held back, -1 = none
 
         public void Init(GameRunner runner)
@@ -596,7 +600,7 @@ namespace RatRpg.Unity
             string msg = ToastFor(e); // always run: it keeps the failure throttle and queues wall hints
             if (msg != null && QuietToasts && !IsImportant(e)) msg = null;
             if (msg != null && Batch(e, msg)) msg = null; // G5: same-kind toasts of the same moment become one
-            bool tip = e.Type == GameEventType.AutoMigrateUnlocked || e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
+            bool tip = e.Type == GameEventType.AutoMigrateUnlocked || e.Type == GameEventType.AutoSpendUnlocked || e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
             if (msg != null) Toast(msg, tip ? 8f : 3.2f);
             if (_pendingHint != null) { Toast(UiKit.Rich(_pendingHint, UiKit.Accent), 8f); _pendingHint = null; if (_glow != null) _glow.PulseWall(); } // a separate line: toasts are one line high
             Sfx.OnGameEvent(e);
@@ -638,8 +642,8 @@ namespace RatRpg.Unity
             var g = Game;
             if (AutoPlayer.ShouldPrestige(g, g.SecondsSinceProgress) || (g.CanPrestige() && g.SecondsSinceProgress > 600)) return Loc.Get("hint_migrate");
             if (g.SkillReady(0)) return Loc.Get("hint_rally");
-            for (int i = 0; i < Enums.TalentCount; i++) if (g.CanBuyTalent((TalentType)i)) return Loc.Get("hint_talent");
-            for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= RatRpg.Core.Game.BuildingCost(g.S.Buildings[b])) return Loc.Get("hint_village");
+            if (!g.AutoTalentsOn) for (int i = 0; i < Enums.TalentCount; i++) if (g.CanBuyTalent((TalentType)i)) return Loc.Get("hint_talent");
+            if (!g.AutoBuildOn) for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= RatRpg.Core.Game.BuildingCost(g.S.Buildings[b])) return Loc.Get("hint_village");
             return Loc.Get("hint_wait");
         }
 
@@ -693,7 +697,8 @@ namespace RatRpg.Unity
                 {
                     _pendingCloser = -1;
                     // the acorn count is abstract; say how much stronger the brigade just got
-                    double after = RatRpg.Core.Game.AcornDamageMult(Game.S.Acorns), before = RatRpg.Core.Game.AcornDamageMult(Game.S.Acorns - e.V);
+                    double held = Game.S.Acorns + Game.AcornsSpentAtMigration; // before auto-talents took their share
+                    double after = RatRpg.Core.Game.AcornDamageMult(held), before = RatRpg.Core.Game.AcornDamageMult(held - e.V);
                     return Loc.F("migrated", NumberFormat.Short(e.V)) + "  " + Loc.F("migrated_gain", NumberFormat.Short(after / before));
                 }
                 case GameEventType.CartAppeared: return e.A <= 3 ? Loc.Get("cart_hint") : null; // teach it, then stop nagging
@@ -709,6 +714,16 @@ namespace RatRpg.Unity
                 case GameEventType.WorldEnd: return UiKit.Rich(Loc.Get("world_end"), UiKit.Accent);
                 case GameEventType.RelicFound: return UiKit.Rich(Loc.F("relic_found", (int)e.V, NumberFormat.Short(Game.RelicPower)), UiKit.RarityColors[4]);
                 case GameEventType.AutoMigrateUnlocked: return UiKit.Rich(Loc.Get("auto_migrate_unlocked_on"), UiKit.Accent); // now switches itself on (A)
+                case GameEventType.AutoSpendUnlocked: return UiKit.Rich(Loc.Get("auto_spend_unlocked"), UiKit.Accent);
+                case GameEventType.AutoSpent:
+                    _autoBuilt += e.A; _autoLearned += (int)e.V;
+                    if (Time.unscaledTime - _lastAutoSpent < AutoSpentWindow) return null; // counted in the next line
+                    _lastAutoSpent = Time.unscaledTime;
+                    {
+                        string line = Loc.F("auto_spent", _autoBuilt, _autoLearned);
+                        _autoBuilt = _autoLearned = 0;
+                        return UiKit.Rich(line, UiKit.TextDim);
+                    }
                 case GameEventType.PupAppeared: return UiKit.Rich(Loc.Get("pup_appeared"), UiKit.Accent);
                 case GameEventType.RareAppeared: return UiKit.Rich(Loc.F("rare_appeared", Loc.EnemyName(e.S)), UiKit.Accent);
                 case GameEventType.RareCaught: return UiKit.Rich(Loc.F("rare_caught", Loc.EnemyName(e.S), NumberFormat.Short(e.V), (int)Balance.RareChestKeys), UiKit.Good);

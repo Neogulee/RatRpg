@@ -331,7 +331,8 @@ namespace RatRpg.Unity
                 case GameEventType.ItemDropped:
                     if (e.V >= 2) Play("legend"); // fanfare only for upgrades
                     break;
-                case GameEventType.BuildingUp: case GameEventType.TalentUp: case GameEventType.Achievement: Play("coin"); break;
+                case GameEventType.BuildingUp: case GameEventType.TalentUp: if (e.S != "auto") Play("coin"); break; // the teahouse shops quietly (AutoSpent)
+                case GameEventType.Achievement: Play("coin"); break;
             }
         }
 

@@ -56,6 +56,8 @@ namespace RatRpg.Sim
             new Target("fails_per_hour",      "실패(전멸+보스 실패) 시간당 횟수, 첫 10시간 (적극형)",     0, 20, "count"),
             // 12-25: 9 % before (a boss was one stage in ten and no harder than the rest); deeper bosses carry more hp now
             new Target("boss_wall_share",     "실패 중 보스에서 막힌 비율 (시간 초과+보스전 전멸, 적극형)",   0.2, 0.7, "ratio"),
+            // 12-25 (DES-01): was 50+ % before the teahouse could spend for you — a hands-off game that traps you for keeping your hands off
+            new Target("untended_cost",       "마을·재능 탭을 한 번도 안 열 때의 진행 손실 (적극형, 4·8h 평균)", 0, 10, "%"),
             new Target("ending_spread",       "시드별 엔딩 시간 편차 (최대/최소, 적극형)",     1.0, 1.6, "x"),
             new Target("biome_wall",          "가장 오래 걸린 바이옴 / 중앙값 (적극형)",       1.0, 3.0, "x"),
             new Target("tradition_balance",   "전통 선택 경로 간 진행 비율 (전부 A / 전부 B, 10h)", 0.8, 1.25, "x") { Info = true },

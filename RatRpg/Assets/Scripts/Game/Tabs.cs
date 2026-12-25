@@ -397,7 +397,7 @@ namespace RatRpg.Unity
         private UiRoot _ui;
         private Text _info;
         private Button _migrate;
-        private Button _autoMigrate;
+        private Button _autoMigrate, _autoTalents;
         private readonly Text[] _tText = new Text[Enums.TalentCount];
         private readonly Text[] _tradText = new Text[3];
         private readonly Button[,] _tradBtn = new Button[3, 2];
@@ -410,13 +410,15 @@ namespace RatRpg.Unity
             var list = UiKit.ScrollList("List", area, out sr);
             UiKit.Place((RectTransform)sr.transform, 0, 0, 1, 1);
 
-            var top = UiKit.Row("Top", list, 100, UiKit.PanelLight);
+            var top = UiKit.Row("Top", list, 136, UiKit.PanelLight); // the big button on the left, the two switches stacked beside it
             _info = UiKit.Text("Info", top, "", 11, TextAnchor.UpperLeft);
-            UiKit.Place(_info.rectTransform, 0, 0, 1, 1, 8, 36, 8, 4);
+            UiKit.Place(_info.rectTransform, 0, 0, 1, 1, 8, 72, 8, 4);
             _migrate = UiKit.Button("Migrate", top, "", AskMigrate, 13, UiKit.Hex("8a6a2e"));
-            UiKit.Place(_migrate.GetComponent<RectTransform>(), 0, 0, 0.62f, 0, 8, 5, 4, -32);
+            UiKit.Place(_migrate.GetComponent<RectTransform>(), 0, 0, 0.62f, 0, 8, 5, 4, -68);
             _autoMigrate = UiKit.Button("AutoMigrate", top, "", () => _ui.Game.S.AutoMigrate = !_ui.Game.S.AutoMigrate, 10);
-            UiKit.Place(_autoMigrate.GetComponent<RectTransform>(), 0.62f, 0, 1, 0, 4, 5, 8, -32);
+            UiKit.Place(_autoMigrate.GetComponent<RectTransform>(), 0.62f, 0, 1, 0, 4, 38, 8, -68);
+            _autoTalents = UiKit.Button("AutoTalents", top, "", () => _ui.Game.S.AutoTalents = !_ui.Game.S.AutoTalents, 10);
+            UiKit.Place(_autoTalents.GetComponent<RectTransform>(), 0.62f, 0, 1, 0, 4, 5, 8, -35);
 
             var th = UiKit.Row("TradHead", list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
             var tht = UiKit.Text("T", th, Loc.Get("trad_title"), 11, TextAnchor.MiddleLeft, UiKit.Accent);
@@ -491,6 +493,9 @@ namespace RatRpg.Unity
             UiKit.SetButton(_migrate, Loc.F("migrate_btn", NumberFormat.Short(pending)), pending >= 1);
             bool amUnlocked = g.AutoMigrateUnlocked;
             UiKit.SetButton(_autoMigrate, amUnlocked ? Loc.F("auto_migrate", Loc.Get(g.S.AutoMigrate ? "on" : "off")) : Loc.F("auto_migrate_locked", Balance.AutoMigrateUnlockPrestiges), amUnlocked);
+            bool asUnlocked = g.AutoSpendUnlocked;
+            UiKit.SetButton(_autoTalents, asUnlocked ? Loc.F("auto_talents", Loc.Get(g.S.AutoTalents ? "on" : "off")) : Loc.F("auto_talents_locked", Balance.AutoSpendUnlockPrestiges), asUnlocked);
+            _autoTalents.GetComponent<Image>().color = g.AutoTalentsOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
             _autoMigrate.GetComponent<Image>().color = amUnlocked && g.S.AutoMigrate ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
 
             for (int tier = 0; tier < 3; tier++)
