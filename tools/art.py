@@ -1002,6 +1002,13 @@ def lap_tint(col, lap, pull_scale=1.0):
     s2 = sat + (th_s - sat) * pull
     l2 = l + (th_l - l) * pull * 0.3                # keep most of the original light/dark
     return _hex(colorsys.hls_to_rgb(h2, l2, s2))
+# species redrawn from generated pictures (teahouse concept, tools/enemies_gen.py) bring their own body colours:
+# the picture's most common body tone and its shade, so the sprite looks like the picture and the laps re-tint it
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import enemies_gen
+for _k in enemies_gen.SPECIES:
+    _c = enemies_gen.colours(_k)
+    if _c: ENEMIES[_k] = (ENEMIES[_k][0], _c[0], _c[1], _c[2] or ENEMIES[_k][3])
 # detail (z) keeps the species' own colour so each foe stays recognisable
 LAP_COLORS = {k: [(lap_tint(a, n), lap_tint(A, n), z) for n in (1, 2, 3, 4)] for k, (shape, a, A, z) in ENEMIES.items()}
 
@@ -1037,7 +1044,7 @@ sprites.extend(ui_art.build_all())
 # enemies: 36px "cute creature" redesign (chosen by the user 2026-12-17), drawn in tools/enemies36.py.
 # Body letters a/A/z keep the species colours (and the @lap re-tint); the old 16px SHAPES above are reference only.
 import enemies36
-import enemies_gen   # species redrawn from generated pictures (concept slice 2026-12-25); the rest keep their shared shapes
+# species listed in enemies_gen.SPECIES are redrawn from generated pictures (imported above); the rest keep their shared shapes
 def _enemy(k, pose):
     shape = ENEMIES[k][0]
     if k in enemies_gen.SPECIES: rows, fixed = enemies_gen.rows(k, pose)
@@ -1187,7 +1194,9 @@ def outline_light(rows, pal):
                     break
     return [''.join(r) for r in g]
 def needs_outline(name): return name.startswith('hero_') or name.startswith('enemy_') or name.startswith('prop_hat_') or name.startswith('cue_') or name.startswith('pup')
-for k, rows in PUP.items(): sprites.append((k, rows, PAL_COMMON))
+# the lost pup: a toddler in the teahouse heroes' look (tools/pup_tea.py); the old 14px rat (PUP above) is kept for reference
+import pup_tea
+for k, (rows, pal) in pup_tea.frames().items(): sprites.append((k, rows, pal))
 for k, rows in CUES.items(): sprites.append(('cue_' + k, rows, PAL_COMMON))
 for k, rows in ICONS.items(): sprites.append(('icon_' + k, rows, PAL_COMMON))
 # ground_<biome> tiles now come from tools/world_hd.py (32x48, hero pixel density); GROUNDS/ground_tile kept for the palettes
