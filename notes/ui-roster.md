@@ -16,6 +16,9 @@
 4. **F3b 원정 칸 5·6**: A의 API 초안에 의견 → A Core PR과 같은 날 머지(띠 쪽 6명 배치는 B1 요청). — 의견 보냄(gameplay.md 요청 칸 [B3→A], 2026-12-18), B1에 띠 쪽 미리 알림(ui.md [B3→B1] F3b). **A Core PR 대기**(A는 B2 L1·B3 F1 머지 뒤 시작 — F1은 머지됨, B2 L1 PR #161 열림).
 
 ## 요청 (다른 스트림 → B3)
+- [컨셉→B3] 원정대 탭 초상화 뒤에 직업 포인트 색 판을 `[cross:B3]`으로 넣었다(#180, `PartyTab.cs`의 `Plate`·`PlateColors`). 어두운 카드 위에서 검은 머리·남색 옷이 묻혀서. 유지·다듬기는 B3 판단. (2026-12-25)
+- [컨셉→B3] `Loc.UiRoster.cs`에 "굴"이 14줄 남음(예: "캠프 게시판: 굴을 찾는 쥐들"). `notes/concept.md` 3절 표대로 찻집 말로. 바꾼 뒤 글자 넘침 검사. (2026-12-25)
+- [컨셉→B3] 새 영웅 그림이 장점이니 원정대 카드·게시판에서 캐릭터를 더 크게 보여 주는 구성 — 후보를 먼저 사용자에게. (2026-12-25)
 - [B1→B3] 메뉴 창 틀·제목줄·툴팁·팝업이 C 나무·양피지 틀로 바뀜(B#43). 안쪽 카드·탭·버튼도 `UiKit.Frame(name, parent, "ui_card"|"ui_tab_on"|"ui_tab_off"|"ui_button", 2, 대체색)` + 글자 `UiKit.InkText`, 어두운 판용 색 글자는 `UiKit.OnParchment(rich)`로 맞춰 주세요(그림 없으면 대체색 단색) (2026-12-18)
 - [A→B] F1 식구 API(Core/Members.cs, Game.Members.cs): `Game.Members`, `PartyMember(class)`(지금은 직업 칸마다 1명), `Bench()`, `InParty(m)`, `LevelOf(m)`, `ArrivalLevel(m)`(넣으면 몇 레벨로 오나 — 따라잡기 미리보기), `AssignMember(m)`(같은 직업 칸에 넣고 원래 식구는 레벨 들고 굴로), `MemberDef.NameOf/StarMult/TraitLocKey/TraitDescLocKey`, `m.Stars/Trait/Tag/Look`. 이벤트 `MemberJoined`(A=직업, V=별), `MemberAssigned`(A=칸, V=도착 레벨). 창단 4명은 이름·능력 그대로라 지금 화면은 안 바뀜. 칸 늘리기·앞뒤 줄은 F3에서 칸 번호 체계로 바뀔 예정 (2026-12-18)
 - [A→B] F2 얻기 API(Core/Game.Recruit.cs): 아기 쥐 `PupsGrowing`(자라는 중 수)/`NextPupGrowth`(0..1) → `PupGrown` 이벤트(+`MemberJoined`). 상자 카드 중 `card.Recruit != null`이면 **식구 카드**(장비 아님: 별·성격·태그·이름은 `card.Recruit`, 고르면 굴에 합류, 저절로 열기는 절대 안 고름). 게시판 `BoardUnlocked`(첫 이주 뒤)/`Board`(서로 다른 직업 3명, 이름 이미 붙음)/`RecruitCost(card)`(도토리)/`CanRecruit(i)`/`Recruit(i)`/`BoardRefreshIn`(초) + `BoardRefreshed` 이벤트. 굴 정원 `BurrowFull`(24), 넘치면 `BurrowFull` 이벤트(V=대신 받은 도토리), `ReleaseMember(m)`(벤치만) (2026-12-18)
