@@ -38,6 +38,11 @@ namespace RatRpg.Core
             Add("trait_6", "행운", "Lucky"); Add("traitd_6", "파티에 있으면 장비 운 +", "Better gear luck while in the party");
             Add("trait_7", "고집쟁이", "Stubborn"); Add("traitd_7", "최대 체력 +20%", "+20% max HP");
             Add("trait_8", "날쌘", "Nimble"); Add("traitd_8", "공격 속도 +10%", "+10% attack speed");
+            // ---- the expedition table (F3b): each level seats one more rat
+            Add("table_name", "원정 식탁", "Expedition Table");
+            Add("table_desc", "원정 전에 둘러앉는 식탁. 한 단계마다 원정대 자리가 하나 늘어요", "Where the brigade sits before setting out. Each level seats one more");
+            Add("table_max", "자리가 모두 찼어요", "Every seat is set");
+            Add("slot_opened", "원정 식탁에 자리가 하나 늘었어요! 쉬는 식구를 앉혀 주세요", "One more seat at the table! Send a resting rat along");
             // ---- keywords & tags (L1) — C may polish the wording
             Add("kw_1", "세 번째 불씨", "Third Spark"); Add("kwd_1", "세 번째 공격마다 불을 붙여요", "Every 3rd attack sets the target burning");
             Add("kw_2", "급소 불꽃", "Crit Flame"); Add("kwd_2", "치명타가 불을 붙여요", "Critical hits set the target burning");
