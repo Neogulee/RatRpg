@@ -76,6 +76,13 @@ public static partial class PreviewProgram
         for (int p = 0; p < portraits.Count; p++) for (int k = 0; k <= p * 2 + 1; k++) portraits[p].onClick.Invoke();
         FakeRuntime.Run(2);
         Shot("02_party_after_25min");
+        // PREVIEW_ONLY=strip: just the staged strip moments, for a quick look while working on them (CI runs everything)
+        if (Environment.GetEnvironmentVariable("PREVIEW_ONLY") == "strip")
+        {
+            Liveliness(); StripMoments(); EndingScene(); HitMaskCheck();
+            Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions (strip only)");
+            return FakeRuntime.Exceptions.Count == 0 ? 0 : 1;
+        }
         // mini mode: fold the panel, the battle strip takes the width, the rail opens tabs
         MiniMode();
         // transparent mode (B2): ground strip + fighters over three desktops, and the click-through hit test (E3)

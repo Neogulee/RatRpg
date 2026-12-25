@@ -19,8 +19,9 @@ namespace RatRpg.Unity
         private Text _gold;
         private RectTransform _goldRt, _coinRt, _doorRt, _winRt, _goldTipRt;
         private RectTransform[] _tabRts;
+        private readonly RectTransform[] _winBtns = new RectTransform[3];
         private Image[] _badges;
-        private Image _migrateArrow;
+        private RectTransform _migrateIcon;
         /// <summary>The migrate tab's spot on the board (the glance twinkle goes over it).</summary>
         public RectTransform MigrateRect { get { return _tabRts != null ? _tabRts[MigrateTab] : null; } }
         /// <summary>A menu tab's button on the board (0 = party): the first-play guide points at it.</summary>
@@ -68,6 +69,7 @@ namespace RatRpg.Unity
                 var b = UiKit.Button("DockTab" + i, _rt, "", () => _ui.SetPanelOpen(true, idx), 11, new Color(1, 1, 1, 0));
                 _tabRts[i] = b.GetComponent<RectTransform>();
                 var ic = UiKit.Icon("Icon", b.transform, "icon_" + key, 2);
+                if (i == MigrateTab) _migrateIcon = ic.rectTransform;
                 if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0.5f, 0.5f, 0, 0, 24, 24);
                 else UiKit.Label(b).text = Loc.Get(key).Substring(0, 1);
                 UiKit.Tooltip(b, () => Loc.Get(key));
@@ -78,9 +80,6 @@ namespace RatRpg.Unity
                 _badges[i] = dot;
             }
 
-            _migrateArrow = UiKit.Icon("CueUp", _rt, "cue_arrow_up", 2);
-            _migrateArrow.gameObject.SetActive(false);
-
             // frameless window: pin / minimize / close as tiny icons on the board's top edge (was the corner bar)
             _winRt = UiKit.Rect("WindowButtons", _rt);
             string[] icons = { "icon_pin", "icon_minimize", "icon_close" };
@@ -90,7 +89,7 @@ namespace RatRpg.Unity
             {
                 int k = i;
                 var b = UiKit.Button("Win" + i, _winRt, "", acts[i], 10, UiKit.WithAlpha(UiKit.Panel, 0.85f));
-                UiKit.PlaceAt(b.GetComponent<RectTransform>(), 0, 0, i * 20, 0, 18, 16, 0, 0);
+                _winBtns[i] = b.GetComponent<RectTransform>();
                 if (i == 0) _pinImg = b.GetComponent<Image>();
                 var ic = UiKit.Icon("Icon", b.transform, icons[i], 1);
                 if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0.5f, 0.5f, 0, 0, 12, 12);
@@ -142,7 +141,10 @@ namespace RatRpg.Unity
             for (int i = 0; i < _tabRts.Length; i++)
                 At(_tabRts[i], board.x * k + (i % 3) * cw + (cw - 28) / 2, board.y * k + (1 - i / 3) * ch + (ch - 28) / 2, 28, 28);
             _winRt.gameObject.SetActive(win);
-            At(_winRt, board.x * k, (board.y + board.height + 1) * k + 2, 58, 16);
+            // window buttons grow with the building (they were 18x16 px at any zoom: easy to hit "close" for "minimize")
+            float gap = Mathf.Round(k), bw = Mathf.Min(Mathf.Max(22f, 6f * k), Mathf.Floor((board.width * k - 2 * gap) / 3f)), bh = Mathf.Max(20f, 5f * k);
+            At(_winRt, board.x * k, (board.y + board.height + 1) * k + 2, 3 * bw + 2 * gap, bh);
+            for (int i = 0; i < _winBtns.Length; i++) At(_winBtns[i], i * (bw + gap), 0, bw, bh);
         }
 
         private void Update()
@@ -155,13 +157,9 @@ namespace RatRpg.Unity
             _battle.LightUp(_art); // lamp and windows at dusk and night
             bool on = _ui.Runner != null && _ui.Runner.AlwaysOnTop; // the pin lights up while on top
             if (on != _pinShown) { _pinShown = on; _pinImg.color = on ? UiKit.Accent : UiKit.WithAlpha(UiKit.Panel, 0.85f); }
+            // time to migrate: the migrate icon itself hops (a loose arrow over it sat under the party's icon and read as "level up")
             bool up = _ui.GlowReason == EdgeGlow.Reason.Migrate;
-            if (_migrateArrow.gameObject.activeSelf != up) _migrateArrow.gameObject.SetActive(up);
-            if (up)
-            {
-                var t = _tabRts[MigrateTab];
-                UiKit.PlaceAt(_migrateArrow.rectTransform, 0, 0, t.anchoredPosition.x + 14, t.anchoredPosition.y + 28 + Mathf.Abs(Mathf.Sin(Time.unscaledTime * 4)) * 3, 18, 18, 0.5f, 0);
-            }
+            if (_migrateIcon != null) _migrateIcon.anchoredPosition = new Vector2(0, up && Mathf.Repeat(Time.unscaledTime, 0.7f) < 0.35f ? 3f : 0f);
             if ((_refresh -= Time.unscaledDeltaTime) > 0) return;
             _refresh = 0.25f;
             Refresh();

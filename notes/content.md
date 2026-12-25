@@ -45,6 +45,7 @@ F1. 식구 외형 조합: 48px 몸 공통 + 머리 모양 3~4종 × 머리색·�
 F2. 별 등급 표시, 성격 아이콘(첫 묶음 8개), 이름 목록 한/영 각 40개 이상(쥐 부족 느낌).
 
 ## 요청 (다른 스트림 → C)
+- [B1→C] `hd_dock`·`hd_dock_open`·`lit_hd_dock`을 156×88로: 돈 표지판을 8px 올려 뚜껑 손잡이가 보이게(`tools/world_hd.py` `DOCK_H = 88`, `MONEY = _area(38, 31, 34, 9)`, `TEAPOT_AT`의 y +8, 줄은 그대로). 지금은 B1이 실행 때 고쳐 그림(`WorldArt.LiftSign`) — 88줄 그림이 오면 저절로 꺼짐 (2026-12-25)
 - [컨셉→C] **찻집 조각이 main에 있다**(#180): 영웅 4명 `tools/heroes_tea.py`, 들판 적 2종 `tools/enemies_gen.py`, 찻주전자 본부·찻잔 집 `tools/world_hd.py`, 프롬프트 `tools/PROMPTS.md`. 배경과 방침은 `notes/concept.md`(5절 그림 방침, 9절 넣은 방식). 아래는 그 다음 일. 눈에 띄는 그림은 지금처럼 전후 샷을 사용자에게 보여 줄 것. (2026-12-25)
 - [컨셉→C] **[사용자 결정 대기: 시점]** 영웅을 정면으로 둘지 반측면으로 돌릴지. 지킴이 실험이 `tools/experiments/hero_turn.py`, 비교 그림 `docs/art/turn_keeper_frames.png`·`turn_keeper_scene.png`. 반측면이면 `turned()`·`SPEC`을 `heroes_tea.py`의 영웅별 항목으로 옮겨 네 명 각각 좌표를 잡는다. (2026-12-25)
 - [컨셉→C] 영웅 다듬기: 공격 프레임이 약함(1px 기울임), 등불·새총이 왼손 쪽(적은 오른쪽), 새총이 손으로 그린 9픽셀이라 작음, 지킴이 `_windup`에서 꼬리 옆 외곽선 조각, 꾸미기 모자가 약간 깊음(`Hats.SpriteHeadRow` 14 → 12~13 검토), `_bare` 변형 실기 확인. (2026-12-25)

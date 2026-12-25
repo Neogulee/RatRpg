@@ -12,7 +12,7 @@ namespace RatRpg.Unity
     {
         private sealed class HeroLife
         {
-            public Sprite Breathe, Happy, Cheer, Windup, Blink, BreatheBlink;
+            public Sprite Breathe, Happy, Cheer, Windup, Blink, BreatheBlink, Sit;
             public float NextBlink = 2f, BlinkT; // eyes shut for a moment every few seconds (12-25)
             public float AtkShow;                // the strike frame stays a beat longer than the lunge
             public bool CursorOn;                // the cursor is on this hero right now
@@ -21,7 +21,7 @@ namespace RatRpg.Unity
             public Image Glow;
             public float SinceAttack = 9f;   // seconds since this hero last struck (idle acts only in a lull)
             public float NextIdle;           // seconds until the next idle act
-            public int IdleKind;             // 0 none, 1 look back, 2 hop, 3 cheer
+            public int IdleKind;             // 0 none, 1 look back, 2 hop, 3 cheer, 4 sit down (where C has the frame)
             public float IdleT, IdleDur;
             public float HappyT;             // happy face (boss kill, idle cheer)
             public float LastLevelFx = -9f;  // level-up arrow at most once a second per hero
@@ -43,6 +43,7 @@ namespace RatRpg.Unity
             l.Breathe = PartyTab.HeroFrame(h, "_breathe", hat, m);
             l.BreatheBlink = PartyTab.HeroFrame(h, "_breathe_blink", hat, m) ?? l.Blink;
             l.Happy = PartyTab.HeroFrame(h, "_happy", hat, m);
+            l.Sit = PixelArt.Get("hero_" + HeroDef.Get(h).Key + "_sit") != null ? PartyTab.HeroFrame(h, "_sit", hat, m) : null; // C (#189): null until that art is in
             l.Cheer = PartyTab.HeroFrame(h, "_cheer", hat, m) ?? l.Happy; // C: arms up (G3), else the happy face
             var w0 = PartyTab.HeroFrame(h, "_walk0", hat, m);
             l.Walk = w0 == null ? null : new[] { w0, PartyTab.HeroFrame(h, "_walk1", hat, m) ?? w0, PartyTab.HeroFrame(h, "_walk2", hat, m) ?? w0, PartyTab.HeroFrame(h, "_walk3", hat, m) ?? w0 };
@@ -129,9 +130,9 @@ namespace RatRpg.Unity
                     l.NextIdle -= dt;
                     if (l.NextIdle <= 0)
                     {
-                        l.IdleKind = 1 + Random.Range(0, 3);
+                        l.IdleKind = 1 + Random.Range(0, l.Sit != null ? 4 : 3);
                         l.IdleT = 0;
-                        l.IdleDur = l.IdleKind == 1 ? 1.1f : l.IdleKind == 2 ? 0.5f : 1.3f;
+                        l.IdleDur = l.IdleKind == 1 ? 1.1f : l.IdleKind == 2 ? 0.5f : l.IdleKind == 3 ? 1.3f : 3f; // a blow or a march gets it back on its feet
                         l.NextIdle = Random.Range(6f, 14f);
                     }
                 }
@@ -141,7 +142,7 @@ namespace RatRpg.Unity
                     float k = l.IdleT / l.IdleDur;
                     if (l.IdleKind == 1) face = k > 0.15f && k < 0.85f ? -1f : 1f;                                  // look back
                     else if (l.IdleKind == 2) lift = Mathf.Round(Mathf.Sin(Mathf.Clamp01(k) * Mathf.PI) * 5f) * HeroScale; // a little hop
-                    else { l.HappyT = Mathf.Max(l.HappyT, 0.05f); lift = k < 0.5f ? Mathf.Round(Mathf.Sin(k * 2f * Mathf.PI) * 3f) * HeroScale : 0f; } // cheer
+                    else if (l.IdleKind == 3) { l.HappyT = Mathf.Max(l.HappyT, 0.05f); lift = k < 0.5f ? Mathf.Round(Mathf.Sin(k * 2f * Mathf.PI) * 3f) * HeroScale : 0f; } // cheer
                     if (l.IdleT >= l.IdleDur) l.IdleKind = 0;
                 }
                 // the cursor came to say hello: a happy face and one small hop, then a rest
@@ -158,6 +159,7 @@ namespace RatRpg.Unity
                 l.NextBlink -= dt;
                 if (l.NextBlink <= 0) { l.BlinkT = 0.13f; l.NextBlink = Random.Range(2.5f, 6f); }
                 if (l.HappyT > 0 && l.Happy != null) frame = l.IdleKind == 3 && l.Cheer != null ? l.Cheer : l.Happy; // idle cheer: tool held high
+                else if (l.IdleKind == 4 && l.Sit != null) frame = l.Sit;
                 else if (l.BlinkT > 0 && l.Blink != null) frame = breathIn && l.Breathe != null ? (l.BreatheBlink ?? l.Blink) : l.Blink;
                 else if (l.Breathe != null) frame = breathIn ? l.Breathe : hv.Idle;
                 else if (breathIn && lift == 0) lift = HeroScale; // no breathing frame: one art pixel up
@@ -200,7 +202,7 @@ namespace RatRpg.Unity
             if (Time.unscaledTime - l.LastLevelFx < 1f) return;
             l.LastLevelFx = Time.unscaledTime;
             var head = new Vector2(hv.BaseX, GroundY + 74);
-            Shoot("cue_arrow_up", head, head + new Vector2(0, 22), 0.6f, HeroScale, 0f, true);
+            Shoot(ArtOr("fx_levelup", "cue_arrow_up"), head, head + new Vector2(0, 22), 0.6f, HeroScale, 0f, true);
         }
 
         // ---- enemies: burning (keyword burn) ----
@@ -217,7 +219,9 @@ namespace RatRpg.Unity
             if (!ev.Flame.gameObject.activeSelf) ev.Flame.gameObject.SetActive(true);
             ev.BurnPop = Mathf.Max(0, ev.BurnPop - dt);
             float s = (ev.BurnPop > 0 ? 2f : 1f) * EnemyScale; // enemy-sized art pixels; flares up when lit
-            var sp = WorldArt.Flame((int)(Time.time / 0.1f + ev.Id) % 2);
+            int flick = (int)(Time.time / 0.1f + ev.Id) % 2;
+            if (_flames == null) _flames = PixelArt.Get("fx_burn_0") != null ? new[] { SpriteFactory.Get("fx_burn_0"), SpriteFactory.Get("fx_burn_1") } : new[] { WorldArt.Flame(0), WorldArt.Flame(1) };
+            var sp = _flames[flick];
             ev.Flame.sprite = sp;
             var r = ev.Flame.rectTransform;
             r.sizeDelta = new Vector2(sp.rect.width * s, sp.rect.height * s);
@@ -226,9 +230,18 @@ namespace RatRpg.Unity
                  Mathf.Round(body * 0.3f / EnemyScale) * EnemyScale); // licking up its body
         }
 
+        private static Sprite[] _flames; // C's fx_burn frames, or the older drawn ones
+
         // ---- frame effects (kill smoke) ----
         private sealed class FrameFx { public Image Img; public Sprite[] Frames; public float T, Step; }
         private readonly List<FrameFx> _frameFx = new List<FrameFx>();
+
+        /// <summary>The first of these that is drawn (C's newer effect art where it is in, else what was there before).</summary>
+        private static string ArtOr(string wanted, string fallback) { return PixelArt.Get(wanted) != null ? wanted : fallback; }
+        private static readonly string[] CoinSpin = { "fx_coin_0", "fx_coin_1", "fx_coin_2", "fx_coin_3" };
+
+        /// <summary>A puff of smoke: C's fx_poof frames, or the older hd_fx_smoke.</summary>
+        private void Puff(Vector2 at, float scale) { PlayFrames(PixelArt.Get("fx_poof_0") != null ? "fx_poof_" : "hd_fx_smoke", 3, at, 0.08f, scale); }
 
         private void PlayFrames(string prefix, int count, Vector2 at, float step, float scale)
         {
@@ -281,7 +294,7 @@ namespace RatRpg.Unity
             }
         }
 
-        private sealed class Critter { public Image Img; public string Kind; public float X, Y, T, Wait; public int Dir = 1; }
+        private sealed class Critter { public Image Img; public string Kind; public Sprite[] Frames; public float X, Y, T, Wait; public int Dir = 1; }
         private readonly List<Critter> _critters = new List<Critter>();
         private RectTransform _critterLayer;
 
@@ -302,11 +315,11 @@ namespace RatRpg.Unity
             foreach (var c in _critters)
             {
                 bool allowed = c.Kind == "snail" ? _biomeKey != "owltower" && _biomeKey != "catcastle" : c.Kind == "firefly" ? _look.Fireflies : Outdoors;
-                var sp0 = SpriteFactory.Get("hd_critter_" + c.Kind + "0");
+                var sp0 = c.Frames[0];
                 if (!allowed || sp0 == null) { if (c.Img.gameObject.activeSelf) c.Img.gameObject.SetActive(false); continue; }
                 c.T += dt;
                 float step = c.Kind == "butterfly" ? 0.15f : c.Kind == "bird" ? 0.12f : 0.5f; // fireflies 0.5 s like the snail
-                var sp = SpriteFactory.Get("hd_critter_" + c.Kind + ((int)(c.T / step) % 2)) ?? sp0;
+                var sp = c.Frames[(int)(c.T / step) % 2] ?? sp0;
                 float x, y;
                 if (c.Kind == "butterfly")
                 {
@@ -327,7 +340,8 @@ namespace RatRpg.Unity
                 {
                     // creeps one art pixel every half second near the right end of the field, then turns around
                     if (c.X == 0) c.X = Mathf.Max(40f, SceneOffset / Zoom + DesignWidth + 30f);
-                    c.X += c.Dir * 2f * U * dt;
+                    c.X += c.Dir * 2f * U * dt - _marchStep * U; // on the march it rides past with the ground it sits on
+                    if (c.X < -20f) { c.X = wUnits + 20f; c.Dir = -1; }
                     if (c.X > wUnits - 60f) c.Dir = -1; else if (c.X < SceneOffset / Zoom + DesignWidth) c.Dir = 1;
                     x = Mathf.Round(c.X / U) * U; y = feet - U;
                 }
@@ -358,7 +372,7 @@ namespace RatRpg.Unity
             var r = img.rectTransform;
             r.anchorMin = r.anchorMax = Vector2.zero; r.pivot = new Vector2(0.5f, 0);
             img.gameObject.SetActive(false);
-            return new Critter { Img = img, Kind = kind, Wait = wait, X = kind == "butterfly" ? 60f : 0f };
+            return new Critter { Img = img, Kind = kind, Frames = new[] { SpriteFactory.Get("hd_critter_" + kind + "0"), SpriteFactory.Get("hd_critter_" + kind + "1") }, Wait = wait, X = kind == "butterfly" ? 60f : 0f };
         }
 
         // ---- a flag planted when a stage is cleared (G2 #5) ----
@@ -379,7 +393,7 @@ namespace RatRpg.Unity
                 r.anchoredPosition = new Vector2(r.anchoredPosition.x, _popFlagY);
                 // a puff where it landed (props layer and fx layer share units; the fx layer is shifted by the scene offset)
                 var at = new Vector2(r.anchoredPosition.x - SceneOffset / Zoom, _popFlagY);
-                PlayFrames("hd_fx_smoke", 3, at, 0.08f, 1.5f);
+                Puff(at, 1.5f);
             }
         }
 
@@ -387,13 +401,14 @@ namespace RatRpg.Unity
         private Image _goalRing, _goalIcon;
         private int _goalShown = -1;
 
+        private bool _signIsHd;
         private Image _signNum;
         private int _signNumZone = -1;
 
         /// <summary>The zone number on the signpost: a child of whichever pooled prop is the sign right now, filling it.</summary>
         private void UpdateSignNumber()
         {
-            bool show = _sign != null && _sign.gameObject.activeInHierarchy && _sign.sprite != null && _sign.sprite.name.StartsWith("hd_sign");
+            bool show = _sign != null && _sign.gameObject.activeInHierarchy && _signIsHd;
             if (!show) { if (_signNum != null) _signNum.gameObject.SetActive(false); return; }
             if (_signNum == null)
             {
