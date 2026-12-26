@@ -397,7 +397,7 @@ namespace RatRpg.Unity
             bool fresh = state == null;
             if (fresh)
             {
-                state = new GameState { RngState = (ulong)DateTime.UtcNow.Ticks };
+                state = new GameState { RngState = NewGameSeed() };
                 // first launch: follow the OS language (Korean -> ko, anything else -> en); changeable in Settings
                 state.Language = Application.systemLanguage == SystemLanguage.Korean ? "ko" : "en";
             }
@@ -591,6 +591,11 @@ namespace RatRpg.Unity
         }
 
         private const int OfflineSliceMs = 30, OfflineSliceTicks = 1000;
+        /// <summary>UI preview only: slices per frame, whatever the machine's speed (0 = as many as fit OfflineSliceMs). By the clock, the
+        /// same seed took a different number of frames on every run and everything after the first offline popup came out different.</summary>
+        public static int OfflineFixedSlices = 0;
+        /// <summary>Dice of a new game; the UI preview sets it so a reset replays too.</summary>
+        public static Func<ulong> NewGameSeed = () => (ulong)DateTime.UtcNow.Ticks;
         private readonly System.Collections.Generic.List<GameEvent> _offNotable = new System.Collections.Generic.List<GameEvent>();
         private readonly System.Diagnostics.Stopwatch _offClock = new System.Diagnostics.Stopwatch();
         private bool _showSaveNews;
@@ -602,7 +607,8 @@ namespace RatRpg.Unity
             if (!Game.OfflineRunning) return false;
             _offClock.Reset(); _offClock.Start();
             bool done = false;
-            while (!done && _offClock.ElapsedMilliseconds < OfflineSliceMs) { done = Game.StepOffline(OfflineSliceTicks); KeepNotable(); }
+            int slices = 0;
+            while (!done && (OfflineFixedSlices > 0 ? slices++ < OfflineFixedSlices : _offClock.ElapsedMilliseconds < OfflineSliceMs)) { done = Game.StepOffline(OfflineSliceTicks); KeepNotable(); }
             if (done) EndOffline();
             return !done;
         }
@@ -842,7 +848,7 @@ namespace RatRpg.Unity
             bool worth = Game.S.PlayTime >= 600; // a second reset right after must not replace the copy with the empty game
             SaveSystem.Delete(worth);
             if (worth) Debug.Log("[save] data reset at zone " + Game.S.Zone + "; the old save stays as save.before-reset.json");
-            var state = new GameState { RngState = (ulong)DateTime.UtcNow.Ticks, Language = Game.S.Language, NumberStyle = Game.S.NumberStyle };
+            var state = new GameState { RngState = NewGameSeed(), Language = Game.S.Language, NumberStyle = Game.S.NumberStyle };
             state.CarryRecordsFrom(Game.S); // personal records survive a restart
             Game = new Game(state);
             var r = OnReset;

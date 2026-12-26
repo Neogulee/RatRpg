@@ -40,7 +40,7 @@ namespace RatRpg.Unity
                 var box = UiKit.Image("Job", boxes, UiKit.PanelLight, true).rectTransform;
                 UiKit.Place(box, j / 3f, 0, (j + 1) / 3f, 1, j == 0 ? 0 : 3, 0, j == 2 ? 0 : 3, 0);
                 var job = Jobs[j];
-                UiKit.Tooltip(box.GetComponent<Image>(), () => JobDesc(job));
+                UiKit.Tooltip(box.GetComponent<Image>(), () => JobDesc(_ui.Game, job));
                 var icon = UiKit.Icon("Icon", box, JobIcons[j], 2, false);
                 if (icon.sprite != null) { float ik = RosterKit.ArtScale(box, 24f / icon.sprite.rect.width); UiKit.PlaceAt(icon.rectTransform, 0, 1, 8, -8, icon.sprite.rect.width * ik, icon.sprite.rect.height * ik, 0, 1); } // whole screen pixels (UI-22)
                 var name = UiKit.Text("Name", box, Loc.Get("roster_job_" + (int)job), 13, TextAnchor.MiddleLeft);
@@ -61,13 +61,15 @@ namespace RatRpg.Unity
 
         public void Close() { UnityEngine.Object.Destroy(_root.gameObject); }
 
-        private static string JobDesc(CampJob j)
+        private static string JobDesc(Game g, CampJob j)
         {
             switch (j)
             {
                 case CampJob.Ore: return Loc.Get("roster_job_desc_1");
                 case CampJob.Cook: return Loc.F("roster_job_desc_2", NumberFormat.Pct(Balance.CampCookHpCap));
-                default: return Loc.Get("roster_job_desc_3");
+                default:
+                    double none = EpicChance(g, 0), now = EpicChance(g, g.CampScoutLuck);
+                    return Loc.Get("roster_job_desc_3") + "\n" + (now > none ? Loc.F("roster_job_epic_up", NumberFormat.Pct(none), NumberFormat.Pct(now)) : Loc.F("roster_job_epic", NumberFormat.Pct(none)));
             }
         }
 
@@ -77,8 +79,20 @@ namespace RatRpg.Unity
             {
                 case CampJob.Ore: return Loc.F("roster_job_res_1", NumberFormat.Short(g.CampOrePerHour), NumberFormat.Short(g.S.CampOreDug));
                 case CampJob.Cook: return Loc.F("roster_job_res_2", NumberFormat.Pct(g.CampCookHp));
-                default: return Loc.F("roster_job_res_3", g.CampScoutLuck.ToString("0.00"));
+                default: return Loc.F("roster_job_res_3", ((EpicChance(g, g.CampScoutLuck) - EpicChance(g, 0)) * 100).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture));
             }
+        }
+
+        /// <summary>
+        /// Chance that a boss chest's gear is epic or better, with this much luck from the scouts: the raw luck ("+0.25") said nothing
+        /// (UI-38). The same weights as ItemGen.RollRarity, checked against its rolls in the preview.
+        /// </summary>
+        public static double EpicChance(Game g, double scouts)
+        {
+            double l = g.Luck + Balance.ChestLuck + scouts + 1; // + 1: a boss's
+            var w = Balance.RarityWeights;
+            double high = w[3] * (1 + 1.0 * l) + w[4] * (1 + 1.4 * l);
+            return high / (w[0] / (1 + l) + w[1] * (1 + 0.3 * l) + w[2] * (1 + 0.6 * l) + high);
         }
 
         /// <summary>Resting rats: workers first (by job), then the idle, best first.</summary>
@@ -94,7 +108,7 @@ namespace RatRpg.Unity
             {
                 int n = g.JobCount(Jobs[j]);
                 UiKit.SetText(_jobCount[j], Loc.F("roster_job_count", n, Balance.CampJobMax));
-                UiKit.SetText(_jobResult[j], n > 0 ? JobResult(g, Jobs[j]) : UiKit.Rich(JobResult(g, Jobs[j]), UiKit.TextDim));
+                UiKit.SetText(_jobResult[j], n > 0 ? JobResult(g, Jobs[j]) : UiKit.Rich(Jobs[j] == CampJob.Ore && g.S.CampOreDug >= 1 ? JobResult(g, Jobs[j]) : Loc.Get("roster_job_none"), UiKit.TextDim));
             }
             ulong sig = RosterKit.Sig(RosterKit.Sig(RosterKit.SigStart, Loc.Lang.GetHashCode() + (long)(RosterKit.CanvasScale(_root) * 1000) * 7919), (int)_root.rect.width);
             for (int i = 0; i < g.Members.Count; i++)
@@ -139,18 +153,24 @@ namespace RatRpg.Unity
                 var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1, false);
                 face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
                 RosterKit.PlaceFace(face, 8, 64);
-                var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars), 13, TextAnchor.LowerLeft);
+                var name = UiKit.Text("Name", row, "", 13, TextAnchor.LowerLeft);
+                float textW = _root.rect.width - 12 - 4 - left - (narrow ? 8 : buttonsW); // the list's own margins off
+                RosterKit.NameLine(name, 13, textW, m);
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -31, narrow ? 8 : buttonsW, 7);
                 string trait = m.Trait == MemberTrait.Diligent ? UiKit.Rich(RosterKit.TraitName(m) + " +50%", UiKit.Accent) : RosterKit.TraitName(m);
-                var sub = UiKit.Text("Sub", row, trait, 12, TextAnchor.UpperLeft, UiKit.TextDim);
-                UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left, -53, narrow ? 8 : buttonsW, 33);
+                // in words too: the lit button alone told the job by colour
+                string doing = (m.Job == CampJob.None ? UiKit.Rich(Loc.Get("roster_job_resting"), UiKit.TextDim) : UiKit.Rich(Loc.F("roster_job_now", Loc.Get("roster_job_" + (int)m.Job)), UiKit.Good));
+                var sub = UiKit.Text("Sub", row, doing, 12, TextAnchor.UpperLeft, UiKit.TextDim);
+                float quirk = RosterKit.RowQuirk(row, m, left, 33 + sub.fontSize * 0.65f);
+                if (m.Trait != MemberTrait.None && RosterKit.Fits(sub, trait + " · " + doing, textW - quirk)) UiKit.SetText(sub, trait + " · " + doing); // else the icon says it (the row's tooltip has the words)
+                UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left + quirk, -53, narrow ? 8 : buttonsW, 33);
                 var buttons = new Button[4];
                 for (int b = 0; b < 4; b++)
                 {
                     var job = (CampJob)b;
                     var btn = UiKit.Button("Job" + b, row, "", () => _ui.Runner.Act(() => _ui.Game.AssignJob(mm, job)), 11);
                     UiKit.PlaceAt(btn.GetComponent<RectTransform>(), 1, 0, -8 - (3 - b) * 66, narrow ? 6 : (h - 32) / 2f, 62, 32, 1, 0);
-                    if (b > 0) { var jj = job; UiKit.Tooltip(btn, () => JobDesc(jj)); }
+                    if (b > 0) { var jj = job; UiKit.Tooltip(btn, () => JobDesc(_ui.Game, jj)); }
                     buttons[b] = btn;
                 }
                 _rows.Add(new KeyValuePair<Member, Button[]>(m, buttons));

@@ -23,6 +23,7 @@ namespace RatRpg.Unity
             public float HatScale = 1;
             public bool Tall;
             public Image Portrait;
+            public Image Floor;              // the plate's floor: a darker band under the feet
             public Image Plate;              // concept slice 12-25 [cross:B3]: a pale backdrop in the job's accent colour so dark hair and dresses read on the dark card
             public Image Hat;
             public int HatShown = -2;
@@ -32,10 +33,22 @@ namespace RatRpg.Unity
             public int Mood;                   // 0 normal, 1 happy, 2 hurt
             // F1: who is in the slot
             public Text Stars, Trait, Tag, RowTag;
-            public Image TraitBox, TagBox, RowBox;
+            public Image TraitBox, TagBox, RowBox, TraitIcon;
             public Button Swap, RowBtn;           // F3: front/back toggle under the portrait (tall cards)
             public float FlashUntil = -1f;
-            public float BadgeX, BadgeY, StatsTop, CardW, CardH, TextX;
+            public float BadgeX, BadgeY, StatsTop, CardW, CardH;
+            public float StatsX, StatsW;          // left end and width of the numbers
+            public float TextW;                   // width beside the portrait: name, chips, row and swap buttons
+            public bool OneLine;                  // tall card short of lines (2x text): level and stars go on the name line where they fit
+            public float NameEnd;                 // where the name block ends, from the card's top
+            public int NameLines = 1;             // lines the name block takes (a long name wraps; the level has a line of its own in a tall card)
+            public float StripX, StripY, StripW;  // row + swap buttons beside a big portrait (StripY from the card's bottom), StripW 0 = not that kind of card
+            public float After;                   // right end of those buttons
+            public bool Under;                    // slim card too low for a portrait on top: numbers beside it, buttons under it
+            public float ChipsNeed, ChipsBeside;  // width the chips take (keyword name left out), room for them after the row and swap buttons
+            public int BigFont = 14;               // what the name's 14 comes out as
+            public Font BigFace;
+            public int NameSize = 14, StatsSize = 12; // as asked (Text.fontSize may be fitted to the pixel font)
             public float RowX;                    // left end of the bottom row's level buttons
             public string BadgeSig;
         }
@@ -57,10 +70,12 @@ namespace RatRpg.Unity
         private const float HeadH = 24, BoardW = 80;
         private bool _compact;
 
-        /// <summary>
         // pale tints of each job's accent colour (keeper yellow, slinger red, herbalist green, embermage orange)
         private static readonly string[] PlateColors = { "f4e6b4", "f2cccc", "d2e8c6", "f4d6b6" };
+        /// <summary>The backdrop a rat of this class stands before (cards, the notice board, the table).</summary>
+        public static Color PlateColor(HeroClass h) { return UiKit.Hex(PlateColors[(int)h]); }
 
+        /// <summary>
         /// R4b: one card per hero in a 2x2 grid (a single column when the menu is narrow): portrait, name and level,
         /// stats, the "auto" toggle in the card's corner and one level-up button — hold it to keep levelling, right-click
         /// for as many as the gold allows (was x1 / x10 / max / auto, four buttons per row).
@@ -89,7 +104,8 @@ namespace RatRpg.Unity
                 var r = new Row { H = h, Slot = slot };
                 var card = UiKit.Image("Hero", area, UiKit.PanelLight).rectTransform;
                 r.Card = card;
-                r.Plate = UiKit.Image("Plate", card, UiKit.Hex(PlateColors[(int)h]));
+                r.Plate = UiKit.Image("Plate", card, PlateColor(h));
+                r.Floor = UiKit.Image("Floor", card, Color.white);
                 r.Portrait = UiKit.Icon("Portrait", card, "hero_" + HeroDef.Get(h).Key, 1, false);
                 r.Face = r.Portrait.sprite;
                 r.Happy = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_happy") ?? r.Face;
@@ -119,6 +135,7 @@ namespace RatRpg.Unity
                 r.Stars.raycastTarget = true;
                 UiKit.Tooltip(r.Stars, () => { var m = _ui.Game.SlotMember(slot); return m == null ? "" : RosterKit.StarsTip(m.Stars); });
                 r.Trait = RosterKit.Chip("Trait", card, out r.TraitBox, () => TraitTip(slot));
+                r.TraitIcon = UiKit.Icon("Quirk", r.TraitBox.transform, "icon_trait_1", 1, false);
                 r.Tag = RosterKit.Chip("Tag", card, out r.TagBox, () => { var m = _ui.Game.SlotMember(slot); return m != null && m.Tag.HasValue ? RosterKit.TagTip(m.Tag.Value) : ""; });
                 r.RowTag = RosterKit.Chip("Row", card, out r.RowBox, null);
                 r.Swap = UiKit.Button("Swap", card, Loc.Get("roster_swap"), () => OpenPicker(slot), 11);
@@ -153,16 +170,15 @@ namespace RatRpg.Unity
             if (state == r.Training) return;
             r.Training = state;
             r.B1.gameObject.SetActive(!training);
-            r.Max.gameObject.SetActive(!training && hired && !Slim); // three to a row: no room (hold or right-click the level button)
+            float w = r.CardW - 8 - r.RowX, small = w < 176 ? 40 : 48; // auto and ×max give way to the level button where the row is short
+            bool max = !training && hired && w - 2 * (small + 4) >= 62;  // else: hold or right-click the level button
+            r.Max.gameObject.SetActive(max);
             UiKit.SetFontSize(UiKit.Label(r.Auto), training ? 12 : 10);
             if (training) UiKit.Place(r.Auto.GetComponent<RectTransform>(), 0, 0, 1, 0, r.RowX, 8, 8, -40);
-            else UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0, -8, 8, AutoW, 32, 1, 0);
-            if (Slim) { if (!training) UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, r.RowX, 8, 8 + AutoW + 4, -40); return; }
-            UiKit.PlaceAt(r.Max.GetComponent<RectTransform>(), 1, 0, -(8 + AutoW + 4), 8, MaxW, 32, 1, 0);
-            UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, r.RowX, 8, 8 + AutoW + 4 + (hired ? MaxW + 4 : 0), -40); // two lines at 12px
+            else UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0, -8, 8, small, 32, 1, 0);
+            UiKit.PlaceAt(r.Max.GetComponent<RectTransform>(), 1, 0, -(8 + small + 4), 8, small, 32, 1, 0);
+            UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, r.RowX, 8, 8 + small + 4 + (max ? small + 4 : 0), -40); // two lines at 12px
         }
-
-        private const float AutoW = 48, MaxW = 48;
 
         /// <summary>An empty or locked free seat: what it is and one button (send a rat / go to the table), in the card's place.</summary>
         private void BuildSeat(Row r)
@@ -258,83 +274,113 @@ namespace RatRpg.Unity
                 order++;
                 UiKit.PlaceAt(r.Card, 0, 1, c * (cw + gap), -head - row * (ch + gap), cw, ch, 0, 1);
                 if (r.Seat != null) UiKit.PlaceAt(r.Seat.rectTransform, 0, 1, c * (cw + gap), -head - row * (ch + gap), cw, ch, 0, 1);
-                bool tall = ch >= 170;
-                float k = RosterKit.ArtScale(_area, tall ? 2 : ch >= 130 ? 1.5f : 1); // about 2x in a tall card, always whole screen pixels (UI-22)
-                UiKit.PlaceAt(r.Plate.rectTransform, 0, 1, 6, -6, 42 * k + 4, 49 * k + 4, 0, 1);
-                UiKit.PlaceAt(r.Portrait.rectTransform, 0, 1, 8, -8, 42 * k, 49 * k, 0, 1);
-                ShowHat(r.Hat, r.HatShown, k);
-                r.HatScale = k;
-                r.Tall = tall;
                 r.CardW = cw; r.CardH = ch; // as laid out (the chips are placed from these, not from a rect read back)
-                UiKit.SetFontSize(r.Stats, r.Tall ? 12 : 11);
-                float side = r.Tall ? 42 * k : Mathf.Max(42 * k, 58); // the column under the portrait: "swap n" fits in it
-                float left = 16 + side;
-                float nameH = r.Tall ? 40 : 20;
-                // swap sits under the portrait (the name keeps the card's width), only while someone of the class rests (RefreshBadges)
-                UiKit.PlaceAt(r.Swap.GetComponent<RectTransform>(), 0, 0, 8, 8, side, r.Tall ? 32 : 24, 0, 0);
-                // front/back toggle over the swap button where the portrait leaves room (tall cards); else a chip says it
-                r.RowBtn.gameObject.SetActive(r.Tall && ch - (8 + 49 * k) >= 8 + 32 + 4 + 22);
-                UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -(nameH + 6), 8, 6);
-                // tall card: stars on the level line, the quirk / tag / row chips on a line just over the buttons
-                bool ownLine = !r.Tall && !_compact;
-                r.BadgeX = left; r.BadgeY = r.Tall ? -26 : -(nameH + 10); r.BadgeSig = null; // placed on the next refresh
-                UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 44, 8, nameH + (ownLine ? 30 : 4)); // the chip row lifts the bottom (RefreshBadges); pixel font [cross:B1]
-                r.StatsTop = nameH + (ownLine ? 30 : 4);
-                // bottom row: the level-up button and, beside it, the auto toggle (the name gets the card's full width)
-                r.RowX = left;
-                r.Training = -1; // placed on the next refresh (LayoutLevelRow)
-                if (Slim) LayoutSlim(r, cw, ch);
-                else UiKit.SetFontSize(r.Name, 14);
+                r.BadgeSig = null; r.Training = -1; // placed on the next refresh (RefreshBadges, LayoutLevelRow)
+                r.NameLines = 1; r.StripW = 0; r.Under = false; r.OneLine = !Slim && ch >= 140 && ch < 155;
+                if (Slim) LayoutSlim(r); else LayoutBig(r);
             }
         }
 
         /// <summary>
-        /// Six cards, three to a row (F3b): the portrait at 1x with the row and swap buttons under it, name and level on two
-        /// lines beside it, the numbers below. What does not fit is in the name's tooltip.
+        /// The rat is what the card is about (concept, 12-26): it stands on a plate as high as the card, as big as whole
+        /// screen pixels allow while the words keep a column beside it. Under the words: quirk and tag chips, row and swap,
+        /// the level buttons. A low card (old 300px window) has no line for row and swap: swap joins the level buttons.
         /// </summary>
-        private void LayoutSlim(Row r, float cw, float ch)
+        private void LayoutBig(Row r)
         {
-            float k = RosterKit.ArtScale(_area, 1); // whole screen pixels per art pixel
-            float pw = 42 * k, left = r.TextX = 16 + pw;
-            UiKit.PlaceAt(r.Plate.rectTransform, 0, 1, 6, -6, pw + 4, 49 * k + 4, 0, 1);
-            UiKit.PlaceAt(r.Portrait.rectTransform, 0, 1, 8, -8, pw, 49 * k, 0, 1);
-            ShowHat(r.Hat, r.HatShown, k);
+            float cw = r.CardW, ch = r.CardH;
+            r.Tall = ch >= 140;
+            float k = RosterKit.FitScale(_area, cw - 24 - (r.Tall ? 150 : 200), (ch - 2) * RosterKit.FaceH / (RosterKit.FaceH + HatRoom));
+            PlacePortrait(r, k, ch - 8);
+            float left = 4 + RosterKit.FaceW * k + 4 + 8;
+            r.BadgeX = r.StatsX = r.RowX = left;
+            r.TextW = r.StatsW = cw - left - 8;
+            r.NameSize = 14; r.StatsSize = r.Tall ? 12 : 11;
+            UiKit.SetFontSize(r.Name, r.NameSize);
+            r.BigFont = r.Name.fontSize; r.BigFace = r.Name.font;
+            UiKit.SetFontSize(r.Stats, r.StatsSize);
+            UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -(r.Tall ? 46 : 26), 8, 6);
+            // low card: level on the name line, stars and chips on the next one
+            r.BadgeY = -30;
+            r.StatsTop = r.Tall ? 40 : _compact ? 24 : 50;
+            if (r.Tall) { r.StripX = left; r.StripY = 44; r.StripW = r.TextW; }
+            r.RowBtn.gameObject.SetActive(r.Tall); // else a chip says it
+        }
+
+        /// <summary>
+        /// Six cards, three to a row (F3b): the portrait with name, level, chips, row and swap beside it, the numbers under both
+        /// at the card's full width. In a low card (2x text) the numbers go beside the portrait and the buttons under it.
+        /// What does not fit is in the name's tooltip.
+        /// </summary>
+        private void LayoutSlim(Row r)
+        {
+            float cw = r.CardW, ch = r.CardH;
+            r.Tall = false;
+            const float statsH = 32; // two lines of numbers at least
+            float k = RosterKit.FitScale(_area, cw - 20 - 98, ch - 44 - statsH - 8), low = RosterKit.FitScale(_area, cw - 20 - 130, ch - 8 - 60);
+            r.Under = low > k + 0.01f;
+            if (r.Under) k = low;
+            float pw = RosterKit.FaceW * k + 4, ph = RosterKit.FaceH * k + 4, left = 4 + pw + 6;
+            if (!r.Under) ph += Mathf.Clamp(ch - 44 - statsH - 6 - ph, 0, HatRoom * k);
+            PlacePortrait(r, k, ph);
+            r.BadgeX = left;
+            r.TextW = cw - left - 6;
+            r.NameSize = SlimNameSize; r.StatsSize = 11;
+            UiKit.SetFontSize(r.Name, r.NameSize);
+            UiKit.SetFontSize(r.Stats, r.StatsSize);
+            UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -52, 4, 4);
+            r.StatsX = r.Under ? left : 8;
+            r.StatsW = cw - r.StatsX - 4;
+            r.StatsTop = r.Under ? 40 : 4 + ph + 4;
+            r.RowX = r.Under ? left : 8;
+            if (!r.Under) { r.StripX = left; r.StripY = ch - 4 - ph; r.StripW = r.TextW; }
+            r.RowBtn.gameObject.SetActive(true);
+        }
+
+        /// <summary>Art pixels a tall hat rises over a hero's own picture.</summary>
+        private const int HatRoom = 7;
+
+        /// <summary>The portrait standing at the bottom of its plate (the plate starts at the card's top left corner).</summary>
+        private void PlacePortrait(Row r, float k, float plateH)
+        {
+            float pw = RosterKit.FaceW * k, ph = RosterKit.FaceH * k;
+            UiKit.PlaceAt(r.Plate.rectTransform, 0, 1, 4, -4, pw + 4, plateH, 0, 1);
+            UiKit.PlaceAt(r.Floor.rectTransform, 0, 1, 4, -4 - plateH + 7 * k, pw + 4, 7 * k, 0, 1);
+            UiKit.PlaceAt(r.Portrait.rectTransform, 0, 1, 6, -4 - plateH + 2 + ph, pw, ph, 0, 1);
             r.HatScale = k;
-            r.BadgeX = r.RowX = left;
-            UiKit.SetFontSize(r.Name, SlimNameSize);
-            UiKit.SetFontSize(r.Stats, 11);
-            r.StatsTop = 42;
-            UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -42, 4, 6);
-            UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 44, 4, r.StatsTop);
-            UiKit.PlaceAt(r.Swap.GetComponent<RectTransform>(), 0, 0, 8, 8, pw, 32, 0, 0);
-            r.RowBtn.gameObject.SetActive(ch >= 8 + 49 * k + 4 + 22 + 4 + 40);
-            UiKit.PlaceAt(r.RowBtn.GetComponent<RectTransform>(), 0, 0, 8, 44, pw, 22, 0, 0);
+            ShowHat(r.Hat, r.HatShown, k);
         }
 
         private const int SlimNameSize = 12;
 
-        /// <summary>Room for words beside the slim portrait, a little under the real width (the widths are estimates).</summary>
-        private static float SlimTextW(Row r) { return (r.CardW - r.TextX - 4) * 0.86f; }
+        /// <summary>Height the numbers take.</summary>
+        private static float StatsH(Row r, string text) { return RosterKit.Lines(r.Stats, text, r.StatsW) * LineH(r.Stats); }
 
-        /// <summary>Height a line of numbers takes on a slim card, wrapped (estimated like the chips).</summary>
-        private static float SlimLineH(Row r, string line)
+        /// <summary>One line of a label as fitted to the pixel font (at some text sizes it comes out bigger than asked).</summary>
+        private static float LineH(Text t) { return t.fontSize * 1.25f; }
+
+        /// <summary>Height the numbers have over whatever stands lowest under them.</summary>
+        private static float StatsRoom(Row r, float bottom) { return r.CardH - r.StatsTop - bottom; }
+
+        private static float StatsBottom(Row r) { return r.StripW > 0 && !SlimStrip(r) ? r.StripY + StripH + 3 : 44; }
+        /// <summary>Row and swap stand beside a slim card's portrait (over the numbers), not between the numbers and the level buttons.</summary>
+        private static bool SlimStrip(Row r) { return r.StripW > 0 && !r.Tall; }
+
+        private const float StripH = 20;
+
+        /// <summary>The numbers of a card: "next awakening" is the first to go when they do not fit (the level button's tooltip has it).</summary>
+        private static string FitStats(Row r, string nums, string buff, string next)
         {
-            return (float)Math.Ceiling((RosterKit.ChipWidth(line, 11) - 12) / SlimTextW(r)) * 11 * 1.4f;
+            string all = buff == null ? nums + "\n" + next : r.Tall ? nums + "\n" + next + "\n" + buff : nums + "\n" + buff + "\n" + next;
+            float room = StatsRoom(r, StatsBottom(r)) + 2, chips = r.ChipsNeed > r.ChipsBeside ? ChipRowH : 0; // chips with no room beside the buttons want a line too
+            if (StatsH(r, all) <= room - chips) return all;
+            string some = buff == null ? nums : nums + "\n" + buff;
+            if (StatsH(r, all) <= room && StatsH(r, some) > room - chips) return all; // dropping a line would not bring the chips back
+            return StatsH(r, some) <= room || buff == null ? some : nums;
         }
 
-        /// <summary>The first lines of <paramref name="lines"/> that fit a slim card (long ones wrap and count more).</summary>
-        private static string FitLines(Row r, System.Collections.Generic.List<string> lines)
-        {
-            float room = r.CardH - r.StatsTop - 44, y = 0;
-            string t = "";
-            foreach (var l in lines)
-            {
-                foreach (var part in l.Split('\n')) y += SlimLineH(r, part);
-                if (t.Length > 0 && y > room) break;
-                t += (t.Length > 0 ? "\n" : "") + l;
-            }
-            return t;
-        }
+        /// <summary>How a card writes damage and HP; the preview puts the longest number there is in its place.</summary>
+        public static Func<double, string> StatNumber = NumberFormat.Short;
 
         private static string PartyBuff(Game g, HeroClass h)
         {
@@ -458,38 +504,52 @@ namespace RatRpg.Unity
                 bool unlocked = g.IsHeroUnlocked(r.H);
                 var mem = g.SlotMember(r.Slot);
                 string name = mem != null ? MemberDef.NameOf(mem) : Loc.HeroName(r.H);
-                if (Slim)
+                bool stars = mem != null && unlocked;
+                string flat = !r.OneLine ? null : name + (L > 0 ? " " + UiKit.Rich(Loc.F("level", L), UiKit.Accent) : "") + (stars ? " " + UiKit.Rich("★" + mem.Stars, UiKit.Accent) : "");
+                int nameSize = Slim ? SlimNameSize : r.Tall && RosterKit.Lines(flat ?? name, r.BigFace, r.BigFont, r.TextW) > 1 ? 12 : 14; // a long name (English) a step smaller
+                if (r.NameSize != nameSize) { r.NameSize = nameSize; UiKit.SetFontSize(r.Name, nameSize); }
+                int nameLines = 1;
+                if (flat != null && RosterKit.Fits(r.Name, flat, r.TextW)) name = flat; // a card short of lines: name, level and stars on one
+                else if (Slim || r.Tall)
                 {
-                    // level on its own line; five stars where they fit, else "★4"
+                    // level on its own line, five stars after it where they fit, else "★4"
+                    nameLines = Math.Min(2, RosterKit.Lines(r.Name, name, r.TextW)) + 1;
                     string lv = L > 0 ? Loc.F("level", L) : "";
                     if (lv != "") name += "\n" + UiKit.Rich(lv, UiKit.Accent);
-                    if (mem != null && unlocked) name += (lv == "" ? "\n" : "  ") + (RosterKit.ChipWidth(lv + "  ★★★★★", SlimNameSize) - 12 <= r.CardW - r.TextX - 4 ? RosterKit.Stars(mem.Stars) : UiKit.Rich("★" + mem.Stars, UiKit.Accent));
+                    if (stars) name += (lv == "" ? "\n" : "  ") + (RosterKit.Fits(r.Name, lv + "  ★★★★★", r.TextW) ? RosterKit.Stars(mem.Stars) : UiKit.Rich("★" + mem.Stars, UiKit.Accent));
                 }
-                else if (L > 0) name += (r.Tall ? "\n" : "  ") + UiKit.Rich(Loc.F("level", L), UiKit.Accent); // a tall card: level on its own line (long English names)
-                if (Slim) { }
-                else if (_compact && mem != null && unlocked) name += "  " + UiKit.Rich("★" + mem.Stars, UiKit.Accent);
-                else if (r.Tall && L > 0 && mem != null && unlocked) name += "  " + RosterKit.Stars(mem.Stars); // on the level line: same baseline
+                else
+                {
+                    if (L > 0) name += "  " + UiKit.Rich(Loc.F("level", L), UiKit.Accent);
+                    if (_compact && stars) name += "  " + UiKit.Rich("★" + mem.Stars, UiKit.Accent);
+                }
+                r.NameLines = nameLines;
+                float nameEnd = (Slim ? 4 : 6) + nameLines * LineH(r.Name);
+                if (r.Tall || r.Under) r.StatsTop = nameEnd + 4;
+                r.NameEnd = nameEnd;
                 UiKit.SetText(r.Name, name);
+                RefreshButtons(g, r, mem, unlocked);
                 string stats;
                 if (!unlocked) stats = Loc.F("locked_zone", HeroDef.Get(r.H).UnlockZone);
                 else if (L == 0) stats = Loc.Get("herodesc_" + HeroDef.Get(r.H).Key);
                 else
                 {
                     int next = (L / Balance.MilestoneEvery + 1) * Balance.MilestoneEvery;
-                    string nums = Loc.F("dps", NumberFormat.Short(g.SlotDmg(r.Slot))) + "  " + Loc.F("hp", NumberFormat.Short(g.SlotMaxHp(r.Slot))); // damage and HP share a line (the badge line took one)
+                    string nums = Loc.F("dps", StatNumber(g.SlotDmg(r.Slot))) + "  " + Loc.F("hp", StatNumber(g.SlotMaxHp(r.Slot))); // damage and HP share a line
+                    if (RosterKit.Lines(r.Stats, nums, r.StatsW) > 1) nums = nums.Replace("  ", "\n"); // too wide: HP under damage, not cut in the middle
                     string buff = PartyBuff(g, r.H);
+                    // three to a row: the effect's numbers without its name when that saves a line (the name's tooltip has it whole)
+                    int colon = Slim && buff != null && RosterKit.Lines(r.Stats, buff, r.StatsW) > 1 ? buff.IndexOf(": ", StringComparison.Ordinal) : -1;
+                    if (colon > 0) buff = buff.Substring(colon + 2);
                     // two of a class: only the higher one's buff counts, the other card says so in grey
                     if (buff != null) buff = g.SlotBuffActive(r.Slot) ? UiKit.Rich(buff, UiKit.Good) : UiKit.Rich(Loc.Get("seat_buff_twice"), UiKit.WithAlpha(UiKit.TextDim, 1));
-                    var lines = new System.Collections.Generic.List<string> { nums };
-                    if (Slim && RosterKit.ChipWidth(nums, 11) - 12 > (r.CardW - r.TextX - 4) * 0.97f) lines[0] = nums.Replace("  ", "\n"); // too wide: HP under damage, not cut in the middle
-                    if (Slim) { if (buff != null) lines.Add(buff); lines.Add(Loc.F("next_milestone", next)); }
-                    else { if (r.Tall || buff == null) lines.Add(Loc.F("next_milestone", next)); if (buff != null) lines.Add(buff); }
-                    stats = Slim ? FitLines(r, lines) : string.Join("\n", lines.ToArray());
+                    stats = FitStats(r, nums, buff, Loc.F("next_milestone", next));
                 }
                 UiKit.SetText(r.Stats, stats);
-                RefreshBadges(g, r, mem, unlocked, stats.Split('\n').Length);
+                RefreshBadges(g, r, mem, unlocked);
                 r.Portrait.color = unlocked ? Color.white : new Color(0.2f, 0.2f, 0.25f, 1);
-                r.Plate.color = unlocked ? UiKit.Hex(PlateColors[(int)r.H]) : UiKit.Panel; // not hired yet: no bright plate behind the silhouette
+                r.Plate.color = unlocked ? PlateColor(r.H) : UiKit.Panel; // not hired yet: no bright plate behind the silhouette
+                r.Floor.color = new Color(0, 0, 0, 0.10f);
                 // a glance at the row says how each hero is doing: hurt below 30% or down, happy after a big moment
                 var unit = g.SlotUnit(r.Slot);
                 int mood = L <= 0 || unit == null ? 0 : (!unit.Alive || unit.HpFrac < 0.3) ? 2 : Time.unscaledTime < r.HappyUntil ? 1 : 0;
@@ -526,32 +586,18 @@ namespace RatRpg.Unity
 
         private const float FlashTime = 1.2f;
 
-        /// <summary>Stars text, quirk/tag/row chips laid out left to right (relaid only when their text changes), swap count.</summary>
-        private void RefreshBadges(Game g, Row r, Member m, bool unlocked, int statLines)
+        /// <summary>Row toggle and swap (with how many could come), and how much room they leave beside them for chips.</summary>
+        private void RefreshButtons(Game g, Row r, Member m, bool unlocked)
         {
-            bool show = unlocked && m != null && !_compact;
             int same = 0; // resting rats who could take this slot: its class, or anyone for a free seat
             if (m != null) for (int c = 0; c < _resting.Length; c++) if (Game.IsHomeSlot(r.Slot) ? c == r.Slot : g.IsHeroUnlocked((HeroClass)c)) same += _resting[c];
             // the list also trades places with, and rests, whoever sits at the table: a free seat always has it
             bool other = m != null && g.CanUnassignSlot(r.Slot);
             for (int i = HeroDef.Count; i < g.PartySlots && !other; i++) other = g.CanSwapSlots(r.Slot, i) && !g.SlotEmpty(i);
-            bool canSwap = (same > 0 || other) && unlocked; // nobody to swap with: no button (it read "↔ 0", UI-28); the row toggle takes its place
+            bool canSwap = (same > 0 || other) && unlocked; // nobody to swap with: no button (it read "↔ 0", UI-28)
             if (r.Swap.gameObject.activeSelf != canSwap) r.Swap.gameObject.SetActive(canSwap);
             if (canSwap) UiKit.SetButton(r.Swap, same > 0 ? Loc.F("roster_swap_n", same) : Loc.Get("roster_swap"), true);
-            var swapRt = r.Swap.GetComponent<RectTransform>();
-            float under = swapRt.sizeDelta.x; // the column under the portrait
-            if (Slim)
-            {
-                // largest text: the word is wider than the small portrait; the button takes what it needs from the level button's end
-                under = r.TextX - 16;
-                float w = canSwap ? Mathf.Max(under, RosterKit.ChipWidth(UiKit.Label(r.Swap).text, 11)) : under;
-                swapRt.sizeDelta = new Vector2(w, swapRt.sizeDelta.y);
-                if (Mathf.Abs(r.RowX - (16 + w)) > 0.1f) { r.RowX = 16 + w; r.Training = -1; }
-            }
             r.Swap.GetComponent<Image>().color = UiKit.Hex("6b5a8a");
-            UiKit.PlaceAt(r.RowBtn.GetComponent<RectTransform>(), 0, 0, 8, canSwap ? 44 : 8, under, canSwap ? 22 : 32, 0, 0);
-            string trait = show && m.Trait != MemberTrait.None ? Loc.Get(MemberDef.TraitLocKey(m.Trait)) : null;
-            string tag = show && m.Tag.HasValue ? RosterKit.TagWithInnate(m.Tag.Value) : null; // A13b: the keyword it is born with
             bool toggle = r.RowBtn.gameObject.activeSelf;
             if (toggle)
             {
@@ -559,50 +605,90 @@ namespace RatRpg.Unity
                 UiKit.SetButton(r.RowBtn, Slim ? Loc.Get(back ? "seat_row_back" : "seat_row_front") : (back ? "◂ " : "") + Loc.Get(back ? "roster_row_back" : "roster_row_front") + (back ? "" : " ▸"), unlocked);
                 r.RowBtn.GetComponent<Image>().color = back ? UiKit.Hex("3f5a74") : UiKit.Hex("6a5a44");
             }
+            r.After = PlaceRowAndSwap(r, canSwap); // where chips may follow the two buttons
+            r.ChipsBeside = r.Tall ? r.CardW - 8 - r.After : 0;
+            r.ChipsNeed = 0;
+            if (Slim || !unlocked || m == null) return;
+            if (m.Trait != MemberTrait.None) r.ChipsNeed += RosterKit.QuirkW(_area) + 5; // its icon alone will do
+            if (m.Tag.HasValue) r.ChipsNeed += RosterKit.ChipWidth(RosterKit.TagName(m.Tag.Value), 11) + (r.ChipsNeed > 0 ? 4 : 0);
+        }
+
+        /// <summary>Stars text and quirk/tag/row chips, left to right (relaid only when their text or place changes).</summary>
+        private void RefreshBadges(Game g, Row r, Member m, bool unlocked)
+        {
+            bool show = unlocked && m != null && !_compact, toggle = r.RowBtn.gameObject.activeSelf;
+            string trait = show && m.Trait != MemberTrait.None ? Loc.Get(MemberDef.TraitLocKey(m.Trait)) : null;
+            string tag = show && m.Tag.HasValue ? RosterKit.TagWithInnate(m.Tag.Value) : null; // A13b: the keyword it is born with
             string row = show && !toggle && g.InBackRowSlot(r.Slot) ? Loc.Get("roster_row_back") : null;
-            // in a tall card the badges follow the level text on the name's second line
-            string lv = r.Tall && show ? Loc.F("level", g.LevelOf(m)) : "";
-            // chips get their own line over the buttons when the stats still fit above it; else they follow the stars
-            bool chipRow = r.Tall && (trait != null || tag != null || row != null)
-                && r.CardH - r.StatsTop - 46 - ChipRowH >= statLines * r.Stats.fontSize * 1.7f;
-            if (Slim)
-            {
-                // stars ride on the level line; quirk and tag chips only where a line is free over the buttons
-                float used = 0;
-                foreach (var l in r.Stats.text.Split('\n')) used += SlimLineH(r, l);
-                chipRow = (trait != null || tag != null) && r.CardH - r.StatsTop - 46 - ChipRowH >= used;
-                if (!chipRow) trait = tag = null;
-                else if (tag != null) tag = RosterKit.TagName(m.Tag.Value); // no room for the keyword's name: the tooltip has it
-                row = null;
-            }
-            string sig = _shown + "|" + _compact + "|" + chipRow + "|" + (int)r.CardW + "|" + (show ? m.Stars : 0) + "|" + trait + "|" + tag + "|" + row + "|" + lv.Length;
+            // where the chips go: a line of their own (tall card: over the buttons; slim: under the level, else over the level
+            // buttons), after the row and swap buttons, or after the stars of a low card
+            float x, y, ay = 0, maxX = r.CardW - 8, bottom = StatsBottom(r);
+            float used = StatsH(r, r.Stats.text);
+            bool any = trait != null || tag != null || row != null, starLine = !r.Tall && !Slim, own = false;
+            if (starLine) { ay = 1; x = r.BadgeX; y = r.BadgeY; }
+            else if (SlimStrip(r) && r.StatsTop - 4 - StripH - 3 - r.NameEnd >= StripH) { x = r.BadgeX; y = r.StripY + StripH + 3; maxX = r.CardW - 4; }
+            else if (any && StatsRoom(r, bottom + ChipRowH) + 2 >= used) { own = true; x = r.StatsX; y = bottom + 1; }
+            else if (r.Tall) { x = r.After; y = r.StripY; }
+            else { trait = tag = null; x = y = 0; } // no room: the name's tooltip has it all
+            float sw = starLine && show ? RosterKit.ChipWidth("★★★★★", r.NameSize) - 6 : 0;
+            // both chips or neither cut: the keyword's name goes first, then the quirk's (its icon stays)
+            float quirkW = trait != null ? RosterKit.QuirkW(_area) + RosterKit.ChipWidth(trait, 11) + 4 : 0;
+            if (tag != null && x + sw + quirkW + RosterKit.ChipWidth(tag, 11) > maxX) tag = RosterKit.TagName(m.Tag.Value);
+            if (trait != null && x + sw + quirkW + (tag != null ? RosterKit.ChipWidth(tag, 11) : -4) > maxX) trait = "";
+            string sig = _shown + "|" + _compact + "|" + own + "|" + (int)r.CardW + "|" + (int)x + "|" + (int)y + "|" + (int)r.StatsTop + "|" + (show ? m.Stars + "" + (int)m.Trait : "") + "|" + trait + "|" + tag + "|" + row;
             if (sig == r.BadgeSig) return;
             r.BadgeSig = sig;
-            // a tall card has the stars in the name text (level line); a middle one has them on the badge line
-            r.Stars.gameObject.SetActive(show && !r.Tall && !Slim);
+            r.Stars.gameObject.SetActive(show && starLine); // the others have the stars in the name text (level line)
             UiKit.SetText(r.Stars, show ? RosterKit.Stars(m.Stars) : "");
-            float sw = RosterKit.ChipWidth("★★★★★", r.Name.fontSize) - 8;
-            float x = r.BadgeX + (lv.Length > 0 ? RosterKit.ChipWidth(lv, r.Name.fontSize) + sw : 0);
-            if (!r.Tall) { UiKit.PlaceAt(r.Stars.rectTransform, 0, 1, x, r.BadgeY, sw, 20, 0, 1); x += sw + 2; }
-            float maxX = r.CardW - 8; // a chip that would run past the card stays hidden (the name's tooltip has it all)
-            float ay = 1, y = r.BadgeY;
-            if (chipRow) { x = r.BadgeX; ay = 0; y = 46; }
-            UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, r.BadgeX, chipRow ? 46 + ChipRowH : 44, 8, r.StatsTop);
-            if (Slim && !chipRow) { r.TraitBox.gameObject.SetActive(false); r.TagBox.gameObject.SetActive(false); r.RowBox.gameObject.SetActive(false); return; }
-            x = PlaceChip(r.TraitBox, r.Trait, trait, x, y, ay, maxX);
+            if (starLine) UiKit.PlaceAt(r.Stars.rectTransform, 0, 1, x, y, sw, 20, 0, 1);
+            UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, r.StatsX, own ? bottom + ChipRowH : bottom, r.CardW - r.StatsX - r.StatsW, r.StatsTop);
+            x += sw;
+            // a chip that would run past the card stays hidden (the name's tooltip has it all)
+            if (trait != null) RosterKit.SetQuirk(r.TraitIcon, m.Trait);
+            x = PlaceChip(r.TraitBox, r.Trait, trait, x, y, ay, maxX, r.TraitIcon);
             x = PlaceChip(r.TagBox, r.Tag, tag, x, y, ay, maxX);
             PlaceChip(r.RowBox, r.RowTag, row, x, y, ay, maxX);
         }
 
+        /// <summary>Row toggle and swap: side by side beside the portrait, under it (low slim card), or swap alone with the level buttons.</summary>
+        private static float PlaceRowAndSwap(Row r, bool canSwap)
+        {
+            RectTransform swap = r.Swap.GetComponent<RectTransform>(), row = r.RowBtn.GetComponent<RectTransform>();
+            float sw = canSwap ? RosterKit.ChipWidth(UiKit.Label(r.Swap).text, 11) : 0, rw = RosterKit.ChipWidth(UiKit.Label(r.RowBtn).text, 11);
+            float levelX = r.StripW > 0 ? r.RowX : r.BadgeX;
+            float after = 0;
+            if (r.StripW > 0)
+            {
+                if (canSwap) rw = Mathf.Min(rw, r.StripW - sw - 3);
+                UiKit.PlaceAt(row, 0, 0, r.StripX, r.StripY, rw, StripH, 0, 0);
+                UiKit.PlaceAt(swap, 0, 0, r.StripX + rw + 3, r.StripY, sw, StripH, 0, 0);
+                after = r.StripX + rw + 3 + (canSwap ? sw + 3 : 0);
+            }
+            else if (r.Under)
+            {
+                // largest words: wider than the small portrait; the button takes what it needs from the level button's end
+                float under = r.BadgeX - 14, w = canSwap ? Mathf.Max(under, sw) : under;
+                UiKit.PlaceAt(swap, 0, 0, 8, 6, w, 30, 0, 0);
+                UiKit.PlaceAt(row, 0, 0, 8, canSwap ? 39 : 6, under, canSwap ? StripH : 30, 0, 0);
+                levelX = 8 + w + 6;
+            }
+            else if (canSwap)
+            {
+                UiKit.PlaceAt(swap, 0, 0, r.BadgeX, 8, sw, 32, 0, 0);
+                levelX = r.BadgeX + sw + 4;
+            }
+            if (Mathf.Abs(r.RowX - levelX) > 0.1f) { r.RowX = levelX; r.Training = -1; }
+            return after;
+        }
+
         private const float ChipRowH = 24;
 
-        private static float PlaceChip(Image box, Text label, string text, float x, float y, float anchorY, float maxX)
+        private static float PlaceChip(Image box, Text label, string text, float x, float y, float anchorY, float maxX, Image icon = null)
         {
-            float w = text == null ? 0 : RosterKit.ChipWidth(text, label.fontSize);
+            float w = text == null ? 0 : RosterKit.FitChip(box, label, icon, text, icon != null);
             if (x + w > maxX) text = null;
             box.gameObject.SetActive(text != null);
             if (text == null) return x;
-            UiKit.SetText(label, text);
             UiKit.PlaceAt(box.rectTransform, 0, anchorY, x, y, w, 20, 0, anchorY);
             return x + w + 4;
         }
@@ -615,6 +701,8 @@ namespace RatRpg.Unity
             string t = UiKit.Rich(MemberDef.NameOf(m), UiKit.Accent) + "  " + RosterKit.Stars(m.Stars) + "\n" + RosterKit.StarsTip(m.Stars);
             if (m.Trait != MemberTrait.None) t += "\n" + RosterKit.TraitTip(m);
             if (m.Tag.HasValue) t += "\n" + RosterKit.TagTip(m.Tag.Value);
+            string buff = _ui.Game.SlotHired(slot) && _ui.Game.SlotBuffActive(slot) ? PartyBuff(_ui.Game, m.Class) : null;
+            if (buff != null) t += "\n" + UiKit.Rich(buff, UiKit.Good); // a small card may have no line for it
             if (_ui.Game.SlotHired(slot) && !_ui.Game.SlotBuffActive(slot) && PartyBuff(_ui.Game, m.Class) != null) t += "\n" + UiKit.Rich(Loc.Get("seat_buff_twice_tip"), UiKit.TextDim);
             return t;
         }

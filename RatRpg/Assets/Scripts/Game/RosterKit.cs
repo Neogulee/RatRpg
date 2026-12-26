@@ -112,6 +112,13 @@ namespace RatRpg.Unity
             return Mathf.Max(1, Mathf.Round(units * k)) / k;
         }
 
+        /// <summary>The biggest whole-pixel scale (canvas units per art pixel, like <see cref="ArtScale"/>) at which a hero fits a box.</summary>
+        public static float FitScale(Transform on, float maxW, float maxH)
+        {
+            float k = CanvasScale(on);
+            return Mathf.Max(1, Mathf.Floor(Mathf.Min(maxW / FaceW, maxH / FaceH) * k + 0.001f)) / k;
+        }
+
         /// <summary>Screen pixels per canvas unit where this lives.</summary>
         public static float CanvasScale(Transform on)
         {
@@ -143,6 +150,98 @@ namespace RatRpg.Unity
             UiKit.Place(t.rectTransform, 0, 0, 1, 1, 4, 0, 4, 0);
             if (tip != null) UiKit.Tooltip(box, tip);
             return t;
+        }
+
+        /// <summary>
+        /// A rat's name with stars (and a level) on one line of a list row, whatever the name: five stars at the asked size, else
+        /// "★4", else a step smaller, else without the level. The longest names ("Persimmon the Ember Mage") wrapped into the next line.
+        /// </summary>
+        public static void NameLine(Text t, int size, float width, Member m, string level = null)
+        {
+            string name = MemberDef.NameOf(m), five = "  " + Stars(m.Stars), one = " " + UiKit.Rich("★" + m.Stars, UiKit.Accent);
+            string lv = level == null ? "" : "  " + UiKit.Rich(level, UiKit.TextDim);
+            foreach (int s in new[] { size, 12, 11 })
+            {
+                UiKit.SetFontSize(t, s);
+                foreach (string text in new[] { name + five + lv, name + one + lv })
+                    if (Fits(t, text, width)) { UiKit.SetText(t, text); return; }
+            }
+            UiKit.SetText(t, name + one);
+        }
+
+        // Advance widths of ' '..'~' in font pixels at each pixel face's design size (12 and 10), one hex digit each: the real ones, as
+        // guesses per letter let "227aj" run into a second line (CI 8041). Everything else (Hangul, stars, arrows) is a full em.
+        private const string Wide11 = "54488a84446846468688888888445656a889877984787a898988898a887464684787886874674a788867688a8875458";
+        private const string Wide9 = "44486872446645446466766666444545866665566256566666656666665444463666665662453866665556666665458";
+
+        /// <summary>Width of a line in a label's face at a font size (color tags left out).</summary>
+        public static float TextWidth(string text, Font face, int size) { float w; Measure(text, face, size, float.MaxValue, out w); return w; }
+
+        /// <summary>Lines a text takes in a label this wide: words kept whole, "\n" counted, color tags left out.</summary>
+        public static int Lines(string text, Font face, int size, float width) { float w; return Measure(text, face, size, width, out w); }
+        public static int Lines(Text t, string text, float width) { return Lines(text, t.font, t.fontSize, width); }
+
+        private static int Measure(string text, Font face, int size, float width, out float widest)
+        {
+            bool nine = face != null && face.name == "Galmuri9";
+            string table = nine ? Wide9 : Wide11;
+            float em = nine ? size / 10f : size / 12f, line = 0, word = 0;
+            int lines = 1;
+            bool tag = false;
+            widest = 0;
+            foreach (char c in text)
+            {
+                if (c == '<') { tag = true; continue; }
+                if (c == '>' && tag) { tag = false; continue; }
+                if (tag) continue;
+                if (c == '\n') { widest = Mathf.Max(widest, line); lines++; line = word = 0; continue; }
+                int d = c >= ' ' && c <= '~' ? table[c - ' '] : 0;
+                float w = d > 0 ? (d >= 'a' ? d - 'a' + 10 : d - '0') * em : c == '·' ? 4 * em : c == '×' ? 8 * em : size;
+                line += w;
+                word = c == ' ' ? 0 : word + w;
+                if (line > width + 0.5f && word > 0 && word < line) { widest = Mathf.Max(widest, line - word); lines++; line = word; } // the word goes down whole
+            }
+            widest = Mathf.Max(widest, line);
+            return lines;
+        }
+
+        /// <summary>Does this fit on one line of the label?</summary>
+        public static bool Fits(Text t, string text, float width) { return TextWidth(text, t.font, t.fontSize) <= width; }
+
+        // ---- quirk icons (C: icon_trait_1..8, 12x12)
+        /// <summary>Width a quirk's icon takes here with the gap after it.</summary>
+        public static float QuirkW(Transform on) { return 12 * FaceScale(on) + 3; }
+
+        /// <summary>Show a rat's quirk in an icon made by <see cref="UiKit.Icon"/> with track: false (hidden for a rat without one).</summary>
+        public static bool SetQuirk(Image icon, MemberTrait t)
+        {
+            var sp = t == MemberTrait.None ? null : SpriteFactory.Get("icon_trait_" + (int)t);
+            icon.sprite = sp;
+            icon.enabled = sp != null;
+            return sp != null;
+        }
+
+        /// <summary>A quirk's icon before the words of a list row's line (<paramref name="mid"/>: the line's middle from the row's top); returns how far the words move right.</summary>
+        public static float RowQuirk(Transform row, Member m, float x, float mid)
+        {
+            var icon = UiKit.Icon("Quirk", row, "icon_trait_1", 1, false);
+            if (!SetQuirk(icon, m.Trait)) return 0;
+            float s = 12 * FaceScale(row);
+            UiKit.PlaceAt(icon.rectTransform, 0, 1, x, -mid, s, s, 0, 0.5f);
+            return QuirkW(row);
+        }
+
+        /// <summary>A chip as wide as its words, with an icon before them (no words: the icon alone). Its left end at x; returns the width.</summary>
+        public static float FitChip(Image box, Text label, Image icon, string text, bool withIcon)
+        {
+            float iw = withIcon ? QuirkW(box.transform) : 0, s = iw - 3;
+            bool words = !string.IsNullOrEmpty(text);
+            float w = words ? iw + ChipWidth(text, label.fontSize) : iw + 5;
+            UiKit.SetText(label, words ? text : "");
+            UiKit.Place(label.rectTransform, 0, 0, 1, 1, 4 + iw, 0, 4, 0);
+            if (withIcon) UiKit.PlaceAt(icon.rectTransform, 0, 0.5f, 4, 0, s, s, 0, 0.5f);
+            box.rectTransform.sizeDelta = new Vector2(w, 20);
+            return w;
         }
 
         /// <summary>A light top edge and a dark bottom edge: this one can be pressed (the chips beside it are flat and dark, only to read).</summary>

@@ -39,6 +39,10 @@ public static partial class PreviewProgram
         var env = Environment.GetEnvironmentVariable("PREVIEW_SEED");
         ulong seed = string.IsNullOrEmpty(env) ? (ulong)DateTime.UtcNow.Ticks : ulong.Parse(env);
         Console.WriteLine("[preview] seed " + seed + " (set PREVIEW_SEED to replay)");
+        // nothing that decides the tour may come from the wall clock, or the seed would not replay
+        GameRunner.OfflineFixedSlices = 20;
+        ulong games = 0;
+        GameRunner.NewGameSeed = () => seed + 7919 * ++games;
         var fresh = new GameState { RngState = seed };
         File.WriteAllText(Path.Combine(FakeRuntime.DataPath, "save.json"), SaveCodec.Serialize(fresh));
 

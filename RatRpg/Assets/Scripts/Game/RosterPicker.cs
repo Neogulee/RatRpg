@@ -117,14 +117,20 @@ namespace RatRpg.Unity
             face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
             RosterKit.PlaceFace(face, 8, 72);
             string lv = g.LevelOf(m) > 0 ? Loc.F("level", g.LevelOf(m)) : Loc.Get("roster_rookie");
-            var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars) + "  " + UiKit.Rich(lv, UiKit.TextDim), 14, TextAnchor.LowerLeft);
+            var name = UiKit.Text("Name", row, "", 14, TextAnchor.LowerLeft);
+            float textW = _root.rect.width - 12 - 4 - left - (isCur ? narrow ? 120 : 172 : textRight);
+            RosterKit.NameLine(name, 14, textW, m, lv);
             UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -28, isCur ? narrow ? 120 : 172 : textRight, 4);
             string line = RosterKit.TraitName(m);
             if (m.Tag.HasValue) line += "  ·  " + RosterKit.TagWithInnate(m.Tag.Value);
             string delta = isCur || g.SlotOf(m) >= 0 ? null : TagDelta(g, m, cur);
+            var sub = UiKit.Text("Sub", row, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
+            float quirk = RosterKit.RowQuirk(row, m, left, 30 + sub.fontSize * 0.65f);
+            textW -= quirk;
+            if (m.Tag.HasValue && !RosterKit.Fits(sub, line, textW)) line = RosterKit.TraitName(m) + "  ·  " + RosterKit.TagName(m.Tag.Value); // the keyword's name is in the tooltip
             if (delta != null) line += "\n" + delta;
-            var sub = UiKit.Text("Sub", row, line, 12, TextAnchor.UpperLeft, UiKit.TextDim);
-            UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left, -70, isCur ? narrow ? 120 : 172 : textRight, 30); // two lines: quirk · tag, then the tag change
+            UiKit.SetText(sub, line);
+            UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left + quirk, -70, isCur ? narrow ? 120 : 172 : textRight, 30); // two lines: quirk · tag, then the tag change
             if (isCur)
             {
                 var on = UiKit.Text("OnTrip", row, Loc.Get("roster_on_trip"), 12, TextAnchor.MiddleCenter, UiKit.Accent);
