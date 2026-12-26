@@ -953,7 +953,6 @@ namespace RatRpg.Unity
                 else if (front != null && front != _topmostLeftTo) Debug.Log("[window] " + Clock() + " not on top: " + front + " is in front and always on top itself");
                 _topmostLeftTo = back ? null : front;
             }
-            if (Transparent && !_transparentFailed && _windowPlaced) TransparentUi.Apply(true); // UI built since the last pass
             if (busy) _perfYield += elapsed; else if (mini) _perfMini += elapsed;
         }
 

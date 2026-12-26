@@ -10,6 +10,8 @@ using UnityEngine;
 /// The Windows branch of the window code (WindowTools, GameRunner's policies) against a fake user32 (win32.c): size and place,
 /// minimize, always on top, stepping back for fullscreen apps, dragging, a hung Explorer. It shows what the game asks of
 /// Windows and when - not what a real Windows makes of it (notes/real-unity-checklist.md stays).
+/// Nothing here depends on how fast the machine is: game time is counted in frames, the game's random numbers have a fixed
+/// seed, and each frame ends only when the shell questions asked on worker threads are answered (or are held on purpose).
 /// Run: tools/win32fake/run.sh
 /// </summary>
 public static unsafe class Win32Fake
@@ -22,7 +24,7 @@ public static unsafe class Win32Fake
     {
         public R Game, Other, Monitor, Work;
         public int GameStyle, GameEx, OtherStyle, OtherEx, GameZ, OtherZ, Foreground, Iconic, CursorX, CursorY, KeyLeft, KeyAlt;
-        public int ShellState, AutoHide, ShellHangMs, Moves, AppBar, ShellAsked, Styles, MainThreadShellCalls;
+        public int ShellState, AutoHide, ShellHeld, Moves, AppBar, ShellAsked, Styles, MainThreadShellCalls;
         public fixed char OtherClass[64];
     }
 
@@ -40,20 +42,61 @@ public static unsafe class Win32Fake
         if (!ok) _failed++;
     }
 
-    /// <summary>Game time at 20 fps; a moment of real time per frame lets the shell questions on worker threads finish.</summary>
-    private static double Run(float seconds, Action eachFrame = null)
+    /// <summary>Game time at 20 fps.</summary>
+    private static void Run(float seconds, Action eachFrame = null)
     {
-        double worst = 0;
         for (int i = 0; i < (int)(seconds * 20); i++)
         {
             if (eachFrame != null) eachFrame();
             if (W->Iconic == 0) { Screen.width = W->Game.Ri - W->Game.L; Screen.height = W->Game.B - W->Game.T; }
-            var t = Stopwatch.StartNew();
             FakeRuntime.Frame(0.05f);
-            worst = Math.Max(worst, t.Elapsed.TotalMilliseconds);
+            DrawMaterials();
+            if (W->ShellHeld == 0) ShellAnswers();
+        }
+    }
+
+    private static readonly FieldInfo BarsBusy = Private("_barsBusy"), StateBusy = Private("_stateBusy"), Bars = Private("_bars");
+    private static FieldInfo Private(string name)
+    {
+        return typeof(WindowTools).GetField(name, BindingFlags.NonPublic | BindingFlags.Static) ?? throw new Exception("WindowTools." + name + " is gone: tell Win32Fake what replaced it");
+    }
+
+    /// <summary>Wait until no shell question is open. The two minutes only turn a real deadlock into an error.</summary>
+    private static void ShellAnswers()
+    {
+        var t = Stopwatch.StartNew();
+        while ((int)BarsBusy.GetValue(null) != 0 || (int)StateBusy.GetValue(null) != 0)
+        {
+            if (t.Elapsed.TotalMinutes > 2) throw new Exception("a shell question never came back");
             Thread.Sleep(1);
         }
-        return worst;
+    }
+
+    // ---- which material the frame was drawn with: see-through needs the premultiplied one on every graphic, in its first frame too
+    private static bool _watchMaterials;
+    private static int _drawnRight, _drawnWrong, _wrongFrames;
+    private static string _firstWrong;
+
+    private static void DrawMaterials()
+    {
+        int wrong = 0;
+        foreach (var g in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None))
+        {
+            if (!g.gameObject.activeInHierarchy) { g.MaterialDirty = true; continue; } // rebuilt when shown (OnEnable)
+            if (g.MaterialDirty) { g.Drawn = g.material; g.MaterialDirty = false; }
+            if (!_watchMaterials) continue;
+            if ((g.Drawn != UnityEngine.UI.Graphic.CanvasDefault) == Runner.FullCanvas) { _drawnRight++; continue; }
+            wrong++;
+            if (_firstWrong == null) _firstWrong = g.gameObject.name;
+        }
+        _drawnWrong += wrong;
+        if (wrong > 0) _wrongFrames++;
+    }
+
+    private static void CheckMaterials(string what)
+    {
+        Check(what, _drawnWrong == 0 && _drawnRight > 100, _drawnWrong + " times in " + _wrongFrames + " frames (first: " + _firstWrong + "), right " + _drawnRight + " times");
+        _drawnRight = _drawnWrong = _wrongFrames = 0; _firstWrong = null;
     }
 
     private static void Front(string cls, R at, uint style, int ex, int shell)
@@ -81,6 +124,7 @@ public static unsafe class Win32Fake
         W->Foreground = GAME;
         Screen.Resized = (w, h) => { if (W->Iconic == 0) { W->Game.Ri = W->Game.L + w; W->Game.B = W->Game.T + h; } };
         System.IO.Directory.CreateDirectory(FakeRuntime.DataPath);
+        System.IO.File.WriteAllText(System.IO.Path.Combine(FakeRuntime.DataPath, "save.json"), RatRpg.Core.SaveCodec.Serialize(new RatRpg.Core.GameState { RngState = 8041 }));
         AppDomain.CurrentDomain.ProcessExit += (_, __) => { try { System.IO.Directory.Delete(FakeRuntime.DataPath, true); } catch (Exception) { } };
 
         Console.WriteLine("start");
@@ -90,6 +134,7 @@ public static unsafe class Win32Fake
         Check("the window is the work area", Same(W->Game, W->Work), W->Game.ToString());
         Check("frameless and on top", (W->GameStyle & 0x00C00000) == 0 && OnTop, W->GameStyle.ToString("X8") + " ex " + W->GameEx.ToString("X"));
 
+        _watchMaterials = true;
         FullscreenApp();
         LostTopmost();
         Clicks();
@@ -159,16 +204,15 @@ public static unsafe class Win32Fake
         Check("over the ground: the game takes them", (W->GameEx & ClickThrough) == 0, "they pass through");
     }
 
-    /// <summary>The see-through material reaches hidden UI too, and the once-a-second pass leaves next to no garbage (PLAT-09).</summary>
+    /// <summary>Soft edges are drawn for the see-through window (TransparentUi), whatever was made a moment ago.</summary>
     private static void SoftEdges()
     {
         Console.WriteLine("see-through material");
-        int all = 0, plain = 0;
-        foreach (var g in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None)) { all++; if (g.material == g.defaultMaterial) plain++; }
-        Check("on every graphic, hidden ones included", all > 100 && plain == 0, plain + " of " + all + " without");
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 10; i++) TransparentUi.Apply(true);
-        Console.WriteLine("        " + all + " graphics, " + (GC.GetAllocatedBytesForCurrentThread() - before) / 10 + " bytes a pass (most of it this fake's own bookkeeping)");
+        Run(20f); // a fight: coins, projectiles and numbers come and go within a second
+        CheckMaterials("every graphic of every frame so far, new ones from their first frame");
+        UiRoot.Current.ShowPopup("title", "body", "ok", null, null, null);
+        Run(0.05f);
+        CheckMaterials("a popup in its first frame");
     }
 
     private static void Minimized()
@@ -214,6 +258,7 @@ public static unsafe class Win32Fake
         Check("on again: the whole work area", Runner.FullCanvas && Same(W->Game, W->Work), W->Game.ToString());
         Runner.Transparent = false;
         Run(0.6f);
+        CheckMaterials("the right material after every switch, both ways");
         Check("off: a strip, on the taskbar", W->Game.B == W->Work.B && W->Game.B - W->Game.T < 400, W->Game.ToString());
     }
 
@@ -224,20 +269,23 @@ public static unsafe class Win32Fake
         W->AutoHide = 1;
         W->Work = W->Monitor;
         Run(3f);
-        W->ShellHangMs = 1500;
-        Run(11f); // the last answers are old: the next look asks again
+        W->ShellHeld = 1; // from here on nobody gets an answer
+        object bars = Bars.GetValue(null);
+        Check("(the taskbar's last answer is known)", bars != null, "it was never asked: this check would prove nothing");
+        if (bars != null) bars.GetType().GetField("Tick").SetValue(bars, unchecked(Environment.TickCount - 20000)); // and it is old: the next look asks again
         int asked = W->AppBar, x = W->Game.L, y = W->Game.T;
         W->CursorX = 700; W->CursorY = W->Game.T + 100;
         WindowTools.BeginDrag();
         W->KeyLeft = 1;
-        double worst = Run(3f, () => { W->CursorX += 2; W->CursorY -= 5; });
+        Run(3f, () => { W->CursorX += 2; W->CursorY -= 5; });
         W->KeyLeft = 0;
         Run(0.2f);
         Check("the window followed", y - W->Game.T >= 250, x + "," + y + " -> " + W->Game);
-        Check("Explorer was asked at most twice in 60 frames", W->AppBar - asked <= 2, (W->AppBar - asked) + " times");
-        Check("no frame waited for it", worst < 700, worst.ToString("0") + " ms");
+        // the frames above all ran while it did not answer, so none of them waited; and the open question is not asked again
+        for (int i = 0; i < 120000 && W->AppBar == asked; i++) Thread.Sleep(1); // the worker may not have had its turn yet
+        Check("one question to Explorer in 60 frames, still open", W->AppBar - asked == 1 && (int)BarsBusy.GetValue(null) == 1, (W->AppBar - asked) + " times, open " + BarsBusy.GetValue(null));
         Check("never asked on the main thread", W->MainThreadShellCalls == 0, W->MainThreadShellCalls + " times");
-        W->ShellHangMs = 0;
-        Thread.Sleep(1600);
+        W->ShellHeld = 0;
+        ShellAnswers();
     }
 }

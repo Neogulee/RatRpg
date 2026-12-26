@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,7 +7,7 @@ namespace RatRpg.Unity
     /// Alpha-correct UI drawing for the transparent window (E). uGUI's default material blends the alpha channel with
     /// SrcAlpha too, so anything drawn at alpha a over the cleared window stores a*a; DWM composes that as
     /// premultiplied alpha and soft pixels (faint far hills, text edges, shadows) look hazier than drawn.
-    /// While the window is transparent, every Graphic still on its default material gets RatRpg/UiPremulAlpha
+    /// While the window is transparent, every Graphic on the default material draws with RatRpg/UiPremulAlpha
     /// (same look, alpha blended One/OneMinusSrcAlpha); graphics with their own material are left alone.
     /// Windows player only: elsewhere nothing composes the window, so it is a no-op.
     /// </summary>
@@ -17,7 +16,6 @@ namespace RatRpg.Unity
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
         private static Material _mat;
         private static bool _tried;
-        private static readonly List<Graphic> _graphics = new List<Graphic>(512); // reused: this runs every second for days
 
         private static Material Mat
         {
@@ -32,24 +30,27 @@ namespace RatRpg.Unity
             }
         }
 
-        /// <summary>Swap materials on every Graphic (call when transparency changes and about once a second, to catch UI
-        /// built since). Walks the canvases into one reused list instead of FindObjectsByType's new array of hundreds
-        /// (PLAT-09); hidden graphics are included, so a menu is right on its first frame.</summary>
+        private static bool _on;
+
+        /// <summary>
+        /// Call when transparency changes. What is swapped is uGUI's own default material, so a graphic made later has the
+        /// right one from its first frame. (It used to be handed out once a second to whatever existed by then: coins,
+        /// projectiles and damage numbers live shorter than that and were drawn hazy all their life, a popup or a speech
+        /// bubble for up to its first second - found by win32fake failing now and then.)
+        /// </summary>
         public static void Apply(bool transparent)
         {
-            var m = Mat;
-            if (m == null) return;
-            foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
-            {
-                if (!c.isRootCanvas) continue; // reached through its root
-                c.GetComponentsInChildren(true, _graphics);
-                foreach (var g in _graphics)
-                {
-                    if (transparent) { if (g.material == g.defaultMaterial) g.material = m; }
-                    else if (g.material == m) g.material = null; // back to the default
-                }
-            }
-            _graphics.Clear();
+            if (transparent == _on || Mat == null) return;
+            _on = transparent;
+            Default.Set(transparent ? Mat : null);
+            // those already on screen pick it up at their next rebuild (hidden ones rebuild anyway when shown)
+            foreach (var g in Object.FindObjectsByType<Graphic>(FindObjectsSortMode.None)) g.SetMaterialDirty();
+        }
+
+        /// <summary>Never created: a subclass is what may set Graphic's shared default (null = Unity's own again).</summary>
+        private abstract class Default : Graphic
+        {
+            public static void Set(Material m) { s_DefaultUI = m; }
         }
 #else
         public static void Apply(bool transparent) { }

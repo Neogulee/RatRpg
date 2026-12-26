@@ -272,6 +272,8 @@ namespace UnityEngine.UI
         public RectTransform rectTransform { get { return null; } }
         public virtual Material material { get; set; }
         public virtual Material defaultMaterial { get { return null; } }
+        protected static Material s_DefaultUI = null;
+        public virtual void SetMaterialDirty() { }
     }
     public class MaskableGraphic : Graphic { }
     public class Image : MaskableGraphic

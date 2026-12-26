@@ -566,10 +566,18 @@ namespace UnityEngine.UI
 
     public class Graphic : UIBehaviour
     {
-        private static readonly Material Default = new Material();
+        // as in uGUI's Graphic.cs: one shared default, taken from the canvas when nobody has set it
+        internal static readonly Material CanvasDefault = new Material();
+        protected static Material s_DefaultUI = null;
+        public static Material defaultGraphicMaterial { get { return s_DefaultUI ?? (s_DefaultUI = CanvasDefault); } }
         private Material _material;
-        public Material defaultMaterial { get { return Default; } }
-        public Material material { get { return _material ?? Default; } set { _material = value; } }
+        public Material defaultMaterial { get { return defaultGraphicMaterial; } }
+        public Material material { get { return _material ?? defaultMaterial; } set { _material = value; SetMaterialDirty(); } }
+        /// <summary>What the renderer has: set by a rebuild (a new graphic's first, or after SetMaterialDirty) before the frame is
+        /// drawn, not by the getter.</summary>
+        internal Material Drawn;
+        internal bool MaterialDirty = true;
+        public virtual void SetMaterialDirty() { MaterialDirty = true; }
         public Color color { get; set; } = Color.white;
         public bool raycastTarget { get; set; } = true;
         public RectTransform rectTransform { get { return (RectTransform)transform; } }
