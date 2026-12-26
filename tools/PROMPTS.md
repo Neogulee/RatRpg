@@ -147,3 +147,36 @@ exactly on the bottom edge, never cropped. On a plain [배경색] background, no
 ```
 나무: apple tree with red apples and white blossoms / cherry blossom tree with drifting petals / giant red toadstool with baby mushrooms and a fern / tall violet mushroom with a tiny hanging lantern / teal-gray iron standpipe with a brass valve wheel on a brick base / old iron street lamp post with a glowing lantern / ball-shaped topiary in a terracotta pot / topiary clipped into a sitting cat / short plump dark-teal fir with golden star ornaments / tall slender fir with a golden star on top. 덤불은 `A cute low … bush`로 같은 틀(36×22도 `rd_lite`로 잘 나왔다).
 
+
+## 식구 머리 모양 (2026-12-26, 편집 도구 `inpainting`, RD Core, 장당 $0.12, 52×52)
+같은 직업 식구가 색만 달랐던 것 → 영웅 원본의 **머리카락 자리만** 다시 그린다. 얼굴·귀·머리 장식·몸·소품은 원본 픽셀 그대로라 `heroes_tea.py`가 만드는 프레임 28장이 전부 그대로 나온다. 순서는 `tools/hero_styles.py` 맨 위(prep → 인페인팅 → take → sheet).
+
+- 넣는 그림: `hero_styles.py prep <키> <폴더> [head|long]`이 만든 `<키>_in.png`(게임 팔레트로 맞춘 기본 프레임을 단색 바탕에: 밝은 머리·갈색 머리는 하늘색 `b0d8f0`, 검은 머리는 연두 `bfe6b0`)와 `<키>_<방>_mask.png`.
+- **마스크는 RGBA: 알파 0 = 지킴, 불투명 흰색 = 다시 그림.** 흑백 RGB로 보내면 그림 전체를 새로 그린다(첫 장을 이렇게 버림). `soft_inpaint: false`.
+- 방(`head` = 머리 둘레에서 어깨까지, `long` = 몸 양옆까지)은 머리가 자랄 수 있는 빈 칸이다. 소품 상자, 눈·입, 머리 장식(머리띠·새싹·모자)은 항상 잠근다. 몸 옆 띠는 폭이 4~6칸이라 "긴 양갈래"는 판자처럼 나온다 → 어깨에서 끝나는 모양을 고른다.
+- 결과 URL(`cloudfront.net`)이 막힌 환경에서는 `list_inference_requests`가 주는 저장소 URL(`…s3.amazonaws.com/api-activity/…`)로 받는다.
+
+프롬프트 틀(머리 설명만 바꿈, 끝 문장의 바탕색은 넣은 그림과 같게):
+```
+Her hair, redrawn: [머리 설명]. The same cute chibi mouse-eared girl[ with a tiny witch hat], flat two-tone cel shading,
+soft dark-brown outlines, on a plain light sky-blue background.
+```
+
+| 키 · 번호 | 방 | 머리 설명 |
+|---|---|---|
+| digger 1 | head | chestnut-brown hair with fluffy rounded bangs above her eyes and two short low pigtails, one on each side of her face, each tied with a tiny yellow ribbon; the fluffy pigtails end at her shoulders |
+| digger 2 | head | chestnut-brown hair with soft rounded bangs above her eyes and two big bouncy spiral ringlet curls, one hanging beside each cheek down to her shoulders, like drill curls; the hair fully covers the sides of her head |
+| slinger 1 | head | a short reddish-brown auburn bob cut with fluffy rounded bangs above her eyes, the ends curling in at her jaw on both sides, with one small red ribbon bow on the side of her head; no twin tails |
+| slinger 2 | head | shoulder-length fluffy wavy reddish-brown auburn hair worn loose, with soft rounded bangs above her eyes, the wavy ends resting on her shoulders on both sides, and one red ribbon hairband across the top of her head with a small bow; no twin tails (머리띠·리본은 받은 뒤 손으로 정리: `hero_styles.FIX`) |
+| herbalist 1 | long | cream-blonde hair with soft rounded bangs above her eyes, tied into two long thick braids that hang down in front of her shoulders on both sides of her body, each braid ending in a small green ribbon |
+| herbalist 2 | head | a short fluffy cream-blonde bob cut with soft rounded bangs above her eyes, the ends curling in at her chin on both sides; no long hair, her shoulders and arms are fully visible below the bob (+ `in a sage-green dress`) |
+| embermage 1 | head | glossy black hair with blunt straight bangs above her eyes and two short low pigtails, one on each side of her face, each tied with a tiny orange ribbon; the fluffy pigtails stick out sideways and end at her shoulders |
+| embermage 2 | head | a short glossy black bob cut with blunt straight bangs above her eyes, the ends curling in at her chin on both sides, with one small ahoge cowlick; no long hair, her neck and shoulders are visible below the bob |
+
+### 머리 모양에서 배운 것
+- 아주 짧은 머리(픽시 컷)는 쓰지 않는다: 머리카락이 가리던 자리에 **사람 귀**를 그린다(쥐 귀까지 귀가 넷). 머리띠를 턱 끈처럼 늘이기도 했다. "the hair fully covers the sides of her head"를 넣으면 막을 수 있다.
+- 옆으로 묶는 머리(사이드 포니테일)는 좌우를 반대로 그리고 꼬리와 엉켰다. 좌우가 같은 모양이 안전하다.
+- 가운데 가르마는 이마가 넓어져 나이 들어 보였다.
+- 생성본의 머리색은 원본보다 어둡거나 살구색으로 나온다. `hero_styles.snap()`이 밝기 순으로 다시 두 색(밝은 쪽·그늘)으로 나누고, 살색은 얼굴 옆에서만, 귀 색은 귀 옆에서만, 리본 색은 같은 색조일 때만 받는다(크림색 머리가 살색으로 넘어가던 것).
+- 양말의 빨간 줄처럼 머리색과 같은 색이 몸에 있으면 마스크에 딸려 들어간다 → 머리와 이어진 칸만 쓴다(`_head_part`).
+- 고른 것 8장 + 버린 것 8장(마스크 형식 실수 1, 긴 양갈래 판자 모양 2, 픽시 2, 옆머리 1, 가르마 1, 불씨술사 롤 머리 1 — 양갈래 쪽이 더 깔끔해서) = 16장 $1.92.

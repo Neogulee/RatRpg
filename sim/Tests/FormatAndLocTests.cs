@@ -443,5 +443,32 @@ namespace RatRpg.Sim
             A.True(sites >= 10 && tables >= 2, "the scan saw " + sites + " built or chosen keys and " + tables + " tables");
             A.True(missing.Count == 0, missing.Count + " text keys that code can ask for do not exist:\n    " + string.Join("\n    ", missing));
         }
+
+        [Test] public static void Loc_BaseTable_HasNoDuplicateKeys()
+        {
+            // 12-26 (N-1): Loc.cs fills its table with ["key"] = ... lines, and a second line with the same key silently
+            // replaces the first. "skill_unlocked" stood twice, so a hero reaching Lv.10 was announced with the later,
+            // stale sentence ("click the button right of the zone title"). The stream files use Add(), which throws on a
+            // repeat; the base table can only be checked from its source text.
+            string root = Kit.RepoRoot();
+            A.True(root != null, "repo root");
+            string src = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "RatRpg", "Assets", "Scripts", "Core", "Loc.cs"));
+            var seen = new Dictionary<string, int>();
+            var twice = new List<string>();
+            int line = 0;
+            foreach (var text in src.Split('\n'))
+            {
+                line++;
+                var m = Regex.Match(text, @"^\s*\[""([^""]+)""\]\s*=");
+                if (!m.Success) continue;
+                string key = m.Groups[1].Value;
+                int first;
+                if (seen.TryGetValue(key, out first)) twice.Add(key + " (lines " + first + " and " + line + ")");
+                else seen[key] = line;
+            }
+            A.True(seen.Count >= 200, "the scan saw only " + seen.Count + " keys of the base table");
+            A.True(twice.Count == 0, "Loc.cs defines a key twice (the later line wins silently): " + string.Join(", ", twice));
+            foreach (var key in seen.Keys) A.True(Loc.Has(key), key + " is in the source but not in the table");
+        }
     }
 }
