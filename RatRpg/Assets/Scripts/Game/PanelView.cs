@@ -50,9 +50,7 @@ namespace RatRpg.Unity
                 var label = UiKit.Label(b);
                 label.alignment = TextAnchor.MiddleLeft;
                 UiKit.Place(label.rectTransform, 0, 0, 1, 1, 38, 0, 4, 0);
-                var ic = UiKit.Icon("Icon", b.transform, "icon_" + TabKeys[i], 2); // sized by Icon: whole screen pixels
-                if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, 21, 0, ic.rectTransform.sizeDelta.x, ic.rectTransform.sizeDelta.y);
-                else ic.enabled = false;
+                Art(b.transform, "icon_" + TabKeys[i], 0.5f, 21, 0);
                 var band = UiKit.Image("Band", b.transform, UiKit.Accent); // brass edge on the open page's tab
                 UiKit.Place(band.rectTransform, 0, 0, 0, 1, 0, 0, -4, 0);
                 _bands[i] = band;
@@ -72,6 +70,7 @@ namespace RatRpg.Unity
             _content = UiKit.Rect("Content", rt);
             UiKit.Place(_content, 0, 0, 1, 1, TabColumnW + 6, 4, 4, 4);
             LayoutTabs();
+            FitArt();
             Select(_lastTab);
         }
 
@@ -83,8 +82,7 @@ namespace RatRpg.Unity
         /// <summary>Resource line <paramref name="slot"/> (0 = bottom) under the tabs: icon and amount.</summary>
         private Text Resource(RectTransform parent, string icon, int slot, string tipKey)
         {
-            var ic = UiKit.Icon("Icon", parent, icon, 2);
-            UiKit.PlaceAt(ic.rectTransform, 0, 0, 10, slot * 21 + 10, ic.rectTransform.sizeDelta.x, ic.rectTransform.sizeDelta.y);
+            var ic = Art(parent, icon, 0, 10, slot * 21 + 10);
             ic.raycastTarget = true;
             UiKit.Tooltip(ic, () => Loc.Get(tipKey));
             var t = UiKit.Text("Value", parent, "", 12, TextAnchor.MiddleLeft);
@@ -93,6 +91,44 @@ namespace RatRpg.Unity
             t.raycastTarget = true; // what it is, where it comes from, what it buys
             UiKit.Tooltip(t, () => Loc.Get(tipKey));
             return t;
+        }
+
+        private readonly System.Collections.Generic.List<Image> _art = new System.Collections.Generic.List<Image>();
+        private float _artFor; // the canvas scale the column's pictures were sized for
+
+        /// <summary>A picture of the tab column at about 2 units per art pixel, on whole screen pixels at every text size (UI-22).</summary>
+        private Image Art(Transform parent, string key, float anchorY, float x, float y)
+        {
+            var img = LootArt.Pic("Icon", parent, key, 1);
+            img.enabled = img.sprite != null;
+            UiKit.PlaceAt(img.rectTransform, 0, anchorY, x, y, 0, 0);
+            _art.Add(img);
+            return img;
+        }
+
+        /// <summary>
+        /// The text size changed while the menu is open: pictures sized for the old canvas scale would sit between pixels
+        /// (x3.33) until the menu is built again. The column's are sized again, the open page is built again; the settings
+        /// page, where the change was made, looks after itself (it must not jump back to its top).
+        /// </summary>
+        private void FitArt()
+        {
+            float k = UiKit.CanvasScaleOf(transform);
+            if (Mathf.Abs(k - _artFor) < 0.001f) return;
+            bool first = _artFor == 0;
+            _artFor = k;
+            foreach (var img in _art)
+            {
+                if (img.sprite == null) continue;
+                float u = LootArt.Snap(img.transform, 2);
+                img.rectTransform.sizeDelta = new Vector2(img.sprite.rect.width * u, img.sprite.rect.height * u);
+            }
+            if (first) return;
+            for (int i = 0; i < _tabButtons.Length; i++) Dress(i);
+            if (_tab is SettingsTab) return;
+            int open = _tabIndex;
+            _tabIndex = -1;
+            Select(open);
         }
 
         /// <summary>Tabs share the column's height above the resources (44 high when there is room, the menu window can be short).</summary>
@@ -110,15 +146,7 @@ namespace RatRpg.Unity
             if (idx == _tabIndex) return;
             _tabIndex = idx;
             _lastTab = idx;
-            for (int i = 0; i < _tabButtons.Length; i++)
-            {
-                // 12-25 (UI-11): the open tab was 6 shades from the others; now wood with a brass edge against dark ones
-                var face = _tabButtons[i].GetComponent<Image>();
-                bool on = i == idx;
-                UiKit.SetFrame(face, on ? "ui_tab_on" : "ui_tab_off", LootArt.Snap(face.transform, 1), on ? UiKit.Hex("b08858") : UiKit.BtnOffColor);
-                UiKit.Label(_tabButtons[i]).color = on ? TabOnText : TabOffText;
-                _bands[i].enabled = on;
-            }
+            for (int i = 0; i < _tabButtons.Length; i++) Dress(i);
             UiKit.Clear(_content);
             switch (idx)
             {
@@ -135,6 +163,16 @@ namespace RatRpg.Unity
             _tab.Refresh();
         }
 
+        /// <summary>12-25 (UI-11): the open tab was 6 shades from the others; now wood with a brass edge against dark ones.</summary>
+        private void Dress(int i)
+        {
+            var face = _tabButtons[i].GetComponent<Image>();
+            bool on = i == _tabIndex;
+            UiKit.SetFrame(face, on ? "ui_tab_on" : "ui_tab_off", LootArt.Snap(face.transform, 1), on ? UiKit.Hex("b08858") : UiKit.BtnOffColor);
+            UiKit.Label(_tabButtons[i]).color = on ? TabOnText : TabOffText;
+            _bands[i].enabled = on;
+        }
+
         public void OnGameEvent(GameEvent e)
         {
             if (_tab != null) _tab.OnGameEvent(e);
@@ -148,13 +186,14 @@ namespace RatRpg.Unity
         private void Update()
         {
             if (Mathf.Abs(((RectTransform)transform).rect.height - _laidH) > 0.5f) LayoutTabs();
+            FitArt();
             var g = _ui.Game;
             // the same snapshot in the same frame as the dock's sign (user 12-26: 23.2ab here, 144ab there)
             string gold = _ui.GoldShown;
             if (!ReferenceEquals(gold, _goldSaid))
             {
                 _goldSaid = gold;
-                UiKit.SetText(_gold, gold + UiKit.Rich(" +" + NumberFormat.Short(g.GoldPerSecEma) + Loc.Get("per_sec"), UiKit.TextDim));
+                GearTab.OneLine(_gold, TabColumnW - 30, 12, gold + UiKit.Rich(" +" + NumberFormat.Short(g.GoldPerSecEma) + Loc.Get("per_sec"), UiKit.TextDim)); // 1.25e38 +3.68e23/s is long
             }
             _refresh -= Time.unscaledDeltaTime;
             if (_refresh > 0) return;
@@ -180,13 +219,16 @@ namespace RatRpg.Unity
         public static string TabKey(int i) { return TabKeys[i]; }
         public int CurrentTab { get { return _tabIndex; } }
 
-        /// <summary>Which tabs have something worth doing (shared with the dock's board).</summary>
+        private static readonly bool[] _on = new bool[TabKeys.Length];
+        /// <summary>
+        /// Which tabs have something worth doing (shared with the dock's board). One array, filled again by every call: asked
+        /// nine times a second all day (PLAT-09), so it makes no garbage — read it, don't keep it.
+        /// </summary>
         public static bool[] BadgeStates(Game g)
         {
-            var why = BadgeReasons(g);
-            var on = new bool[why.Length];
-            for (int i = 0; i < on.Length; i++) on[i] = why[i] != null;
-            return on;
+            Array.Clear(_on, 0, _on.Length);
+            Badges(g, _on, null);
+            return _on;
         }
 
         /// <summary>
@@ -195,30 +237,45 @@ namespace RatRpg.Unity
         /// </summary>
         public static string[] BadgeReasons(Game g)
         {
-            string party = null, village = null, migrate = null;
+            var why = new string[TabKeys.Length];
+            Badges(g, new bool[TabKeys.Length], why);
+            return why;
+        }
+
+        /// <summary>The one list of reasons: lights the dots, and puts them in words when <paramref name="why"/> is given.</summary>
+        private static void Badges(Game g, bool[] on, string[] why)
+        {
+            const int Party = 0, Village = 2, Migrate = 3;
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 var h = (HeroClass)i;
-                if (g.IsHeroUnlocked(h) && !g.S.IsHired(h) && g.S.Gold >= g.CostOf(h, 0)) Because(ref party, Loc.F("badge_hire", Loc.HeroName(h)));
+                if (!g.IsHeroUnlocked(h) || g.S.IsHired(h) || g.S.Gold < g.CostOf(h, 0)) continue;
+                on[Party] = true;
+                if (why != null) Because(ref why[Party], Loc.F("badge_hire", Loc.HeroName(h)));
             }
-            if (g.BoardUnlocked && RosterNotices.BoardNews) Because(ref party, Loc.Get("badge_board"));
+            if (g.BoardUnlocked && RosterNotices.BoardNews) { on[Party] = true; if (why != null) Because(ref why[Party], Loc.Get("badge_board")); }
             // F3b: ore for the next seat at the table (auto-build never buys it), or a seat standing empty while somebody rests
-            if (g.CanUpgradeTable()) Because(ref party, Loc.F("badge_table", NumberFormat.Short(g.TableUpgradeCost)));
+            if (g.CanUpgradeTable()) { on[Party] = true; if (why != null) Because(ref why[Party], Loc.F("badge_table", NumberFormat.Short(g.TableUpgradeCost))); }
             for (int i = HeroDef.Count; i < g.PartySlots; i++)
-                if (g.SlotEmpty(i) && RosterPicker.AnyResting(g, i)) { Because(ref party, Loc.Get("badge_seat")); break; }
+                if (g.SlotEmpty(i) && RosterPicker.AnyResting(g, i)) { on[Party] = true; if (why != null) Because(ref why[Party], Loc.Get("badge_seat")); break; }
             string builds = null, talents = null;
             for (int b = 0; b < Enums.BuildingCount && !g.AutoBuildOn; b++) // housekeeping on: the teahouse buys these itself
             {
                 double cost = Game.BuildingCost(g.S.Buildings[b]);
-                if (g.S.Ore >= cost) builds = (builds == null ? "" : builds + ", ") + Loc.Get("bld_" + b) + " " + NumberFormat.Short(cost);
+                if (g.S.Ore < cost) continue;
+                on[Village] = true;
+                if (why != null) builds = (builds == null ? "" : builds + ", ") + Loc.Get("bld_" + b) + " " + NumberFormat.Short(cost);
             }
-            if (builds != null) Because(ref village, Loc.F("badge_building", builds));
-            if (!g.S.AutoMigrate && g.PendingAcorns() >= g.S.Acorns + 1) Because(ref migrate, Loc.F("badge_acorns", NumberFormat.Short(g.PendingAcorns())));
-            if (g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2)) Because(ref migrate, Loc.Get("badge_tradition"));
+            if (builds != null) Because(ref why[Village], Loc.F("badge_building", builds));
+            if (!g.S.AutoMigrate && g.PendingAcorns() >= g.S.Acorns + 1) { on[Migrate] = true; if (why != null) Because(ref why[Migrate], Loc.F("badge_acorns", NumberFormat.Short(g.PendingAcorns()))); }
+            if (g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2)) { on[Migrate] = true; if (why != null) Because(ref why[Migrate], Loc.Get("badge_tradition")); }
             for (int t = 0; t < Enums.TalentCount && !g.AutoTalentsOn; t++)
-                if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) talents = (talents == null ? "" : talents + ", ") + Loc.Get("talent_" + t);
-            if (talents != null) Because(ref migrate, Loc.F("badge_talent", talents));
-            return new[] { party, null, village, migrate, null, null };
+            {
+                if (!g.CanBuyTalent((TalentType)t) || Game.TalentCost((TalentType)t, g.S.Talents[t]) > g.S.Acorns * 0.3) continue;
+                on[Migrate] = true;
+                if (why != null) talents = (talents == null ? "" : talents + ", ") + Loc.Get("talent_" + t);
+            }
+            if (talents != null) Because(ref why[Migrate], Loc.F("badge_talent", talents));
         }
 
         private static void Because(ref string all, string line) { all = all == null ? line : all + "\n" + line; }
@@ -301,9 +358,15 @@ namespace RatRpg.Unity
                 var size = _cards[i].sizeDelta; // what CardGrid just set (rect lags a layout pass behind)
                 bool tall = size.y >= 150;
                 float k = tall ? 3 : 2, pw = 34 * k, ph = 30 * k;
+                // the picture is never drawn below 1:1 (squeezed pixels): a low card gives it its margins too
+                float cs = Mathf.Max(0.01f, UiKit.CanvasScaleOf(_area));
+                var art = WorldArt.House((BuildingType)i, 2).rect;
+                float needW = art.width / cs, needH = art.height / cs;
+                ph = Mathf.Max(ph, Mathf.Min(needH, size.y - 4)); pw = Mathf.Max(pw, needW);
                 _slot = new Vector2(pw, ph);
-                Stand(_pics[i], i, 8, -8 - ph, 1);
-                Stand(_ghosts[i], i, 8, -8 - ph, 1);
+                _floor = -Mathf.Min(8, (size.y - ph) / 2) - ph;
+                Stand(_pics[i], i, 8, _floor, 1);
+                Stand(_ghosts[i], i, 8, _floor, 1);
                 bool low = size.y < 96; // a short window under the order board: a flatter button, so the description keeps its line
                 UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, low ? -27 : -29, 8, low ? 6 : 7);
                 UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, low ? 29 : 46, 8, low ? 27 : 30);
@@ -312,6 +375,7 @@ namespace RatRpg.Unity
                 // roomy cards get the big looks, cards lowered by the order board the small ones
                 bool big = size.y >= 134 + 44;
                 float tw = big ? 56 : 34, th = big ? Mathf.Clamp(size.y - 134, 44, 58) : 30, gap = big ? 6 : 12, by = big ? 52 : 36, lvH = big ? 16 : 14;
+                tw = Mathf.Max(tw, needW); th = Mathf.Max(th, needH); // no room at 1:1: no path
                 bool room = size.y >= by + lvH + th + (big ? 66 : 56) && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
                 if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, by + lvH + th + (big ? 4 : 0), 8, big ? 30 : 27);
                 for (int st = 0; st < 3; st++)
@@ -328,6 +392,7 @@ namespace RatRpg.Unity
         }
 
         private Vector2 _slot, _pathSlot;
+        private float _floor;
 
         /// <summary>A burrow on the floor of its slot in its own proportions: every stage at the scale the biggest one fits at,
         /// so it really grows (12-25, UI-22: they were all squeezed into 34:30 at uneven pixels).</summary>
@@ -368,7 +433,7 @@ namespace RatRpg.Unity
                 UiKit.SetText(_names[i], Loc.Get("bld_" + i) + "  " + UiKit.Rich(Loc.F("level", lv), UiKit.Accent));
                 UiKit.SetText(_texts[i], desc);
                 int stage = Goals.BuildingStage(g.S, (BuildingType)i);
-                if (stage != _picStage[i]) { _picStage[i] = stage; _pics[i].sprite = WorldArt.House((BuildingType)i, stage); _ghosts[i].enabled = stage < 0; Stand(_pics[i], i, 8, -8 - _slot.y, 1); }
+                if (stage != _picStage[i]) { _picStage[i] = stage; _pics[i].sprite = WorldArt.House((BuildingType)i, stage); _ghosts[i].enabled = stage < 0; Stand(_pics[i], i, 8, _floor, 1); }
                 if (stage != _pathStage[i])
                 {
                     _pathStage[i] = stage;
