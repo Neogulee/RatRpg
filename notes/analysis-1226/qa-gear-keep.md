@@ -180,7 +180,7 @@ sim은 결정적이라 같은 커밋·같은 시드면 같은 값이 나와야 �
 
 - 5시드 중앙값은 묶음에 따라 **5.25~6.61h(±12%)**로 흔들리고, 게이트가 쓰는 묶음이 13개 중 가장 빠른 쪽이다(5개 중 3개가 5.17~5.25).
 - 그래서 "얇다"는 맞다: 모집단 중앙값(5.9h)은 하한까지 18% 남았지만 게이트 묶음은 **5%**뿐이다. 다른 5개 묶음으로 바꿔도 떨어지는 묶음은 없었다(0/12).
-- 조심할 것: 아래 QA2-01을 고치는 가상 실험에서 적극형 8시드 엔딩 중앙값이 6.2 → 5.8h(-6%)로 당겨졌다(시드 8개라 잡음 범위이긴 하다). **QA2-01 수정 PR은 게이트의 이 줄을 먼저 볼 것.**
+- 조심할 것: 아래 QA2-01을 고치는 가상 실험에서 적극형 8시드 엔딩 중앙값이 6.2 → 5.8h(-6%)로 당겨졌다(시드 8개라 잡음 범위이긴 하다). **QA2-01 수정 PR은 게이트의 이 줄을 먼저 볼 것.** → 실제 #227에서는 게이트 묶음이 5.2 → 5.8h로 오히려 느려져 여유가 생겼다(내가 다시 잰 값은 "한 사이클 검사"). 방향이 내 8시드 실험과 반대인 것 자체가 이 지표가 시드 묶음에 ±12% 흔들린다는 증거다 — 5시드 중앙값 하나로 0.3h 차이를 읽지 말 것.
 
 ### QA2-01이 봇 플레이에서 실제로 깎는 양
 - 이주마다(적극 141회 / 캐주얼 128회 / 방치 97회, 6시드×12h) "이주 직전의 단계 합"과 "다음 판 5분째의 단계 합"을 견줬다: 평균 2.06→2.04 / 1.34→1.34 / 0.19→0.16, **단계 합이 줄어든 이주 5/141 · 3/128 · 3/97**(늘어난 것 4·4·2). `QaProbe2.P6`.
@@ -262,24 +262,25 @@ sim은 결정적이라 같은 커밋·같은 시드면 같은 값이 나와야 �
 | 77 | 239 | 0 | 0 | 0건 |
 
 ## 한 사이클 검사
-`NOTES.md` 맨 위 체크리스트 + `tools/win32fake`. main `67e182d`(#225까지) 위에 이 브랜치(테스트 1파일·보고서)를 얹은 상태에서 돌렸다. `balance`만 `911d10a`에서 잰 것이다(그 뒤 Core에서 바뀐 것은 `Loc.Ui.cs` 문자열 5줄뿐이라 규칙은 같다).
+`NOTES.md` 맨 위 체크리스트 + `tools/win32fake`. 두 번 돌렸다: main `67e182d`(#225까지)와, QA2-01 수정이 들어간 main `ce84061`(#226·#227까지) — 둘 다 이 브랜치(테스트 1파일·보고서)를 얹은 상태다.
 
-| 검사 | 결과 |
-|---|---|
-| `dotnet build sim -c Release` | 오류 0, 경고 1 |
-| 단위 테스트 | **339 통과, 0 실패**(main 330 + 이 브랜치 9), 1분 30초 |
-| `balance` 전체 (`911d10a`) | **36/36 통과**, 448.5초 |
-| `tools/unitycheck` 빌드(Unity API 스텁) | 오류 0, 경고 2 |
-| `tools/uipreview` 빌드 + 실행 + `render.py --strict`, 시드 8041·24576·77 | 각 239장면, 예외 0, strict 0건 |
-| `bash tools/win32fake/run.sh` | all passed(ok 22, 실패 0) |
+| 검사 | `67e182d` | `ce84061`(지금 main) |
+|---|---|---|
+| `dotnet build sim -c Release` | 오류 0, 경고 1 | 오류 0, 경고 1 |
+| 단위 테스트 | 339 통과, 0 실패(main 330 + 9) | **343 통과, 0 실패**(main 334 + 9) |
+| `balance` 전체 | 36/36(`911d10a`에서 잼 — 그 뒤 Core는 문자열 5줄만 바뀜), 448.5초 | **36/36**, 엔딩 적극 5.8h · 캐주얼 8.9h · 방치 12.8h, 첫 이주 35.1분, 주문 7.64(상한 8), 가장 오래 걸린 바이옴 2.85(상한 3.0) |
+| `tools/unitycheck` 빌드(Unity API 스텁) | 오류 0, 경고 2 | 오류 0, 경고 2 |
+| `tools/uipreview` 실행 + `render.py --strict`, 시드 8041·24576·77 | 각 239장면, 예외 0, strict 0건 | PREVIEW_RESULT_2 |
+| `bash tools/win32fake/run.sh` | all passed(ok 22) | all passed(ok 22) |
 
-실제 Unity 6 컴파일(CI `unity-api-check`)과 Windows 빌드·실행은 이 환경에서 못 한다.
+- `ce84061`의 `balance`는 만든 쪽 기록(#227)과 같은 값이다. 얇아진 두 줄(주문 7.64, 바이옴 2.85)은 다음 밸런스 변경 때 먼저 볼 것.
+- 실제 Unity 6 컴파일(CI `unity-api-check`)과 Windows 빌드·실행은 이 환경에서 못 한다.
 
 ## sensitivity
 `sensitivity`를 `911d10a`에서 한 번 돌렸다 → `/home/claude/out/qa/sensitivity.md`(커밋하지 않음, `reports/*`는 A 몫. 레포의 `reports/sensitivity.md`는 12-18 것).
 - 이 도구는 `balance --quick`(시드 42 하나)을 쓴다. **quick 기준선이 이미 35/36**이다 — 단골 주문 완료/시간 8.55(상한 8.0, 5시드 전체는 7.35로 통과). 표의 `order_rate_h=8.x`는 원래 넘던 것이라 빼고 읽어야 한다.
 - 장비 쪽: `ItemMainPerZonePct` -10% → `roster_tag_vs_stars` 0.69(하한 0.8), +10% → OK. `ItemDropChance` -10% → OK, +10% → `roster_tag_vs_stars` 0.78. 장비 수치·드랍을 10% 움직여도 엔딩·첫 이주 게이트는 안 건드린다(quick 한 시드 기준) — 2단계(장비 몫 키우기)가 쓸 여유가 있다는 뜻이지만, 식구 편성 지표(`태그 맞추기 / 최고 별`)가 먼저 걸린다.
-- 큰 손잡이는 전과 같다: `EnemyHpGrowth`·`GoldGrowth`·`HeroCostGrowth`·`MilestoneDmgMult`·`AcornExponent` ±10%는 엔딩이 3h 아래로 가거나 끝나지 않는다.
+- 큰 손잡이는 전과 같다: `EnemyHpGrowth`·`GoldGrowth`·`HeroCostGrowth`·`MilestoneDmgMult`·`AcornExponent`는 ±10%에 적극형 엔딩이 2.8~4.0h로 당겨지거나 24h 넘게(끝나지 않는 것 포함) 밀린다.
 - 12-26에 생긴 값(`SalvageOrePerZone`, `MigrationOrePerZone`, 굴림 범위, `AutoEquipKeepsTiers`)과 `KeywordScorePerZone`는 도구의 목록에 없다 → A가 `sim/Program.cs`의 `names`에 넣을 것.
 
 ## 보탠 테스트
