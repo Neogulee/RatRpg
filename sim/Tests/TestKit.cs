@@ -144,6 +144,7 @@ namespace RatRpg.Sim
             {
                 if (e == null) return "null enemy";
                 if (double.IsNaN(e.Hp) || !(e.MaxHp > 0) || double.IsInfinity(e.MaxHp) || Bad(e.Atk)) return "enemy " + e.Key + " hp " + e.Hp + "/" + e.MaxHp + " atk " + e.Atk;
+                if (e.KillCounted) return "enemy " + e.Key + " #" + e.SpawnId + " was paid out and is still on the field (one enemy dies once)";
             }
             if (double.IsNaN(g.CartTimer) || double.IsNaN(g.PupTimer) || double.IsNaN(g.RareTimer) || double.IsNaN(g.FrenzyTimer) || double.IsNaN(g.BossTimer)
                 || double.IsNaN(g.SpawnTimer) || double.IsNaN(g.TransitionTimer) || double.IsNaN(g.RespawnTimer) || double.IsNaN(g.ReviveTimer)) return "a timer is NaN";
@@ -204,6 +205,9 @@ namespace RatRpg.Sim
                 string err = ItemErr(s, s.HeirloomPending, seen, itemIds);
                 if (err != null) return "waiting heirloom: " + err;
             }
+            // a pin is the player's "leave this on": it only means something on a piece that is worn
+            foreach (var it in s.Inventory) if (it.Pinned) return "bag: item #" + it.Id + " is pinned though nobody wears it";
+            if (s.HeirloomPending != null && s.HeirloomPending.Pinned) return "waiting heirloom: item #" + s.HeirloomPending.Id + " is pinned though nobody wears it";
             // ---- the synergy counts the fight reads are what the party really wears and is
             var tags = new int[KeywordDef.TagCount];
             for (int h = 0; h < HeroDef.Count; h++)
@@ -279,8 +283,8 @@ namespace RatRpg.Sim
         public readonly bool Grants;
         public int Step;
         public int Reloads, Prestiges;
-        /// <summary>Also demand that the save of the running game is byte-identical to what loading it gives.</summary>
-        public bool StrictSaves;
+        /// <summary>Demand that the save of the running game is byte-identical to what loading it gives (the rule since 12-25).</summary>
+        public bool StrictSaves = true;
         private readonly string[] _log = new string[40];
         private int _n;
 
@@ -400,14 +404,14 @@ namespace RatRpg.Sim
                 }
                 case 25:
                 {
-                    // save, load, and play on with the loaded game. What a load gives must be stable: saved and loaded
-                    // again it is the same text. (The very first save of a running game may differ from it in the
-                    // few fields Sanitize tightens on load — see StrictSaves and reports/an-test.md TEST-07.)
+                    // save, load, and play on with the loaded game. The save of the running game is, to the letter, what
+                    // loading it and saving again gives (TEST-07, fixed 12-25: a load used to tighten bestLv and failStreak)
                     g.SyncRngToState();
                     string j = SaveCodec.Serialize(s);
                     var st = SaveCodec.Deserialize(j);
                     string j2 = SaveCodec.Serialize(st);
                     string j3 = SaveCodec.Serialize(SaveCodec.Deserialize(j2));
+                    if (SaveCodec.Inspect(j) != SaveKind.Ok) throw new AssertFailed("the save guard calls the game's own save " + SaveCodec.Inspect(j));
                     if (j2 != j3) throw new AssertFailed("a loaded save changed by saving and loading it again " + Kit.FirstDiff(j2, j3));
                     if (StrictSaves && j != j2) throw new AssertFailed("a save changed by loading and saving it again " + Kit.FirstDiff(j, j2));
                     G = new Game(st) { RecordCombatEvents = g.RecordCombatEvents };
