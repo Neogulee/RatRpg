@@ -115,6 +115,7 @@ namespace RatRpg.Sim
             if (Bad(s.PlayTime) || Bad(s.RunTime) || s.RunTime > s.PlayTime + 1e-6) return "time " + s.PlayTime + "/" + s.RunTime;
             if (Bad(s.CampOreDug)) return "CampOreDug " + s.CampOreDug;
             if (Bad(g.GoldPerSecEma)) return "GoldPerSecEma " + g.GoldPerSecEma;
+            if (g.OfflineRunning || g.Offline) return "the game was left in offline mode (running " + g.OfflineRunning + ", offline " + g.Offline + ")";
             if (Bad(g.PartyDps()) || Bad(g.PartyEhp())) return "party dps/ehp " + g.PartyDps() + "/" + g.PartyEhp();
             if (Bad(g.GoldMult) || Bad(g.GlobalDmgMult)) return "multipliers " + g.GoldMult + "/" + g.GlobalDmgMult;
             if (Bad(g.PendingAcorns())) return "PendingAcorns " + g.PendingAcorns();
@@ -398,8 +399,14 @@ namespace RatRpg.Sim
                 {
                     double[] secs = { 0, 5, 60, 600, -5, double.NaN };
                     double sec = secs[R.Range(0, secs.Length)];
-                    g.SimulateOffline(sec);
-                    Note("offline" + sec);
+                    if (R.Chance(0.5)) { g.SimulateOffline(sec); Note("offline" + sec); break; }
+                    // the runner's way (CORE-11): in slices, the event list emptied in between as often as not
+                    g.BeginOffline(sec);
+                    int slices = 1;
+                    while (!g.StepOffline(R.Range(1, 400))) { slices++; if (R.Chance(0.5)) g.Events.Clear(); }
+                    var rep = g.EndOffline();
+                    if (rep == null || rep != g.LastOffline || !(rep.Seconds >= 0) || rep.Gold < 0 || rep.Kills < 0 || rep.Migrations < 0) throw new AssertFailed("the report of a sliced absence of " + sec + " s is off");
+                    Note("offline" + sec + "/" + slices);
                     break;
                 }
                 case 25:

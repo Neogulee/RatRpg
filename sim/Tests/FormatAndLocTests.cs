@@ -376,5 +376,71 @@ namespace RatRpg.Sim
             // the counter itself
             A.Eq(0, ArgsAfterKey("\"k\")", 3)); A.Eq(2, ArgsAfterKey("\"k\", a(1, 2), \"x,y\")", 3)); A.Eq(1, ArgsAfterKey("\"k\", new[] { 1, 2 }[0]) + f(3, 4)", 3));
         }
+
+        /// <summary>The text of a call's first argument, starting right after its opening parenthesis.</summary>
+        private static string FirstArg(string src, int from)
+        {
+            int depth = 1; char quote = '\0';
+            for (int i = from; i < src.Length; i++)
+            {
+                char c = src[i];
+                if (quote != '\0') { if (c == '\\') i++; else if (c == quote) quote = '\0'; continue; }
+                if (c == '"' || c == '\'') quote = c;
+                else if (c == '(' || c == '[' || c == '{') depth++;
+                else if (c == ')' || c == ']' || c == '}') { depth--; if (depth == 0) return src.Substring(from, i - from); }
+                else if (c == ',' && depth == 1) return src.Substring(from, i - from);
+            }
+            return src.Substring(from);
+        }
+
+        [Test] public static void Loc_KeysChosenByAConditionOrFromATable_Exist()
+        {
+            // Loc.Get(on ? "a" : "b"), Loc.Get("x_" + n), Loc.Get(Table[i]): the keys a plain-literal scan does not see.
+            // Every literal inside the first argument is a key (or, before a "+", the start of one); a table's entries are keys.
+            string root = Kit.RepoRoot();
+            A.True(root != null, "repo root");
+            var keys = new List<string>();
+            foreach (var kv in Loc.Entries) keys.Add(kv.Key);
+            var call = new Regex(@"Loc\.(?:Get|F)\(");
+            var literal = new Regex(@"""([^""\\]*)""");
+            var missing = new List<string>();
+            int sites = 0, tables = 0;
+            foreach (var f in System.IO.Directory.GetFiles(System.IO.Path.Combine(root, "RatRpg", "Assets", "Scripts"), "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                string name = System.IO.Path.GetFileName(f);
+                if (name == "PixelArt.cs") continue;
+                string src = System.IO.File.ReadAllText(f);
+                foreach (Match m in call.Matches(src))
+                {
+                    string arg = FirstArg(src, m.Index + m.Length);
+                    if (Regex.IsMatch(arg, @"^\s*""[^""\\]*""\s*$")) continue;       // a plain literal: Loc_KeysWrittenInCode_Exist
+                    int line = 1;
+                    for (int i = 0; i < m.Index; i++) if (src[i] == '\n') line++;
+                    var table = Regex.Match(arg, @"^\s*([A-Za-z_]\w*)\s*\[");
+                    if (table.Success)
+                    {
+                        var init = Regex.Match(src, @"\b" + table.Groups[1].Value + @"\s*=\s*(?:new\s*(?:string\s*)?\[\s*\]\s*)?\{([^}]*)\}");
+                        if (!init.Success) continue;
+                        tables++;
+                        foreach (Match lit in literal.Matches(init.Groups[1].Value))
+                            if (!Loc.Has(lit.Groups[1].Value)) missing.Add(name + ":" + line + " table " + table.Groups[1].Value + " names \"" + lit.Groups[1].Value + "\"");
+                        continue;
+                    }
+                    bool any = false;
+                    foreach (Match lit in literal.Matches(arg))
+                    {
+                        string before = arg.Substring(0, lit.Index).TrimEnd(), after = arg.Substring(lit.Index + lit.Length).TrimStart();
+                        if (before.EndsWith("+")) continue;                               // the middle or end of a built key
+                        any = true;
+                        string key = lit.Groups[1].Value;
+                        bool ok = after.StartsWith("+") ? keys.Exists(k => k.StartsWith(key, StringComparison.Ordinal)) : Loc.Has(key);
+                        if (!ok) missing.Add(name + ":" + line + " " + (after.StartsWith("+") ? "prefix " : "") + "\"" + key + "\" in Loc." + (src[m.Index + 4] == 'G' ? "Get" : "F") + "(" + arg.Trim() + ")");
+                    }
+                    if (any) sites++;
+                }
+            }
+            A.True(sites >= 10 && tables >= 2, "the scan saw " + sites + " built or chosen keys and " + tables + " tables");
+            A.True(missing.Count == 0, missing.Count + " text keys that code can ask for do not exist:\n    " + string.Join("\n    ", missing));
+        }
     }
 }
