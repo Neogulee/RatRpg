@@ -227,7 +227,7 @@ namespace RatRpg.Unity
                 {
                     int tier = s.Trophies[i], idx = i;
                     var ic = UiKit.Icon("Trophy", trow, TrophyDef.IconKey(i), 2);
-                    UiKit.PlaceAt(ic.rectTransform, 0, 0, 30 + i * 56, 14, 24, 24, 0.5f, 0);
+                    UiKit.PlaceAt(ic.rectTransform, 0, 0, 30 + i * 56, 14, ic.rectTransform.sizeDelta.x, ic.rectTransform.sizeDelta.y, 0.5f, 0); // as Icon sized it: whole screen pixels
                     ic.color = tier > 0 ? Color.white : new Color(0, 0, 0, 0.5f);
                     ic.raycastTarget = true;
                     UiKit.Tooltip(ic, () => TrophyTip(_ui.Game, idx));
@@ -243,11 +243,17 @@ namespace RatRpg.Unity
             int n = 0, perRow = BiomeDef.KindsPerBiome; // a row per biome: its regulars, the boss, the golden runaway (12-25)
             foreach (var def in BiomeDef.AllEnemies())
             {
-                if (n % perRow == 0) strip = _page.Row("Bestiary", 52, 0, UiKit.Panel); // 36px enemies need the room [cross:C]
+                if (n % perRow == 0) strip = _page.Row("Bestiary", 60, 0, UiKit.Panel); // 42x37 at whole screen pixels: up to 50x44
                 double kills;
                 bool known = s.Bestiary.TryGetValue(def.Key, out kills);
-                var ic = UiKit.Icon("E", strip, "enemy_" + def.SpriteKey, 1); // 36px enemies: 1x keeps the old 2x footprint [cross:C]
-                UiKit.PlaceAt(ic.rectTransform, 0, 0, 24 + (n % perRow) * 46, 12, 42, 37, 0.5f, 0); // native size, above the count
+                float cx = (n % perRow + 0.5f) / perRow; // as a part of the row, however wide the column is
+                var ic = LootArt.Pic("E", strip, "enemy_" + def.SpriteKey, 1);
+                if (ic.sprite != null)
+                {
+                    var r = ic.sprite.rect;
+                    float u = LootArt.FitScale(strip, r.width, r.height, 52, 46);
+                    UiKit.PlaceAt(ic.rectTransform, cx, 0, 0, 13, r.width * u, r.height * u, 0.5f, 0); // above the count
+                }
                 ic.color = known ? Color.white : new Color(0, 0, 0, 0.55f);
                 if (known)
                 {
@@ -257,7 +263,7 @@ namespace RatRpg.Unity
                     UiKit.Tooltip(ic, () => Tips.Species(_ui.Game, d));
                 }
                 var lbl = UiKit.Text("N", strip, known ? NumberFormat.Short(kills) : Loc.Get("bestiary_unknown"), 9, TextAnchor.LowerCenter, UiKit.TextDim);
-                UiKit.PlaceAt(lbl.rectTransform, 0, 0, 24 + (n % perRow) * 46, 0, 46, 12, 0.5f, 0);
+                UiKit.PlaceAt(lbl.rectTransform, cx, 0, 0, 0, 46, 12, 0.5f, 0);
                 n++;
             }
             _page.Head(Loc.F("stat_achievements", s.Achievements.Count, AchievementDef.All.Length, Math.Round(Balance.AchievementGoldBonus * 100 * s.Achievements.Count)), 1);

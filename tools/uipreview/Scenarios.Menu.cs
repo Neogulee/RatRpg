@@ -17,6 +17,8 @@ public static partial class PreviewProgram
         GoldAgrees();
         SettingsRows();
         GearUpkeep();
+        GearStays();
+        TextSizeLive();
         EmptyPlots();
         TabDots();
         Housekeeping();
@@ -370,6 +372,7 @@ public static partial class PreviewProgram
                     for (int tab = 1; tab < names.Length; tab++)
                     {
                         OpenTab(tab);
+                        WholePixels(names[tab] + " " + lang + " " + size);
                         Shot("desk_clear_1920_menu_" + names[tab] + "_" + lang + "_" + size);
                     }
                 }
@@ -583,7 +586,9 @@ public static partial class PreviewProgram
             FakeRuntime.Run(0.3f);
             ExpectText(Loc.Get(KeywordDef.DescLocKey(old.Keywords[0])), "keyword text on the item card");
             if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Equip") != hired.Count) throw new Exception("one equip button per hero");
+            FakeRuntime.HoverNamed("Quality"); FakeRuntime.Run(0.3f);
             ExpectText(Loc.F("gear_follows_zone", g.S.GearZone), "whose zone the numbers are");
+            FakeRuntime.Unhover();
             if (Active("Refit") || Active("Heirloom")) throw new Exception("refit and heirloom are gone (12-26)");
             Shot("desk_clear_1920_gear_card");
 
@@ -601,7 +606,8 @@ public static partial class PreviewProgram
             FakeRuntime.Run(0.8f);
             if (Active("Flash")) throw new Exception("the glint stayed");
             OpenTab(3);
-            ExpectText(Loc.Get("migrate_keeps"), "gear comes along, says the migrate page");
+            ExpectOnScreen(Loc.Get("migrate_along"), "gear comes along, says the migrate page");
+            if (FakeRuntime.All<Image>().Count(i => i.gameObject.name == "Kept") != KeepsStrip.Worn(g).Count) throw new Exception("the migrate page does not show every worn piece");
             Shot("desk_clear_1920_migrate_keeps");
             OpenTab(1);
             FakeRuntime.Run(0.3f);
@@ -612,8 +618,173 @@ public static partial class PreviewProgram
             FakeRuntime.Run(0.07f);
             if (g.S.GetEquipped((HeroClass)hired[0], ItemSlot.Charm) != old) throw new Exception("equip button did not equip");
             if (!Active("Flash")) throw new Exception("nothing lit up after equipping");
-            ExpectText(Loc.F("gear_worn_by", Loc.HeroName((HeroClass)hired[0]).Split(' ').Last()), "who wears it");
+            ExpectText(Loc.F("gear_worn_by", GearTab.ShortName(g, hired[0])), "who wears it");
         });
+    }
+
+    /// <summary>
+    /// Gear stays through migrations (12-26), seen: right after one the heroes not yet hired show their gear faint, under a line
+    /// saying it waits; free seats have cards and buttons of their own; a pin says why a piece stays and comes off with a
+    /// button; the card says how well a piece rolled; the migrate page and its question show what comes along. The longest
+    /// names and the fullest card there can be, in Korean and English, at every text size.
+    /// </summary>
+    private static void GearStays()
+    {
+        var g = G; var s = g.S;
+        // the party as it was: members, seats, levels and rows are not put back by OnDesk
+        var members0 = s.Members.ToList(); var party0 = (long[])s.Party.Clone(); var levels0 = (int[])s.HeroLevels.Clone(); int table0 = s.ExpeditionTable;
+        int focus0 = s.FocusTag, max0 = s.MaxStage; double run0 = s.RunGoldEarned, acorns0 = s.Acorns;
+        OnDesk(() =>
+        {
+            var rng = new Rng(2026);
+            s.ExpeditionTable = GameState.MaxExpeditionTable;
+            for (int i = 0; i < HeroDef.Count; i++) if (s.HeroLevels[i] == 0) s.HeroLevels[i] = 5;
+            Func<string, int> longest = lang =>
+            {
+                string was = Loc.Lang; Loc.Lang = lang;
+                int best = Enumerable.Range(0, MemberDef.NameCount).OrderByDescending(n => LootArt.Width(Loc.Get(MemberDef.NameLocKey(n)), 12)).First();
+                Loc.Lang = was; return best;
+            };
+            foreach (var lang in new[] { "en", "ko" })
+            {
+                var m = g.AddMember(HeroClass.EmberMage, 5, MemberTrait.Brave, KeywordTag.Hunt);
+                m.NameIndex = longest(lang);
+                if (!g.PlaceMember(m, lang == "en" ? 4 : 5)) throw new Exception("could not seat a rat");
+            }
+            // everyone dressed; the last-but-one card the fullest: legendary weapon, two keywords with the longest words, a mix of rolls
+            for (int i = 0; i < g.PartySlots; i++)
+                for (int k = 0; k < 3; k++)
+                {
+                    var it = ItemGen.Generate(rng, s.NextItemId++, s.GearZone, 0, false, (Rarity)((i + k) % 5));
+                    if ((int)it.Slot != k) { k--; continue; }
+                    s.SetEquippedAt(i, (ItemSlot)k, it);
+                }
+            var full = ItemGen.GenerateKeyworded(rng, rng, s.NextItemId++, s.GearZone, 0, Rarity.Legendary, KeywordTag.Stone, 2);
+            while (full.Slot != ItemSlot.Weapon) full = ItemGen.GenerateKeyworded(rng, rng, s.NextItemId++, s.GearZone, 0, Rarity.Legendary, KeywordTag.Stone, 2);
+            var wordy = KeywordDef.All.OrderByDescending(k => Loc.Get(KeywordDef.DescLocKey(k)).Length).Take(2).ToList();
+            full.Keywords.Clear(); full.Keywords.AddRange(wordy);
+            full.MainRoll = Balance.ItemMainRollMax;
+            for (int i = 0; i < full.Affixes.Count; i++)
+                full.Affixes[i] = new Affix(full.Affixes[i].Type, full.Affixes[i].Value, Balance.AffixRollMin + (Balance.AffixRollMax - Balance.AffixRollMin) * new[] { 0.95, 0.65, 0.3, 0.02 }[i % 4]);
+            if (GearTab.Grade(GearTab.RollOf(Balance.AffixRollMin, false)) != 0 || GearTab.Grade(GearTab.RollOf(Balance.AffixRollMax, false)) != 4) throw new Exception("the worst and the best roll should get the first and the last word");
+            s.Inventory.Clear();
+            s.Inventory.Add(full);
+            var weak = ItemGen.Generate(rng, s.NextItemId++, s.GearZone, 0, false, Rarity.Common);
+            weak.Slot = ItemSlot.Charm;
+            s.Inventory.Add(weak);
+            for (int i = 0; s.Inventory.Count < Balance.InventoryCap; i++) s.Inventory.Add(ItemGen.Generate(rng, s.NextItemId++, s.GearZone, 0, false, (Rarity)(2 + i % 3)));
+            s.Ore = 1e9;
+            g.RefreshHeroStats(true);
+
+            // six on the expedition: a card each, a button each on an item from the bag; the free seat's rat can wear it
+            OpenTab(1);
+            if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Slot") != 18) throw new Exception("six rats, " + FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Slot") + " tiles");
+            ExpectOnScreen(MemberDef.NameOf(g.SlotMember(4)), "the free seat's card");
+            ExpectOnScreen(Loc.Get("stash_full"), "what a full stash does");
+            if (!FakeRuntime.HoverNamed("Quality") && Active("Quality")) throw new Exception("no help on the roll");
+            Named("Item", 1).onClick.Invoke(); FakeRuntime.Run(0.3f);
+            if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Equip") != 6) throw new Exception("one equip button per rat on the expedition");
+            Named("Equip", 4).onClick.Invoke(); FakeRuntime.Run(0.3f);
+            if (s.GetEquippedAt(4, ItemSlot.Charm) != weak) throw new Exception("the free seat's rat did not put it on");
+            // worse by the score, put on by hand: pinned, says so, and goes back to automatic
+            if (!weak.Pinned || !Active("Pin")) throw new Exception("no pin on a piece put on by hand");
+            ExpectOnScreen(Loc.Get("gear_pinned"), "why it stays");
+            Shot("desk_clear_1920_gear_pinned");
+            Named("Unpin").onClick.Invoke(); FakeRuntime.Run(0.3f);
+            if (weak.Pinned || Active("Pin") || Active("Unpin")) throw new Exception("the pin did not come off");
+            weak.Pinned = true;
+
+            // the fullest card and everybody's names, every language and text size; the question before leaving with it
+            s.MaxStage = Math.Max(max0, 20 * Balance.StagesPerZone); s.RunGoldEarned = 1e30;
+            foreach (var lang in new[] { "ko", "en" })
+            {
+                if (Loc.Lang != lang) Runner.SetLanguage(lang);
+                for (int size = 0; size < UiRoot.TextScales.Length; size++)
+                {
+                    MenuUi.TextSizeIndex = size;
+                    FakeRuntime.Run(0.3f);
+                    OpenTab(1);
+                    FakeRuntime.All<Button>().Where(b => b.gameObject.name == "Item").ElementAt(s.Inventory.IndexOf(full)).onClick.Invoke();
+                    FakeRuntime.Run(0.3f);
+                    int bars = FakeRuntime.All<Image>().Count(i => i.gameObject.name == "RollFill");
+                    if (bars != 2 + full.Affixes.Count) throw new Exception("roll bars: " + bars);
+                    Shot("desk_clear_1920_gear_roll_" + lang + "_" + size);
+                    OpenTab(3);
+                    if (FakeRuntime.All<Image>().Count(i => i.gameObject.name == "Kept") != 18) throw new Exception("the migrate page does not show all 18 pieces");
+                    Named("Migrate").onClick.Invoke();
+                    FakeRuntime.Run(0.3f);
+                    if (FakeRuntime.All<Image>().Count(i => i.gameObject.name == "Kept") != 36) throw new Exception("the question before migrating does not show the gear");
+                    ExpectOnScreen(Loc.Get("migrate_leave"), "what stays behind");
+                    Shot("desk_clear_1920_migrate_ask_" + lang + "_" + size);
+                    FakeRuntime.All<Button>().First(b => b.gameObject.name == "Cancel").onClick.Invoke();
+                    FakeRuntime.Run(0.1f);
+                }
+            }
+
+            // just migrated: one hero back, the others' gear waits, faint; the free seats came along
+            s.HeroLevels[0] = 1; for (int i = 1; i < HeroDef.Count; i++) s.HeroLevels[i] = 0;
+            g.RefreshHeroStats(true);
+            foreach (var lang in new[] { "ko", "en" })
+            {
+                if (Loc.Lang != lang) Runner.SetLanguage(lang);
+                foreach (int size in new[] { 1, 3 })
+                {
+                    MenuUi.TextSizeIndex = size;
+                    FakeRuntime.Run(0.3f);
+                    OpenTab(1);
+                    ExpectOnScreen(Loc.Get("gear_waiting"), "waiting gear's line");
+                    int waiting = FakeRuntime.All<Button>().Count(b => b.gameObject.name == "WaitSlot"), worn = FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Slot");
+                    if (waiting != 9 || worn != 9) throw new Exception("after a migration: " + worn + " worn and " + waiting + " waiting tiles");
+                    Named("WaitSlot").onClick.Invoke(); FakeRuntime.Run(0.3f);
+                    ExpectOnScreen(Loc.F("gear_waits_for", GearTab.ShortName(g, 1)), "whom it waits for");
+                    Shot("desk_clear_1920_gear_waiting_" + lang + "_" + size);
+                }
+            }
+            s.HeroLevels[1] = 1; g.RefreshHeroStats(false); FakeRuntime.Run(0.3f);
+            if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "WaitSlot") != 6) throw new Exception("a hero came back and its gear still waits");
+
+            s.Members.Clear(); s.Members.AddRange(members0);
+            Array.Copy(party0, s.Party, party0.Length); Array.Copy(levels0, s.HeroLevels, levels0.Length);
+            s.ExpeditionTable = table0; s.FocusTag = focus0; s.MaxStage = max0; s.RunGoldEarned = run0; s.Acorns = acorns0;
+        });
+        g.RefreshHeroStats(true);
+        g.Events.Clear();
+    }
+
+    /// <summary>The text size changes with the menu open (the settings row, or a window made smaller): the pictures follow at once.</summary>
+    private static void TextSizeLive()
+    {
+        OnDesk(() =>
+        {
+            for (int tab = 1; tab < 6; tab++)
+                for (int size = 0; size < UiRoot.TextScales.Length; size++)
+                {
+                    MenuUi.SetPanelOpen(true, tab);
+                    MenuUi.TextSizeIndex = size;
+                    FakeRuntime.Run(0.3f);
+                    WholePixels("tab " + tab + ", text size " + size + " set while open");
+                }
+        });
+    }
+
+    /// <summary>
+    /// UI-22 on every shot of this file: a picture in the menu is drawn at whole screen pixels per art pixel, also right after
+    /// the text size changed under an open menu.
+    /// </summary>
+    private static void WholePixels(string shot)
+    {
+        var menu = FakeRuntime.All<Image>().FirstOrDefault(i => i.gameObject.name == "TabColumn");
+        if (menu == null) return;
+        var top = menu.transform.parent;
+        foreach (var img in FakeRuntime.All<Image>())
+        {
+            if (!img.enabled || img.sprite == null || img.type != Image.Type.Simple || !Under(img.transform, top)) continue;
+            var a = img.sprite.rect; var r = img.rectTransform.WorldRect;
+            if (a.width < 2 || a.height < 2) continue;
+            float kx = r.width * FakeRuntime.CanvasScale / a.width, ky = r.height * FakeRuntime.CanvasScale / a.height;
+            if (kx < 0.99f || Mathf.Abs(kx - Mathf.Round(kx)) > 0.02f || Mathf.Abs(kx - ky) > 0.02f)
+                throw new Exception(shot + ": " + img.gameObject.name + " (" + img.sprite.name + ") at x" + kx.ToString("0.00") + " / x" + ky.ToString("0.00"));
+        }
     }
 
     // an empty plot shows what will stand there, faintly; it goes once the building does
