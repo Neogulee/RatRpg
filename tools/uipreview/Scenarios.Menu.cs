@@ -666,6 +666,13 @@ public static partial class PreviewProgram
             full.MainRoll = Balance.ItemMainRollMax;
             for (int i = 0; i < full.Affixes.Count; i++)
                 full.Affixes[i] = new Affix(full.Affixes[i].Type, full.Affixes[i].Value, Balance.AffixRollMin + (Balance.AffixRollMax - Balance.AffixRollMin) * new[] { 0.95, 0.65, 0.3, 0.02 }[i % 4]);
+            full.Affixes[0] = new Affix(AffixType.AtkSpeedPct, 38.8, full.Affixes[0].Roll); // the longest option name
+            // rerolled until the price has four digits and more, in the number style that writes it longest (QA2-12)
+            full.Rerolls = 14;
+            int style0 = s.NumberStyle;
+            Func<int, int> priceLen = st => { NumberFormat.Style = st; return NumberFormat.Short(g.RerollCost(full)).Length; };
+            s.NumberStyle = NumberFormat.Style = new[] { 0, 1, 2 }.OrderByDescending(priceLen).First();
+            if (g.RerollCost(full) < 1000) throw new Exception("the check wants a price of four digits: " + g.RerollCost(full));
             if (GearTab.Grade(GearTab.RollOf(Balance.AffixRollMin, false)) != 0 || GearTab.Grade(GearTab.RollOf(Balance.AffixRollMax, false)) != 4) throw new Exception("the worst and the best roll should get the first and the last word");
             s.Inventory.Clear();
             s.Inventory.Add(full);
@@ -722,6 +729,8 @@ public static partial class PreviewProgram
                 }
             }
 
+            s.NumberStyle = NumberFormat.Style = style0;
+
             // just migrated: one hero back, the others' gear waits, faint; the free seats came along
             var stone = KeywordDef.OfTag(KeywordTag.Stone).Take(2).ToList();
             foreach (int i in new[] { 1, 2 }) { var k = s.GetEquippedAt(i, ItemSlot.Armor).Keywords; k.Clear(); k.AddRange(stone); }
@@ -736,6 +745,15 @@ public static partial class PreviewProgram
             foreach (var lang in new[] { "ko", "en" })
             {
                 if (Loc.Lang != lang) Runner.SetLanguage(lang);
+                // without the table, as after a first migration: the keeper alone, nine pieces waiting (QA2-13)
+                int table = s.ExpeditionTable;
+                s.ExpeditionTable = 0; g.RefreshHeroStats(false);
+                MenuUi.TextSizeIndex = 1;
+                FakeRuntime.Run(0.3f);
+                OpenTab(1);
+                if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Slot") != 3 || FakeRuntime.All<Button>().Count(b => b.gameObject.name == "WaitSlot") != 9) throw new Exception("the keeper alone: three worn, nine waiting");
+                Shot("desk_clear_1920_gear_after_migration_" + lang);
+                s.ExpeditionTable = table; g.RefreshHeroStats(false);
                 foreach (int size in new[] { 1, 3 })
                 {
                     MenuUi.TextSizeIndex = size;

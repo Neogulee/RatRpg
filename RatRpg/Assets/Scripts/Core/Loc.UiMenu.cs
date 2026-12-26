@@ -38,7 +38,7 @@ namespace RatRpg.Core
             Add("set_music_rests", "음악 쉬어 가기: {0}", "Music breaks: {0}");
             Add("set_music_rests_hint", "3분쯤 흐른 뒤 2분 쉬어요. 쉬는 동안 환경음은 계속돼요", "Plays about 3 minutes, then rests for 2. The ambience carries on");
             Add("set_bg_hint", "다른 창에서 일하는 동안의 소리: 그대로, 작게, 끄기", "Sound while you work in another window: same, quieter or off");
-            Add("set_keep_hint", "이 등급부터 보관함에 남기고 나머지는 광석으로 바꿔요. 키워드 장비는 늘 남겨요", "Gear of this rarity and up goes to the stash, the rest becomes ore. Keyword gear is always kept");
+            Add("set_keep_hint", "이 등급부터 보관함에 남기고 나머지는 광석으로 바꿔요. 키워드 장비는 등급이 낮아도 남겨요. 가득 차면 값어치가 낮은 것부터 녹아요", "Gear of this rarity and up goes to the stash, the rest becomes ore. Keyword gear is kept at any rarity. In a full stash the least worthy melts first");
             Add("set_help_hint", "다섯 쪽짜리 짧은 설명서", "A short guide in five pages");
             Add("set_export_hint", "세이브를 글자로 바꿔 클립보드에 복사해요. 메모장에 붙여 넣어 보관하세요", "Copies your save to the clipboard as text. Paste it somewhere safe");
             Add("set_export_short", "세이브 내보내기", "Export save");
@@ -71,7 +71,7 @@ namespace RatRpg.Core
             Add("gear_reroll_tip", "이 옵션을 다른 종류로 바꿔요. 할수록 비싸져요. 광석 {0} (보유 {1})", "Swaps this option for a different kind. Costs more each time. {0} ore (you have {1})");
             Add("gear_equip_tip", "{0}에게 끼우기. 화살표는 전투력 변화예요", "Put it on {0}. The arrow is the change in power");
             Add("gear_in_bag", "보관함", "in the stash");
-            Add("gear_follows_zone", "수치는 이번 살림의 최고 지역({0})을 따라가요", "Numbers follow this run's best zone ({0})");
+            Add("gear_follows_zone", "수치는 이번 다락방에서 가장 멀리 간 지역({0})을 따라가요", "Numbers follow the farthest zone reached in this attic ({0})");
             Add("gear_synergy_waits", "(영웅을 기다리는 것 {0})", "({0} waiting for a hero)");
             Add("gear_synergy_soon", "(영웅이 오면 켜짐)", "(on once its hero is back)");
             Add("gear_waits_for", "{0} 대기 중", "waits for {0}");
@@ -91,7 +91,8 @@ namespace RatRpg.Core
             Add("migrate_along", "함께 가요", "You keep");
             Add("migrate_stash", "보관함 {0}", "Stash {0}");
             Add("migrate_leave", "골드와 영웅 레벨만 두고 가요. 마을·재능·업적은 그대로예요.", "Only gold and hero levels stay behind. Village, talents and records are yours.");
-            Add("migrate_keeps", "장비와 보관함은 그대로 가져가요. 수치는 새 지역을 따라가요.", "Gear and stash come along; numbers follow the new zone.");
+            Add("migrate_numbers", "장비 수치는 새 다락방에서 다시 올라가요.", "Gear numbers climb again in the new attic.");
+            Add("migrate_keeps", "장비와 보관함은 그대로 가져가요. 수치는 새 다락방에서 다시 올라가요.", "Gear and stash come along; their numbers climb again in the new attic.");
             Add("migrate_ore_tip", "올라온 지역만큼 마을에 쓸 광석을 받아요", "Ore for the village, by how far this run climbed");
             Add("migrate_ore", "올라온 만큼 광석 +{0}", "+{0} ore for the climb.");
             Add("synergy_toast", "{0} 시너지 {1}단계 — {2}", "{0} synergy tier {1} — {2}");

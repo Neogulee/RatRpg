@@ -218,14 +218,14 @@ namespace RatRpg.Unity
             if (it == null) { UiKit.Tooltip(b, () => Loc.F("gear_slot_empty", Loc.Get("slot_" + (int)slot))); return; }
             if (inBag && Gain(g, it, BestFor(g, it)) > 0)
             {
-                var up = UiKit.Image("Up", b.transform, UiKit.Bg); // a dark corner: the arrow reads on any picture
-                UiKit.PlaceAt(up.rectTransform, 1, 0, -px, px, 14, 14, 1, 0);
+                var up = UiKit.Image("Up", b.transform, UiKit.Bg); // a dark corner: the arrow reads on any picture (a pin's corner; the bag has no pins)
+                UiKit.PlaceAt(up.rectTransform, 0, 0, px, px, 14, 14, 0, 0);
                 var ut = UiKit.Text("T", up.transform, "▲", 11, TextAnchor.MiddleCenter, UiKit.Good);
                 UiKit.Place(ut.rectTransform, 0, 0, 1, 1, -1, -1, -1, -1);
             }
             if (it.Pinned)
             {
-                var pin = UiKit.Image("Pinned", b.transform, UiKit.Bg); // same dark corner, the other side: put on by hand, stays
+                var pin = UiKit.Image("Pinned", b.transform, UiKit.Bg); // same dark corner: put on by hand, stays
                 var art = LootArt.Pic("Pin", pin.transform, "icon_pin", LootArt.Snap(pin.transform, 1));
                 UiKit.PlaceAt(pin.rectTransform, 0, 0, px, px, art.rectTransform.sizeDelta.x + 2, art.rectTransform.sizeDelta.y + 2, 0, 0);
                 UiKit.PlaceAt(art.rectTransform, 0.5f, 0.5f, 0, 0, art.rectTransform.sizeDelta.x, art.rectTransform.sizeDelta.y);
@@ -492,12 +492,14 @@ namespace RatRpg.Unity
                 bool forged = a.Type == AffixType.DmgPct || a.Type == AffixType.HpPct || a.Type == AffixType.GoldPct;
                 var row = UiKit.Row("Affix", _detail, 24, UiKit.WithAlpha(UiKit.Bg, 0.3f));
                 string says = Loc.F("affix_" + (int)a.Type, Math.Round(forged ? a.Value * g.ForgeMult : a.Value, 1));
-                var t = UiKit.Text("T", row, says, LootArt.Width(says, 12) > DetailW - 108 ? 9 : 12);
+                var t = UiKit.Text("T", row, says, 12);
+                OneLine(t, DetailW - 104, 12, says);
                 UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 6, 96, 0);
                 RollBar(row, RollOf(a.Roll, false), 6, 100, 2, 3);
                 var b = UiKit.Button("Reroll", row, Loc.F("gear_reroll", NumberFormat.Short(rc)), () => _ui.Runner.Act(() => g.Reroll(it, ix)), 11);
                 UiKit.Place((RectTransform)b.transform, 1, 0, 1, 1, -94, 1, 4, 1);
                 OreLabel(b);
+                OneLine(UiKit.Label(b), 94 - 4 - 20, 11, UiKit.Label(b).text, NumberFormat.Short(rc)); // from 1000 on the word has no room: the ore and the price stay (QA2-12)
                 b.interactable = g.CanReroll(it, i);
                 UiKit.Tooltip(b, () => Loc.F("gear_reroll_tip", NumberFormat.Short(_ui.Game.RerollCost(it)), NumberFormat.Short(_ui.Game.S.Ore)));
                 if (it.Id == _flashId && _flashAffix == i) TileFlash.On(row);
@@ -524,7 +526,8 @@ namespace RatRpg.Unity
                     double gain = Math.Round(Gain(g, it, i));
                     string by = gain > 0 ? UiKit.Rich("▲" + NumberFormat.Short(gain), UiKit.Good) : gain < 0 ? UiKit.Rich("▼" + NumberFormat.Short(-gain), UiKit.BadText) : UiKit.Rich("=", UiKit.TextDim);
                     string label = ShortName(g, i) + " " + by;
-                    var b = UiKit.Button("Equip", row, label, () => { _ui.Runner.Act(() => g.EquipSlot(slot, it)); Refresh(); }, LootArt.Width(label, 12) > DetailW / 2 - 24 ? 9 : 12);
+                    var b = UiKit.Button("Equip", row, label, () => { _ui.Runner.Act(() => g.EquipSlot(slot, it)); Refresh(); }, 12);
+                    OneLine(UiKit.Label(b), DetailW / 2 - 5.5f - 4, 12, label);
                     UiKit.Place((RectTransform)b.transform, n % 2 * 0.5f, 0, n % 2 * 0.5f + 0.5f, 1, n % 2 == 0 ? 4 : 1.5f, 0, n % 2 == 0 ? 1.5f : 4, 0);
                     UiKit.Tooltip(b, () => Loc.F("gear_equip_tip", ShortName(_ui.Game, slot)) + "\n" + CompareLine(_ui.Game, it, slot));
                     n++;
@@ -532,6 +535,21 @@ namespace RatRpg.Unity
             }
 
             if (owner < 0) Wide("Salvage", Loc.F("salvage", NumberFormat.Short(ItemGen.SalvageValue(it))), () => _ui.Runner.Act(() => g.SalvageFromInventory(it)), UiKit.Hex("7a4a4a"), null);
+        }
+
+        /// <summary>
+        /// Keeps a label on one line: its size, else a smaller one, else the next wording the same way (measured with the
+        /// face it really gets, <see cref="RosterKit.TextWidth"/>).
+        /// </summary>
+        private static void OneLine(Text t, float width, int size, params string[] wordings)
+        {
+            foreach (var says in wordings)
+                foreach (int s in new[] { size, 9 })
+                {
+                    UiKit.SetFontSize(t, s);
+                    UiKit.SetText(t, says);
+                    if (RosterKit.Fits(t, says, width)) return;
+                }
         }
 
         /// <summary>An ore lump before a price at the right end of a button.</summary>
