@@ -475,12 +475,17 @@ namespace RatRpg.Sim
 
         [Test] public static void Dock_KeepsBsLayout_AtDoubleResolution()
         {
-            // B's dock layout (78x40 placeholder px, from the bottom-left) doubled: the money sign stays light for dark text
+            // B's dock layout (78x44 placeholder px, from the bottom-left: WorldArt.DockBoard / DockDoor / DockSign) doubled:
+            // the money sign stays light for dark text. 12-26: 88 rows, the sign 8 px higher (DockSign.y 31), clear of the lid knob
             var d = PixelArt.Get("hd_dock");
             A.True(d != null, "hd_dock");
-            A.Eq(156, d.Width); A.Eq(80, d.Height);
+            A.Eq(156, d.Width); A.Eq(88, d.Height);
             Func<int, int, double> lumAt = (x, yFromBottom) => Lum(d.Palette[d.Rows[d.Height - 1 - yFromBottom][x]] ?? "000000");
-            A.True(lumAt((38 + 17) * 2, (27 + 4) * 2) > 0.7, "money sign is light");
+            A.True(lumAt((38 + 17) * 2, (31 + 4) * 2) > 0.7, "money sign is light");
+            string knob = d.Palette[d.Rows[29][109]];                // the lid knob, 3 rows under the sign's lower edge (rows 0..26)
+            A.True(knob != null && Lum(knob) < 0.5, "the teapot's lid knob shows under the sign");
+            var lit = PixelArt.Get("lit_hd_dock");
+            A.True(lit != null && lit.Width == d.Width && lit.Height == d.Height, "the night lights are the dock's size");
             A.True(d.Palette[d.Rows[d.Height - 1 - 4][(49 + 6) * 2]] != null, "door is drawn");
             A.True(d.Palette[d.Rows[d.Height - 1 - (13 + 10) * 2][(1 + 14) * 2]] != null, "board is drawn");
             // pressed / menu-open state: same size, only the door cell (x 49..60, y 0..13, doubled) changes

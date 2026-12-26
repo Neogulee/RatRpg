@@ -569,11 +569,11 @@ DECOS = ['flower', 'grass', 'rock', 'clover', 'mushroom', 'fern', 'puddle', 'gra
 
 
 # ---------------------------------------------------------------- the dock: notice board + teapot teahouse + hanging money sign (B's fixed layout x2)
-# B1's request (12-25): 156x88, the money sign 8px higher, so the teapot's lid knob shows under it. Until B1 and C switch
-# together, the picture stays 156x80 and B1 lifts the sign when it draws (Game/WorldArt.LiftSign, which stands down by
-# itself once the sprite is 88 rows). Set DOCK_LIFT = 8 to export the 88-row dock (hd_dock, hd_dock_open, lit_ of both):
-#   DOCK_LIFT=8 python3 tools/world_hd.py dock /tmp/dock88.png     a look at it without touching PixelArt.cs
-DOCK_LIFT = int(os.environ.get('DOCK_LIFT', '0'))
+# B1's request (12-25): 156x88, the money sign 8px higher, so the teapot's lid knob shows under it. Done 12-26: the
+# picture is 88 rows (B1's Game/WorldArt.LiftSign, which lifted the 80-row one while drawing, is gone with it; the two
+# differ by one pixel, the top-right corner of the knob's outline at (112, 27)). DOCK_LIFT=0 draws the old 80 rows:
+#   DOCK_LIFT=0 python3 tools/world_hd.py dock /tmp/dock80.png     a look at it without touching PixelArt.cs
+DOCK_LIFT = int(os.environ.get('DOCK_LIFT', '8'))
 DOCK_W, DOCK_H = 156, 80 + DOCK_LIFT
 
 

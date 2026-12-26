@@ -452,55 +452,14 @@ namespace RatRpg.Unity
         /// The dock building at the strip's right end (R4): a notice board on posts (the menu buttons sit on its plank)
         /// and the party's burrow HQ with a round door and a hanging money sign. Layout in art px, origin bottom-left:
         /// plank <see cref="DockBoard"/>, door <see cref="DockDoor"/>, money sign <see cref="DockSign"/>.
-        /// A content-stream "hd_dock" must keep this layout at 2x (156x88; an older 156x80 one is lifted, see <see cref="LiftSign"/>).
+        /// A content-stream "hd_dock" must keep this layout at 2x (156x88: the money sign hangs clear of the teapot's lid knob).
         /// </summary>
         public const int DockW = 78, DockH = 44;
         public struct Area { public int x, y, width, height; public Area(int x, int y, int w, int h) { this.x = x; this.y = y; width = w; height = h; } }
         public static readonly Area DockBoard = new Area(1, 13, 28, 21), DockDoor = new Area(49, 0, 12, 14), DockSign = new Area(38, 31, 34, 9);
 
-        // the teapot's lid knob, hidden behind the money sign in the 156x80 art (tools/world_src/teapot.png rows 6-13, hd_dock's colours)
-        private const int KnobX = 103;
-        private static readonly string[] Knob =
-        {
-            ".....kkkk......",
-            "....kyyyyAk....",
-            "...kyEyyyyk....",
-            "..kyByyyyAAk...",
-            "..kyyyyyyAAk...",
-            "...kyyyAAAkk...",
-            "...ksAAAAAk....",
-            "kkkhijjjjjkkkkk"
-        };
-
-        /// <summary>
-        /// 12-25: the money sign hung over the teapot's lid and hid its knob. Until the art itself is drawn 8 px taller
-        /// (asked of C), an 80-row dock gets 8 more rows here: the sign stays at the top, all else moves down from it, and
-        /// the strip of lid that shows again gets its knob. An 88-row sprite is left alone.
-        /// </summary>
-        private static void LiftSign(string key, bool knob)
-        {
-            var src = PixelArt.Get(key);
-            if (src == null || src.Height != 80 || src.Width != 156) return;
-            const int up = 8, x0 = 75, x1 = 144, signRows = 27; // the sign with its ropes and outline: columns x0..x1, the top 27 rows
-            string none = new string('.', src.Width);
-            var rows = new string[src.Height + up];
-            for (int y = 0; y < rows.Length; y++)
-            {
-                string body = y < up ? none : src.Rows[y - up];
-                string mid = y < signRows ? src.Rows[y].Substring(x0, x1 - x0 + 1) : y < signRows + up ? none.Substring(0, x1 - x0 + 1) : body.Substring(x0, x1 - x0 + 1);
-                var row = (body.Substring(0, x0) + mid + body.Substring(x1 + 1)).ToCharArray();
-                if (knob && y == signRows - 1) for (int i = x0; i <= x1; i++) if (row[i] != '.') row[i] = 'k'; // the sign's lower outline ran through the lid: all outline now
-                int k = y - signRows;
-                if (knob && k >= 0 && k < Knob.Length)
-                    for (int i = 0; i < Knob[k].Length; i++) if (Knob[k][i] != '.') row[KnobX + i] = Knob[k][i];
-                rows[y] = new string(row);
-            }
-            PixelArt.All[key] = new PixelSprite { Name = src.Name, Rows = rows, Palette = src.Palette };
-        }
-
         public static Sprite Dock(string biome)
         {
-            LiftSign("hd_dock", true); LiftSign("lit_hd_dock", false); // once: 88 rows after the first call
             var worn = Biomed("dock", biome);
             if (worn != null) return worn;
             return Cached("dock", () =>
