@@ -193,9 +193,12 @@ namespace RatRpg.Core
             }
             Inventory.RemoveAll(x => x == null);
             foreach (var it in Inventory) SanitizeItem(it);
+            RememberHired();
             ChestOffer.RemoveAll(x => x == null);
             foreach (var it in ChestOffer) SanitizeItem(it);
-            if (HeirloomPending != null) SanitizeItem(HeirloomPending);
+            if (HeirloomPending != null) { SanitizeItem(HeirloomPending); HeirloomPending.Pinned = false; }
+            foreach (var it in Inventory) it.Pinned = false; // only what someone wears can be the player's pick
+            foreach (var it in ChestOffer) it.Pinned = false;
             if (HeirloomHero < -1 || HeirloomHero >= PartySlots) HeirloomHero = -1; // no such slot: it goes to the bag
             Board.RemoveAll(m => m == null);
             foreach (var m in Board) SanitizeMember(m);
@@ -222,6 +225,17 @@ namespace RatRpg.Core
             while (Orders.Count > Balance.OrderSlots) Orders.RemoveAt(Orders.Count - 1);
             OrderStamps = Math.Max(0, OrderStamps); OrderSwapAt = Math.Min(Num(OrderSwapAt), PlayTime + Balance.OrderSwapSeconds);
             if (Language != "ko" && Language != "en") Language = "ko";
+        }
+
+        /// <summary>Whoever is at work has been hired: saves from before <see cref="HeroesEverHired"/> had no record of it, and
+        /// the first rat is there from the start.</summary>
+        public void RememberHired()
+        {
+            for (int i = 0; i < PartySlots; i++)
+            {
+                var rat = IsHiredAt(i) ? MemberById(Party[i]) : null;
+                if (rat != null) HeroesEverHired |= 1 << (int)rat.Class;
+            }
         }
 
         private const long MaxItemId = 1L << 53; // ids are saved as doubles

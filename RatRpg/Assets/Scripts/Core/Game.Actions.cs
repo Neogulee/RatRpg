@@ -230,6 +230,7 @@ namespace RatRpg.Core
             ResetCombat();
             RefreshHeroStats(true);
             Emit(GameEventType.Prestige, S.Prestiges, gain, prevMax.ToString());
+            if (_off != null) { _off.Migrations++; _off.Acorns += gain; } // for the welcome-back report
             PlaceHeirloom();
             if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) { S.AutoMigrate = true; Emit(GameEventType.AutoMigrateUnlocked); } // on by default: hands-off players shouldn't need to find the toggle
             if (S.Prestiges == Balance.AutoSkillUnlockPrestiges) Emit(GameEventType.SkillReady, -1, 2); // V=2: skills now auto-cast

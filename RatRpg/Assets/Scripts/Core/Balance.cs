@@ -184,7 +184,7 @@ namespace RatRpg.Core
         public static int TableUnlockPrestiges = 1;
         // training in a free slot costs the same whatever the class (home slots: 5 .. 25000 by class, which made a second digger
         // 100x a second ember mage): who to send is a question of role, stars, quirk and tag, not of price. Also the power knob.
-        public static double[] FreeSlotBaseCost = { 1200, 1500 }; // 12-26: 5th was 120 (the 6th seat opens around the ending, so it can stay cheap; with the table price above and the smaller order pay: casual 8.0 -> 8.4 h, active 5.5 -> 5.7 h)
+        public static double[] FreeSlotBaseCost = { 1200, 1500 }; // 12-26: 5th was 120 (the 6th seat opens around the ending, so it can stay cheap; with the table price above and the smaller order pay: casual 8.0 -> 8.3 h, active 5.5 -> 5.7 h over 48 seeds)
         public static double EmptySlotJoinFrac = 0.8;      // F3b: a rat sent to an empty free slot arrives at least at this share of the party's average level
         public static double TraitGluttonHeal = 2.0, TraitCuriousDiscount = 0.15, TraitTimidCut = 0.10, TraitBraveDmg = 0.15, TraitBraveAt = 0.7;
         public static double TraitLuckyLuck = 0.10, TraitStubbornHp = 0.2, TraitNimbleSpeed = 0.10;

@@ -34,6 +34,8 @@ namespace RatRpg.Unity
         private MenuColumns _page;
         private readonly List<Setting> _rows = new List<Setting>();
 
+        private static int NumStyleShown() { return Loc.Lang == "ko" ? NumberFormat.Style : NumberFormat.Style % 2; }
+
         public void Build(UiRoot ui, RectTransform area)
         {
             _ui = ui;
@@ -57,7 +59,7 @@ namespace RatRpg.Unity
             {
                 int n = Loc.Lang == "ko" ? 3 : 2; // Korean units exist in Korean only
                 _ui.Game.S.NumberStyle = NumberFormat.Style = (Mathf.Min(_ui.Game.S.NumberStyle, n - 1) + d + n) % n;
-            }, () => Loc.F("set_numstyle", Loc.Get("numstyle_" + (Loc.Lang == "ko" ? NumberFormat.Style : NumberFormat.Style % 2))), "set_numstyle_hint", 196f);
+            }, () => Loc.F("set_numstyle", Loc.Get("numstyle_" + NumStyleShown())), "set_numstyle_hint", 196f);
             Choice(0, d => run.SetLanguage(Loc.Lang == "ko" ? "en" : "ko"), () => Loc.Get("set_language"), "set_language_hint");
             Choice(0, d => _ui.UiScaleIndex = (_ui.UiScaleIndex + d + UiRoot.UiScales.Length) % UiRoot.UiScales.Length, () =>
             {
