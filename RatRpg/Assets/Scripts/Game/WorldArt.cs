@@ -362,7 +362,7 @@ namespace RatRpg.Unity
             return Cached("signnum_" + zone, () =>
             {
                 var c = new Px(34, 32);
-                Color32 plank = C("c89a6a"), ink = C("6e4428");
+                Color32 plank = C("c89a6a"), ink = C("3e2414"); // 6:1 (the lighter ink was 3:1, and dusk tints both)
                 c.Box(5, 18, 22, 9, plank);                    // over the pretend writing (plank rows 15..27, highlight at 26)
                 string n = zone.ToString();
                 int w = n.Length * 5 + (n.Length - 1);

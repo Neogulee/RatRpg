@@ -20,7 +20,7 @@ namespace RatRpg.Unity
             public RectTransform Root;
             public Image Sprite;
             public Image Hp;
-            public RectTransform HpBox;
+            public RectTransform HpBox, HpBack; // the bar's light rim, and the dark trough inside it
             public Text Level;
             public float BaseX;
             public float Lunge;
@@ -39,6 +39,7 @@ namespace RatRpg.Unity
             public RectTransform Root;
             public Image Sprite;
             public Image Hp;
+            public RectTransform HpBox, HpBack;
             public float Hurt;
             public float Dying;
             public float X;
@@ -46,6 +47,7 @@ namespace RatRpg.Unity
             public float Scale = 1.5f;    // units per art pixel it is drawn at (a giant boss is taller: the clock sits higher)
             public float ArtRatio = 1f;   // 0.5 when its picture is C's double-density one ("hd_enemy_<key>": twice the pixels at half the units) [cross:C]
             public int Slot;
+            public bool Flank;            // stepped out beside a boss (keeps that place when the boss falls)
             public Image Shield;
             public float LastBlocked = -9f;
             public int FloatSide = 1;     // which side the last damage number started on
@@ -75,6 +77,8 @@ namespace RatRpg.Unity
             public Text Text;
             public float T;
             public Vector2 Start;
+            public float WantX;           // where it belongs: a wide one near the dock starts a little further left (Print)
+            public bool OverDock;         // gold rising from the dock's sign
             public float W, H;            // drawn size in effects units
             public float Lift;            // pushed up by a newer number that needs the spot
             public long Enemy;            // damage on this enemy (0: anything else)
@@ -119,7 +123,6 @@ namespace RatRpg.Unity
         private const float PartyBack = PartyFront - 3 * HeroGap; // the last of four
         private float _partyBack = PartyBack;                      // the last one now
         private long _partyKey = -1;
-        private static readonly float[] EnemyX = { 350, 420, 490 };
 
         public void Init(UiRoot ui)
         {
@@ -157,7 +160,7 @@ namespace RatRpg.Unity
             // R5: no header any more. The zone, goal and status live on the signpost's hover; progress is the flags;
             // the skills and the advance switch are small icons over the party; the boss timer sits over the boss.
             _frenzy = UiKit.Text("Frenzy", _rt, "", 12, TextAnchor.MiddleCenter, UiKit.Accent);
-            _frenzy.gameObject.AddComponent<Outline>().effectColor = new Color(0.25f, 0.1f, 0, 0.9f);
+            UiKit.SetOutline(_frenzy, new Color(0.25f, 0.1f, 0, 0.9f));
             _frenzy.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             var bossBg = UiKit.Image("BossBar", _rt, new Color(0.16f, 0.1f, 0.12f, 0.85f));
@@ -260,16 +263,34 @@ namespace RatRpg.Unity
             srt.pivot = new Vector2(0.5f, 0);
             srt.anchoredPosition = new Vector2(0, 0);
             v.Hat = PartyTab.HatOverlay(v.Sprite, HeroScale);
-            var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
-            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, HpBarW, 6);
-            v.HpBox = hpBg.rectTransform;
-            v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Good);
+            v.HpBox = HpBar(v.Root, HpBarW, out v.HpBack);
+            v.Hp = UiKit.Image("Hp", v.HpBack, UiKit.Good);
             UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
             v.Level = UiKit.Text("Lv", v.Root, "", 11, TextAnchor.UpperCenter, UiKit.TextColor);
             UiKit.PlaceAt(v.Level.rectTransform, 0.5f, 0, 0, -16, 80, 16, 0.5f, 1);
-            v.Level.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.75f);
+            UiKit.SetOutline(v.Level, new Color(0, 0, 0, 0.75f));
             KeepLabelSize(v);
             return v;
+        }
+
+        /// <summary>
+        /// An hp bar under someone's feet: a light rim one screen pixel wide around a dark trough. The empty part was plain
+        /// see-through black and vanished against dark flagstones (UI-10).
+        /// </summary>
+        private RectTransform HpBar(RectTransform root, float w, out RectTransform back)
+        {
+            var box = UiKit.PlaceAt(UiKit.Image("HpBg", root, new Color(0.93f, 0.87f, 0.74f, 0.6f)).rectTransform, 0.5f, 0, 0, -10, w, 6);
+            back = UiKit.Image("HpBack", box, new Color(0.08f, 0.06f, 0.08f, 1f)).rectTransform;
+            RimHp(box, back);
+            return box;
+        }
+
+        /// <summary>The rim is one screen pixel at every zoom.</summary>
+        private void RimHp(RectTransform box, RectTransform back)
+        {
+            float px = 1f / Zoom;
+            box.sizeDelta = new Vector2(box.sizeDelta.x, 6f + 2f * px);
+            UiKit.Place(back, 0, 0, 1, 1, px, px, px, px);
         }
 
         /// <summary>First screen slot not used by a living enemy view (slots beyond 2 squeeze in between).</summary>
@@ -284,27 +305,63 @@ namespace RatRpg.Unity
             return 0;
         }
 
-        private static readonly float[] BesideBossX = { 326, 540 }; // a boss stands at BossX and is ~96 units wide: minions flank it
-        private const float BossX = 430;
+        // Where enemies stand (actor units). With room: a wave at 350/420/490, a boss at 430 with its helpers at 326 and 540.
+        // On a short strip or at a big zoom the dock begins sooner than that (UI-37: the third enemy fought behind the
+        // notice board), so the row closes up toward the party and always ends before the dock.
+        private const float BossX = 430f, WaveFirst = 350f, WaveLast = 490f, FlankFirst = 326f, FlankLast = 540f;
+        private const float BodyHalf = EnemyArtH * EnemyScale / 2f, FullField = FlankLast + BodyHalf;
+        private const float WaveClosest = 320f, FlankClosest = 312f; // the first one never stands in the foremost rat
+        private const float BadgeHalf = 69f; // half a boss's hp bar and the temperament badge at its end
+        private const float DockGap = 8f;    // free ground before the dock: a blow knocks them back into it
+        /// <summary>Right end of the enemies' ground, in actor units.</summary>
+        private float FieldRight { get { return (DockEdge - SceneOffset) / Zoom - DockGap; } }
 
-        private float SlotX(int slot)
+        private float BossSpot { get { return StandAt(true, true, 0, BossScale, false); } }
+
+        private float StandAt(EnemyView v) { return StandAt(v.Boss, v.Flank, v.Slot, v.Scale, v.Boss && v.U != null && v.U.Affix != EliteAffix.None); }
+
+        private float StandAt(bool boss, bool flank, int slot, float scale, bool badge)
         {
-            bool boss = false;
-            foreach (var kv in _enemies) if (kv.Value.Boss && kv.Value.Dying <= 0) { boss = true; break; }
-            var xs = boss ? BesideBossX : EnemyX;
-            if (slot < xs.Length) return xs[slot];
-            return xs[xs.Length - 1] + 56 + 50 * (slot - xs.Length); // extras queue up behind
+            float edge = FieldRight, x, first, last;
+            if (boss || flank)
+            {
+                last = Mathf.Min(FlankLast, edge - BodyHalf);
+                first = Mathf.Max(FlankClosest, FlankFirst - (FlankLast - last));
+            }
+            else
+            {
+                last = Mathf.Min(WaveLast, edge - BodyHalf);
+                first = Mathf.Max(WaveClosest, WaveFirst - (WaveLast - last) / 2f);
+            }
+            int row = flank ? 2 : 3;
+            if (boss) x = Mathf.Min(BossX, (first + last) / 2f);
+            else if (slot < row) x = Mathf.Lerp(first, last, slot / (row - 1f));
+            else
+            {
+                int extra = slot - row;
+                x = last + 56 + 50 * extra; // extras queue up behind, or step in between where the dock is in the way
+                if (x + BodyHalf > edge) x = extra % 2 == 0 ? first + 26f : last - 26f;
+            }
+            float half = Mathf.Max(EnemyArtH * scale / 2f, badge ? BadgeHalf : 0f);
+            return Mathf.Min(x, edge - half);
+        }
+
+        private bool BossStands()
+        {
+            foreach (var kv in _enemies) if (kv.Value.Boss && kv.Value.Dying <= 0) return true;
+            return false;
         }
 
         private EnemyView MakeEnemy(Unit u, int slotHint)
         {
-            var v = new EnemyView { Id = u.SpawnId, Boss = u.IsBoss };
+            var v = new EnemyView { Id = u.SpawnId, Boss = u.IsBoss, U = u };
             v.Slot = u.IsBoss ? -1 : FreeSlot();
-            v.X = u.IsBoss ? BossX : SlotX(v.Slot);
+            v.Flank = !u.IsBoss && BossStands();
             v.Root = UiKit.Rect("Enemy", _actors);
             float scale = u.IsBoss ? BossScale : EnemyScale; // minions were 0.8x (blurry); same pixel size now
             if (u.Affix == EliteAffix.Giant) scale = BossScale * 1.5f; // a giant: half again as big (a multiple of 1.5 keeps art pixels whole)
             v.Scale = scale;
+            v.X = StandAt(v);
             UiKit.PlaceAt(v.Root, 0, 0, v.X, GroundY + 36, EnemyArtH * scale, EnemyArtH * scale + 20, 0.5f, 0);
             // post-ending laps: body recolored per lap by PixelArt ("@lap<n>"); falls back to the plain sprite + tint
             int lap = BiomeDef.Lap(G.S.Zone);
@@ -337,24 +394,23 @@ namespace RatRpg.Unity
                 crown.rectTransform.pivot = new Vector2(0.5f, 0);
                 crown.rectTransform.anchoredPosition = new Vector2(0, EnemyArtH * scale - 6);
             }
-            var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
-            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, u.IsBoss ? 90 : 44, 6);
-            v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Bad);
+            var hpBg = v.HpBox = HpBar(v.Root, u.IsBoss ? 90 : 44, out v.HpBack);
+            v.Hp = UiKit.Image("Hp", v.HpBack, UiKit.Bad);
             UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
-            v.Shield = UiKit.Image("Shield", hpBg.transform, UiKit.Hex("6fb6ff"));
+            v.Shield = UiKit.Image("Shield", v.HpBack, UiKit.Hex("6fb6ff"));
             UiKit.Place(v.Shield.rectTransform, 0, 0.5f, 0, 1);
             int slot = 0;
             foreach (var t in new[] { EnemyTrait.Armored, EnemyTrait.Poison })
             {
                 if (!u.Has(t) && u.LapEcho != t) continue; // the final lap's echo trick shows like any other
-                var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", HeroScale, false); // whole pixels at even zooms (2 was 2.67 at 4x)
+                var ic = UiKit.Icon("Trait", hpBg, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", HeroScale, false); // whole pixels at even zooms (2 was 2.67 at 4x)
                 UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8 - slot * 13, 0, ic.sprite != null ? ic.sprite.rect.width * HeroScale : 12, ic.sprite != null ? ic.sprite.rect.height * HeroScale : 12);
                 slot++;
             }
             if (u.Affix != EliteAffix.None)
             {
                 // the temperament's badge at the right end of the hp bar (traits sit at the left)
-                var badge = UiKit.Icon("Elite", hpBg.transform, EliteDef.IconKey(u.Affix), BossScale, false); // 7 px art at 3 units: readable at a glance
+                var badge = UiKit.Icon("Elite", hpBg, EliteDef.IconKey(u.Affix), BossScale, false); // 7 px art at 3 units: readable at a glance
                 UiKit.PlaceAt(badge.rectTransform, 1, 0.5f, 14, 0, badge.sprite != null ? badge.sprite.rect.width * BossScale : 21, badge.sprite != null ? badge.sprite.rect.height * BossScale : 21);
             }
             return v;
@@ -443,12 +499,30 @@ namespace RatRpg.Unity
         /// <summary>Whole-number zoom being drawn (setting limited by the field's width).</summary>
         public int ZoomInUse { get { return _zoomInUse; } }
 
-        /// <summary>The zoom in use: the setting, but never wider than the field (a narrow strip beside the open panel drops to 3x, a cramped one to 2x).</summary>
+        // Free ground left of the dock (layer units) that the closest row needs: signpost, four rats, three enemies.
+        // 1000 px keeps 4x with it (510), 1280 px goes up to 5x (529), 1920 px to 6x (722).
+        private const float FieldMin = 500f;
+
+        /// <summary>The zoom in use: the setting, but never so big that the fight does not fit between the strip's left end
+        /// and the dock (whose building grows with the zoom too).</summary>
         private int FittingZoom()
         {
             float w = _rt.rect.width;
-            int fit = w > 0 ? (int)System.Math.Floor(3f * w / DesignWidth) : MinZoom;
-            return Mathf.Clamp(Mathf.Min(WorldZoom, fit), FloorZoom, MaxZoom); // a cramped field (compact window + panel) drops to 2x rather than spill under the panel
+            if (w <= 0) return MinZoom;
+            int z = WorldZoom;
+            while (z > FloorZoom && (w - (DockReserve != null ? WorldArt.DockW * z + Dock.Margin : 0f)) * 3f / z < FieldMin) z--;
+            return z;
+        }
+
+        /// <summary>Where the scene begins (canvas units): in the middle of a wide strip, else further left so the enemies end
+        /// before the dock, but never so far that the signpost or the last rat leaves the strip.</summary>
+        private float FittingOffset()
+        {
+            int n = 0;
+            for (int i = 0; i < _heroes.Length; i++) if (G.SlotHired(i)) n++;
+            float least = n > 5 ? 56f : 22f; // six rats reach further left than four or five
+            float centre = (_rt.rect.width - DesignWidth * Zoom) / 2f, clear = DockEdge - (DockGap + FullField) * Zoom;
+            return Mathf.Round(Mathf.Max(least * Zoom, Mathf.Min(centre, clear)));
         }
 
         private int _zoomInUse;
@@ -467,7 +541,8 @@ namespace RatRpg.Unity
             Zoom = _zoomInUse / 3f;
             var v = new Vector3(Zoom, Zoom, 1);
             _actors.localScale = v; _fx.localScale = v; _groundTiles.localScale = v;
-            foreach (var hv in _heroes) if (hv != null) KeepLabelSize(hv);
+            foreach (var hv in _heroes) if (hv != null) { KeepLabelSize(hv); RimHp(hv.HpBox, hv.HpBack); }
+            foreach (var ev in _enemies.Values) RimHp(ev.HpBox, ev.HpBack);
             ZoomWorld(v);
             _tilesFor = -1;
             SceneOffset = -1; // re-centre next frame
@@ -486,7 +561,7 @@ namespace RatRpg.Unity
 
         /// <summary>Width the fighters' slots were laid out for (the battle area beside an open panel at 1280).</summary>
         public const float DesignWidth = 600f; // fighters' slots span 30..560 (R3b; was 742)
-        /// <summary>How far the fighters are moved right so they stand in the middle of a wider field (mini mode).</summary>
+        /// <summary>How far the fighters are moved right (see <see cref="FittingOffset"/>).</summary>
         public float SceneOffset { get; private set; }
 
         /// <summary>↑/↓ or +/− steps the world zoom.</summary>
@@ -505,7 +580,7 @@ namespace RatRpg.Unity
             LayoutGroundTiles();
             SlideWorld(dt);
             if (kbZoom() || FittingZoom() != _zoomInUse) ApplyZoom(); // a key, or the field got wider/narrower
-            float off = Mathf.Max(0f, (_rt.rect.width - DesignWidth * Zoom) / 2f);
+            float off = FittingOffset();
             if (off != SceneOffset)
             {
                 SceneOffset = off;
@@ -583,6 +658,7 @@ namespace RatRpg.Unity
                     _enemies[u.SpawnId] = ev;
                 }
                 ev.U = u;
+                ev.X = StandAt(ev); // the strip may have got shorter, the zoom bigger, the party longer
                 ev.Hurt = Mathf.Max(0, ev.Hurt - dt);
                 ev.Lunge = Mathf.Max(0, ev.Lunge - dt);
                 ev.Knock = Mathf.Max(0, ev.Knock - dt);
@@ -613,7 +689,7 @@ namespace RatRpg.Unity
                 if (seen.Contains(kv.Key)) continue;
                 var ev = kv.Value;
                 bool killed = ev.U != null && !ev.U.Alive; // wipes, migrations and stage resets just fade out as before
-                if (killed && ev.DriftX == 0) { ev.DriftX = ev.Boss ? 40f : 90f; Poof(ev); } // first frame of death: puff + coin
+                if (killed && ev.DriftX == 0) { ev.DriftX = Mathf.Clamp((FieldRight + DockGap - ev.X - EnemyArtH * ev.Scale / 2f) / 0.35f, 1f, ev.Boss ? 40f : 90f); Poof(ev); } // first frame of death: puff + coin
                 ev.Dying += dt;
                 if (ev.DriftX == 0)
                 {
