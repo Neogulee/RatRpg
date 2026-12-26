@@ -23,6 +23,7 @@ namespace RatRpg.Sim
         public bool NeverVisitsMeta;        // never opens the village or the talent list: ore and acorns are spent only by the game itself (untended_cost)
         public bool NoGear;                 // ablation: never equip items
         public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
+        public bool NoOrders;               // ablation: the regulars' board stays shut (bots never swap an order by hand)
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
         public int FocusTag = -1;           // 12-25: the chest tag this player picks on the gear tab (-1 = leaves it on Auto)
 
@@ -72,6 +73,8 @@ namespace RatRpg.Sim
         public List<double> FrontierBossClockUsed = new List<double>(); // per frontier boss beaten: fraction of the time limit it took
         public List<int> FailStages = new List<int>();               // stage of each failure, parallel to FailTimes
         public int[] WipeBySlot = new int[Balance.StagesPerZone];   // wipes by stage-within-zone (index 0 = the boss stage)
+        public List<(double t, int kind)> OrderTimes = new List<(double, int)>(); // regulars' orders filled (12-25)
+        public int OrderStamps;
         public int BossFails, Wipes, WipesAtBoss, CartsSeen, CartsClicked, Legendaries;
         public double GearShare;
         public List<int> SameBiomeMax = new List<int>(); // per sample and hired hero: most equipped items sharing one biome (0..3)
@@ -158,6 +161,8 @@ namespace RatRpg.Sim
                 case GameEventType.EliteAppeared: return "elite:" + e.A; // each zone-boss temperament, the first time it is met
                 case GameEventType.RareAppeared: return "rare:" + e.S; // each biome's golden runaway, the first time it steps out
                 case GameEventType.SynergyTierUp: return "tier:" + e.A + ":" + e.V;
+                case GameEventType.OrderDone: return "order:" + e.S[0]; // the first one filled of each kind
+                case GameEventType.RegularTierUp: return "regulars:" + e.A;
                 case GameEventType.TraditionAvailable: return "trad:" + e.A; // each tier is a new choice
                 case GameEventType.Prestige: case GameEventType.PrestigeAvailable:
                 case GameEventType.AutoLevelUnlocked: case GameEventType.AutoMigrateUnlocked: case GameEventType.AutoSpendUnlocked: case GameEventType.RelicFound:
@@ -216,6 +221,7 @@ namespace RatRpg.Sim
             if (p.HeroWeights != null) g.S.HeroAutoWeights = (double[])p.HeroWeights.Clone();
             if (p.FocusTag >= 0) g.SetFocusTag((KeywordTag)p.FocusTag);
             g.RecordCombatEvents = false;
+            g.OrdersEnabled = !p.NoOrders;
             var rng = new Rng(seed * 7919 + 13);
             var res = new RunResult { Name = p.Name, Hours = hours };
             double end = hours * 3600;
@@ -307,6 +313,7 @@ namespace RatRpg.Sim
             res.GearShare = GearShare(g);
             res.HeroLevelsAtEnd = new double[g.PartySlots]; for (int i = 0; i < g.PartySlots; i++) res.HeroLevelsAtEnd[i] = g.S.HeroLevels[i];
             res.MembersAtEnd = g.Members.Count;
+            res.OrderStamps = g.S.OrderStamps;
             return res;
         }
 
@@ -317,6 +324,7 @@ namespace RatRpg.Sim
                 if (online && IsMeaningful(e)) res.MeaningfulTimes.Add(e.Time);
                 if (online) { var gk = GlanceKind(e, g); if (gk != null) res.GlanceTimes.Add((e.Time, gk)); }
                 if (e.Type == GameEventType.BossKilled) res.BossKillTimes.Add((e.Time, e.A, e.V == 1));
+                if (e.Type == GameEventType.OrderDone) res.OrderTimes.Add((e.Time, e.S[0] - '0'));
                 { var nk = NoveltyKey(e); if (nk != null && res.NoveltySeen.Add(nk)) res.NoveltyTimes.Add((e.Time, nk)); }
                 switch (e.Type)
                 {

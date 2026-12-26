@@ -77,6 +77,8 @@ namespace RatRpg.Unity
                 case GameEventType.RareCaught:
                 // a boss trophy: five in the whole first trip
                 case GameEventType.TrophyGained:
+                // a full stamp card: a new regulars' tier [cross:B1]
+                case GameEventType.RegularTierUp:
                     return true;
                 case GameEventType.NewZone:
                     return BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0; // a new lap brings a new enemy trick
@@ -798,6 +800,11 @@ namespace RatRpg.Unity
                 case GameEventType.RareAppeared: return UiKit.Rich(Loc.F("rare_appeared", Loc.EnemyName(e.S)), UiKit.Accent);
                 case GameEventType.RareCaught: return UiKit.Rich(Loc.F("rare_caught", Loc.EnemyName(e.S), NumberFormat.Short(e.V), (int)Balance.RareChestKeys), UiKit.Good);
                 case GameEventType.RareEscaped: return Loc.F("rare_escaped", Loc.EnemyName(e.S));
+                case GameEventType.OrderDone:
+                    double paid; var order = Order.FromEvent(e.S, out paid);
+                    return order == null ? null : UiKit.Rich(Loc.F("order_done", order.Text(), order.PayText(paid)), UiKit.Good);
+                case GameEventType.RegularTierUp:
+                    return UiKit.Rich(Loc.F("regular_tier", e.A, OrderCard.Pct(e.A)) + (e.V >= 1 ? "  " + Loc.Get("regular_guest") : ""), UiKit.Accent);
                 case GameEventType.PupRescued: return UiKit.Rich(Loc.F("pup_rescued", NumberFormat.Short(e.V)), UiKit.Good);
                 case GameEventType.PupMissed: return UiKit.Rich(Loc.Get("pup_missed"), UiKit.TextDim);
                 case GameEventType.TraditionAvailable: return UiKit.Rich(Loc.Get("trad_available"), UiKit.Accent);

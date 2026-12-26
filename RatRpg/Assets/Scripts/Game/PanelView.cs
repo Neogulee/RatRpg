@@ -257,6 +257,7 @@ namespace RatRpg.Unity
         private readonly Image[,] _path = new Image[Enums.BuildingCount, 3];
         private readonly Text[,] _pathLv = new Text[Enums.BuildingCount, 3];
         private readonly int[] _pathStage = { -9, -9, -9, -9 };
+        private readonly OrderCard _orders = new OrderCard(); // the regulars' board on top (12-25)
 
         public void Build(UiRoot ui, RectTransform area)
         {
@@ -265,6 +266,7 @@ namespace RatRpg.Unity
             var ht = UiKit.Text("Hint", area, Loc.Get("village_hint"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
             _hint = ht.rectTransform;
             _autoBuild = UiKit.Button("AutoBuild", area, "", () => _ui.Game.S.AutoBuild = !_ui.Game.S.AutoBuild, 10); // same look as auto-migrate
+            _orders.Build(ui, area);
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int b = i;
@@ -293,9 +295,11 @@ namespace RatRpg.Unity
             // the hint and the auto-build switch share the top line; a narrow window gives the switch a line of its own
             const float AutoW = 200;
             bool oneLine = _area.rect.width >= 640;
+            float head = oneLine ? 28 : 52;
             UiKit.Place(_hint, 0, 1, 1, 1, 6, -24, oneLine ? AutoW + 12 : 6, 0);
             UiKit.PlaceAt(_autoBuild.GetComponent<RectTransform>(), 1, 1, 0, oneLine ? 0 : -24, AutoW, 24, 1, 1);
-            CardGrid.Place(_area, _cards, oneLine ? 28 : 52);
+            _orders.Layout(_laidFor, head); // the regulars' board under the head line, the buildings under the board
+            CardGrid.Place(_area, _cards, head + _orders.Height);
             for (int i = 0; i < _cards.Length; i++)
             {
                 var size = _cards[i].sizeDelta; // what CardGrid just set (rect lags a layout pass behind)
@@ -304,21 +308,24 @@ namespace RatRpg.Unity
                 _slot = new Vector2(pw, ph);
                 Stand(_pics[i], i, 8, -8 - ph, 1);
                 Stand(_ghosts[i], i, 8, -8 - ph, 1);
-                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -29, 8, 7);
-                UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 46, 8, 30);
-                UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, 8, 8, -36);
-                // growth path between the description and the button, only where the card has room for it
-                float tw = 56, th = Mathf.Clamp(size.y - 134, 44, 58), gap = 6;
-                bool room = size.y >= 134 + th && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
-                if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 52 + 16 + th + 4, 8, 30);
+                bool low = size.y < 96; // a short window under the order board: a flatter button, so the description keeps its line
+                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, low ? -27 : -29, 8, low ? 6 : 7);
+                UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, low ? 29 : 46, 8, low ? 27 : 30);
+                UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, low ? 4 : 8, 8, low ? -27 : -36);
+                // growth path between the description and the button, only where the card has room for it:
+                // roomy cards get the big looks, cards lowered by the order board the small ones
+                bool big = size.y >= 134 + 44;
+                float tw = big ? 56 : 34, th = big ? Mathf.Clamp(size.y - 134, 44, 58) : 30, gap = big ? 6 : 12, by = big ? 52 : 36, lvH = big ? 16 : 14;
+                bool room = size.y >= by + lvH + th + (big ? 66 : 56) && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
+                if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, by + lvH + th + (big ? 4 : 0), 8, big ? 30 : 27);
                 for (int st = 0; st < 3; st++)
                 {
                     _path[i, st].gameObject.SetActive(room); _pathLv[i, st].gameObject.SetActive(room);
                     if (!room) continue;
                     float x = pw + 16 + st * (tw + gap);
                     _pathSlot = new Vector2(tw, th);
-                    Stand(_path[i, st], i, x, 52 + 16, 0, true);
-                    UiKit.PlaceAt(_pathLv[i, st].rectTransform, 0, 0, x, 52, tw, 16, 0, 0);
+                    Stand(_path[i, st], i, x, by + lvH, 0, true);
+                    UiKit.PlaceAt(_pathLv[i, st].rectTransform, 0, 0, x, by, tw, lvH, 0, 0);
                 }
                 _pathStage[i] = -9;
             }
@@ -346,10 +353,11 @@ namespace RatRpg.Unity
         public void Refresh()
         {
             var g = _ui.Game;
-            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
+            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y || _orders.NeedsLayout) Layout();
             bool auto = g.AutoSpendUnlocked;
             UiKit.SetButton(_autoBuild, auto ? Loc.F("auto_build", Loc.Get(g.S.AutoBuild ? "on" : "off")) : Loc.F("auto_build_locked", Balance.AutoSpendUnlockPrestiges), auto);
             _autoBuild.GetComponent<Image>().color = g.AutoBuildOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
+            _orders.Refresh();
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int lv = g.S.Buildings[i];

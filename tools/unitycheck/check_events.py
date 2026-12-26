@@ -22,6 +22,7 @@ KNOWN = {
     "CartMissed": "quiet by design",
     "EnemyShielded": "drawn from state (shield bar), event unused",
     "HeroPoisoned": "drawn from state (poison tint), event unused",
+    "OrderPosted": "quiet by design (a new slip simply hangs on the village tab; OrderDone tells the news)",
 }
 
 

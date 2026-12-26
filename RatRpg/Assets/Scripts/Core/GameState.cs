@@ -109,6 +109,11 @@ namespace RatRpg.Core
             Restarts = old.Restarts + 1;
         }
 
+        // regulars' orders (12-25, Game.Orders.cs; all kept through migrations)
+        public List<Order> Orders = new List<Order>();     // what hangs on the board now (index = slot)
+        public int OrderStamps;                            // stamps earned so far
+        public double OrderSwapAt;                         // play time from which one order may be swapped again
+
         // settings
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
         public bool AutoPush = true;
@@ -204,6 +209,15 @@ namespace RatRpg.Core
             var keys = new List<string>(Bestiary.Keys);
             foreach (var k in keys) if (!BiomeDef.IsKnownEnemy(k)) Bestiary.Remove(k); else Bestiary[k] = Num(Bestiary[k]);
             NumberStyle = Clamp(NumberStyle, 0, 2);
+            Orders.RemoveAll(o => !Order.Valid(o));
+            for (int i = 0; i < Orders.Count; i++)
+            {
+                var o = Orders[i];
+                o.Need = Math.Max(1, o.Need); o.Progress = Clamp(o.Progress, 0, o.Need); o.Idle = Num(o.Idle);
+                for (int k = Orders.Count - 1; k > i; k--) if (Orders[k].Kind == o.Kind) Orders.RemoveAt(k); // never two of a kind
+            }
+            while (Orders.Count > Balance.OrderSlots) Orders.RemoveAt(Orders.Count - 1);
+            OrderStamps = Math.Max(0, OrderStamps); OrderSwapAt = Math.Min(Num(OrderSwapAt), PlayTime + Balance.OrderSwapSeconds);
             if (Language != "ko" && Language != "en") Language = "ko";
         }
 

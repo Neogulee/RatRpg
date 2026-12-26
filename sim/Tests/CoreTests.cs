@@ -884,6 +884,7 @@ namespace RatRpg.Sim
         [Test] public static void GoldenRunaway_Appears_Flees_AndPaysWhenCaught()
         {
             var g = Game.NewGame(15);
+            g.OrdersEnabled = false; // orders pay keys of their own (OrderTests)
             g.S.Gold = 1e30;
             g.S.BestStageEver = Balance.RareFirstZone * Balance.StagesPerZone; // far enough for runaways
             g.S.Stage = 3; g.ResetCombat();

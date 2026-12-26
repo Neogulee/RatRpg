@@ -59,6 +59,7 @@ namespace RatRpg.Core
                 ["rares"] = s.RaresCaught, ["elites"] = s.ElitesSeen, ["guest1"] = s.FirstGuestCame, ["focusTag"] = s.FocusTag, ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language, ["numStyle"] = s.NumberStyle,
                 ["autoBuild"] = s.AutoBuild, ["autoTalents"] = s.AutoTalents,
+                ["orders"] = s.Orders.ConvertAll(q => (object)new List<object> { (int)q.Kind, q.Param, q.Need, q.Progress, q.Idle }), ["stamps"] = s.OrderStamps, ["orderSwapAt"] = s.OrderSwapAt,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
                 ["saved"] = s.LastSaveUnix,
                 ["tOk"] = s.TimersSaved, ["tCart"] = s.CartTimer, ["tPup"] = s.PupTimer, ["tRare"] = s.RareTimer, ["tFrenzy"] = s.FrenzyTimer, ["gps"] = s.GoldPerSecEma,
@@ -154,6 +155,12 @@ namespace RatRpg.Core
             s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
             s.NumberStyle = I(o, "numStyle", 0);
             { bool on = s.Prestiges >= Balance.AutoSpendUnlockPrestiges; s.AutoBuild = B(o, "autoBuild", on); s.AutoTalents = B(o, "autoTalents", on); } // older saves past the unlock: on, as if they had just unlocked it
+            // regulars' orders (12-25). Older saves have none: the first tick fills the board
+            if (o.TryGetValue("orders", out var ord) && ord is List<object> orl)
+                foreach (var x in orl)
+                    if (x is List<object> q && q.Count >= 5 && q[0] is double qk && q[2] is double qn && q[3] is double qp && q[4] is double qi)
+                        s.Orders.Add(new Order { Kind = (OrderKind)(int)qk, Param = q[1] as string, Need = (int)qn, Progress = (int)qp, Idle = qi });
+            s.OrderStamps = I(o, "stamps", 0); s.OrderSwapAt = D(o, "orderSwapAt");
             s.Language = o.TryGetValue("lang", out var l) && l is string ls ? ls : "ko";
             if (o.TryGetValue("rng", out var r) && r is string rs && ulong.TryParse(rs, NumberStyles.Integer, CultureInfo.InvariantCulture, out var rv)) s.RngState = rv;
             s.LastSaveUnix = D(o, "saved");

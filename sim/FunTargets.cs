@@ -40,6 +40,8 @@ namespace RatRpg.Sim
             new Target("novelty_gap_min",     "질적 새것 최장 간격, 첫 3시간 (적극형; 각성·새 지역 제외; 목표 15분, 게이트는 퇴행 방지)", 0, 27, "min"), // 12-25: gated so it cannot get worse (21~23 now). The goal stays 15: // G candidate; walls (no new frontier) set the floor ~20-25 min — needs content at walls
             // 12-25: 637 min before trophies and the lap temperaments (nothing new for ten hours after the ending), ~220 now; gated so it cannot slide back
             new Target("novelty_gap_20h_min", "질적 새것 최장 간격, 첫 20시간 (적극형; 엔딩 뒤 포함)", 0, 300, "min"),
+            new Target("order_rate_h",        "단골 주문 완료/시간 (적극형 0.5~6h)", 2, 8, "x"),   // 12-25: always something filling at a wall, but not a toast machine
+            new Target("order_value",         "단골 주문의 진행 이득 (3~6h)", 0, 8, "%") { Info = true }, // 6 seeds: near seed chaos
             new Target("roster_tag_vs_stars", "식구 편성: 태그 맞추기 / 최고 별 이득 배수 (판당 막힌 스테이지, 16h)", 0.8, 9, "x"), // matching rats to the build mustn't lose (0.8: seed noise)
             new Target("swap_dps_p10",        "식구 교체 직후 파티 DPS 비율 (하위 10%)", 0.8, 9, "x"),            // swapping never throws the run back
             new Target("mini_vs_active",      "미니 모드(2시간마다 패널)/적극형 진행 비율 @20h", 0.5, 1.0, "x") { Info = true }, // hands-off cost; 5 seeds of chaos
