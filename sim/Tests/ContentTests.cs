@@ -529,9 +529,37 @@ namespace RatRpg.Sim
             }
         }
 
+        [Test] public static void GroundEnds_ContinueTheTile_AndBreakOffRagged()
+        {
+            // 12-26 (B1's UI-09): ground_<biome>_end, the right end of the ground in the tile's own box (the view draws it where
+            // the last tile was and mirrors it for the left end). Its inner edge is the tile's, so no seam; its outer edge is
+            // not a ruled line: the turf hangs over a face that runs back, and both outer columns are mostly air.
+            foreach (var b in BiomeDef.All)
+            {
+                var g = PixelArt.Get("ground_" + b.Key); var e = PixelArt.Get("ground_" + b.Key + "_end");
+                A.True(e != null, "ground_" + b.Key + "_end");
+                A.Eq(g.Width, e.Width); A.Eq(g.Height, e.Height);
+                for (int y = 6; y < 32; y++) A.Eq(g.Palette[g.Rows[y][0]], e.Palette[e.Rows[y][0]]);       // joins the tile to its left
+                A.True(e.Palette[e.Rows[2][0]] != null && e.Palette[e.Rows[0][0]] == null, b.Key + ": the mound starts about where the grass line's bumps are");
+                var last = new int[32]; int air30 = 0, air31 = 0;
+                for (int y = 0; y < 32; y++)                     // the rows the strip shows (the rest is under its bottom edge)
+                {
+                    last[y] = -1;
+                    for (int x = 0; x < e.Width; x++) if (e.Palette[e.Rows[y][x]] != null) last[y] = x;
+                    if (e.Palette[e.Rows[y][30]] == null) air30++;
+                    if (e.Palette[e.Rows[y][31]] == null) air31++;
+                }
+                A.True(air31 >= 28 && air30 >= 20, b.Key + ": the end is a wall (" + air30 + ", " + air31 + " clear rows in the last two columns)");
+                A.True(last[8] >= 28 && last[8] - last[24] >= 4, b.Key + ": the turf does not hang over the face (" + last[8] + " over " + last[24] + ")");
+                var ends = new HashSet<int>(); for (int y = 12; y < 29; y++) ends.Add(last[y]);
+                A.True(ends.Count >= 3, b.Key + ": the broken face is a straight line");
+            }
+        }
+
         [Test] public static void StripEnds_OnePieceABiome_StandsInFrontOfTheCut()
         {
-            // 12-26: hd_end_<biome>, what stands where the strip ends (the view places it; mirrored for the other end). 40x64,
+            // 12-26: hd_end_<biome>, something to stand where the strip ends, instead of the ground's own broken end above, when the
+            // far band's cut is to be hidden too (the view places it; mirrored for the other end). 40x64,
             // resting on the strip's bottom edge, feet line 24 rows up. The layers behind may start anywhere in columns 15..24:
             // there the piece is solid from the bottom up past the ground slab and the grass bumps (36 rows), and taller than both.
             foreach (var b in BiomeDef.All)

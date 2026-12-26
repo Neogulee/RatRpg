@@ -3,13 +3,16 @@ every biome over a light and a dark desktop, the strip ending inside the picture
 when the window is narrower than the screen). A look at the band tops and at what the strip's ends look like, without
 the view code -- so the same script draws the art of any commit.
 
-  python3 tools/experiments/strip_ends.py <out.png> [--art <PixelArt.cs>] [--far <alpha>] [--ends] [--phase dawn|dusk|night]
+  python3 tools/experiments/strip_ends.py <out.png> [--art <PixelArt.cs>] [--far <alpha>] [--ends caps|pieces] [--phase dawn|dusk|night]
 
   --art    which PixelArt.cs to draw from (default: the one in this tree). For a "before":
                git show origin/main:RatRpg/Assets/Scripts/Core/PixelArt.cs > /tmp/before.cs
   --far    alpha of the far band for every biome. Default: what BattleView.World.cs uses (0.5, the sewer 0.32)
-  --ends   also stand hd_end_<biome> at both ends (the right one mirrored) and start the layers END_CUT art pixels in.
-           This is a mock-up of where the pieces are meant to go: the game does not place them yet (B1's part)
+  --ends   a mock-up of the strip's ends with the end art in place (the game does not place it yet: B1's part)
+             caps    ground_<biome>_end in the last ground-tile box of each end (the left one mirrored); the ground tiles
+                     and the grass line stop one tile (32 hd px) short. Far and mid bands run to the end as they do now
+             pieces  hd_end_<biome> standing on the strip's bottom corners (the right one mirrored); every layer starts
+                     END_CUT hd pixels in, behind the piece
 
 Geometry, in hd art pixels above the strip's bottom edge (BattleView: U = 3 units an old pixel, hd pixels are half of
 that, GroundY = 36 units): feet line 24, far and mid bands rest at 20, the grass line (hd_edge) at 18, the ground tile's
@@ -28,7 +31,8 @@ VIEW_FAR = {'sewer': 0.32}                  # BattleView.World.cs (B1, 12-26); e
 S = 2                                       # screen pixels an hd pixel at zoom 4
 STRIP_W, STRIP_H, DESK = 360, 104, 40       # hd pixels: the strip, and the desktop showing left and right of it
 FEET, BAND_Y, EDGE_Y, TILE_TOP = 24, 20, 18, 32
-END_CUT = 20                                # with --ends: the layers start this far in from the strip's end
+END_CUT = 20                                # --ends pieces: the layers start this far in from the strip's end
+CAP_W = 32                                  # --ends caps: one ground tile
 
 
 def desktop(w, h, dark):
@@ -71,32 +75,37 @@ def draw(im, sprite, left, bottom, alpha=1.0, x0=None, x1=None, tile=False, mirr
 def strip(art, biome, dark, far_alpha, ends, phase):
     im = desktop((STRIP_W + 2 * DESK) * S, (STRIP_H + 10) * S, dark)
     suffix = '_' + phase if phase else ''
-    x0, x1 = (END_CUT, STRIP_W - END_CUT) if ends else (0, STRIP_W)
-    draw(im, art['hd_far_%s%s' % (biome, suffix)], -37, BAND_Y, far_alpha, x0, x1, tile=True)
-    draw(im, art['hd_mid_%s%s' % (biome, suffix)], -91, BAND_Y, 0.5, x0, x1, tile=True)
-    draw(im, art['hd_edge_' + biome], 0, EDGE_Y, 1, x0, x1, tile=True)
+    band = {None: 0, 'caps': 0, 'pieces': END_CUT}[ends]             # where the far and mid bands start
+    ground = {None: 0, 'caps': CAP_W, 'pieces': END_CUT}[ends]       # where the tiles and the grass line start
+    draw(im, art['hd_far_%s%s' % (biome, suffix)], -37, BAND_Y, far_alpha, band, STRIP_W - band, tile=True)
+    draw(im, art['hd_mid_%s%s' % (biome, suffix)], -91, BAND_Y, 0.5, band, STRIP_W - band, tile=True)
+    draw(im, art['hd_edge_' + biome], 0, EDGE_Y, 1, ground, STRIP_W - ground, tile=True)
     tile = art['ground_' + biome]
-    draw(im, tile, 0, TILE_TOP - len(tile[0]), 1, x0, x1, tile=True)
-    if ends and 'hd_end_' + biome in art:
+    draw(im, tile, 0, TILE_TOP - len(tile[0]), 1, ground, STRIP_W - ground, tile=True)
+    if ends == 'caps' and 'ground_%s_end' % biome in art:
+        cap = art['ground_%s_end' % biome]
+        draw(im, cap, STRIP_W - CAP_W, TILE_TOP - len(cap[0]))
+        draw(im, cap, 0, TILE_TOP - len(cap[0]), mirror=True)
+    if ends == 'pieces' and 'hd_end_' + biome in art:
         piece = art['hd_end_' + biome]
         draw(im, piece, 0, 0)
         draw(im, piece, STRIP_W - len(piece[0][0]), 0, mirror=True)
     d = ImageDraw.Draw(im)
-    d.text((4, 2), '%s%s  far %.2f%s' % (biome, suffix, far_alpha, '  + hd_end (mock-up)' if ends else ''), fill=(255, 255, 255) if dark else (0, 0, 0))
+    d.text((4, 2), '%s%s  far %.2f%s' % (biome, suffix, far_alpha, '  + ends: %s (mock-up)' % ends if ends else ''), fill=(255, 255, 255) if dark else (0, 0, 0))
     return im
 
 
 def main(argv):
     here = os.path.dirname(os.path.abspath(__file__))
     art_path = os.path.join(here, '..', '..', 'RatRpg', 'Assets', 'Scripts', 'Core', 'PixelArt.cs')
-    far, ends, phase, out = None, False, None, None
+    far, ends, phase, out = None, None, None, None
     i = 0
     while i < len(argv):
         a = argv[i]
         if a == '--art': art_path = argv[i + 1]; i += 1
         elif a == '--far': far = float(argv[i + 1]); i += 1
         elif a == '--phase': phase = argv[i + 1]; i += 1
-        elif a == '--ends': ends = True
+        elif a == '--ends': ends = argv[i + 1]; i += 1
         else: out = a
         i += 1
     if out is None: sys.exit(__doc__)

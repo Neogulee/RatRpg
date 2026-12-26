@@ -518,6 +518,58 @@ def ground(biome):
     return c
 
 
+# ---------------------------------------------------------------- where the ground stops: the tile's own box, the slab broken off
+def ground_end(biome):
+    """ground_<biome>_end (12-26, B1's UI-09): the RIGHT end of the ground, drawn in the ground tile's box (32x48, the same
+    48x72 units in the view; the left end is this mirrored). It takes the place of the last tile AND of the grass line
+    above it: the slab comes in from the left with the tile's own rows (grass 6..11, strata, masonry courses), rises into a
+    small mound about as high as the grass line's bumps, and breaks off - earth crumbles under an overhanging lip of
+    turf, masonry ends course by course like a wall left toothed - with fallen bits on the strip's bottom edge (row 31)."""
+    c = ground(biome)
+    base, light, dark, pebble, root = (hx(v) for v in SOIL[biome])
+    grass = P(biome, 'grass')
+    rnd = random.Random('ground-end' + biome)
+    masonry = biome in ('sewer', 'catcastle', 'owltower')
+    edge = {12: 27, 13: 27}                                # the last column kept, row by row
+    if masonry:                                            # courses 7 rows high (joints at 14, 21, 28, 35): long and short ends
+        ends = (27, 20, 24, 17, 21)
+        for y in range(14, 48): edge[y] = ends[(y - 14) // 7]
+        lip = {6: 28, 7: 29, 8: 29, 9: 29, 10: 29, 11: 28}                    # a coping stone
+    else:                                                  # earth: a ragged slope running back under the turf
+        x = 26
+        for y in range(12, 48):
+            if y % 2 == 0: x += rnd.choice((-2, -1, -1, 0, 0, 1))
+            x = max(17, min(27, x))
+            edge[y] = x - (y - 12) // 5
+        lip = {6: 26, 7: 29, 8: 30, 9: 30, 10: 29, 11: 27}                    # the turf hangs over
+    for y in range(48):
+        last = lip.get(y, edge.get(y, 31))
+        for x in range(last + 1, 32): c.put(x, y, None)
+    for x in range(0, 24):                                 # the mound: starts at the bumps' usual height, 4 rows over the tile's grass
+        top = 2 if x == 0 else 1 if x < 9 else 1 + int(round((x - 8) * 5 / 14.0))
+        if x in (11, 17): top += 1
+        for y in range(top, 6): c.put(x, y, grass)
+    if not masonry:
+        for (x, n) in ((4, 2), (13, 1), (21, 1)):          # blades of grass on it
+            top = next(y for y in range(48) if c.get(x, y) is not None)
+            for k in range(1, n + 1): c.put(x, top - k, grass)
+        for (x, y, n) in ((25, 12, 6), (20, 19, 4)):       # roots left hanging
+            for k in range(n):
+                if c.get(x, y + k) is None: c.put(x, y + k, root)
+                x += (k % 2)
+    else:
+        for (y0, x0) in ((14, 27), (28, 24)):              # the stone at the end of a long course, lit on its broken face
+            for y in range(y0 + 1, y0 + 7): c.put(x0, y, light)
+    fallen = ((26, 28, 29), (30, 31, 30)) if masonry else ((26, 29, 30), (27, 28, 29), (31, 31, 31))
+    for (x0, x1, y0) in fallen:                            # what fell: on the strip's bottom edge
+        for y in range(y0, 32):
+            for x in range(x0, x1 + 1): c.put(x, y, (pebble if masonry else light) if y == y0 else (dark if masonry else base))
+    keep = [r[:] for r in c.g]
+    c.outline()                                            # ink along the turf and the broken face ...
+    for y in range(33, 48): c.g[y] = keep[y]               # ... but not into the fade under the strip's bottom edge
+    return c
+
+
 # ---------------------------------------------------------------- little things in the grass (hd versions of prop_deco_*)
 def deco(name):
     k = hx('3a2a30')
@@ -722,6 +774,8 @@ def build_all():
     for b in BIOMES:
         rows, pal = ground(b).rows()
         out.append(('ground_' + b, rows, pal))   # replaces art.py's 16x24 tile (same 48x72 units in the view)
+        rows, pal = ground_end(b).rows()
+        out.append(('ground_' + b + '_end', rows, pal))   # the right end, in the tile's box (B1 mirrors it for the left)
     return out
 
 
