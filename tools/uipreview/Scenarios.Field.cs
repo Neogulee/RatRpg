@@ -156,4 +156,107 @@ public static partial class PreviewProgram
     }
 
     private static void SpriteNow(SpriteHalo h) { typeof(SpriteHalo).GetMethod("Sync", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(h, null); }
+
+    /// <summary>
+    /// A strip shorter than the screen ends in broken ground, not in a straight cut (UI-09): at each end that is not the
+    /// screen's, in every biome, at rest and marching, with the tiles' pattern running on into the piece. None on a full
+    /// strip, none in an opaque window.
+    /// </summary>
+    private static void EndsOfTheStrip()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<UiRoot>().First();
+        int stageBefore = g.S.Stage, zoomBefore = BattleView.WorldZoom;
+        bool runnerClear = ui.Runner.Transparent;
+        var wrong = new List<string>();
+        ui.SetPanelOpen(false, -1);
+        ui.Runner.Transparent = true;
+        ui.SetTransparent(true);
+        FakeRuntime.ClearBackground = true;
+        Screen.width = 2560; Screen.height = 300;
+        g.CartVisibleTimer = 0; g.PupVisibleTimer = 0; g.CartTimer = Balance.CartIntervalMax; g.RareTimer = 600;
+        Action<int, int> margins = (l, r) => { PlayerPrefs.SetInt("strip_margin_l", l); PlayerPrefs.SetInt("strip_margin_r", r); FakeRuntime.Run(0.3f); };
+        try
+        {
+            string[] biomes = { "meadow", "mushroom", "sewer", "catcastle", "owltower" };
+            for (int b = 0; b < biomes.Length; b++)
+            {
+                g.S.Stage = (b * BiomeDef.ZonesPerBiome + 2) * Balance.StagesPerZone + 4;
+                g.ResetCombat(); g.TransitionTimer = 0;
+                FakeRuntime.Run(0.2f);
+                Screen.width = 1920;
+                margins(320, 320);
+                CheckEnds(biomes[b], true, true, wrong);
+                Shot("desk_clear_1920_ends_" + biomes[b]);
+            }
+            foreach (int zoom in new[] { 4, 5, 6 })
+            {
+                BattleView.WorldZoom = zoom;
+                foreach (var (screen, l, r) in new[] { (1920, 460, 460), (1920, 0, 640), (1920, 333, 0), (1920, 0, 0), (2560, 320, 320), (2560, 0, 0) })
+                {
+                    Screen.width = screen; margins(l, r);
+                    CheckEnds("zoom " + zoom + ", " + (screen - l - r) + " of " + screen, l > 0, r > 0, wrong);
+                }
+            }
+            BattleView.WorldZoom = zoomBefore;
+            Screen.width = 1920; margins(320, 320);
+            for (int k = 0; k < 40; k++) // on the march the ground goes by under standing ends
+            {
+                g.TransitionTimer = Balance.StageTransitionTime;
+                FakeRuntime.Run(1f / 30f);
+                CheckEnds("marching, frame " + k, true, true, wrong);
+                if (k == 25) Shot("desk_clear_1920_ends_march");
+            }
+            g.TransitionTimer = 0;
+            ui.Runner.Transparent = false; // the opaque window
+            FakeRuntime.All<UiRoot>().First().SetTransparent(false);
+            FakeRuntime.Run(0.3f);
+            if (Shown("GroundEnd").Count > 0) wrong.Add("broken ground inside an opaque window");
+        }
+        finally
+        {
+            PlayerPrefs.DeleteKey("strip_margin_l"); PlayerPrefs.DeleteKey("strip_margin_r");
+            BattleView.WorldZoom = zoomBefore;
+            ui = FakeRuntime.All<UiRoot>().First();
+            ui.Runner.Transparent = runnerClear;
+            ui.SetTransparent(true);
+        }
+        Screen.width = 1920; Screen.height = 1032;
+        g.S.Stage = stageBefore; g.ResetCombat();
+        FakeRuntime.Run(0.4f);
+        ClearNotices();
+        if (wrong.Count > 0) throw new Exception("ends: " + wrong.Count + " wrong\n  " + string.Join("\n  ", wrong.Take(30)));
+    }
+
+    private static void CheckEnds(string when, bool left, bool right, List<string> wrong)
+    {
+        var battle = FakeRuntime.All<BattleView>().First();
+        var strip = ScreenRect((RectTransform)battle.transform);
+        float art = 1.5f * battle.Zoom; // screen px per pixel of the ground's art
+        var ends = Shown("GroundEnd").Select(r => (r, ScreenRect(r))).OrderBy(e => e.Item2.x).ToList();
+        if (ends.Count != (left ? 1 : 0) + (right ? 1 : 0)) { wrong.Add(when + ": " + ends.Count + " broken ends"); return; }
+        if (left && Math.Abs(ends[0].Item2.x - strip.x) > 0.6f) wrong.Add(when + ": the left end is " + (ends[0].Item2.x - strip.x) + " px off the strip's");
+        if (right) { float gap = strip.x + strip.width - ends[ends.Count - 1].Item2.x - ends[ends.Count - 1].Item2.width; if (gap < -0.6f || gap > art + 0.1f) wrong.Add(when + ": " + gap + " px between the right end and the strip's"); }
+        var tile = ScreenRect(Shown("Tile").First());
+        foreach (var (rt, at) in ends)
+        {
+            if (Math.Abs(at.width - tile.width) > 0.1f || Math.Abs(at.y - tile.y) > 0.1f) wrong.Add(when + ": the end is not the size and height of a tile (" + R(at) + ", tile " + R(tile) + ")");
+            // the pattern: the sprite is the one drawn for the tile column that lies at its left edge right now
+            string name = rt.GetComponent<UnityEngine.UI.Image>().sprite.name; // world_ground_end_<biome>_<shift><l|r>
+            float shift = float.Parse(name.Substring(name.LastIndexOf('_') + 1).TrimEnd('l', 'r'));
+            float off = (((at.x - tile.x) / art - shift) % 32 + 32) % 32;
+            if (Math.Min(off, 32 - off) > 0.1f) wrong.Add(when + ": the tiles' pattern jumps by " + off + " px at the " + name);
+        }
+        foreach (var im in FakeRuntime.All<UnityEngine.UI.Image>().Where(i => i.gameObject.name == "Prop" && i.enabled && i.transform.parent.gameObject.name == "Scenery"))
+        {
+            var r = ScreenRect(im.rectTransform);
+            if (left && r.x < strip.x && r.x + r.width > strip.x + art || right && r.x < strip.x + strip.width - art && r.x + r.width > strip.x + strip.width) wrong.Add(when + ": " + im.sprite.name + " is cut at the strip's end");
+        }
+        // the ground itself stops where the piece begins, and what is behind stops over its lip
+        foreach (var (clip, inset) in new[] { ("TileClip", 32f), ("EdgeClip", 16f), ("BackClip", 6f) })
+        {
+            var c = ScreenRect(Shown(clip).First());
+            if (Math.Abs(c.x - strip.x - (left ? inset * art : 0)) > 0.6f || Math.Abs(strip.x + strip.width - c.x - c.width - (right ? inset * art : 0)) > 0.6f) wrong.Add(when + ": " + clip + " covers " + R(c) + " of " + R(strip));
+        }
+    }
 }

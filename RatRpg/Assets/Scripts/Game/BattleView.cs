@@ -145,7 +145,8 @@ namespace RatRpg.Unity
             // so heroes, the cart and the icons keep their clicks; air never gets here in see-through mode (PixelHit).
             InitWorldBack();
             // the ground: the biome's tile repeated (C); its 5th row is where feet stand. Both modes (no flat fill any more)
-            _groundTiles = UiKit.Rect("GroundTiles", _rt);
+            _tileClip = ClipLayer("TileClip");
+            _groundTiles = UiKit.Rect("GroundTiles", _tileClip);
             UiKit.Place(_groundTiles, 0, 0, 1, 1);
             InitWorldFront();
 

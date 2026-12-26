@@ -150,7 +150,7 @@ def fake_desktop(kind, W, H):
     for k in range(7): dr.rectangle([W // 2 - 200 + k * 58, H - 38, W // 2 - 172 + k * 58, H - 10], fill=(80, 140, 220, 255) if k == 0 else (150, 150, 160, 255))
     return im
 
-GROUND_NAMES = ("Ground", "Tile", "Edge", "Soil", "GroundEdge", "GroundSoil")  # the ground strip's pieces (last name segment)
+GROUND_NAMES = ("Ground", "Tile", "GroundEnd", "Edge", "Soil", "GroundEdge", "GroundSoil")  # the ground strip's pieces (last name segment)
 
 def desk_height(W):
     return 1440 if W >= 2560 else 1080
@@ -362,7 +362,7 @@ def render_one(d, path, issues, img, check):
                 ex, ey = min(W, int(x) + sp.width), min(H, int(y) + sp.height)
                 if ex > lx and ey > ly:
                     layer = Image.new("RGBA", (ex - lx, ey - ly), (0, 0, 0, 0))
-                    layer.paste(sp, (int(x) - lx, int(y) - ly), sp)
+                    layer.paste(sp, (int(x) - lx, int(y) - ly))  # as it is: pasted through its own alpha, half-clear art came out darker and a quarter clear (hills were grey)
             else:
                 lx, ly = max(0, int(x)), max(0, int(y))
                 ex, ey = min(W, int(x + w - 1) + 1), min(H, int(y + h - 1) + 1)

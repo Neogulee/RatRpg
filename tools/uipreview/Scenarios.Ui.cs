@@ -866,7 +866,7 @@ public static partial class PreviewProgram
         GoldenRunaway();
         EliteTemperaments();
         StripMoments();
-        FieldOnShortStrips();
+        FieldOnShortStrips(); EndsOfTheStrip();
         ShellScenarios();
         EndingScene();
         GuideAndBubbles();
