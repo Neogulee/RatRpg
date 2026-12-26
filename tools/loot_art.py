@@ -210,12 +210,150 @@ def keyword_overlay():
     return c
 
 
+# ---------------------------------------------------------------- quirk (trait) icons, backlog F2 (12-26)
+# icon_trait_<n> (12x12) / icon_trait_<n>_24 (24x24), n = Core MemberTrait number 1..8 (0 = no quirk, no icon).
+# Same sizes and outline as the tag badges, but a bare object instead of a round badge, so a quirk is never taken for a
+# tag: each has its own silhouette and its own colour. Drawn by hand on a 10x10 grid (the outline goes around it);
+# the 24px one is that grid doubled with its stairs smoothed (_double), then touched up where TRAIT_24 says.
+TRAIT_ART = [
+    # 1 glutton (heals count double): a biscuit with a bite out of it
+    ({'a': 'e6b46a', 'A': 'c48a44', 'c': '6e4428', 'h': 'f6d69a'},
+     ['...aaa....',
+      '.ahaaa....',
+      'ahaaca....',
+      'aaaaaaa...',
+      'acaaaaaaaa',
+      'aaaaacaaaA',
+      'aaaaaaaaAA',
+      '.aacaaaAA.',
+      '.aaaaaAAA.',
+      '...AAAA...']),
+    # 2 curious (training costs less): a magnifying glass
+    ({'f': 'd9a441', 'l': 'bfeaf4', 'L': '8fd0e6', 'w': 'ffffff', 'h': '9a6238', 'H': '6e4428'},
+     ['..ffff....',
+      '.fllllf...',
+      'flwlllLf..',
+      'flwllLLf..',
+      'fllllLLf..',
+      'fllLLLLf..',
+      '.fLLLLf...',
+      '..ffffhh..',
+      '.......hH.',
+      '........HH']),
+    # 3 diligent (shop jobs +50%): a broom
+    ({'h': 'a8703c', 'H': '7a4e28', 'r': 'd9475a', 'y': 'f2c84a', 'o': 'c89a2c'},
+     ['........hh',
+      '.......hH.',
+      '......hH..',
+      '.....hH...',
+      '...rrH....',
+      '..yyrr....',
+      '.yyoyyr...',
+      'yyoyyoy...',
+      'yoyyoyy...',
+      'oyyoyy....']),
+    # 4 timid (takes less damage, more so at the back): a bead of cold sweat
+    ({'b': '6fb6ff', 'B': '3f86d6', 'w': 'ffffff'},
+     ['....bb....',
+      '....bb....',
+      '...bbbb...',
+      '...bbbb...',
+      '..bwbbbb..',
+      '.bwwbbbbb.',
+      '.bwbbbbBb.',
+      '.bbbbbBBb.',
+      '..bbBBBb..',
+      '...BBBB...']),
+    # 5 brave (more damage while healthy): a bold heart
+    ({'r': 'e8485c', 'R': 'a82a3e', 'w': 'ffb4bc'},
+     ['..........',
+      '.rrr..rrr.',
+      'rwwrrrrrrr',
+      'rwrrrrrrrR',
+      'rrrrrrrrrR',
+      'rrrrrrrrRR',
+      '.rrrrrrRR.',
+      '..rrrrRR..',
+      '...rrRR...',
+      '....RR....']),
+    # 6 lucky (better gear luck): a four-leaf clover
+    ({'g': '6cc45a', 'G': '3e8f4a', 'l': 'b6ec9a'},
+     ['.gg....gg.',
+      'glgg..gggg',
+      'ggggggggGg',
+      '.gggGGggG.',
+      '...gGGg...',
+      '.gggGGggG.',
+      'ggggggggGg',
+      'gggg..gGGG',
+      '.gg..G.GG.',
+      '....GG....']),
+    # 7 stubborn (more max HP): a brick wall (nothing moves it)
+    ({'r': 'c8683e', 'R': '9a4a2c', 'm': 'f0dcc0'},
+     ['..........',
+      'rrrrmrrrrr',
+      'rrrRmrrrrR',
+      'mmmmmmmmmm',
+      'rrmrrrrmrr',
+      'rRmrrrRmrR',
+      'mmmmmmmmmm',
+      'rrrrmrrrrr',
+      'rrrRmrrrrR',
+      '..........']),
+    # 8 nimble (attacks faster): a wing
+    ({'w': 'f6f4fa', 's': 'b4bcd6', 'S': '8a94b4'},
+     ['..........',
+      '.....wwww.',
+      '...wwwwwww',
+      '..wwwwwwww',
+      '.wwwwwwwws',
+      'wwwwwwwwss',
+      'www.wwwss.',
+      'ss..ww.s..',
+      '....ss....',
+      '..........']),
+]
+TRAIT_24 = {0: [(11, 1, '.'), (11, 2, '.'), (11, 3, '.')]}       # per quirk index: [(x, y, colour letter or '.')] touch-ups in the 20x20 doubled grid (the biscuit's bite, rounder)
+
+
+def _double(rows):
+    """Scale2x: every cell becomes four, a stair step between two colours becomes a slope."""
+    h, w = len(rows), len(rows[0])
+    def at(x, y): return rows[y][x] if 0 <= x < w and 0 <= y < h else '.'
+    out = [[None] * (w * 2) for _ in range(h * 2)]
+    for y in range(h):
+        for x in range(w):
+            p, a, b, c, d = at(x, y), at(x, y - 1), at(x + 1, y), at(x - 1, y), at(x, y + 1)
+            out[y * 2][x * 2] = a if (c == a and c != d and a != b) else p
+            out[y * 2][x * 2 + 1] = b if (a == b and a != c and b != d) else p
+            out[y * 2 + 1][x * 2] = c if (d == c and d != b and c != a) else p
+            out[y * 2 + 1][x * 2 + 1] = d if (b == d and b != a and d != c) else p
+    return [''.join(r) for r in out]
+
+
+def trait_icon(i, size):
+    """i = 0..7 for MemberTrait 1..8."""
+    pal, rows = TRAIT_ART[i]
+    c = Canvas(size, size)
+    if size == 12: grid, off = rows, 1
+    else:
+        grid, off = [list(r) for r in _double(rows)], 2
+        for (x, y, ch) in TRAIT_24.get(i, ()): grid[y][x] = ch
+    for y, r in enumerate(grid):
+        for x, ch in enumerate(r):
+            if ch != '.': c.put(off + x, off + y, hx(pal[ch]))
+    c.outline()
+    return c
+
+
 def build_all():
     out = []
     def add(name, cv):
         rows, pal = cv.rows(); out.append((name, rows, pal))
     for t in TAGS:
         add('icon_tag_' + t, tag_icon(t, 12)); add('icon_tag_' + t + '_24', tag_icon(t, 24))
+    for i in range(len(TRAIT_ART)):
+        add('icon_trait_%d' % (i + 1), trait_icon(i, 12)); add('icon_trait_%d_24' % (i + 1), trait_icon(i, 24))
     for g in range(3):
         add('chest_%d_closed' % g, chest(g, False)); add('chest_%d_open' % g, chest(g, True))
     for sl in ('weapon', 'armor', 'charm'):

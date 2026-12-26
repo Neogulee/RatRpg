@@ -598,6 +598,47 @@ namespace RatRpg.Sim
             }
         }
 
+        [Test] public static void TraitIcons_OnePerQuirk_InBothSizes_EachItsOwnShapeAndColour()
+        {
+            // backlog F2 (12-26): icon_trait_<n> 12x12 and icon_trait_<n>_24 24x24, n = the MemberTrait number (the tag badges' sizes).
+            // A quirk must not be taken for another one: every drawing differs, and so does the colour it is mostly made of.
+            var shapes = new HashSet<string>(); var mains = new Dictionary<string, MemberTrait>();
+            foreach (MemberTrait t in Enum.GetValues(typeof(MemberTrait)))
+            {
+                var small = PixelArt.Get("icon_trait_" + (int)t); var big = PixelArt.Get("icon_trait_" + (int)t + "_24");
+                if (t == MemberTrait.None) { A.True(small == null && big == null, "no quirk, no icon"); continue; }
+                A.True(small != null && big != null, "icon for " + t);
+                A.Eq(12, small.Width); A.Eq(12, small.Height); A.Eq(24, big.Width); A.Eq(24, big.Height);
+                A.True(Loc.Has(MemberDef.TraitLocKey(t)), "a name to go with it");
+                foreach (var sp in new[] { small, big })
+                {
+                    var count = new Dictionary<string, int>(); int ink = 0, filled = 0;
+                    foreach (var row in sp.Rows)
+                        foreach (char ch in row)
+                        {
+                            string c = sp.Palette[ch];
+                            if (c == null) continue;
+                            filled++;
+                            if (c == "3a2420") { ink++; continue; }
+                            int had; count.TryGetValue(c, out had); count[c] = had + 1;
+                        }
+                    A.True(ink >= sp.Width && filled >= sp.Width * sp.Height / 4, sp.Name + " is outlined and fills its cell (" + filled + " px)");
+                    for (int x = 0; x < sp.Width; x++) A.True(sp.Palette[sp.Rows[0][x]] == null || sp.Palette[sp.Rows[0][x]] == "3a2420", sp.Name + ": nothing but outline on the top edge");
+                    if (sp == small)
+                    {
+                        string main = count.OrderByDescending(kv => kv.Value).First().Key;
+                        A.True(!mains.ContainsKey(main), t + " is mostly the same colour as " + (mains.ContainsKey(main) ? mains[main].ToString() : "") + " (" + main + ")");
+                        mains[main] = t;
+                        A.True(shapes.Add(string.Join("|", sp.Rows.Select(r => new string(r.Select(ch => sp.Palette[ch] == null ? '.' : '#').ToArray())))), t + " has another quirk's silhouette");
+                    }
+                }
+            }
+            A.Eq(MemberDef.TraitCount - 1, shapes.Count);
+            // the tag badges they sit next to are the same two sizes
+            var tag = PixelArt.Get("icon_tag_cheese"); var tag24 = PixelArt.Get("icon_tag_cheese_24");
+            A.True(tag != null && tag24 != null && tag.Width == 12 && tag24.Width == 24, "tag badge sizes");
+        }
+
         // ---- 12-26 hair styles and outfit colours for the teahouse rats (backlog F1; tools/hero_styles.py, Core/MemberLook)
 
         private static Member Rat(HeroClass c, int look) { return new Member { Id = 7, Class = c, NameIndex = 3, Look = look }; }
