@@ -125,10 +125,12 @@ namespace RatRpg.Unity
             if (m.Tag.HasValue) line += "  ·  " + RosterKit.TagWithInnate(m.Tag.Value);
             string delta = isCur || g.SlotOf(m) >= 0 ? null : TagDelta(g, m, cur);
             var sub = UiKit.Text("Sub", row, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
+            float quirk = RosterKit.RowQuirk(row, m, left, 30 + sub.fontSize * 0.65f);
+            textW -= quirk;
             if (m.Tag.HasValue && !RosterKit.Fits(sub, line, textW)) line = RosterKit.TraitName(m) + "  ·  " + RosterKit.TagName(m.Tag.Value); // the keyword's name is in the tooltip
             if (delta != null) line += "\n" + delta;
             UiKit.SetText(sub, line);
-            UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left, -70, isCur ? narrow ? 120 : 172 : textRight, 30); // two lines: quirk · tag, then the tag change
+            UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left + quirk, -70, isCur ? narrow ? 120 : 172 : textRight, 30); // two lines: quirk · tag, then the tag change
             if (isCur)
             {
                 var on = UiKit.Text("OnTrip", row, Loc.Get("roster_on_trip"), 12, TextAnchor.MiddleCenter, UiKit.Accent);

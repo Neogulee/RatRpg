@@ -316,13 +316,21 @@ public static partial class PreviewProgram
         foreach (var im in FakeRuntime.All<UnityEngine.UI.Image>())
         {
             string nm = im.gameObject.name;
-            if ((nm != "Portrait" && nm != "Face" && nm != "Hat" && nm != "Icon") || im.sprite == null || !im.enabled) continue;
+            if ((nm != "Portrait" && nm != "Face" && nm != "Hat" && nm != "Icon" && nm != "Quirk") || im.sprite == null || !im.enabled) continue;
             if (RosterAncestor(im.transform, "Tab") == null) continue; // the menu's content (not the strip, the dock, the tab column)
             float x = im.rectTransform.rect.width * UiKit.CanvasScaleOf(im.transform) / im.sprite.rect.width;
             if (Math.Abs(x - Math.Round(x)) > 0.01f || x < 0.99f) throw new Exception("roster: " + nm + " " + im.sprite.name + " drawn at x" + x.ToString("0.00") + " (" + where + ")");
             n++;
         }
         if (n == 0) throw new Exception("roster: no faces to measure (" + where + ")");
+        // a quirk's icon inside its chip or row, in every view (the longest rats all have a quirk)
+        var quirks = FakeRuntime.All<UnityEngine.UI.Image>().Where(i => i.gameObject.name == "Quirk" && i.enabled && i.gameObject.activeInHierarchy && RosterAncestor(i.transform, "Tab") != null).ToList();
+        if (quirks.Count == 0) throw new Exception("roster: no quirk icon (" + where + ")");
+        foreach (var q in quirks)
+        {
+            var a = q.rectTransform.WorldRect; var b = ((RectTransform)q.transform.parent).WorldRect;
+            if (a.x < b.x - 0.5f || a.x + a.width > b.x + b.width + 0.5f || a.y < b.y - 0.5f || a.y + a.height > b.y + b.height + 0.5f) throw new Exception("roster: a quirk icon sticks out (" + where + ")");
+        }
         // the rat is what a card is about (12-26): never under x2 on a screen this size, and it stands inside its plate
         foreach (var po in FakeRuntime.All<UnityEngine.UI.Image>().Where(i => i.gameObject.name == "Portrait"))
         {

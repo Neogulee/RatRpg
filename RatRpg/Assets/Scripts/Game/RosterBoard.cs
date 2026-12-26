@@ -90,8 +90,9 @@ namespace RatRpg.Unity
                 var now = g.SlotMember((int)m.Class); // About's last line but one, when somebody has the job
                 // the rat first (concept, 12-26): as big as whole screen pixels allow while its words keep their lines
                 const float nameH = 40, hireH = 48, lineU = 15; // units: name and stars, the button under the words, one line of words
-                float words = 4 + nameH + 2 + lineU * 4 + 10 + hireH, k = tall ? RosterKit.FitScale(_cards, cw - 24, ch - 4 - 8 - words) : RosterKit.FitScale(_cards, cw * 0.4f, ch - 12);
-                if (tall && k < 2) { words = 4 + nameH + 2 + lineU * 3 + 1 + hireH; k = RosterKit.FitScale(_cards, cw - 24, ch - 4 - 2 - words); } // a low card (2x text): one line of words less rather than a tiny rat
+                const float chipH = 23;
+                float words = 4 + nameH + 2 + chipH + lineU * 3 + hireH, k = tall ? RosterKit.FitScale(_cards, cw - 24, ch - 4 - 2 - words) : RosterKit.FitScale(_cards, cw * 0.4f, ch - 12);
+                if (tall && k < 2) { words = 4 + nameH + 2 + chipH + lineU * 1.5f + hireH; k = RosterKit.FitScale(_cards, cw - 24, ch - 4 - 2 - words); } // a low card (2x text): one line of words less rather than a tiny rat
                 float pw = RosterKit.FaceW * k, ph = RosterKit.FaceH * k;
                 float plateH = !tall ? ch - 8 : Mathf.Max(ph + 2, ch - 4 - words);
                 var plate = UiKit.Image("Plate", card, PartyTab.PlateColor(m.Class)).rectTransform;
@@ -107,15 +108,15 @@ namespace RatRpg.Unity
                 if (!RosterKit.Fits(name, MemberDef.NameOf(m), cw - left - 8)) UiKit.SetFontSize(name, 12);
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -(top + nameH), 8, top);
                 var sub = UiKit.Text("Info", card, "", 12, anchor);
-                float room = ch - top - nameH - 2 - hireH, lineH = sub.fontSize * 1.25f;
-                UiKit.Place(sub.rectTransform, 0, 0, 1, 1, left, hireH, 8, top + nameH + 2);
+                float chips = PlaceChips(card, m, left, cw - left - 8, top + nameH + 2, tall) ? chipH : 0;
+                float room = ch - top - nameH - 2 - chips - hireH, lineH = sub.fontSize * 1.25f;
+                UiKit.Place(sub.rectTransform, 0, 0, 1, 1, left, hireH, 8, top + nameH + 2 + chips);
                 // short of lines: who has the job now goes first, then the quirk's description (both are in the tooltip or the cards);
                 // what hiring changes always stays
                 Func<int> need = () => { int c = 0; foreach (var l in lines) c += Math.Max(1, (int)Math.Ceiling((RosterKit.ChipWidth(l, sub.fontSize) - 12) / ((cw - left - 8) * 1.04f))); return c; };
-                if (need() * lineH > room + 2) { int at = lines.Count - 2; if (at > 0 && now != null) lines.RemoveAt(at); }
+                if (need() * lineH > room + 2) { int at = lines.Count - 2; if (now != null) lines.RemoveAt(at); }
                 if (need() * lineH > room + 2) lines[lines.Count - 1] = AfterHire(g, m, true);
-                if (need() * lineH > room + 2) lines[0] = RosterKit.TraitName(m);
-                if (need() * lineH > room + 2 && m.Tag.HasValue) { lines[0] += "  " + RosterKit.TagName(m.Tag.Value); lines.RemoveAt(1); }
+                if (need() * lineH > room + 2 && lines.Count > 1) lines.RemoveAt(0);
                 string info = string.Join("\n", lines.ToArray());
                 UiKit.SetText(sub, info);
                 var hire = UiKit.Button("Hire", card, "", null, 12);
@@ -126,12 +127,37 @@ namespace RatRpg.Unity
             }
         }
 
-        /// <summary>What to weigh before hiring: quirk, tag, who of the class goes on the expedition now, how many rest and whether two could merge.</summary>
+        /// <summary>Quirk (icon and name) and tag as chips in a row, like on the party's cards. False = the rat has neither.</summary>
+        private static bool PlaceChips(RectTransform card, Member m, float left, float width, float y, bool centred)
+        {
+            string trait = m.Trait == MemberTrait.None ? null : Loc.Get(MemberDef.TraitLocKey(m.Trait)), tag = m.Tag.HasValue ? RosterKit.TagWithInnate(m.Tag.Value) : null;
+            if (trait == null && tag == null) return false;
+            Image tb = null, gb = null;
+            float tw = 0, gw = 0;
+            if (trait != null)
+            {
+                var t = RosterKit.Chip("Trait", card, out tb, () => RosterKit.TraitTip(m));
+                var icon = UiKit.Icon("Quirk", tb.transform, "icon_trait_1", 1, false);
+                RosterKit.SetQuirk(icon, m.Trait);
+                tw = RosterKit.FitChip(tb, t, icon, trait, true);
+            }
+            if (tag != null)
+            {
+                var g = RosterKit.Chip("Tag", card, out gb, () => RosterKit.TagTip(m.Tag.Value));
+                gw = RosterKit.FitChip(gb, g, null, tag, false);
+                if (tw + (tw > 0 ? 4 : 0) + gw > width) gw = RosterKit.FitChip(gb, g, null, RosterKit.TagName(m.Tag.Value), false);
+            }
+            float x = left + (centred ? Mathf.Max(0, (width - tw - gw - (tw > 0 && gw > 0 ? 4 : 0)) / 2) : 0);
+            if (tb != null) { UiKit.PlaceAt(tb.rectTransform, 0, 1, x, -y, tw, 20, 0, 1); x += tw + 4; }
+            if (gb != null) UiKit.PlaceAt(gb.rectTransform, 0, 1, x, -y, gw, 20, 0, 1);
+            return true;
+        }
+
+        /// <summary>What to weigh before hiring: what the quirk does, who of the class goes on the expedition now, how many rest and whether two could merge.</summary>
         private static List<string> About(Game g, Member m)
         {
             var lines = new List<string>();
-            lines.Add(m.Trait == MemberTrait.None ? UiKit.Rich(RosterKit.TraitName(m), UiKit.TextDim) : RosterKit.TraitName(m) + UiKit.Rich("  " + Loc.Get(MemberDef.TraitDescLocKey(m.Trait)), UiKit.TextDim));
-            if (m.Tag.HasValue) lines.Add(RosterKit.TagWithInnate(m.Tag.Value));
+            lines.Add(m.Trait == MemberTrait.None ? UiKit.Rich(RosterKit.TraitName(m), UiKit.TextDim) : Loc.Get(MemberDef.TraitDescLocKey(m.Trait)));
             string cls = Loc.Get("class_" + (int)m.Class);
             var now = g.SlotMember((int)m.Class);
             if (now != null) lines.Add(UiKit.Rich(Loc.F("roster_board_now", cls), UiKit.TextDim) + " " + RosterKit.Stars(now.Stars));
