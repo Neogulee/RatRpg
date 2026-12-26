@@ -47,6 +47,7 @@ namespace RatRpg.Unity
             public bool Under;                    // slim card too low for a portrait on top: numbers beside it, buttons under it
             public float ChipsNeed, ChipsBeside;  // width the chips take (keyword name left out), room for them after the row and swap buttons
             public int BigFont = 14;               // what the name's 14 comes out as
+            public Font BigFace;
             public int NameSize = 14, StatsSize = 12; // as asked (Text.fontSize may be fitted to the pixel font)
             public float RowX;                    // left end of the bottom row's level buttons
             public string BadgeSig;
@@ -296,7 +297,7 @@ namespace RatRpg.Unity
             r.TextW = r.StatsW = cw - left - 8;
             r.NameSize = 14; r.StatsSize = r.Tall ? 12 : 11;
             UiKit.SetFontSize(r.Name, r.NameSize);
-            r.BigFont = r.Name.fontSize;
+            r.BigFont = r.Name.fontSize; r.BigFace = r.Name.font;
             UiKit.SetFontSize(r.Stats, r.StatsSize);
             UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -(r.Tall ? 46 : 26), 8, 6);
             // low card: level on the name line, stars and chips on the next one
@@ -352,16 +353,8 @@ namespace RatRpg.Unity
 
         private const int SlimNameSize = 12;
 
-        /// <summary>Lines a text takes in a width (an estimate like the chips'; "\n" counts, words are kept whole).</summary>
-        private static int WrapLines(string text, int size, float width)
-        {
-            int n = 0;
-            foreach (var part in text.Split('\n')) n += Math.Max(1, (int)Math.Ceiling((RosterKit.ChipWidth(part, size) - 12) / (width * 1.04f))); // the chip widths are a little generous
-            return n;
-        }
-
         /// <summary>Height the numbers take.</summary>
-        private static float StatsH(Row r, string text) { return WrapLines(text, r.Stats.fontSize, r.StatsW) * LineH(r.Stats); }
+        private static float StatsH(Row r, string text) { return RosterKit.Lines(r.Stats, text, r.StatsW) * LineH(r.Stats); }
 
         /// <summary>One line of a label as fitted to the pixel font (at some text sizes it comes out bigger than asked).</summary>
         private static float LineH(Text t) { return t.fontSize * 1.25f; }
@@ -510,17 +503,17 @@ namespace RatRpg.Unity
                 string name = mem != null ? MemberDef.NameOf(mem) : Loc.HeroName(r.H);
                 bool stars = mem != null && unlocked;
                 string flat = !r.OneLine ? null : name + (L > 0 ? " " + UiKit.Rich(Loc.F("level", L), UiKit.Accent) : "") + (stars ? " " + UiKit.Rich("★" + mem.Stars, UiKit.Accent) : "");
-                int nameSize = Slim ? SlimNameSize : r.Tall && WrapLines(flat ?? name, r.BigFont, r.TextW) > 1 ? 12 : 14; // a long name (English) a step smaller
+                int nameSize = Slim ? SlimNameSize : r.Tall && RosterKit.Lines(flat ?? name, r.BigFace, r.BigFont, r.TextW) > 1 ? 12 : 14; // a long name (English) a step smaller
                 if (r.NameSize != nameSize) { r.NameSize = nameSize; UiKit.SetFontSize(r.Name, nameSize); }
                 int nameLines = 1;
-                if (flat != null && RosterKit.ChipWidth(flat, r.Name.fontSize) - 12 <= r.TextW) name = flat; // a card short of lines: name, level and stars on one
+                if (flat != null && RosterKit.Fits(r.Name, flat, r.TextW)) name = flat; // a card short of lines: name, level and stars on one
                 else if (Slim || r.Tall)
                 {
                     // level on its own line, five stars after it where they fit, else "★4"
-                    nameLines = Math.Min(2, WrapLines(name, r.Name.fontSize, r.TextW * 1.02f)) + 1;
+                    nameLines = Math.Min(2, RosterKit.Lines(r.Name, name, r.TextW)) + 1;
                     string lv = L > 0 ? Loc.F("level", L) : "";
                     if (lv != "") name += "\n" + UiKit.Rich(lv, UiKit.Accent);
-                    if (stars) name += (lv == "" ? "\n" : "  ") + (RosterKit.ChipWidth(lv + "  ★★★★★", r.Name.fontSize) - 12 <= r.TextW * 1.06f ? RosterKit.Stars(mem.Stars) : UiKit.Rich("★" + mem.Stars, UiKit.Accent));
+                    if (stars) name += (lv == "" ? "\n" : "  ") + (RosterKit.Fits(r.Name, lv + "  ★★★★★", r.TextW) ? RosterKit.Stars(mem.Stars) : UiKit.Rich("★" + mem.Stars, UiKit.Accent));
                 }
                 else
                 {
@@ -540,10 +533,10 @@ namespace RatRpg.Unity
                 {
                     int next = (L / Balance.MilestoneEvery + 1) * Balance.MilestoneEvery;
                     string nums = Loc.F("dps", NumberFormat.Short(g.SlotDmg(r.Slot))) + "  " + Loc.F("hp", NumberFormat.Short(g.SlotMaxHp(r.Slot))); // damage and HP share a line
-                    if (WrapLines(nums, r.Stats.fontSize, r.StatsW) > 1) nums = nums.Replace("  ", "\n"); // too wide: HP under damage, not cut in the middle
+                    if (RosterKit.Lines(r.Stats, nums, r.StatsW) > 1) nums = nums.Replace("  ", "\n"); // too wide: HP under damage, not cut in the middle
                     string buff = PartyBuff(g, r.H);
                     // three to a row: the effect's numbers without its name when that saves a line (the name's tooltip has it whole)
-                    int colon = Slim && buff != null && WrapLines(buff, r.Stats.fontSize, r.StatsW) > 1 ? buff.IndexOf(": ", StringComparison.Ordinal) : -1;
+                    int colon = Slim && buff != null && RosterKit.Lines(r.Stats, buff, r.StatsW) > 1 ? buff.IndexOf(": ", StringComparison.Ordinal) : -1;
                     if (colon > 0) buff = buff.Substring(colon + 2);
                     // two of a class: only the higher one's buff counts, the other card says so in grey
                     if (buff != null) buff = g.SlotBuffActive(r.Slot) ? UiKit.Rich(buff, UiKit.Good) : UiKit.Rich(Loc.Get("seat_buff_twice"), UiKit.WithAlpha(UiKit.TextDim, 1));

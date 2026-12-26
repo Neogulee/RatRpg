@@ -169,8 +169,44 @@ namespace RatRpg.Unity
             UiKit.SetText(t, name + one);
         }
 
-        /// <summary>Does this fit on one line of the label (an estimate a little on the safe side)?</summary>
-        public static bool Fits(Text t, string text, float width) { return ChipWidth(text, t.fontSize) - 12 <= width; }
+        // Advance widths of ' '..'~' in font pixels at each pixel face's design size (12 and 10), one hex digit each: the real ones, as
+        // guesses per letter let "227aj" run into a second line (CI 8041). Everything else (Hangul, stars, arrows) is a full em.
+        private const string Wide11 = "54488a84446846468688888888445656a889877984787a898988898a887464684787886874674a788867688a8875458";
+        private const string Wide9 = "44486872446645446466766666444545866665566256566666656666665444463666665662453866665556666665458";
+
+        /// <summary>Width of a line in a label's face at a font size (color tags left out).</summary>
+        public static float TextWidth(string text, Font face, int size) { float w; Measure(text, face, size, float.MaxValue, out w); return w; }
+
+        /// <summary>Lines a text takes in a label this wide: words kept whole, "\n" counted, color tags left out.</summary>
+        public static int Lines(string text, Font face, int size, float width) { float w; return Measure(text, face, size, width, out w); }
+        public static int Lines(Text t, string text, float width) { return Lines(text, t.font, t.fontSize, width); }
+
+        private static int Measure(string text, Font face, int size, float width, out float widest)
+        {
+            bool nine = face != null && face.name == "Galmuri9";
+            string table = nine ? Wide9 : Wide11;
+            float em = nine ? size / 10f : size / 12f, line = 0, word = 0;
+            int lines = 1;
+            bool tag = false;
+            widest = 0;
+            foreach (char c in text)
+            {
+                if (c == '<') { tag = true; continue; }
+                if (c == '>' && tag) { tag = false; continue; }
+                if (tag) continue;
+                if (c == '\n') { widest = Mathf.Max(widest, line); lines++; line = word = 0; continue; }
+                int d = c >= ' ' && c <= '~' ? table[c - ' '] : 0;
+                float w = d > 0 ? (d >= 'a' ? d - 'a' + 10 : d - '0') * em : c == '·' ? 4 * em : c == '×' ? 8 * em : size;
+                line += w;
+                word = c == ' ' ? 0 : word + w;
+                if (line > width + 0.5f && word > 0 && word < line) { widest = Mathf.Max(widest, line - word); lines++; line = word; } // the word goes down whole
+            }
+            widest = Mathf.Max(widest, line);
+            return lines;
+        }
+
+        /// <summary>Does this fit on one line of the label?</summary>
+        public static bool Fits(Text t, string text, float width) { return TextWidth(text, t.font, t.fontSize) <= width; }
 
         // ---- quirk icons (C: icon_trait_1..8, 12x12)
         /// <summary>Width a quirk's icon takes here with the gap after it.</summary>
