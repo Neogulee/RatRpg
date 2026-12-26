@@ -432,7 +432,7 @@ namespace UnityEditor.SceneManagement
 
 namespace UnityEngine.InputSystem.Controls
 {
-    public class KeyControl { public bool wasPressedThisFrame { get { return false; } } }
+    public class KeyControl { public bool wasPressedThisFrame { get { return false; } } public bool isPressed { get { return false; } } }
 }
 namespace UnityEngine.InputSystem
 {
@@ -448,6 +448,7 @@ namespace UnityEngine.InputSystem
         public KeyControl downArrowKey { get { return null; } }
         public KeyControl equalsKey { get { return null; } }
         public KeyControl minusKey { get { return null; } }
+        public KeyControl ctrlKey { get { return null; } }
         public KeyControl enterKey { get { return null; } }
         public KeyControl numpadEnterKey { get { return null; } }
         public KeyControl escapeKey { get { return null; } }

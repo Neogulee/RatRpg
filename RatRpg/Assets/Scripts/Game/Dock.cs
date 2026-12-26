@@ -27,6 +27,8 @@ namespace RatRpg.Unity
         /// <summary>A menu tab's button on the board (0 = party): the first-play guide points at it.</summary>
         public RectTransform TabRect(int i) { return _tabRts != null && i >= 0 && i < _tabRts.Length ? _tabRts[i] : null; }
         private const int MigrateTab = 3;
+        /// <summary>The pin / minimize / close row, or null where the window has its own frame.</summary>
+        public RectTransform WindowButtonsRect { get { return _winRt != null && _winRt.gameObject.activeInHierarchy ? _winRt : null; } }
         private float _refresh, _laidK = -1;
         private bool _laidWin, _pinShown;
         private Image _pinImg;

@@ -336,6 +336,15 @@ def render_one(d, path, issues, img, check):
                 dark = over(rgba(trough["c"]), rim) if trough is not op else rim
                 best = max(contrast(dark, under), contrast(rim, under))
                 if best < 1.5: issues.append(f"{os.path.basename(path)}: an empty hp bar sinks into the ground ({best:.2f}:1) at {round(x)},{round(y)}")
+        if op["t"] == "txt" and op["name"].endswith("/Float") and op["s"].strip() and op["c"][3] > 0.05 and "oa" in op:
+            # a number over the fight has no backing: its light letters and dark edge must hold each other up on any desktop,
+            # and on its way out the edge may not outlast the letters (a black smear on a light one)
+            edge = 1 - (1 - op["oa"]) ** 2
+            if edge > op["c"][3] + 0.05: issues.append(f"{os.path.basename(path)}: a fading number is mostly outline ({edge:.2f} over {op['c'][3]:.2f}): {op['s']!r}")
+            if op["c"][3] > 0.95:
+                for desk_bg in ((245, 245, 240), (22, 24, 32)):
+                    rim = tuple(int(v * (1 - edge)) for v in desk_bg)
+                    if contrast(col[:3], rim) < 4.5: issues.append(f"{os.path.basename(path)}: number unreadable on a desktop of {desk_bg} ({contrast(col[:3], rim):.1f}:1): {op['s']!r}")
         if op["t"] == "txt" and op["s"].strip() and op.get("ol", 0) > 1:
             issues.append(f"{os.path.basename(path)}: {op['ol']} outlines on one label at {op['name']}: {op['s'][:30]!r}")
         if op["t"] == "img":

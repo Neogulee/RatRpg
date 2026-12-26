@@ -10,22 +10,73 @@ using UnityEngine;
 // a line, one gold figure on the whole screen, a late-game moment.
 public static partial class PreviewProgram
 {
-    /// <summary>The first seconds as a new player sees them over a desktop (T10; the plain shot has a black sky).</summary>
+    /// <summary>
+    /// A new game's first minutes over a desktop (T10; the plain shot has a black sky): the three guide bubbles come one at a
+    /// time, each beside the thing it is about, go when that was done, and a rebuilt screen (language, text size) keeps them (UI-26).
+    /// </summary>
     private static void ShellStart()
     {
+        var runner = UnityEngine.Object.FindAnyObjectByType<GameRunner>();
+        var s = runner.Game.S;
         var ui = FakeRuntime.All<UiRoot>().First();
-        bool open = UiRoot.PanelOpen;
-        ui.SetPanelOpen(false, -1);
+        Action<bool, string> want = (ok, what) => { if (!ok) throw new Exception("first minutes: " + what + " (step " + ui.GuideStep + ")"); };
+        want(ui.GuideStep == 0, "a new game does not say where to spend the gold");
         ui.SetTransparent(true);
         FakeRuntime.ClearBackground = true;
         Screen.width = 1920;
         FakeRuntime.Run(0.5f);
+        want(ui.GuideStep == 0, "the bubble is lost when the screen is rebuilt");
+        GuideAt("DockTab0");
         Shot("desk_clear_1920_first");
+        int level = s.HeroLevels[0], best = s.BestStageEver;
+        s.HeroLevels[0] = Math.Max(2, level);
+        ui.SetPanelOpen(true, 0); FakeRuntime.Run(0.2f);
+        want(ui.GuideStep < 0, "a bubble over the open menu");
+        ui.SetPanelOpen(false, -1); FakeRuntime.Run(0.2f);
+        want(ui.GuideStep == 1, "after the first training nothing points at the signpost");
+        foreach (int w in new[] { 1920, 1000 })
+        {
+            Screen.width = w; FakeRuntime.Run(0.3f);
+            GuideAt("GoalRing");
+        }
+        Shot("desk_clear_1000_guide_sign");
+        Screen.width = 1920; FakeRuntime.Run(0.3f);
+        Shot("desk_clear_1920_guide_sign");
+        var sign = FakeRuntime.All<BattleView>().First().SignRect.gameObject.Components.OfType<TooltipSource>().First();
+        sign.OnPointerEnter(null); FakeRuntime.Run(0.1f);
+        want(ui.GuideStep != 1, "the bubble stays after the signpost was looked at");
+        sign.OnPointerExit(null);
+        s.BestStageEver = Math.Max(best, Balance.StagesPerZone + 1); // zone 2
+        FakeRuntime.Run(0.2f);
+        bool frameless = FakeRuntime.All<Dock>().First().WindowButtonsRect != null;
+        want(ui.GuideStep == (frameless ? 2 : -1), "zone 2 does not tell how to move the strip and put it away");
+        if (frameless)
+        {
+            GuideAt("Win0");
+            Shot("desk_clear_1920_guide_move");
+            typeof(UiRoot).GetField("_guideT", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(ui, 39.9f);
+            FakeRuntime.Run(0.3f);
+            want(ui.GuideStep < 0, "the last bubble never goes");
+        }
+        else throw new Exception("first minutes: the preview has no window buttons to point at");
+        s.HeroLevels[0] = level; s.BestStageEver = best;
         FakeRuntime.ClearBackground = false;
         Screen.width = 1600;
         ui.SetTransparent(false);
-        ui.SetPanelOpen(open, 0);
         FakeRuntime.Run(0.3f);
+    }
+
+    /// <summary>The bubble is whole on the strip, close to its thing, and covers neither that nor a button.</summary>
+    private static void GuideAt(string thing)
+    {
+        var bubble = Shown("Guide").FirstOrDefault();
+        if (bubble == null) throw new Exception("guide: no bubble at " + thing);
+        var r = ScreenRect(bubble); var t = ScreenRect(Shown(thing).First());
+        var strip = ScreenRect((RectTransform)FakeRuntime.All<BattleView>().First().transform);
+        if (r.x < strip.x || r.x + r.width > strip.x + strip.width || r.y + r.height > strip.y + strip.height) throw new Exception("guide: the bubble at " + thing + " leaves the strip: " + R(r));
+        float dx = Math.Max(0, Math.Max(t.x - r.x - r.width, r.x - t.x - t.width)), dy = Math.Max(0, Math.Max(t.y - r.y - r.height, r.y - t.y - t.height));
+        if (dx > 40 || dy > 40) throw new Exception("guide: the bubble stands " + dx + "," + dy + " px from " + thing);
+        foreach (var o in Shown(thing, "Skill0", "Skill1", "Push", "DockTab0", "DockTab3", "Win0", "Win1", "Win2", "Toast")) if (Cross(r, ScreenRect(o))) throw new Exception("guide: the bubble at " + thing + " covers " + o.gameObject.name + " (" + R(r) + " / " + R(ScreenRect(o)) + ")");
     }
 
     private static void ShellScenarios()
@@ -44,6 +95,7 @@ public static partial class PreviewProgram
         try
         {
             PopupHearsKeys(wrong);
+            KeysOfTheStrip(wrong);
             TipsBesideCards(wrong);
             NoticesOnShortStrips(wrong);
             LateMoment(wrong);
@@ -58,10 +110,11 @@ public static partial class PreviewProgram
         if (wrong.Count > 0) throw new Exception("shell: " + wrong.Count + " wrong\n  " + string.Join("\n  ", wrong.Take(40)));
     }
 
-    private static void Key(string name)
+    private static void Key(string name, string with = null)
     {
         UnityEngine.InputSystem.Keyboard.Pressed.Add(name);
-        FakeRuntime.Run(0.05f);
+        if (with != null) UnityEngine.InputSystem.Keyboard.Pressed.Add(with);
+        FakeRuntime.Run(0.04f);
         UnityEngine.InputSystem.Keyboard.Pressed.Clear();
         FakeRuntime.Run(0.1f);
     }
@@ -69,6 +122,34 @@ public static partial class PreviewProgram
     private static string R(Rect r) { return r.x.ToString("0") + "," + r.y.ToString("0") + " " + r.width.ToString("0") + "x" + r.height.ToString("0"); }
 
     private static int Popups() { return FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "Popup"); }
+
+    /// <summary>Ctrl+arrows step the zoom and say so; 1 and 2 are for the fight only while nothing is open (UI-24).</summary>
+    private static void KeysOfTheStrip(List<string> wrong)
+    {
+        var ui = FakeRuntime.All<UiRoot>().First();
+        int zoom = BattleView.WorldZoom, best = G.S.BestStageEver;
+        ui.SetPanelOpen(false, -1);
+        foreach (string key in new[] { "up", "down", "equals", "minus" }) { Key(key); if (BattleView.WorldZoom != zoom) { wrong.Add("the bare key " + key + " changes the zoom"); BattleView.WorldZoom = zoom; } }
+        CalmNotices();
+        Key("up", "ctrl");
+        if (BattleView.WorldZoom != zoom + 1) wrong.Add("Ctrl+↑ does not step the zoom");
+        FakeRuntime.Run(0.5f);
+        string said = Loc.F("zoom_now", BattleView.WorldZoom + "x");
+        if (!Shown("Toast").Any(p => PillText(p) == said)) wrong.Add("the new zoom is not said");
+        Screen.width = 1000; FakeRuntime.Run(0.3f); CalmNotices();
+        Key("up", "ctrl"); FakeRuntime.Run(0.5f);
+        if (!Shown("Toast").Any(p => PillText(p) == Loc.F("zoom_now_less", BattleView.WorldZoom + "x", "4x"))) wrong.Add("a zoom the strip has no room for is not explained");
+        Screen.width = 1920;
+        BattleView.WorldZoom = zoom;
+        G.S.BestStageEver = Math.Max(best, 60 * Balance.StagesPerZone);
+        Action ready = () => { for (int i = 0; i < 2; i++) { G.S.SkillCooldown[i] = 0; G.S.SkillActive[i] = 0; } };
+        ready(); ui.SetPanelOpen(true, 0); FakeRuntime.Run(0.1f); Key("digit1");
+        if (G.S.SkillActive[0] > 0) wrong.Add("1 fires a skill behind the open menu");
+        ready(); ui.SetPanelOpen(false, -1); FakeRuntime.Run(0.1f); Key("digit1");
+        if (G.S.SkillActive[0] <= 0) wrong.Add("1 no longer fires the skill");
+        ready(); G.S.BestStageEver = best;
+        CalmNotices();
+    }
 
     /// <summary>Esc and Enter on popups (UI-23): Esc is "no", Enter only OKs where nothing is at stake, the menu under it stays.</summary>
     private static void PopupHearsKeys(List<string> wrong)

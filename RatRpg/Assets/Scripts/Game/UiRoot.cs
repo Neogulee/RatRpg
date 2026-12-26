@@ -407,11 +407,14 @@ namespace RatRpg.Unity
             private set { PlayerPrefs.SetInt("panel_open", value ? 1 : 0); PlayerPrefs.Save(); }
         }
 
+        /// <summary>The menu or a popup is open.</summary>
+        public bool Busy { get { return PanelOpen || (_popupLayer != null && _popupLayer.childCount > 0); } }
+
         /// <summary>Open or fold the management panel; <paramref name="tab"/> &gt;= 0 also switches to that tab.</summary>
         public void SetPanelOpen(bool open, int tab)
         {
             PanelOpen = open;
-            if (open) GuideDone();
+            if (open) GuideDone(0);
             ApplyPanelLayout();
             if (open && tab >= 0) _panel.Select(tab);
         }

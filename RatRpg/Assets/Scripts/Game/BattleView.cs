@@ -567,11 +567,12 @@ namespace RatRpg.Unity
         /// <summary>How far the fighters are moved right (see <see cref="FittingOffset"/>).</summary>
         public float SceneOffset { get; private set; }
 
-        /// <summary>↑/↓ or +/− steps the world zoom.</summary>
+        /// <summary>Ctrl with ↑/↓ or +/− steps the world zoom. The bare keys did too, and kept it: typing on after a click on
+        /// the strip changed the characters' size without a word (UI-24).</summary>
         private static bool kbZoom()
         {
             var kb = Keyboard.current;
-            if (kb == null || kb.upArrowKey == null) return false;
+            if (kb == null || kb.upArrowKey == null || !kb.ctrlKey.isPressed) return false;
             if (kb.upArrowKey.wasPressedThisFrame || kb.equalsKey.wasPressedThisFrame) { WorldZoom = WorldZoom + 1; return true; }
             if (kb.downArrowKey.wasPressedThisFrame || kb.minusKey.wasPressedThisFrame) { WorldZoom = WorldZoom - 1; return true; }
             return false;
@@ -582,7 +583,9 @@ namespace RatRpg.Unity
             float dt = Time.unscaledDeltaTime;
             LayoutGroundTiles();
             SlideWorld(dt);
-            if (kbZoom() || FittingZoom() != _zoomInUse) ApplyZoom(); // a key, or the field got wider/narrower
+            bool stepped = kbZoom(); // it sets off ApplyZoom by itself unless the zoom was at its end
+            if (stepped || FittingZoom() != _zoomInUse) ApplyZoom(); // a key, or the field got wider/narrower
+            if (stepped) _ui.Toast(WorldZoom == _zoomInUse ? Loc.F("zoom_now", WorldZoom + "x") : Loc.F("zoom_now_less", WorldZoom + "x", _zoomInUse + "x"), 1.6f);
             float off = FittingOffset();
             if (off != SceneOffset)
             {
@@ -593,7 +596,7 @@ namespace RatRpg.Unity
             UpdateQuips(dt);
             // keyboard shortcuts for the skills
             var kb = Keyboard.current; // null when no keyboard is attached
-            if (kb != null)
+            if (kb != null && !_ui.Busy) // not while a menu or a question is open: the keys are not meant for the fight then
             {
                 if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) _ui.Runner.Act(() => G.UseSkill(0));
                 if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) _ui.Runner.Act(() => G.UseSkill(1));
