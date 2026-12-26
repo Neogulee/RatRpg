@@ -207,6 +207,7 @@ namespace RatRpg.Sim
             return false;
         }
 
+        // 0.2 plays the same game as the real tick (CORE-12). To run the real one pass (double)0.05f, what GameRunner ticks with: 0.05 is not the same number.
         public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300)
         {
             int bossStage = 0; double bossLeft = 0;
