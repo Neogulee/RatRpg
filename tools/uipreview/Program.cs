@@ -305,10 +305,14 @@ public static partial class PreviewProgram
         FakeRuntime.Run(1f);
         // keyboard shortcut: "2" fires Sniff when it is ready
         g.S.SkillCooldown[1] = 0; g.S.SkillActive[1] = 0;
+        bool menuWas = RatRpg.Unity.UiRoot.PanelOpen;
+        FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(false, -1); // the keys are the fight's only while nothing is open (UI-24)
+        FakeRuntime.Run(0.05f);
         UnityEngine.InputSystem.Keyboard.Pressed.Add("digit2");
         FakeRuntime.Run(0.05f);
         UnityEngine.InputSystem.Keyboard.Pressed.Clear();
         if (g.S.SkillActive[1] <= 0) throw new Exception("key 2 did not fire Sniff");
+        if (menuWas) FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, -1);
         // a late lap after the ending, in English (longest zone title)
         var langBefore = g.S.Language;
         g.S.Language = "en"; Loc.Lang = "en";
