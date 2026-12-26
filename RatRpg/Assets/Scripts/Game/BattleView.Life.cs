@@ -399,6 +399,7 @@ namespace RatRpg.Unity
 
         // ---- the next goal at a glance (G6): a progress ring with the party face over the signpost; words stay on hover ----
         private Image _goalRing, _goalIcon;
+        public RectTransform GoalRingRect { get { return _goalRing != null && _goalRing.gameObject.activeInHierarchy ? _goalRing.rectTransform : null; } }
         private int _goalShown = -1;
 
         private bool _signIsHd;

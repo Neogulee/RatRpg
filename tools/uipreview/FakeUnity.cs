@@ -674,6 +674,7 @@ namespace UnityEngine.InputSystem.Controls
     {
         internal string Name;
         public bool wasPressedThisFrame { get { return UnityEngine.InputSystem.Keyboard.Pressed.Contains(Name); } }
+        public bool isPressed { get { return wasPressedThisFrame; } }
     }
 }
 namespace UnityEngine.InputSystem
@@ -692,6 +693,7 @@ namespace UnityEngine.InputSystem
         public KeyControl downArrowKey { get; } = new KeyControl { Name = "down" };
         public KeyControl equalsKey { get; } = new KeyControl { Name = "equals" };
         public KeyControl minusKey { get; } = new KeyControl { Name = "minus" };
+        public KeyControl ctrlKey { get; } = new KeyControl { Name = "ctrl" };
         public KeyControl enterKey { get; } = new KeyControl { Name = "enter" };
         public KeyControl numpadEnterKey { get; } = new KeyControl { Name = "numpadEnter" };
         public KeyControl escapeKey { get; } = new KeyControl { Name = "escape" };

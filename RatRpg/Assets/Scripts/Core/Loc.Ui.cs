@@ -99,6 +99,11 @@ namespace RatRpg.Core
             Add("tip_trad_other", "다른 쪽을 골랐어요", "You chose the other one");
             Add("ending_skip_hint", "누르면 건너뛰기", "Click to skip");
             Add("guide_party", "골드가 모이면 여기서 레벨업!", "Spend gold here to level up!");
+            Add("guide_sign", "표지판에 마우스를 올리면 다음 목표가 보여요", "Hover the signpost to see the next goal");
+            Add("guide_move", "띠는 땅을 끌어서 옮겨요. 내리기와 끄기는 여기!", "Drag the ground to move the strip. Minimize or close it here!");
+            Add("zoom_now", "캐릭터 배율 {0}", "Character zoom {0}");
+            Add("zoom_now_less", "캐릭터 배율 {0} (이 띠 길이에서는 {1}까지)", "Character zoom {0} (this strip has room for {1})");
+            Add("keys_hint", "단축키: 1·2 기술, Ctrl+↑·↓ 캐릭터 배율, Esc 닫기", "Keys: 1, 2 skills, Ctrl+Up/Down character zoom, Esc close");
             Add("hats_unlocked_many", "새 모자 {0}개: {1}! (원정대 초상화를 클릭)", "{0} new hats: {1}! (click a party portrait)");
             Add("toast_and_more", "외 {0}개", "+{0} more");
         }

@@ -487,7 +487,11 @@ public static partial class PreviewProgram
         var heroImg = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.sprite != null && im.gameObject.name == "Sprite" && im.transform.parent != null && im.transform.parent.gameObject.name.StartsWith("Hero_")); // idle or attack frame (same size)
         float px = ((RectTransform)heroImg.transform).WorldRect.width * FakeRuntime.CanvasScale / heroImg.sprite.rect.width;
         if (px < 1 || Math.Abs(px - Math.Round(px)) > 0.01f) throw new Exception("hero not drawn at whole pixels: " + px + " screen px per art px, zoom " + zIn); // 48px heroes: zoom/2 px per art px [cross:C]
+        // a bare arrow key belongs to whatever the user was typing (UI-24)
         UnityEngine.InputSystem.Keyboard.Pressed.Add("up");
+        FakeRuntime.Run(0.05f);
+        if (RatRpg.Unity.BattleView.WorldZoom != RatRpg.Unity.BattleView.DefaultZoom) throw new Exception("↑ without Ctrl changes the zoom");
+        UnityEngine.InputSystem.Keyboard.Pressed.Add("ctrl");
         FakeRuntime.Run(0.05f);
         UnityEngine.InputSystem.Keyboard.Pressed.Clear();
         FakeRuntime.Run(0.3f);

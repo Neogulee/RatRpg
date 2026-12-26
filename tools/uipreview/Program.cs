@@ -48,10 +48,10 @@ public static partial class PreviewProgram
         FakeRuntime.Run(3);
         Shot("01_first_seconds"); // mini mode: what a new player sees first
         if (RatRpg.Unity.UiRoot.PanelOpen) throw new Exception("the panel should start folded (mini mode)");
+        ShellStart();
         FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, 0); // the rest of the tour works in the open panel
         FakeRuntime.Run(0.3f);
 
-        ShellStart();
         // self-test of the blocked-button checker: cover a tab button and expect a report
         var tab = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Tab2");
         var cover = UiKit.Image("TestCover", tab.transform.parent, new Color(0, 0, 0, 0), true);
