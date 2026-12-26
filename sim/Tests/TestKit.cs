@@ -198,6 +198,7 @@ namespace RatRpg.Sim
             {
                 var it = s.Equipped[i];
                 if (it == null) continue;
+                if (i / 3 >= g.PartySlots || g.SlotEmpty(i / 3)) return "item #" + it.Id + " lies on seat " + i / 3 + " where nobody sits";
                 if ((int)it.Slot != i % 3) return "equipped slot " + i + " holds a " + it.Slot;
                 string err = ItemErr(s, it, seen, itemIds);
                 if (err != null) return "equipped: " + err;

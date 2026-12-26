@@ -164,7 +164,7 @@ namespace RatRpg.Sim
                     var others = it.Affixes.Where((a, k) => k != ix).Select(a => a.Type + ":" + a.Roll.ToString("R") + ":" + a.Value.ToString("R")).ToList();
                     var kinds = new HashSet<AffixType>(it.Affixes.Select(a => a.Type));
                     double cost = g.RerollCost(it), ore = g.S.Ore;
-                    A.Eq(Math.Max(1, Math.Ceiling(Balance.RerollSalvageMult * ItemGen.SalvageValue(it) * Math.Pow(Balance.RerollCostGrowth, rr))), cost);
+                    A.Eq(Math.Max(1, Math.Ceiling(Balance.RerollSalvageMult * g.SalvageValue(it) * Math.Pow(Balance.RerollCostGrowth, rr))), cost);
                     A.True(g.Reroll(it, ix));
                     A.Eq(ore - cost, g.S.Ore); A.Eq(rr + 1, it.Rerolls);
                     A.True(g.RerollCost(it) > cost, "the next one costs more");
@@ -197,14 +197,14 @@ namespace RatRpg.Sim
         // ------------------------------------------------------------------ a full bag
 
         /// <summary>
-        /// The bag is full for good now. Whatever drops: it never holds more than its places, what the player spent ore on
-        /// never leaves while something untouched is there, the least worthy piece in it never gets worse, and every piece
-        /// that left was either put on or melted for ore.
+        /// The bag is full for good now. Whatever drops: it never holds more than its places; what the player spent ore on never
+        /// leaves; a keyword piece leaves the bag for the fire only if one as good of each of its tags, for the same part, stays
+        /// (so another build can be collected), and the game says so (BagOverflow, QA2-03); every piece that left was melted for ore.
         /// </summary>
-        [Test] public static void FullBag_AStreamOfFinds_OnlyEverImprovesIt()
+        [Test] public static void FullBag_AStreamOfFinds_NeverBurnsTheBestOfATag_AndTellsWhatItBurns()
         {
             Func<Item, int> worth = it => (int)it.Rarity * 2 + (it.HasKeywords ? 2 : 0) + (it.Keywords.Count > 1 ? 1 : 0);
-            int evictions = 0;
+            int burnt = 0, tags = 0;
             foreach (ulong seed in new ulong[] { 1, 2, 3, 4 })
             {
                 var g = Kit.Mighty(seed, 255, 300, 500);
@@ -216,63 +216,74 @@ namespace RatRpg.Sim
                 A.Eq(Balance.InventoryCap, g.S.Inventory.Count, "seed " + seed + ": the bag filled up");
                 var worked = g.S.Inventory[rng.Range(0, g.S.Inventory.Count)]; worked.Rerolls = 1; // the player's own
                 g.Events.Clear();
-                int floor = g.S.Inventory.Where(x => x.Rerolls == 0).Min(worth);
-                for (int i = 0; i < 500; i++)
+                for (int i = 0; i < 700; i++)
                 {
-                    var had = new HashSet<Item>(Owned(g.S)); double ore = g.S.Ore;
-                    if (rng.Chance(0.25)) g.GainChest(g.S.Zone);
+                    var had = new HashSet<Item>(Owned(g.S)); var bag = new HashSet<Item>(g.S.Inventory); double ore = g.S.Ore;
+                    if (rng.Chance(0.5)) g.ReceiveItem(ItemGen.GenerateKeyworded(rng, rng, g.S.NextItemId++, g.S.Zone, rng.Range(0, 30)));
                     else g.ReceiveItem(ItemGen.Generate(rng, g.S.NextItemId++, rng.Range(1, g.S.Zone + 1), rng.Range(0, 30), rng.Chance(0.3)));
-                    var has = new HashSet<Item>(Owned(g.S));
-                    int left = had.Count(x => !has.Contains(x)), melted = g.Events.Count(e => e.Type == GameEventType.ItemSalvaged);
+                    var has = new HashSet<Item>(Owned(g.S)); string at = "seed " + seed + " find " + i;
+                    var left = had.Where(x => !has.Contains(x)).ToList(); int melted = g.Events.Count(e => e.Type == GameEventType.ItemSalvaged);
+                    var told = g.Events.Where(e => e.Type == GameEventType.BagOverflow).ToList();
                     g.Events.Clear();
-                    A.True(g.S.Inventory.Count <= Balance.InventoryCap, "seed " + seed + " find " + i + ": bag " + g.S.Inventory.Count);
-                    A.True(left <= melted && (left == 0 || g.S.Ore > ore), "seed " + seed + " find " + i + ": " + left + " piece(s) left the party, " + melted + " melted, ore " + ore + " -> " + g.S.Ore);
-                    A.True(Owned(g.S).Contains(worked), "seed " + seed + " find " + i + ": the piece the player rerolled is gone");
-                    if (g.S.Inventory.Count < Balance.InventoryCap) continue; // a piece went from the bag onto someone and a commoner old one was melted
-                    int low = g.S.Inventory.Where(x => x.Rerolls == 0).Min(worth);
-                    A.True(low >= floor, "seed " + seed + " find " + i + ": the least worthy piece in the bag fell from " + floor + " to " + low);
-                    if (low > floor) evictions++;
-                    floor = low;
+                    A.True(g.S.Inventory.Count <= Balance.InventoryCap, at + ": bag " + g.S.Inventory.Count);
+                    A.True(left.Count <= melted && (left.Count == 0 || g.S.Ore > ore), at + ": " + left.Count + " piece(s) left the party, " + melted + " melted, ore " + ore + " -> " + g.S.Ore);
+                    A.True(Owned(g.S).Contains(worked), at + ": the piece the player rerolled is gone");
+                    foreach (var x in left.Where(x => bag.Contains(x) && x.HasKeywords))
+                    {
+                        burnt++;
+                        A.True(told.Any(e => e.S.StartsWith(x.Id + ":") && e.A == (int)x.Rarity && e.V > 0), at + ": #" + x.Id + " was burnt without a word");
+                        foreach (var k in x.Keywords)
+                            A.True(g.S.Inventory.Any(y => y.Slot == x.Slot && worth(y) >= worth(x) && y.Keywords.Any(q => KeywordDef.TagOf(q) == KeywordDef.TagOf(k))), at + ": the best " + KeywordDef.TagOf(k) + " " + x.Slot + " was burnt");
+                    }
                 }
+                tags = Math.Max(tags, g.S.Inventory.SelectMany(x => x.Keywords).Select(k => KeywordDef.TagOf(k)).Distinct().Count());
                 A.Eq(null, Kit.Check(g)); A.Eq(null, Kit.CheckStrict(g));
             }
-            A.True(evictions > 3, "the least worthy made room now and then: " + evictions);
+            A.True(burnt > 20 && tags >= 5, "pieces made room (" + burnt + ") and most builds stayed collectable (" + tags + " tags in one bag)");
         }
 
         // ------------------------------------------------------------------ seats nobody sits in
 
         /// <summary>
-        /// Gear on a free seat stays with the seat (roster design): when its rat leaves, the pieces wait there — through
-        /// finds, a migration and a load — count for nothing meanwhile, and are worn again by whoever sits down next.
+        /// A rat sent home from a free seat leaves nothing lying there (QA2-06: until 12-27 the pieces stayed on the empty seat,
+        /// out of sight and out of reach): each goes to whoever it suits or the bag, none is lost while there is room, and
+        /// whoever sits down next is dressed from the bag. A rat moving over to an empty seat takes its gear along.
         /// </summary>
-        [Test] public static void EmptiedFreeSeat_KeepsItsGear_CountsForNothing_AndDressesTheNextRat()
+        [Test] public static void EmptiedFreeSeat_GivesItsGearBack_AndTheNextRatIsDressedFromTheBag()
         {
             var g = Kit.Mighty(3, 255, 300, 500);
-            g.S.Prestiges = 3; g.S.ExpeditionTable = 1; g.S.AutoLevel = false;
+            g.S.Prestiges = 3; g.S.ExpeditionTable = 2; g.S.AutoLevel = false;
+            for (int s = 0; s < 4; s++) foreach (var slot in new[] { ItemSlot.Weapon, ItemSlot.Armor, ItemSlot.Charm }) g.EquipSlot(s, Piece(g, Rarity.Legendary, slot));
             var first = g.AddMember(HeroClass.Slinger, 3, MemberTrait.None, null);
             A.True(g.PlaceMember(first, 4));
-            var hers = new[] { Piece(g, Rarity.Legendary, ItemSlot.Weapon, Keyword.EmberKindling, Keyword.EmberOnCrit), Piece(g, Rarity.Legendary, ItemSlot.Armor), Piece(g, Rarity.Legendary, ItemSlot.Charm) };
-            foreach (var it in hers) g.EquipSlot(4, it);
+            var hers = new[] { Piece(g, Rarity.Epic, ItemSlot.Weapon, Keyword.EmberKindling, Keyword.EmberOnCrit), Piece(g, Rarity.Epic, ItemSlot.Armor), Piece(g, Rarity.Epic, ItemSlot.Charm) };
+            hers[2].Affixes.Add(new Affix(AffixType.GoldPct, 0, 1)); // a charm with nothing on it is worth nothing to anyone
+            foreach (var it in hers) { it.Zone = 0; g.EquipSlot(4, it); }
             A.Eq(2, g.TagCount(KeywordTag.Ember));
-            double with = g.PartyDps();
-            A.True(g.UnassignSlot(4));
-            A.True(Enumerable.Range(0, 3).All(k => g.S.GetEquippedAt(4, (ItemSlot)k) == hers[k]), "the pieces stay on the seat");
-            A.True(g.TagCount(KeywordTag.Ember) == 0 && g.PartyDps() < with && !hers.Any(g.S.Inventory.Contains), "they count for nothing and are not in the bag");
-            var rng = new Rng(4);
-            for (int i = 0; i < 120; i++) g.ReceiveItem(ItemGen.Generate(rng, g.S.NextItemId++, g.S.Zone, 20, true));
-            for (int i = 0; i < 6; i++) g.GainChest(g.S.Zone);
-            A.True(Enumerable.Range(0, 3).All(k => g.S.GetEquippedAt(4, (ItemSlot)k) == hers[k]), "no find lands on, or pushes anything off, a seat nobody sits in");
+            // over to the other seat: gear and all
+            A.True(g.SwapSlots(4, 5));
+            A.True(Enumerable.Range(0, 3).All(k => g.S.GetEquippedAt(5, (ItemSlot)k) == hers[k] && g.S.GetEquippedAt(4, (ItemSlot)k) == null), "her things moved with her");
+            A.Eq(2, g.TagCount(KeywordTag.Ember));
+            A.Eq(null, Kit.Check(g)); A.Eq(null, Kit.CheckStrict(g));
+            // home: nothing stays on the seat, nothing is lost
+            A.True(g.UnassignSlot(5));
+            A.True(Enumerable.Range(0, 3).All(k => g.S.GetEquippedAt(5, (ItemSlot)k) == null), "the seat is bare");
+            A.True(hers.All(x => Owned(g.S).Contains(x)), "every piece is still the party's");
+            A.Eq(null, Kit.Check(g)); A.Eq(null, Kit.CheckStrict(g));
             g.S.RunGoldEarned = 1e15;
             A.True(g.Prestige());
             g = new Game(SaveCodec.Deserialize(Kit.Save(g)));
-            var kept = Enumerable.Range(0, 3).Select(k => g.S.GetEquippedAt(4, (ItemSlot)k)).ToArray();
-            A.True(kept.All(x => x != null) && kept.Select(x => x.Id).SequenceEqual(hers.Select(x => x.Id)), "still there after a migration and a load");
-            A.True(kept.All(x => x.Zone == g.S.GearZone), "worth the new run's zone like everything else");
-            A.Eq(null, Kit.Check(g)); A.Eq(null, Kit.CheckStrict(g));
+            A.True(hers.All(x => Owned(g.S).Any(y => y.Id == x.Id)), "also after a migration and a load");
             var next = g.AddMember(HeroClass.Herbalist, 2, MemberTrait.None, null);
             A.True(g.PlaceMember(next, 4) && g.SlotHired(4));
-            A.True(g.S.GetEquippedAt(4, ItemSlot.Weapon) == kept[0] && g.TagCount(KeywordTag.Ember) == 2 && g.SlotGearSum(4, AffixType.DmgPct) > 0, "the next rat wears them at once");
+            A.True(Enumerable.Range(0, 3).All(k => g.S.GetEquippedAt(4, (ItemSlot)k) != null) && g.SlotGearSum(4, AffixType.DmgPct) > 0, "the next rat is dressed at once");
             A.Eq(null, Kit.Check(g)); A.Eq(null, Kit.CheckStrict(g));
+            // a save from before, with pieces lying on an empty seat: they come back on load
+            var st = SaveCodec.Deserialize(Kit.Save(g));
+            var lost = Piece(g, Rarity.Legendary, ItemSlot.Charm); lost.Id = st.NextItemId++; st.SetEquippedAt(5, ItemSlot.Charm, lost);
+            var old = new Game(st);
+            A.True(old.S.GetEquippedAt(5, ItemSlot.Charm) == null && Owned(old.S).Contains(lost));
+            A.Eq(null, Kit.Check(old));
         }
 
         // ------------------------------------------------------------------ the migration's ore
@@ -288,7 +299,7 @@ namespace RatRpg.Sim
                 {
                     g.S.MaxStage = Math.Max(g.S.MaxStage, stage);
                     int climbed = g.S.MaxZone - Game.ZoneOf(g.S.RunStartStage);
-                    A.Eq(Math.Floor(Balance.MigrationOrePerZone * climbed * (1 + 0.15 * (g.S.MaxZone - 1))), g.MigrationOre());
+                    A.Eq(Math.Floor(Balance.MigrationOrePerZone * climbed * (1 + Balance.MigrationOreDepth * (g.S.MaxZone - 1))), g.MigrationOre());
                     A.True(g.MigrationOre() >= last, "never less for going further");
                     last = g.MigrationOre();
                 }

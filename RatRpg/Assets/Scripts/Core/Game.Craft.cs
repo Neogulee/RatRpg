@@ -12,7 +12,7 @@ namespace RatRpg.Core
         public double RerollCost(Item it)
         {
             if (it == null) return 0;
-            return Math.Max(1, Math.Ceiling(Balance.RerollSalvageMult * ItemGen.SalvageValue(it) * Math.Pow(Balance.RerollCostGrowth, it.Rerolls)));
+            return Math.Max(1, Math.Ceiling(Balance.RerollSalvageMult * SalvageValue(it) * Math.Pow(Balance.RerollCostGrowth, it.Rerolls)));
         }
 
         public bool CanReroll(Item it, int affixIndex)

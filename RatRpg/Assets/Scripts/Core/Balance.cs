@@ -243,8 +243,9 @@ namespace RatRpg.Core
         public static double AcornGoldBonus = 0.0;       // per held acorn
 
         // gear stays with the party since 12-26 (it used to melt here); the village still gets its ore: for every zone climbed
-        // this run, this many ore, worth more the deeper the run got (+15 % a zone)
+        // this run, this many ore, worth more the deeper the run got
         public static double MigrationOrePerZone = 2;
+        public static double MigrationOreDepth = 0.15;   // +15 % a zone of the run\'s furthest
 
         // ---------- Talents (cost in acorns) ----------
         public static double TalentCostBase = 1;

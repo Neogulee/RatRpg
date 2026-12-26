@@ -41,6 +41,7 @@ namespace RatRpg.Core
         RegularTierUp,         // a full stamp card (A = tier, V = 1 if a regular moved in)
         SlotUnlocked,          // F3b: the expedition table grew and a party slot opened (A = Slot = the new slot, V = table level)
         GearUpgraded,          // auto-equip made the party clearly stronger (A = class, Slot, V = party damage or hp after / before, the larger; S = "item id:stars:d|h", d = damage rose more)
+        BagOverflow,           // the full bag melted a keyword piece to make room (A = rarity, V = ore, S = "item id:part:name seed")
     }
 
     public struct GameEvent
@@ -194,6 +195,7 @@ namespace RatRpg.Core
                 FrenzyTimer = S.FrenzyTimer; GoldPerSecEma = S.GoldPerSecEma;
             }
             _orderRng = new Rng((seed ?? state.RngState) ^ 0x27D4EB2F165667C5UL);
+            ClearEmptySeats(); // saves up to v6 could leave gear on one
             SettleLegacyChests();
             // what is already possible in the save was announced when it became so
             _prestigeNotified = CanPrestige();

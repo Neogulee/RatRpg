@@ -208,9 +208,11 @@ namespace RatRpg.Core
             return 0;
         }
 
-        public static double SalvageValue(Item it)
+        /// <summary>Ore a piece melts into, priced at a zone (Game.SalvageValue: the furthest zone ever).</summary>
+        public static double SalvageValue(Item it, int zone)
         {
-            return Math.Round(Balance.SalvageOre[(int)it.Rarity] * (1 + Balance.SalvageOrePerZone * (it.Zone - 1)));
+            return Math.Round(Balance.SalvageOre[(int)it.Rarity] * (1 + Balance.SalvageOrePerZone * (Math.Max(1, zone) - 1)));
         }
+        public static double SalvageValue(Item it) { return SalvageValue(it, it.Zone); }
     }
 }

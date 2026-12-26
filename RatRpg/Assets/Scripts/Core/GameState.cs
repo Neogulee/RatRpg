@@ -347,6 +347,12 @@ namespace RatRpg.Core
         /// </summary>
         public int GearZone { get { return MaxZone; } }
 
+        /// <summary>
+        /// The zone gear work is priced at (salvage, reroll): the furthest zone ever. Not the run's: with that, rerolling right
+        /// after a migration was up to eight times cheaper than before it, for the very same result (QA2-02, QA2-04).
+        /// </summary>
+        public int PriceZone { get { return (BestStageEver - 1) / Balance.StagesPerZone + 1; } }
+
         /// <summary>Bring everything worn and in the bag to <see cref="GearZone"/>. Cheap when nothing moved.</summary>
         public void ScaleGear()
         {

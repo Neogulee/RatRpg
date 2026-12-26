@@ -51,9 +51,12 @@ namespace RatRpg.Core
             if (!upgrade) PutAway(it, it.HasKeywords || (int)it.Rarity >= S.KeepMinRarity);
         }
 
+        /// <summary>Ore this piece melts into: the same before and after a migration (GameState.PriceZone).</summary>
+        public double SalvageValue(Item it) { return ItemGen.SalvageValue(it, S.PriceZone); }
+
         private void Salvage(Item it)
         {
-            double ore = ItemGen.SalvageValue(it);
+            double ore = SalvageValue(it);
             GainOre(ore, OreSource.Salvage);
             EmitCombat(GameEventType.ItemSalvaged, (int)it.Rarity, ore);
         }
@@ -175,23 +178,51 @@ namespace RatRpg.Core
         }
 
         /// <summary>
-        /// Something nobody wears: into the bag if it is worth keeping, else salvage. The bag stays through migrations, so it
-        /// is full most of the time: then the least worthy piece makes room for a worthier one.
+        /// Something nobody wears: into the bag if it is worth keeping, else salvage. The bag stays through migrations, so it is
+        /// full most of the time: then the least worthy piece of all, the new one included, is melted. A keyword piece that goes
+        /// this way is told (BagOverflow, QA2-03).
         /// </summary>
         private void PutAway(Item it, bool keep)
         {
-            if (keep && S.Inventory.Count >= Balance.InventoryCap)
+            if (!keep) { Salvage(it); return; }
+            ItemGen.Rescale(it, S.GearZone);
+            S.Inventory.Add(it);
+            if (S.Inventory.Count <= Balance.InventoryCap) return;
+            var tag = ChestTag();
+            Item least = it; int rank = BagRank(it, tag);
+            foreach (var x in S.Inventory)
             {
-                Item least = null;
-                foreach (var x in S.Inventory) if (least == null || Worth(x) < Worth(least)) least = x;
-                if (least != null && Worth(least) < Worth(it)) { S.Inventory.Remove(least); Salvage(least); }
+                if (x == it) continue;
+                int r = BagRank(x, tag);
+                if (r < rank) { least = x; rank = r; } // ties: what is there stays
             }
-            if (keep && S.Inventory.Count < Balance.InventoryCap) { ItemGen.Rescale(it, S.GearZone); S.Inventory.Add(it); }
-            else Salvage(it);
+            S.Inventory.Remove(least);
+            if (least != it && least.HasKeywords) Emit(GameEventType.BagOverflow, (int)least.Rarity, SalvageValue(least), least.Id + ":" + (int)least.Slot + ":" + least.NameSeed);
+            Salvage(least);
         }
 
-        /// <summary>How much a piece deserves its place in a full bag: rarity, a keyword about as much as one rarity, and anything the player spent ore on first.</summary>
-        private static int Worth(Item it) { return (int)it.Rarity * 2 + (it.HasKeywords ? 2 : 0) + (it.Keywords.Count > 1 ? 1 : 0) + (it.Rerolls > 0 ? 100 : 0); }
+        /// <summary>
+        /// A piece's right to its place in a full bag: first what the player spent ore on, then the best two of the build tag for
+        /// each part, then the best piece of every other tag for each part (so another build can be collected), then worth.
+        /// </summary>
+        private int BagRank(Item it, KeywordTag? build)
+        {
+            int rank = Worth(it);
+            if (it.Rerolls > 0) return rank + 3000;
+            foreach (var k in it.Keywords)
+            {
+                if (k == Keyword.None) continue;
+                var tag = KeywordDef.TagOf(k); int better = 0;
+                foreach (var x in S.Inventory)
+                    if (x != it && x.Slot == it.Slot && TagsOn(x, tag) > 0 && (Worth(x) > Worth(it) || (Worth(x) == Worth(it) && S.Inventory.IndexOf(x) < S.Inventory.IndexOf(it)))) better++;
+                if (tag == build && better < 2) return rank + 2000;
+                if (better == 0) rank = Math.Max(rank, Worth(it) + 1000);
+            }
+            return rank;
+        }
+
+        /// <summary>How good a spare piece is: rarity, a keyword about as much as one rarity.</summary>
+        private static int Worth(Item it) { return (int)it.Rarity * 2 + (it.HasKeywords ? 2 : 0) + (it.Keywords.Count > 1 ? 1 : 0); }
 
         public void SalvageFromInventory(Item it)
         {

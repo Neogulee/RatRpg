@@ -121,7 +121,7 @@ namespace RatRpg.Sim
             var rolled = Print(it);
             A.True(g.Prestige());
             A.Eq(rolled, Print(it), "the reroll came along");
-            A.True(it.Rerolls == 1 && g.RerollCost(it) < deep * Balance.RerollCostGrowth, "priced for the zone the run is in now, still dearer for having been rerolled");
+            A.True(it.Rerolls == 1 && Math.Abs(g.RerollCost(it) - deep * Balance.RerollCostGrowth) <= 1, "the same price as before the move (QA2-02), dearer only for having been rerolled");
             A.True(g.Reroll(it, 1) && it.Rerolls == 2);
             A.Eq(null, Kit.CheckStrict(g)); A.Eq(null, Kit.Check(g));
         }
@@ -230,6 +230,26 @@ namespace RatRpg.Sim
             A.True(All(a, true).SequenceEqual(All(b, true)));
             A.Eq(null, Kit.CheckStrict(a));
             A.True(All(new Game(SaveCodec.Deserialize(Kit.Save(a))), true).SequenceEqual(All(a, true)));
+        }
+
+        [Test] public static void SynergyNews_OnlyWhenTheBuildReallyGrows_NotAtEveryHireAfterAMove()
+        {
+            var g = Kit.Mighty(3, 255, 300, 500);
+            g.S.AutoLevel = false;
+            g.Events.Clear();
+            for (int s = 0; s < 4; s++) g.EquipSlot(s, Piece(g, Rarity.Epic, ItemSlot.Weapon, Keyword.EmberKindling));
+            A.Eq(2, g.Events.Count(e => e.Type == GameEventType.SynergyTierUp), "ember 2, ember 4");
+            for (int moves = 0; moves < 2; moves++)
+            {
+                g.S.RunGoldEarned = 1e15; g.S.MaxStage = Math.Max(g.S.MaxStage, 255); g.Events.Clear();
+                A.True(g.Prestige());
+                g.S.Gold = 1e30;
+                for (int s = 1; s < 4; s++) A.True(g.LevelUpSlot(s));
+                A.Eq(2, g.TagTier(KeywordTag.Ember));
+                A.Eq(0, g.Events.Count(e => e.Type == GameEventType.SynergyTierUp), "the same build is no news");
+            }
+            g.EquipSlot(0, Piece(g, Rarity.Epic, ItemSlot.Charm, Keyword.EmberOnCrit)); g.EquipSlot(1, Piece(g, Rarity.Epic, ItemSlot.Charm, Keyword.EmberOnCrit));
+            A.Eq(1, g.Events.Count(e => e.Type == GameEventType.SynergyTierUp && e.V == 3), "ember 6 is");
         }
 
         // ------------------------------------------------------------------ the bag never empties by itself now

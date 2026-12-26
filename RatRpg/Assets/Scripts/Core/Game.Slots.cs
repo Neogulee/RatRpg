@@ -147,7 +147,7 @@ namespace RatRpg.Core
         /// <summary>Only free slots can be emptied (a home slot always has its class's rat).</summary>
         public bool CanUnassignSlot(int slot) { return SlotOpen(slot) && !IsHomeSlot(slot) && !SlotEmpty(slot); }
 
-        /// <summary>Send a free slot's rat back to the burrow with its level. The gear stays in the slot for the next one.</summary>
+        /// <summary>Send a free slot's rat back to the burrow with its level. Their gear goes to whoever it suits, else the bag (QA2-06: on an empty seat nobody could see or reach it).</summary>
         public bool UnassignSlot(int slot)
         {
             if (!CanUnassignSlot(slot)) return false;
@@ -155,9 +155,27 @@ namespace RatRpg.Core
             if (m != null) m.Level = S.HeroLevels[slot];
             int cls = (int)SlotClass(slot);
             Seat(null, slot, 0);
+            ClearEmptySeats();
             RefreshHeroStats(false);
             Events.Add(new GameEvent { Type = GameEventType.MemberAssigned, Time = S.PlayTime, A = cls, Slot = slot, V = 0, S = "" }); // V=0, S="": the slot is empty now
             return true;
+        }
+
+        /// <summary>Nothing stays on a seat nobody sits in.</summary>
+        private void ClearEmptySeats()
+        {
+            for (int slot = HeroDef.Count; slot < GameState.MaxPartySlots; slot++)
+            {
+                if (slot < PartySlots && !SlotEmpty(slot)) continue;
+                for (int k = 0; k < 3; k++)
+                {
+                    var it = S.GetEquippedAt(slot, (ItemSlot)k);
+                    if (it == null) continue;
+                    S.SetEquippedAt(slot, (ItemSlot)k, null);
+                    it.Pinned = false;
+                    if (!TryAutoEquip(it)) PutAway(it, true);
+                }
+            }
         }
 
         public bool CanSwapSlots(int a, int b)
@@ -177,6 +195,9 @@ namespace RatRpg.Core
             Member ma = SlotMember(a), mb = SlotMember(b);
             int la = S.HeroLevels[a], lb = S.HeroLevels[b];
             Seat(mb, a, lb); Seat(ma, b, la);
+            // moving to a seat nobody sat in: the gear comes along instead of staying on the empty one
+            if (ma == null || mb == null)
+                for (int k = 0; k < 3; k++) { var it = S.Equipped[a * 3 + k]; S.Equipped[a * 3 + k] = S.Equipped[b * 3 + k]; S.Equipped[b * 3 + k] = it; }
             RefreshHeroStats(false);
             if (la == 0) StepIn(a);
             if (lb == 0) StepIn(b);
