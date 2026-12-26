@@ -13,7 +13,8 @@ namespace RatRpg.Unity
         {
             public HeroClass H;
             public Text Name, Stats;
-            public Button B1, Auto;
+            public Button B1, Max, Auto;           // level up, as many as the gold buys, auto-training
+            public int Training = -1;             // bottom row as last laid out: 1 = folded into "training by itself"
             public RectTransform Card;
             public float HatScale = 1;
             public bool Tall;
@@ -30,7 +31,7 @@ namespace RatRpg.Unity
             public Image TraitBox, TagBox, RowBox;
             public Button Swap, RowBtn;           // F3: front/back toggle under the portrait (tall cards)
             public float FlashUntil = -1f;
-            public float BadgeX, BadgeY, StatsTop;
+            public float BadgeX, BadgeY, StatsTop, CardW, CardH;
             public string BadgeSig;
         }
 
@@ -39,6 +40,7 @@ namespace RatRpg.Unity
 
         private RectTransform _area;
         private Vector2 _laidFor = new Vector2(-1, -1);
+        private float _laidScale = -1;
         private Text _head, _tags;          // F1: burrow count and the party's tag counts over the cards
         private RosterPicker _picker;        // F1: the swap list, over the cards while open
         private RosterBoard _board;          // F2: the camp notice board, over the cards while open
@@ -69,13 +71,14 @@ namespace RatRpg.Unity
             UiKit.Tooltip(_boardBtn, () => Loc.Get(_ui.Game.BoardUnlocked ? "roster_board_tip" : "roster_board_locked_tip"));
             _campBtn = UiKit.Button("Camp", area, Loc.Get("roster_camp"), OpenCamp, 11);
             UiKit.Tooltip(_campBtn, () => Loc.F("roster_camp_tip", Balance.CampJobMax));
+            RosterKit.Raised(_boardBtn); RosterKit.Raised(_campBtn);
             foreach (var h in new[] { HeroClass.Digger, HeroClass.Slinger, HeroClass.Herbalist, HeroClass.EmberMage })
             {
                 var r = new Row { H = h };
                 var card = UiKit.Image("Hero", area, UiKit.PanelLight).rectTransform;
                 r.Card = card;
                 r.Plate = UiKit.Image("Plate", card, UiKit.Hex(PlateColors[(int)h]));
-                r.Portrait = UiKit.Icon("Portrait", card, "hero_" + HeroDef.Get(h).Key, 1);
+                r.Portrait = UiKit.Icon("Portrait", card, "hero_" + HeroDef.Get(h).Key, 1, false);
                 r.Face = r.Portrait.sprite;
                 r.Happy = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_happy") ?? r.Face;
                 r.Hurt = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_hurt") ?? r.Face;
@@ -96,8 +99,11 @@ namespace RatRpg.Unity
                 hold.Repeat = () => _ui.Runner.Act(() => _ui.Game.LevelUp(hh));
                 hold.Right = () => _ui.Runner.Act(() => _ui.Game.LevelUpMany(hh, 10000));
                 UiKit.Tooltip(r.B1, () => LevelTip(hh));
+                r.Max = UiKit.Button("Max", card, "", () => _ui.Runner.Act(() => _ui.Game.LevelUpMany(hh, 10000)), 11);
+                UiKit.Tooltip(r.Max, () => Loc.F("roster_max_tip", Tips.Affordable(_ui.Game, hh, 10000)));
                 r.Auto = UiKit.Button("Auto", card, Loc.Get("auto"), () => ToggleAuto(hh), 10);
-                UiKit.Tooltip(r.Auto, () => Loc.Get(_ui.Game.AutoLevelUnlocked ? "auto_hint" : "auto_locked_hint"));
+                UiKit.Tooltip(r.Auto, () => AutoTip(hh));
+                RosterKit.Raised(r.B1); RosterKit.Raised(r.Max); RosterKit.Raised(r.Auto);
                 // F1: stars, quirk, tag and row of the member in this slot; "swap" opens the burrow list for the class
                 r.Stars = UiKit.Text("Stars", card, "", 13, TextAnchor.MiddleLeft);
                 r.Stars.raycastTarget = true;
@@ -109,10 +115,41 @@ namespace RatRpg.Unity
                 r.RowBtn = UiKit.Button("RowToggle", card, "", () => _ui.Runner.Act(() => _ui.Game.SetBackRow(hh, !_ui.Game.InBackRow(hh))), 11);
                 UiKit.Tooltip(r.RowBtn, () => Loc.Get("roster_row_tip"));
                 UiKit.Tooltip(r.Swap, () => Loc.Get("roster_swap_hint"));
+                RosterKit.Raised(r.Swap); RosterKit.Raised(r.RowBtn);
                 _rows[(int)h] = r;
             }
             Layout();
         }
+
+        /// <summary>Is gold being spent on this hero by itself right now? (its card then needs no level-up buttons)</summary>
+        private static bool Trains(Game g, HeroClass h)
+        {
+            return g.AutoLevelUnlocked && g.S.AutoLevel && g.S.HeroLevels[(int)h] > 0 && g.S.HeroAutoWeights[(int)h] > 0;
+        }
+
+        private string AutoTip(HeroClass h)
+        {
+            var g = _ui.Game;
+            if (!g.AutoLevelUnlocked) return Loc.Get("auto_locked_hint");
+            return Trains(g, h) ? Loc.Get("roster_training_tip") + "\n" + Tips.HeroLevel(g, h, 1) : Loc.Get("auto_hint");
+        }
+
+        /// <summary>The card's bottom row: level up · as many as the gold buys · auto — or one "training by itself" button (UI-28).</summary>
+        private static void LayoutLevelRow(Row r, bool training, bool hired)
+        {
+            int state = training ? 1 : hired ? 2 : 3;
+            if (state == r.Training) return;
+            r.Training = state;
+            r.B1.gameObject.SetActive(!training);
+            r.Max.gameObject.SetActive(!training && hired);
+            UiKit.SetFontSize(UiKit.Label(r.Auto), training ? 12 : 10);
+            if (training) UiKit.Place(r.Auto.GetComponent<RectTransform>(), 0, 0, 1, 0, r.BadgeX, 8, 8, -40);
+            else UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0, -8, 8, AutoW, 32, 1, 0);
+            UiKit.PlaceAt(r.Max.GetComponent<RectTransform>(), 1, 0, -(8 + AutoW + 4), 8, MaxW, 32, 1, 0);
+            UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, r.BadgeX, 8, 8 + AutoW + 4 + (hired ? MaxW + 4 : 0), -40); // two lines at 12px
+        }
+
+        private const float AutoW = 48, MaxW = 48;
 
         private string LevelTip(HeroClass h)
         {
@@ -129,10 +166,12 @@ namespace RatRpg.Unity
         {
             var size = _area.rect.size;
             _laidFor = size;
+            _laidScale = RosterKit.CanvasScale(_area);
             int cols = size.x >= 520 ? 2 : 1, rows = (_rows.Length + cols - 1) / cols;
             float gap = 6, cw = (size.x - gap * (cols - 1)) / cols;
             // a short menu (old 300px window): no header, stars ride on the name line, chips live in the name's tooltip
-            _compact = (size.y - HeadH - gap * (rows - 1)) / rows < 170;
+            // (large text on a normal screen is a middle size: it keeps the header, or the board and the jobs could not be opened at all)
+            _compact = (size.y - HeadH - gap * (rows - 1)) / rows < 120;
             float head = _compact ? 0 : HeadH;
             float ch = Mathf.Max(96, (size.y - head - gap * (rows - 1)) / rows);
             UiKit.Place(_head.rectTransform, 0, 1, 0.55f, 1, 4, -HeadH, 0, 0);
@@ -147,20 +186,22 @@ namespace RatRpg.Unity
                 int c = order % cols, row = order / cols;
                 order++;
                 UiKit.PlaceAt(r.Card, 0, 1, c * (cw + gap), -head - row * (ch + gap), cw, ch, 0, 1);
-                float k = ch >= 170 ? 2 : 1; // whole-pixel portrait: 2x in a tall card
+                bool tall = ch >= 170;
+                float k = RosterKit.ArtScale(_area, tall ? 2 : ch >= 130 ? 1.5f : 1); // about 2x in a tall card, always whole screen pixels (UI-22)
                 UiKit.PlaceAt(r.Plate.rectTransform, 0, 1, 6, -6, 42 * k + 4, 49 * k + 4, 0, 1);
                 UiKit.PlaceAt(r.Portrait.rectTransform, 0, 1, 8, -8, 42 * k, 49 * k, 0, 1);
                 ShowHat(r.Hat, r.HatShown, k);
                 r.HatScale = k;
-                r.Tall = k > 1;
+                r.Tall = tall;
+                r.CardW = cw; r.CardH = ch; // as laid out (the chips are placed from these, not from a rect read back)
                 UiKit.SetFontSize(r.Stats, r.Tall ? 12 : 11);
-                float left = 16 + 42 * k;
+                float side = r.Tall ? 42 * k : Mathf.Max(42 * k, 58); // the column under the portrait: "swap n" fits in it
+                float left = 16 + side;
                 float nameH = r.Tall ? 40 : 20;
-                // swap sits under the portrait (the name keeps the card's width): words in a tall card, "↔ n" in a short one
-                UiKit.PlaceAt(r.Swap.GetComponent<RectTransform>(), 0, 0, 8, 8, 42 * k, r.Tall ? 32 : 24, 0, 0);
+                // swap sits under the portrait (the name keeps the card's width), only while someone of the class rests (RefreshBadges)
+                UiKit.PlaceAt(r.Swap.GetComponent<RectTransform>(), 0, 0, 8, 8, side, r.Tall ? 32 : 24, 0, 0);
                 // front/back toggle over the swap button where the portrait leaves room (tall cards); else a chip says it
                 r.RowBtn.gameObject.SetActive(r.Tall && ch - (8 + 49 * k) >= 8 + 32 + 4 + 22);
-                UiKit.PlaceAt(r.RowBtn.GetComponent<RectTransform>(), 0, 0, 8, 44, 42 * k, 22, 0, 0);
                 UiKit.Place(r.Name.rectTransform, 0, 1, 1, 1, left, -(nameH + 6), 8, 6);
                 // tall card: stars on the level line, the quirk / tag / row chips on a line just over the buttons
                 bool ownLine = !r.Tall && !_compact;
@@ -168,8 +209,7 @@ namespace RatRpg.Unity
                 UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 44, 8, nameH + (ownLine ? 30 : 4)); // the chip row lifts the bottom (RefreshBadges); pixel font [cross:B1]
                 r.StatsTop = nameH + (ownLine ? 30 : 4);
                 // bottom row: the level-up button and, beside it, the auto toggle (the name gets the card's full width)
-                UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0, -8, 8, 60, 32, 1, 0);
-                UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, left, 8, 74, -40); // two lines at 12px
+                r.Training = -1; // placed on the next refresh (LayoutLevelRow)
             }
         }
 
@@ -234,6 +274,7 @@ namespace RatRpg.Unity
             w[(int)h] = w[(int)h] > 0 ? 0 : AutoPlayer.HeroWeights[(int)h];
         }
 
+        private static readonly string[] PupLines = { "roster_pups", "roster_pups_short" };
         private readonly int[] _resting = new int[HeroDef.Count]; // resting rats per class, counted once per refresh (UI-29)
 
         private int CountBench(Game g)
@@ -253,10 +294,21 @@ namespace RatRpg.Unity
         public void Refresh()
         {
             var g = _ui.Game;
-            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
+            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y || RosterKit.CanvasScale(_area) != _laidScale) Layout();
             int bench = CountBench(g);
             string head = Loc.F("roster_head", g.Members.Count, Balance.MemberCap, bench);
-            if (g.PupsGrowing > 0) head += "  ·  " + UiKit.Rich(Loc.F("roster_pups", g.PupsGrowing, NumberFormat.Pct(g.NextPupGrowth)), UiKit.Good);
+            if (g.PupsGrowing > 0)
+            {
+                // the long form, else the short one where the header is narrow (large text), else only the tooltip has it
+                float room = _head.rectTransform.rect.width;
+                foreach (string key in PupLines)
+                {
+                    string full = head + "  ·  " + UiKit.Rich(Loc.F(key, g.PupsGrowing, NumberFormat.Pct(g.NextPupGrowth)), UiKit.Good);
+                    if (RosterKit.ChipWidth(full, _head.fontSize) - 12 > room) continue;
+                    head = full;
+                    break;
+                }
+            }
             UiKit.SetText(_head, head);
             UiKit.SetButton(_boardBtn, g.BoardUnlocked ? Loc.F("roster_board_n", g.Board.Count) : Loc.Get("roster_board"), g.BoardUnlocked);
             _boardBtn.GetComponent<Image>().color = !g.BoardUnlocked ? UiKit.BtnOffColor : RosterNotices.BoardNews ? UiKit.Hex("a07a2e") : UiKit.Hex("6b5a8a"); // new faces: warm until opened
@@ -286,7 +338,7 @@ namespace RatRpg.Unity
                 else
                 {
                     int next = (L / Balance.MilestoneEvery + 1) * Balance.MilestoneEvery;
-                    stats = Loc.F("dps", NumberFormat.Short(g.HeroDmg(r.H))) + "  " + Loc.F("hp", NumberFormat.Short(g.HeroMaxHp(r.H))) + "\n" + Loc.F("next_milestone", next); // damage and HP share a line (the badge line took one)
+                    stats = Loc.F("dps", NumberFormat.Short(g.HeroDmg(r.H))) + "  " + Loc.F("hp", NumberFormat.Short(g.HeroMaxHp(r.H))) + (r.Tall || PartyBuff(g, r.H) == null ? "\n" + Loc.F("next_milestone", next) : ""); // a middle card gives that line to the party buff (the level-up tooltip has it); damage and HP share a line (the badge line took one)
                     string buff = PartyBuff(g, r.H);
                     if (buff != null) stats += "\n" + UiKit.Rich(buff, UiKit.Good);
                 }
@@ -313,10 +365,15 @@ namespace RatRpg.Unity
                 bool can = unlocked && g.S.Gold >= cost;
                 UiKit.SetButton(r.B1, label, can);
                 r.B1.GetComponent<Image>().color = can ? UiKit.Hex("5f8a43") : UiKit.BtnColor; // affordable: the one green thing on the card
+                int many = L > 0 ? Tips.Affordable(g, r.H, 10000) : 0;
+                UiKit.SetButton(r.Max, Loc.Get("roster_max") + "\n" + (many > 0 ? "+" + many : "-"), can && many > 0);
+                r.Max.GetComponent<Image>().color = can && many > 0 ? UiKit.Hex("5f8a43") : UiKit.BtnColor;
                 bool autoOn = g.S.HeroAutoWeights[(int)r.H] > 0;
+                bool training = Trains(g, r.H);
+                LayoutLevelRow(r, training, L > 0);
                 bool autoUnlocked = g.AutoLevelUnlocked;
-                UiKit.SetButton(r.Auto, Loc.Get("auto") + "\n" + (autoUnlocked ? Loc.Get(autoOn ? "on" : "off") : "-"), autoUnlocked);
-                r.Auto.GetComponent<Image>().color = autoUnlocked && autoOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
+                UiKit.SetButton(r.Auto, training ? Loc.Get("roster_training") : Loc.Get("auto") + "\n" + (autoUnlocked ? Loc.Get(autoOn ? "on" : "off") : "-"), autoUnlocked);
+                r.Auto.GetComponent<Image>().color = training ? UiKit.Hex("4a5f42") : autoUnlocked && autoOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor; // folded: a calm green, nothing to do here
                 // a member just arrived (or got a star): the card glows and fades back
                 float fl = r.FlashUntil - Time.unscaledTime;
                 r.Card.GetComponent<Image>().color = fl > 0 ? Color.Lerp(UiKit.PanelLight, UiKit.Hex("5c4a36"), Mathf.Clamp01(fl / FlashTime)) : UiKit.PanelLight;
@@ -331,9 +388,12 @@ namespace RatRpg.Unity
         {
             bool show = unlocked && m != null && !_compact;
             int same = m != null ? _resting[(int)r.H] : 0;
-            string swap = r.Tall ? (same > 0 ? Loc.F("roster_swap_n", same) : Loc.Get("roster_swap")) : "↔ " + same;
-            UiKit.SetButton(r.Swap, swap, unlocked);
-            r.Swap.GetComponent<Image>().color = same > 0 && unlocked ? UiKit.Hex("6b5a8a") : UiKit.BtnColor;
+            bool canSwap = same > 0 && unlocked; // nobody to swap with: no button (it read "↔ 0", UI-28); the row toggle takes its place
+            if (r.Swap.gameObject.activeSelf != canSwap) r.Swap.gameObject.SetActive(canSwap);
+            if (canSwap) UiKit.SetButton(r.Swap, Loc.F("roster_swap_n", same), true);
+            r.Swap.GetComponent<Image>().color = UiKit.Hex("6b5a8a");
+            var swapRt = r.Swap.GetComponent<RectTransform>();
+            UiKit.PlaceAt(r.RowBtn.GetComponent<RectTransform>(), 0, 0, 8, canSwap ? 44 : 8, swapRt.sizeDelta.x, canSwap ? 22 : 32, 0, 0);
             string trait = show && m.Trait != MemberTrait.None ? Loc.Get(MemberDef.TraitLocKey(m.Trait)) : null;
             string tag = show && m.Tag.HasValue ? RosterKit.TagWithInnate(m.Tag.Value) : null; // A13b: the keyword it is born with
             bool toggle = r.RowBtn.gameObject.activeSelf;
@@ -348,8 +408,8 @@ namespace RatRpg.Unity
             string lv = r.Tall && show ? Loc.F("level", g.LevelOf(m)) : "";
             // chips get their own line over the buttons when the stats still fit above it; else they follow the stars
             bool chipRow = r.Tall && (trait != null || tag != null || row != null)
-                && r.Card.rect.height - r.StatsTop - 46 - ChipRowH >= statLines * r.Stats.fontSize * 1.7f;
-            string sig = _compact + "|" + chipRow + "|" + (int)r.Card.rect.width + "|" + (show ? m.Stars : 0) + "|" + trait + "|" + tag + "|" + row + "|" + lv.Length;
+                && r.CardH - r.StatsTop - 46 - ChipRowH >= statLines * r.Stats.fontSize * 1.7f;
+            string sig = _compact + "|" + chipRow + "|" + (int)r.CardW + "|" + (show ? m.Stars : 0) + "|" + trait + "|" + tag + "|" + row + "|" + lv.Length;
             if (sig == r.BadgeSig) return;
             r.BadgeSig = sig;
             // a tall card has the stars in the name text (level line); a middle one has them on the badge line
@@ -358,7 +418,7 @@ namespace RatRpg.Unity
             float sw = RosterKit.ChipWidth("★★★★★", r.Name.fontSize) - 8;
             float x = r.BadgeX + (lv.Length > 0 ? RosterKit.ChipWidth(lv, r.Name.fontSize) + sw : 0);
             if (!r.Tall) { UiKit.PlaceAt(r.Stars.rectTransform, 0, 1, x, r.BadgeY, sw, 20, 0, 1); x += sw + 2; }
-            float maxX = r.Card.rect.width - 8; // a chip that would run past the card stays hidden (the name's tooltip has it all)
+            float maxX = r.CardW - 8; // a chip that would run past the card stays hidden (the name's tooltip has it all)
             float ay = 1, y = r.BadgeY;
             if (chipRow) { x = r.BadgeX; ay = 0; y = 46; }
             UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, r.BadgeX, chipRow ? 46 + ChipRowH : 44, 8, r.StatsTop);

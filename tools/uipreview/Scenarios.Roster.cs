@@ -45,6 +45,8 @@ public static partial class PreviewProgram
             RosterParty();
             RosterRecruit();
             RosterCampAndRows();
+            RosterLevelRow();
+            RosterTextSizes();
             RosterRefreshCost();
         }
         finally
@@ -208,9 +210,15 @@ public static partial class PreviewProgram
         ExpectText(Loc.Get("roster_row_back"), "back-row chip");
 
         // a class with nobody resting: the list says where rats come from
-        RosterButton("Swap", 3).onClick.Invoke();
+        // (its card has no swap button any more, UI-28 — the list runs empty when its last rat leaves while it is open)
+        if (RosterCardButton(HeroClass.EmberMage, "Swap") != null) throw new Exception("roster: a swap button with nobody to swap");
+        if (FakeRuntime.DrawList().Contains("↔ 0")) throw new Exception("roster: \"↔ 0\" is back");
+        var lone = g.Bench().First(m => m.Class == HeroClass.Slinger);
+        RosterCardButton(HeroClass.Slinger, "Swap").onClick.Invoke();
+        g.S.Members.Remove(lone);
         FakeRuntime.Run(0.3f);
-        ExpectText(Loc.F("roster_pick_empty", Loc.Get("class_3")).Split('\n')[0], "empty swap list");
+        g.S.Members.Add(lone);
+        ExpectText(Loc.F("roster_pick_empty", Loc.Get("class_1")).Split('\n')[0], "empty swap list");
         Shot("desk_clear_1920_roster_empty");
         FakeRuntime.Click(Loc.Get("roster_close"));
         FakeRuntime.Run(0.2f);
@@ -251,6 +259,136 @@ public static partial class PreviewProgram
         ui = FakeRuntime.All<UiRoot>().First();
         ui.TextSizeIndex = ts0;
         FakeRuntime.Run(0.3f);
+    }
+
+    /// <summary>The "something to do" dot of the party tab (on the menu's tab column or the dock's board).</summary>
+    private static bool RosterBadge(object view)
+    {
+        return ((UnityEngine.UI.Image[])view.GetType().GetField("_badges", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(view))[0].enabled;
+    }
+
+    /// <summary>A button on one class's card, or null while it is not shown.</summary>
+    private static UnityEngine.UI.Button RosterCardButton(HeroClass h, string name)
+    {
+        var card = FakeRuntime.All<UnityEngine.UI.Image>().Where(i => i.gameObject.name == "Hero").Skip((int)h).First().transform;
+        return FakeRuntime.All<UnityEngine.UI.Button>().FirstOrDefault(b => b.gameObject.name == name && b.gameObject.activeInHierarchy && RosterAncestor(b.transform, "Hero") == card);
+    }
+
+    // UI-28: a hero that trains by itself has one "training" button; turned off, level up / as many as the gold buys / auto
+    private static void RosterLevelRow()
+    {
+        var g = G; var s = g.S;
+        double gold0 = s.Gold;
+        var weights0 = (double[])s.HeroAutoWeights.Clone();
+        var h = HeroClass.Digger;
+        s.HeroAutoWeights[0] = 1;
+        FakeRuntime.Run(0.4f);
+        ExpectText(Loc.Get("roster_training"), "folded row of a hero that trains by itself");
+        if (RosterCardButton(h, "B1") != null || RosterCardButton(h, "Max") != null) throw new Exception("roster: level-up buttons on a hero that trains by itself");
+        RosterCardButton(h, "Auto").onClick.Invoke();
+        s.Gold = g.LevelCostN(h, 7) * 1.01;
+        FakeRuntime.Run(0.4f);
+        if (RosterCardButton(h, "B1") == null) throw new Exception("roster: turning auto off did not bring the level-up button back");
+        var max = RosterCardButton(h, "Max");
+        ExpectInString(UiKit.Label(max).text, "+7", "how many levels the gold buys");
+        Shot("desk_clear_1920_roster_level_max");
+        int lv = s.HeroLevels[0];
+        max.onClick.Invoke();
+        FakeRuntime.Run(0.4f);
+        if (s.HeroLevels[0] != lv + 7) throw new Exception("roster: max bought " + (s.HeroLevels[0] - lv) + " levels, not 7");
+        if (RosterCardButton(h, "Max").interactable) throw new Exception("roster: max is still on with no gold left");
+        s.Gold = gold0;
+        Array.Copy(weights0, s.HeroAutoWeights, weights0.Length);
+        FakeRuntime.Run(0.3f);
+    }
+
+    /// <summary>UI-22: every face, portrait, hat and job icon of the roster views is drawn at a whole number of screen pixels per art pixel.</summary>
+    private static void ExpectWholeFaces(string where)
+    {
+        int n = 0;
+        foreach (var im in FakeRuntime.All<UnityEngine.UI.Image>())
+        {
+            string nm = im.gameObject.name;
+            if ((nm != "Portrait" && nm != "Face" && nm != "Hat" && nm != "Icon") || im.sprite == null || !im.enabled) continue;
+            if (RosterAncestor(im.transform, "Tab") == null) continue; // the menu's content (not the strip, the dock, the tab column)
+            float x = im.rectTransform.rect.width * UiKit.CanvasScaleOf(im.transform) / im.sprite.rect.width;
+            if (Math.Abs(x - Math.Round(x)) > 0.01f || x < 0.99f) throw new Exception("roster: " + nm + " " + im.sprite.name + " drawn at x" + x.ToString("0.00") + " (" + where + ")");
+            n++;
+        }
+        if (n == 0) throw new Exception("roster: no faces to measure (" + where + ")");
+        // a portrait fills its plate (2 units to spare on each side), also after UiKit has refitted what it remembers
+        foreach (var po in FakeRuntime.All<UnityEngine.UI.Image>().Where(i => i.gameObject.name == "Portrait"))
+        {
+            var plate = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "Plate" && i.transform.parent == po.transform.parent);
+            if (Math.Abs(plate.rectTransform.rect.width - po.rectTransform.rect.width - 4) > 0.5f) throw new Exception("roster: a portrait does not fill its plate (" + where + ")");
+        }
+    }
+
+    // every text size in both languages: cards, board, jobs and the swap list keep whole-pixel faces; the longest words are pictured
+    private static void RosterTextSizes()
+    {
+        var g = G;
+        var ui = FakeRuntime.All<UiRoot>().First();
+        int ts0 = ui.TextSizeIndex;
+        string lang0 = Loc.Lang;
+        double auto0 = g.S.HeroAutoWeights[0], gold0 = g.S.Gold;
+        g.S.Nursery.Clear(); g.S.Nursery.Add(g.S.PlayTime - Balance.PupGrowSeconds * 0.4); g.S.Nursery.Add(g.S.PlayTime); // the longest header
+        g.S.HeroAutoWeights[0] = 0; // one card with the full level-up row, the others folded
+        g.S.Gold = g.LevelCostN(HeroClass.Digger, 120) * 1.01; // "+120": a wide number
+        try
+        {
+            foreach (string lang in new[] { "ko", "en" })
+            {
+                Runner.SetLanguage(lang);
+                for (int t = 0; t < UiRoot.TextScales.Length; t++)
+                {
+                    ui = FakeRuntime.All<UiRoot>().First();
+                    ui.TextSizeIndex = t;
+                    FakeRuntime.Run(0.3f);
+                    FakeRuntime.All<PanelView>().First().Select(1); // a fresh party tab, nothing open over it
+                    FakeRuntime.All<PanelView>().First().Select(0);
+                    FakeRuntime.Run(0.4f);
+                    string at = lang + "_t" + t;
+                    ExpectWholeFaces("cards " + at);
+                    // a few hundred labels later UiKit refits its remembered icons: the portraits must keep their size
+                    var many = UiKit.Rect("ManyLabels", ui.transform);
+                    for (int i = 0; i < 450; i++) UiKit.Text("L", many, "", 12);
+                    UnityEngine.Object.DestroyImmediate(many.gameObject);
+                    ExpectWholeFaces("cards after 450 labels " + at);
+                    if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(i => i.gameObject.name == "Trait" && RosterAncestor(i.transform, "Hero") != null)) throw new Exception("roster: no quirk chip on a freshly opened tab (" + at + ")");
+                    RosterSizeShot("party", at);
+                    RosterButton("Board").onClick.Invoke();
+                    FakeRuntime.Run(0.3f);
+                    ExpectWholeFaces("board " + at);
+                    RosterSizeShot("board", at);
+                    FakeRuntime.Click(Loc.Get("roster_close"));
+                    RosterButton("Camp").onClick.Invoke();
+                    FakeRuntime.Run(0.3f);
+                    ExpectWholeFaces("jobs " + at);
+                    RosterSizeShot("camp", at);
+                    FakeRuntime.Click(Loc.Get("roster_close"));
+                    RosterButton("Swap", 0).onClick.Invoke();
+                    FakeRuntime.Run(0.3f);
+                    ExpectWholeFaces("swap list " + at);
+                    RosterSizeShot("picker", at);
+                    FakeRuntime.Click(Loc.Get("roster_close"));
+                    FakeRuntime.Run(0.2f);
+                }
+            }
+        }
+        finally
+        {
+            g.S.HeroAutoWeights[0] = auto0; g.S.Gold = gold0;
+            FakeRuntime.All<UiRoot>().First().TextSizeIndex = ts0;
+            Runner.SetLanguage(lang0);
+            FakeRuntime.Run(0.3f);
+        }
+    }
+
+    /// <summary>Pictures for CI: the smallest and largest text in English (the longest words). ROSTER_ALL_SIZES=1 takes all of them.</summary>
+    private static void RosterSizeShot(string view, string at)
+    {
+        if (at == "en_t0" || at == "en_t3" || Environment.GetEnvironmentVariable("ROSTER_ALL_SIZES") == "1") Shot("desk_clear_1920_roster_" + view + "_" + at);
     }
 
     /// <summary>UI-29: a refresh of an open list that finds nothing new stays cheap (bytes made per refresh; the burrow full).</summary>
@@ -322,6 +460,25 @@ public static partial class PreviewProgram
         ExpectText(Loc.F("roster_board_n", g.Board.Count), "board button count");
         if (!RosterNotices.BoardNews) throw new Exception("roster: board news flag not set");
         Shot("desk_clear_1920_roster_pups_board_news");
+        // with the menu shut the dock's party icon carries the dot; the tab does once another tab is open (UI-28)
+        ui.SetPanelOpen(true, 1);
+        FakeRuntime.Run(0.5f);
+        if (!RosterBadge(FakeRuntime.All<PanelView>().First())) throw new Exception("roster: no dot on the party tab for new faces");
+        ui.SetPanelOpen(false, -1);
+        FakeRuntime.Run(0.5f);
+        if (!RosterBadge(FakeRuntime.All<Dock>().First())) throw new Exception("roster: no dot on the dock for new faces");
+        Shot("desk_clear_1920_roster_dock_news");
+        // another game loaded: the old board's news is gone (GameRunner.OnReset reaches the notices)
+        var reset = (Delegate)typeof(RatRpg.Unity.GameRunner).GetField("OnReset", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(Runner);
+        var mine = reset == null ? null : reset.GetInvocationList().FirstOrDefault(d => d.Target is RosterNotices);
+        if (mine == null) throw new Exception("roster: the notices do not hear a reset");
+        mine.DynamicInvoke();
+        if (RosterNotices.BoardNews) throw new Exception("roster: board news survived a reset");
+        FakeRuntime.Run(0.5f);
+        if (RosterBadge(FakeRuntime.All<Dock>().First())) throw new Exception("roster: the dock's dot stays after the news is gone");
+        RosterNotices.BoardNews = true;
+        ui.SetPanelOpen(true, 0);
+        FakeRuntime.Run(0.3f);
         RosterButton("Board").onClick.Invoke();
         FakeRuntime.Run(0.3f);
         if (!RosterTab().BoardOpen || RosterNotices.BoardNews) throw new Exception("roster: the board did not open / news not cleared");

@@ -15,6 +15,9 @@ public static partial class PreviewProgram
         var g = G; var runner = Runner;
             {
                 var digger = (HeroClass)0;
+                double auto0 = g.S.HeroAutoWeights[0];
+                g.S.HeroAutoWeights[0] = 0; // the level-up buttons show while this hero does not train by itself (UI-28) [cross:B1]
+                FakeRuntime.Run(0.3f);
                 if (!FakeRuntime.Hover(Prefix("levelup"))) throw new Exception("no level-up button to hover");
                 FakeRuntime.Run(0.3f);
                 ExpectText(Loc.HeroName(digger) + "  " + Loc.F("level", g.S.HeroLevels[0]) + " → ", "level-up tooltip header");
@@ -35,6 +38,7 @@ public static partial class PreviewProgram
                     Shot("02f_tooltip_hire");
                     FakeRuntime.Unhover();
                 }
+                g.S.HeroAutoWeights[0] = auto0;
                 FakeRuntime.Run(0.3f);
             }
     }
@@ -611,7 +615,7 @@ public static partial class PreviewProgram
                 float sw = Screen.width / FakeRuntime.CanvasScale, sh = Screen.height / FakeRuntime.CanvasScale;
                 if (m.x < -0.5f || m.y < -0.5f || m.x + m.width > sw + 0.5f || m.y + m.height > sh + 0.5f) throw new Exception("menu off the screen at text size " + i + ": " + m);
                 if (m.width < RatRpg.Unity.UiRoot.MenuW * RatRpg.Unity.UiRoot.TextScales[i] * 0.8f && m.width < sw - 40) throw new Exception("menu did not grow with the text: " + m.width);
-                if (!FakeRuntime.Hover(Prefix("levelup")) && !FakeRuntime.Hover(Prefix("hire"))) throw new Exception("nothing to hover at text size " + i);
+                if (!FakeRuntime.Hover(Prefix("levelup")) && !FakeRuntime.Hover(Prefix("hire")) && !FakeRuntime.Hover(Loc.Get("roster_training"))) throw new Exception("nothing to hover at text size " + i);
                 FakeRuntime.Run(0.3f);
                 Shot("desk_clear_1920_text" + i + "_" + lang);
                 FakeRuntime.Unhover();
