@@ -34,7 +34,7 @@ namespace RatRpg.Core
         private OfflineReport _off;
         private double _offT, _offDt;
         private bool _offPrevOffline, _offPrevRec;
-        private int _offFirstEvent, _offPrevLevels;
+        private int _offPrevLevels;
 
         /// <summary>A sliced fast-forward is under way.</summary>
         public bool OfflineRunning { get { return _off != null; } }
@@ -54,7 +54,7 @@ namespace RatRpg.Core
             _offPrevOffline = Offline; _offPrevRec = RecordCombatEvents;
             Offline = true; RecordCombatEvents = false;
             CartVisibleTimer = 0;
-            _offFirstEvent = Events.Count; _offPrevLevels = _off.LevelsBefore;
+            _offPrevLevels = _off.LevelsBefore;
         }
 
         /// <summary>Up to <paramref name="maxTicks"/> more ticks; true when all the time has been simulated.</summary>
@@ -65,13 +65,11 @@ namespace RatRpg.Core
             for (int n = 0; n < maxTicks && _offT < r.Seconds; n++)
             {
                 double step = Math.Min(_offDt, r.Seconds - _offT);
+                int migrations = r.Migrations; // counted by Prestige itself: the caller may empty the event list between slices
                 Tick(step);
                 _offT += step;
-                bool migrated = false;
-                for (; _offFirstEvent < Events.Count; _offFirstEvent++) if (Events[_offFirstEvent].Type == GameEventType.Prestige) { r.Migrations++; r.Acorns += Events[_offFirstEvent].V; migrated = true; }
-                if (_offFirstEvent > Events.Count) _offFirstEvent = Events.Count;
                 int lv = SumLevels();
-                if (!migrated) r.LevelsGained += Math.Max(0, lv - _offPrevLevels); // a migration resets levels: not a loss to report
+                if (r.Migrations == migrations) r.LevelsGained += Math.Max(0, lv - _offPrevLevels); // a migration resets levels: not a loss to report
                 _offPrevLevels = lv;
             }
             return _offT >= r.Seconds;
