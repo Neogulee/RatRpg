@@ -74,8 +74,8 @@ namespace RatRpg.Unity
             // the middle of whoever is there: with one rat hired the icons hung in the air beside it
             float x0 = float.MaxValue, x1 = float.MinValue;
             for (int i = 0; i < _heroes.Length; i++)
-                if (_heroes[i] != null && s.IsHired((HeroClass)i)) { x0 = Mathf.Min(x0, _heroes[i].BaseX); x1 = Mathf.Max(x1, _heroes[i].BaseX); }
-            if (x1 < x0) { x0 = HeroX[0]; x1 = HeroX[HeroX.Length - 1]; }
+                if (_heroes[i] != null && G.SlotHired(i)) { x0 = Mathf.Min(x0, _heroes[i].BaseX); x1 = Mathf.Max(x1, _heroes[i].BaseX); }
+            if (x1 < x0) { x0 = _partyBack; x1 = PartyFront; }
             float partyX = SceneOffset + (x0 + x1) / 2f * k;
             UiKit.PlaceAt(_frenzy.rectTransform, 0, 0, partyX, FrenzyY, 240, 18);
 

@@ -41,6 +41,7 @@ namespace RatRpg.Core
         OrderPosted,           // a regular's order went up on the board (A = slot, V = how many, S = "kind:species")
         OrderDone,             // ...and was filled and paid by itself (A = slot, V = stamps so far, S = Order.EventText: "kind:species:need:reward")
         RegularTierUp,         // a full stamp card (A = tier, V = 1 if a regular moved in)
+        SlotUnlocked,          // F3b: the expedition table grew and a party slot opened (A = Slot = the new slot, V = table level)
     }
 
     public struct GameEvent
@@ -243,7 +244,8 @@ namespace RatRpg.Core
         /// <summary>Level cost including the Thrift talent discount.</summary>
         public double SlotCost(int slot, int currentLevel)
         {
-            return LevelCost(SlotClass(slot), currentLevel) * Math.Pow(1 - Balance.ThriftDiscountPerLevel, S.Talents[(int)TalentType.Thrift]) * TraitCostMult(slot);
+            double baseCost = IsHomeSlot(slot) ? LevelCost(SlotClass(slot), currentLevel) : Balance.FreeSlotBaseCost[slot - HeroDef.Count] * Math.Pow(Balance.HeroCostGrowth, currentLevel);
+            return baseCost * Math.Pow(1 - Balance.ThriftDiscountPerLevel, S.Talents[(int)TalentType.Thrift]) * TraitCostMult(slot);
         }
         public double CostOf(HeroClass h, int currentLevel) { return SlotCost((int)h, currentLevel); }
 

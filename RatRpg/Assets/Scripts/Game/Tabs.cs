@@ -387,12 +387,13 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Levels of this hero that the current gold buys (geometric costs), capped.</summary>
-        public static int Affordable(Game g, HeroClass h, int cap)
+        public static int Affordable(Game g, HeroClass h, int cap) { return AffordableSlot(g, (int)h, cap); }
+        public static int AffordableSlot(Game g, int slot, int cap)
         {
-            double c0 = g.CostOf(h, g.S.HeroLevels[(int)h]), r = Balance.HeroCostGrowth;
+            double c0 = g.SlotCost(slot, g.S.HeroLevels[slot]), r = Balance.HeroCostGrowth;
             if (c0 <= 0 || g.S.Gold < c0) return 0;
             int n = (int)Math.Floor(Math.Log(1 + g.S.Gold * (r - 1) / c0) / Math.Log(r));
-            while (n > 0 && g.LevelCostN(h, n) > g.S.Gold) n--; // float safety
+            while (n > 0 && g.SlotLevelCostN(slot, n) > g.S.Gold) n--; // float safety
             return Math.Min(n, cap);
         }
 
@@ -404,20 +405,23 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Hire / level-up buttons. n = 1, 10, or 0 for "max".</summary>
-        public static string HeroLevel(Game g, HeroClass h, int n)
+        public static string HeroLevel(Game g, HeroClass h, int n) { return SlotLevel(g, (int)h, n); }
+        /// <summary>The same for a party slot (F3b): a free slot has its own training cost.</summary>
+        public static string SlotLevel(Game g, int slot, int n)
         {
-            int L = g.S.HeroLevels[(int)h];
+            var h = g.SlotClass(slot);
+            int L = g.S.HeroLevels[slot];
             var sb = new StringBuilder();
             if (L == 0)
             {
                 if (n != 1) return null;
-                double hire = g.CostOf(h, 0);
+                double hire = g.SlotCost(slot, 0);
                 sb.Append(UiKit.Rich(Loc.HeroName(h), UiKit.Accent)).Append('\n').Append(Loc.Get("herodesc_" + HeroDef.Get(h).Key)).Append('\n');
                 sb.Append(Missing(g.S.Gold, hire, "cur_gold")).Append(Eta(g, hire - g.S.Gold));
                 return sb.ToString();
             }
-            int buy = n > 0 ? n : Math.Max(1, Affordable(g, h, 10000));
-            double cost = g.LevelCostN(h, buy);
+            int buy = n > 0 ? n : Math.Max(1, AffordableSlot(g, slot, 10000));
+            double cost = g.SlotLevelCostN(slot, buy);
             double gain = Game.BaseHeroDmg(h, L + buy) / Game.BaseHeroDmg(h, L);
             sb.Append(UiKit.Rich(Loc.HeroName(h) + "  " + Loc.F("level", L) + " → " + Loc.F("level", L + buy), UiKit.Accent));
             sb.Append('\n').Append(Loc.F("tip_hero_gain", X(gain)));
@@ -425,7 +429,7 @@ namespace RatRpg.Unity
             if (L + buy < next)
             {
                 // the awakening is where the big jump is: say how far it is
-                double toNext = g.LevelCostN(h, next - L);
+                double toNext = g.SlotLevelCostN(slot, next - L);
                 sb.Append('\n').Append(UiKit.Rich(Loc.F("tip_hero_awaken", next, next - L, NumberFormat.Short(toNext), X(Balance.MilestoneDmgMult)), UiKit.Good)).Append(Eta(g, toNext - g.S.Gold));
             }
             else sb.Append("  ").Append(UiKit.Rich(Loc.F("tip_hero_awakens", X(Balance.MilestoneDmgMult)), UiKit.Good));

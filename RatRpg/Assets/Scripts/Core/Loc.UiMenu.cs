@@ -50,6 +50,8 @@ namespace RatRpg.Core
             Add("set_numstyle_hint", "큰 숫자를 어떻게 줄여 쓸지 골라요", "How big numbers are shortened");
             // why a tab has its dot (UI-21) and what the three amounts are (UI-30)
             Add("badge_hire", "부를 수 있는 영웅: {0}", "Hero to hire: {0}");
+            Add("badge_table", "원정 식탁에 자리를 늘릴 광석이 모였어요 ({0})", "Enough ore for another seat at the table ({0})");
+            Add("badge_seat", "식탁에 빈자리가 있어요: 쉬는 식구를 보내 주세요", "A seat at the table is empty: send a resting rat");
             Add("badge_board", "게시판에 새 얼굴이 왔어요", "New faces on the board");
             Add("badge_building", "올릴 수 있는 건물 (광석): {0}", "Buildings to upgrade (ore): {0}");
             Add("badge_acorns", "지금 이주하면 도토리 +{0}", "Migrate now for +{0} acorns");

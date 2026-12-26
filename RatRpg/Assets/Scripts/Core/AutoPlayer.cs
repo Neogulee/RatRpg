@@ -56,7 +56,7 @@ namespace RatRpg.Core
 
         public static readonly double[] BuildingWeights = { 1.0, 1.2, 0.5, 1.0 };
 
-        public static int SpendOre(Game g)
+        public static int SpendOre(Game g, bool table = true)
         {
             int n = 0;
             for (int iter = 0; iter < 200; iter++)
@@ -66,6 +66,12 @@ namespace RatRpg.Core
                 {
                     double c = Game.BuildingCost(g.S.Buildings[b]) / BuildingWeights[b];
                     if (c < bestScore) { bestScore = c; best = b; }
+                }
+                // the expedition table, once there is someone to seat (F3b). A better deal than any building: save up for it
+                if (table && g.TableUnlocked && g.TableLevel < g.TableMaxLevel && g.TableUpgradeCost / Balance.BotTableWeight <= bestScore && g.Bench().Count > 0)
+                {
+                    if (!g.UpgradeTable()) break;
+                    n++; continue;
                 }
                 if (best < 0 || !g.BuyBuilding((BuildingType)best)) break;
                 n++;
@@ -168,7 +174,7 @@ namespace RatRpg.Core
         /// </summary>
         public static int ManageRoster(Game g, RosterStrategy s, Rng rng, Action<double, double> onSwap = null)
         {
-            if (s == RosterStrategy.None) return 0;
+            if (s == RosterStrategy.None) { FillFreeSlots(g, s, null, rng, null); return 0; } // even a hands-off player seats someone at a new place
             var want = s == RosterStrategy.TagMatch ? BestRosterTag(g) : null;
             // hire from the notice board when it is cheap (a tag-matcher pays more for its tag)
             for (int i = g.Board.Count - 1; i >= 0; i--)
@@ -195,7 +201,7 @@ namespace RatRpg.Core
                 Member pick = cur;
                 foreach (var m in g.Members)
                 {
-                    if (m.Class != cls || m == cur) continue;
+                    if (m.Class != cls || g.InParty(m)) continue;
                     if (s == RosterStrategy.Random) { if (rng.Chance(0.1)) pick = m; continue; }
                     if (Better(m, pick, s == RosterStrategy.TagMatch ? tag : null)) pick = m;
                 }
@@ -203,6 +209,7 @@ namespace RatRpg.Core
                 double before = g.PartyDps();
                 if (g.AssignMember(pick)) { swaps++; if (onSwap != null) onSwap(before, g.PartyDps()); }
             }
+            swaps += FillFreeSlots(g, s, tag, rng, onSwap);
             // put the bench to work
             foreach (var m in g.Bench())
             {
@@ -211,6 +218,43 @@ namespace RatRpg.Core
                     if (g.AssignJob(m, j)) break;
             }
             return swaps;
+        }
+
+        /// <summary>
+        /// Free slots (F3b): seat the bench's best where a place is empty or clearly weaker. None: fill empty places only.
+        /// A rat's worth = stars x its class's damage per second x the build-tag bonus (tag-matchers).
+        /// </summary>
+        public static int FillFreeSlots(Game g, RosterStrategy s, KeywordTag? tag, Rng rng, Action<double, double> onSwap)
+        {
+            int n = 0;
+            for (int slot = HeroDef.Count; slot < g.PartySlots; slot++)
+            {
+                var cur = g.SlotMember(slot);
+                if (cur != null && s == RosterStrategy.None) continue;
+                Member pick = null; double best = cur == null ? 0 : FreeSlotWorth(cur, s, tag) * 1.02;
+                foreach (var m in g.Bench())
+                {
+                    if (!g.CanPlace(m, slot)) continue;
+                    if (s == RosterStrategy.Random) { if (cur == null || rng.Chance(0.05)) { pick = m; if (cur == null) break; } continue; }
+                    double w = FreeSlotWorth(m, s, tag);
+                    if (w > best) { best = w; pick = m; }
+                }
+                if (pick == null) continue;
+                double before = g.PartyDps();
+                if (g.PlaceMember(pick, slot)) { n++; if (cur != null && onSwap != null) onSwap(before, g.PartyDps()); }
+            }
+            return n;
+        }
+
+        /// <summary>For experiments (`slots` sim): only this class goes to free slots (null = any).</summary>
+        [ThreadStatic] public static HeroClass? FreeSlotClass;
+
+        private static double FreeSlotWorth(Member m, RosterStrategy s, KeywordTag? tag)
+        {
+            var d = HeroDef.Get(m.Class);
+            double dps = d.BaseDmg / d.AttackInterval * (m.Class == HeroClass.EmberMage ? 1.8 : 1);
+            if (FreeSlotClass.HasValue) dps = m.Class == FreeSlotClass.Value ? 1000 : 1;
+            return MemberDef.StarMult(m.Stars) * dps * (s == RosterStrategy.TagMatch && tag.HasValue && m.Tag == tag ? 1 + Balance.BotTagValue : 1);
         }
 
         /// <summary>The tag worth building: gear keywords on now + one per class that has a rat carrying it.</summary>
@@ -223,6 +267,8 @@ namespace RatRpg.Core
                 for (int c = 0; c < HeroDef.Count; c++)
                 {
                     if (!g.S.IsHired((HeroClass)c)) continue;
+                    for (int f = c == 0 ? HeroDef.Count : g.PartySlots; f < g.PartySlots; f++) // free slots, counted once
+                        for (int sl = 0; sl < 3; sl++) { var it = g.S.GetEquippedAt(f, (ItemSlot)sl); if (it != null) foreach (var k in it.Keywords) if ((int)KeywordDef.TagOf(k) == t) sc++; }
                     for (int sl = 0; sl < 3; sl++) { var it = g.S.GetEquipped((HeroClass)c, (ItemSlot)sl); if (it != null) foreach (var k in it.Keywords) if ((int)KeywordDef.TagOf(k) == t) sc++; }
                     foreach (var m in g.Members) if ((int)m.Class == c && m.Tag.HasValue && (int)m.Tag.Value == t) { sc += 1; break; }
                 }

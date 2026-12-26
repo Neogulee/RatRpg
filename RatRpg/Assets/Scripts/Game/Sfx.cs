@@ -319,7 +319,7 @@ namespace RatRpg.Unity
                 case GameEventType.EnemyKilled: PlayKill(); break;
                 case GameEventType.FrenzyStarted: Play("frenzy", 0.8f); break;
                 // burrow family (A's events): a pup growing up also sends MemberJoined, so its own event stays quiet and the join plays once
-                case GameEventType.MemberJoined: PlayRoster("join"); break;
+                case GameEventType.MemberJoined: case GameEventType.SlotUnlocked: PlayRoster("join"); break;
                 case GameEventType.MemberAssigned: case GameEventType.RowChanged: PlayRoster("slot"); break;
                 case GameEventType.MembersMerged: Play("merge", 0.6f); break;
                 // loot bundle (A's events, L1)

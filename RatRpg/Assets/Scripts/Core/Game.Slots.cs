@@ -114,7 +114,7 @@ namespace RatRpg.Core
             bool wasEmpty = !S.IsHiredAt(slot);
             Seat(m, slot, lv);
             RefreshHeroStats(false);
-            if (wasEmpty && lv > 0) StepIn(slot);
+            if (wasEmpty && lv > 0) { StepIn(slot); AutoEquipFromInventory(); }
             EmitHero(GameEventType.MemberAssigned, slot, lv, m.Id.ToString());
             return true;
         }
@@ -123,9 +123,16 @@ namespace RatRpg.Core
         {
             S.Party[slot] = m == null ? 0 : m.Id;
             S.HeroLevels[slot] = m == null ? 0 : level;
+            S.BestHeroLevels[slot] = Math.Max(S.BestHeroLevels[slot], S.HeroLevels[slot]); // as a load would make it (the save must read back the same)
             if (m == null) return;
             m.Job = CampJob.None; // off to the expedition
             m.Level = level;
+            // the gear stays with the seat: a rat of another class now wears its powers (codex per class; a load would count it too)
+            for (int k = 0; k < 3; k++)
+            {
+                var it = S.GetEquippedAt(slot, (ItemSlot)k);
+                if (it != null && it.Legendary != LegendaryEffect.None) S.LegendaryPowers[(int)m.Class] |= 1 << (int)it.Legendary;
+            }
         }
 
         /// <summary>A slot that had nobody fighting now has: full health, unless the party is down.</summary>
@@ -190,6 +197,30 @@ namespace RatRpg.Core
                 Heroes[i].Class = m.Class;
                 Heroes[i].Key = HeroDef.Get(m.Class).Key;
             }
+        }
+
+        // ------------------------------------------------------------------ the expedition table (village building; ore)
+
+        /// <summary>Simulator switch (ablation): off = no table, not even through auto-build.</summary>
+        public bool TableEnabled = true;
+        public bool TableUnlocked { get { return TableEnabled && S.Prestiges >= Balance.TableUnlockPrestiges; } }
+        public int TableLevel { get { return S.ExpeditionTable; } }
+        public int TableMaxLevel { get { return Math.Min(GameState.MaxExpeditionTable, Balance.TableCost.Length); } }
+        /// <summary>Ore for the next level (0 at the top level).</summary>
+        public double TableUpgradeCost { get { return TableLevel >= TableMaxLevel ? 0 : Balance.TableCost[TableLevel]; } }
+        public bool CanUpgradeTable() { return TableUnlocked && TableLevel < TableMaxLevel && S.Ore >= TableUpgradeCost; }
+
+        /// <summary>One more seat at the table: the next free party slot opens (for good, like every village building). It starts empty.</summary>
+        public bool UpgradeTable()
+        {
+            if (!CanUpgradeTable()) return false;
+            S.Ore -= TableUpgradeCost;
+            int slot = PartySlots;
+            S.ExpeditionTable++;
+            S.Party[slot] = 0; S.HeroLevels[slot] = 0;
+            RefreshHeroStats(false);
+            Events.Add(new GameEvent { Type = GameEventType.SlotUnlocked, Time = S.PlayTime, A = slot, Slot = slot, V = S.ExpeditionTable });
+            return true;
         }
 
         // ------------------------------------------------------------------ slot settings

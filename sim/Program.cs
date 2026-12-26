@@ -580,6 +580,31 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "slots":
+                {
+                    // F3b: what the expedition table's free slots are worth. slots N H [active|casual|idle]: no table / bot's pick / one class only
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 12;
+                    double H = args.Length > 2 ? double.Parse(args[2]) : 12;
+                    string who = args.Length > 3 && !args[3].Contains('=') ? args[3] : "active";
+                    Persona P() { return who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : Persona.Active(); }
+                    var kinds = new (string name, Action<Persona> set)[]
+                    {
+                        ("none", p => p.Table = false), ("bot", p => { }),
+                        ("digger", p => p.FreeSlotClass = HeroClass.Digger), ("slinger", p => p.FreeSlotClass = HeroClass.Slinger),
+                        ("herbalist", p => p.FreeSlotClass = HeroClass.Herbalist), ("embermage", p => p.FreeSlotClass = HeroClass.EmberMage),
+                    };
+                    var rs = new RunResult[kinds.Length, n];
+                    System.Threading.Tasks.Parallel.For(0, kinds.Length * n, i => { var p = P(); kinds[i / n].set(p); rs[i / n, i % n] = Runner.Run(p, H, (ulong)(7000 + i % n)); });
+                    double Med(System.Collections.Generic.IEnumerable<double> xs) { var a = xs.OrderBy(x => x).ToArray(); return a.Length == 0 ? double.NaN : a[a.Length / 2]; }
+                    double[] hs = new[] { 2.0, 3, 4, 6, 8, 12, 16, 24, 40 }.Where(h => h <= H).ToArray();
+                    Console.WriteLine($"{who}, {n} seeds, {H}h. mean best stage at " + string.Join("/", hs) + "h; median slot times and ending; other buildings' levels and free slots' dps share at the end");
+                    for (int k = 0; k < kinds.Length; k++)
+                    {
+                        var row = Enumerable.Range(0, n).Select(i => rs[k, i]).ToArray();
+                        Console.WriteLine($"{kinds[k].name,-10} {string.Join(" ", hs.Select(h => $"{row.Average(r => (double)r.BestStageAt(h)),6:0.0}"))}  slot5 {Med(row.Select(r => r.SlotTimes.Count > 0 ? r.SlotTimes[0] / 3600 : 999)):0.0}h slot6 {Med(row.Select(r => r.SlotTimes.Count > 1 ? r.SlotTimes[1] / 3600 : 999)):0.0}h  ending {Med(row.Select(r => r.EndingTime < 0 ? 999 : r.EndingTime / 3600)):0.0}h  bld {row.Average(r => (double)r.BuildingSamples.Last().b.Sum()):0.0}  share {row.Average(r => r.FreeSlotShare.Last().share) * 100:0}%");
+                    }
+                    return 0;
+                }
                 case "pupvalue":
                 {
                     // lost pup: progress gain from rescuing (paired seeds), pups per online hour, acorns per rescue

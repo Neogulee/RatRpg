@@ -57,16 +57,16 @@ namespace RatRpg.Unity
         {
             if (_bubble == null || SkillBubbleUp || (!important && _quipCooldown > 0)) return; // one bubble over the party at a time
             if (!Loc.Has("quip_" + key) && key != "idle_hero") return;
-            if (hero < 0 || !G.S.IsHired((HeroClass)hero) || !G.Heroes[hero].Alive)
+            if (hero < 0 || !G.SlotHired(hero) || !G.Heroes[hero].Alive)
             {
                 hero = -1;
                 int seen = 0;
-                for (int i = 0; i < HeroDef.Count; i++)
-                    if (G.S.IsHired((HeroClass)i) && G.Heroes[i].Alive && _quipRng.Next(++seen) == 0) hero = i;
+                for (int i = 0; i < G.PartySlots; i++)
+                    if (G.SlotHired(i) && G.SlotUnit(i).Alive && _quipRng.Next(++seen) == 0) hero = i;
                 if (hero < 0) return;
             }
             // each rat has its own voice where a line exists for it
-            string own = "quip_" + key + "_" + HeroDef.All[hero].Key;
+            string own = "quip_" + key + "_" + HeroDef.Get(G.SlotClass(hero)).Key;
             string pick = Loc.Has(own) && (key == "idle_hero" || _quipRng.Next(2) == 0) ? own : "quip_" + key;
             if (!Loc.Has(pick)) return;
             var lines = Loc.Get(pick).Split('|');
@@ -210,7 +210,7 @@ namespace RatRpg.Unity
 
         private float FrenzyY { get { return (GroundY + 118) * Zoom; } }
         /// <summary>Left end of what stands or is said over the party (canvas units); notices keep left of it or go over it.</summary>
-        public float PartyLeft { get { return SceneOffset + HeroX[0] * Zoom - 34f * Zoom; } }
+        public float PartyLeft { get { return SceneOffset + _partyBack * Zoom - 34f * Zoom; } }
         /// <summary>Top of the bubble row over the party (canvas units).</summary>
         public float HeadroomTop { get { return (GroundY + 76) * Zoom + IconSize + TailH + 1f + BubbleH + 2f; } }
 
@@ -231,7 +231,7 @@ namespace RatRpg.Unity
                 case GameEventType.WallCloser: Quip("close", -1, true); break;
                 case GameEventType.Prestige: _quipCooldown = 0; _idleQuipIn = 4f; break; // say something on arrival
                 case GameEventType.CartAppeared: Quip("cart"); break;
-                case GameEventType.HeroRevived: Quip("revived", e.A, true); break;
+                case GameEventType.HeroRevived: Quip("revived", e.Slot >= 0 ? e.Slot : e.A, true); break;
                 case GameEventType.SkillUsed: ShowSkill(e.A, e.V); break;
                 case GameEventType.HeroHired: if (e.V >= 1) Quip("hired", e.A, true); break;
                 case GameEventType.NewZone:

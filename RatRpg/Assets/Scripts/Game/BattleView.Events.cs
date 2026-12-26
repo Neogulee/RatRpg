@@ -11,12 +11,13 @@ namespace RatRpg.Unity
         public void OnGameEvent(GameEvent e)
         {
             QuipForEvent(e);
+            int who = e.Slot >= 0 ? e.Slot : e.A; // hero events: the party slot (F3b — A is only the class, and two may share it)
             switch (e.Type)
             {
                 case GameEventType.HeroAttack:
                 {
-                    var hv = _heroes[e.A];
-                    if (hv != null) { hv.Lunge = 0.12f; HeroStruck(e.A); }
+                    var hv = _heroes[who];
+                    if (hv != null) { hv.Lunge = 0.12f; HeroStruck(who); }
                     long id;
                     EnemyView ev;
                     if (long.TryParse(e.S, out id) && _enemies.TryGetValue(id, out ev))
@@ -39,7 +40,7 @@ namespace RatRpg.Unity
                 }
                 case GameEventType.HeroHurt:
                 {
-                    var hv = _heroes[e.A];
+                    var hv = _heroes[who];
                     if (hv != null) hv.Hurt = 0.15f;
                     long id;
                     EnemyView ev;
@@ -48,22 +49,22 @@ namespace RatRpg.Unity
                 }
                 case GameEventType.HeroHealed:
                 {
-                    var hv = _heroes[e.A];
+                    var hv = _heroes[who];
                     if (hv != null)
                     {
                         Float("+" + NumberFormat.Short(e.V), new Vector2(hv.BaseX, GroundY + 72), UiKit.Good);
-                        Shoot("prop_sparkle", new Vector2(_heroes[(int)HeroClass.Herbalist].BaseX, GroundY + 60), new Vector2(hv.BaseX, GroundY + 50), 0.3f);
+                        Shoot("prop_sparkle", new Vector2(HealerX(hv.BaseX), GroundY + 60), new Vector2(hv.BaseX, GroundY + 50), 0.3f);
                     }
                     break;
                 }
                 case GameEventType.HeroRevived:
                 {
-                    var hv = _heroes[e.A];
+                    var hv = _heroes[who];
                     if (hv != null) Float("♥", new Vector2(hv.BaseX, GroundY + 80), UiKit.Good);
                     break;
                 }
                 case GameEventType.LevelUp:
-                    LevelUpFx(e.A); // auto training too: the party visibly grows
+                    LevelUpFx(who); // auto training too: the party visibly grows
                     break;
                 case GameEventType.EnemyBurning:
                 {
@@ -74,9 +75,9 @@ namespace RatRpg.Unity
                 }
                 case GameEventType.FrenzyStarted:
                     // the cheese cart's frenzy: sparkles burst off the party (the glow and bouncing follow from G.FrenzyTimer)
-                    for (int k = 0; k < HeroX.Length; k++)
+                    for (int k = 0; k < 4; k++)
                     {
-                        var from = new Vector2(HeroX[k], GroundY + 10);
+                        var from = new Vector2(Mathf.Lerp(_partyBack, PartyFront, k / 3f), GroundY + 10);
                         Shoot("prop_sparkle", from, from + new Vector2(-14f + k * 9f, 46f), 0.45f);
                     }
                     break;
@@ -181,7 +182,7 @@ namespace RatRpg.Unity
                 }
                 case GameEventType.HeroMilestone:
                 {
-                    var hv = _heroes[e.A];
+                    var hv = _heroes[who];
                     if (hv == null) break;
                     for (int k = 0; k < 6; k++)
                     {
@@ -193,6 +194,19 @@ namespace RatRpg.Unity
                     break;
                 }
             }
+        }
+
+        /// <summary>Where the healing comes from: the nearest herbalist standing (the event only names who got it).</summary>
+        private float HealerX(float to)
+        {
+            float best = to, d = float.MaxValue;
+            for (int i = 0; i < G.PartySlots; i++)
+            {
+                if (!G.SlotHired(i) || G.SlotClass(i) != HeroClass.Herbalist || !G.SlotUnit(i).Alive) continue;
+                float x = _heroes[i].BaseX;
+                if (Mathf.Abs(x - to) < d) { d = Mathf.Abs(x - to); best = x; }
+            }
+            return best;
         }
 
         /// <summary>Death puff: a few sparkles where the enemy stood and a coin that hops to the dock's money sign.</summary>

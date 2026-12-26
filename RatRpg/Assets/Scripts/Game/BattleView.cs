@@ -20,6 +20,7 @@ namespace RatRpg.Unity
             public RectTransform Root;
             public Image Sprite;
             public Image Hp;
+            public RectTransform HpBox;
             public Text Level;
             public float BaseX;
             public float Lunge;
@@ -96,7 +97,7 @@ namespace RatRpg.Unity
         private Button _cart, _pup;
         private Image _cartArrow;
         private float _pupW, _pupH;
-        private readonly HeroView[] _heroes = new HeroView[HeroDef.Count];
+        private readonly HeroView[] _heroes = new HeroView[Game.MaxPartySlots]; // by party slot (F3b), not by class
         private readonly Dictionary<long, EnemyView> _enemies = new Dictionary<long, EnemyView>();
         private readonly List<Floater> _floaters = new List<Floater>();
         private readonly List<Projectile> _projectiles = new List<Projectile>();
@@ -111,9 +112,13 @@ namespace RatRpg.Unity
         private readonly HashSet<long> _seen = new HashSet<long>();
         private readonly List<long> _remove = new List<long>();
 
-        // order on screen from the back (left) to the front (right)
-        private static readonly HeroClass[] Order = { HeroClass.Herbalist, HeroClass.EmberMage, HeroClass.Slinger, HeroClass.Digger };
-        private static readonly float[] HeroX = { 56, 120, 184, 248 }; // R3b: packed tighter so 5x still leaves room for the world
+        // where the party stands (F3b: up to six, in Game.StripOrder): the foremost at PartyFront, the rest behind it (left).
+        // Four keep the old spacing; a fifth and sixth stand a little closer and use the free ground on the left, so the
+        // enemies and the dock stay where they are.
+        private const float PartyFront = 248f, HeroGap = 64f, SixGap = 57f, MinGap = 48f, HpBarW = 50f;
+        private const float PartyBack = PartyFront - 3 * HeroGap; // the last of four
+        private float _partyBack = PartyBack;                      // the last one now
+        private long _partyKey = -1;
         private static readonly float[] EnemyX = { 350, 420, 490 };
 
         public void Init(UiRoot ui)
@@ -146,7 +151,7 @@ namespace RatRpg.Unity
             _actors.pivot = _fx.pivot = _groundTiles.pivot = Vector2.zero;
             ApplyZoom();
 
-            for (int i = 0; i < Order.Length; i++) _heroes[(int)Order[i]] = MakeHero(Order[i], HeroX[i]);
+            for (int i = 0; i < _heroes.Length; i++) _heroes[i] = MakeHero(i);
             InitQuips();
 
             // R5: no header any more. The zone, goal and status live on the signpost's hover; progress is the flags;
@@ -213,11 +218,40 @@ namespace RatRpg.Unity
             }
         }
 
-        private HeroView MakeHero(HeroClass h, float x)
+        /// <summary>Who stands where: strip order, spacing, bars. Rats walk to a new place; one who just arrived is simply there.</summary>
+        private void PlaceParty(float dt)
         {
-            var v = new HeroView { BaseX = x };
-            v.Root = UiKit.Rect("Hero_" + h, _actors);
-            UiKit.PlaceAt(v.Root, 0, 0, x, GroundY - 4, 70, 90, 0.5f, 0);
+            var order = G.StripOrder();
+            int n = order.Count;
+            float gap = HeroGap;
+            if (n > 4)
+            {
+                float room = Mathf.Max(0, SceneOffset / Zoom - 23f); // up to the signpost, which keeps clear of the strip's end
+                gap = Mathf.Clamp((float)System.Math.Floor((PartyFront - PartyBack + room) / (n - 1) / HeroScale) * HeroScale, MinGap, n > 5 ? SixGap : HeroGap);
+            }
+            _partyBack = Mathf.Min(PartyBack, PartyFront - (n - 1) * gap);
+            long key = Mathf.RoundToInt(gap * 100); // compared every frame: a number, not a string
+            for (int k = 0; k < n; k++) key = key * 8 + order[k] + 1;
+            bool changed = key != _partyKey;
+            _partyKey = key;
+            for (int k = 0; k < n; k++)
+            {
+                var hv = _heroes[order[k]];
+                float x = PartyFront - k * gap;
+                hv.BaseX = hv.Root.gameObject.activeSelf ? Mathf.MoveTowards(hv.BaseX, x, 160 * dt) : x;
+                if (!changed) continue;
+                hv.Root.SetAsFirstSibling(); // front to back: the foremost ends up on top
+                hv.HpBox.sizeDelta = new Vector2(Mathf.Min(HpBarW, gap - 6), hv.HpBox.sizeDelta.y);
+            }
+        }
+
+        private HeroView MakeHero(int slot)
+        {
+            var h = G.SlotClass(slot);
+            var v = new HeroView { BaseX = PartyFront };
+            v.Root = UiKit.Rect(Game.IsHomeSlot(slot) ? "Hero_" + h : "Hero_Seat" + (slot + 1), _actors);
+            v.Root.gameObject.SetActive(false); // PlaceParty puts whoever is hired straight in place
+            UiKit.PlaceAt(v.Root, 0, 0, PartyFront, GroundY - 4, 70, 90, 0.5f, 0);
             v.Sprite = UiKit.Icon("Sprite", v.Root, "hero_" + HeroDef.Get(h).Key, HeroScale);
             v.Idle = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key);
             v.Attack = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_atk") ?? v.Idle;
@@ -227,7 +261,8 @@ namespace RatRpg.Unity
             srt.anchoredPosition = new Vector2(0, 0);
             v.Hat = PartyTab.HatOverlay(v.Sprite, HeroScale);
             var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
-            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, 50, 6);
+            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, HpBarW, 6);
+            v.HpBox = hpBg.rectTransform;
             v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Good);
             UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
             v.Level = UiKit.Text("Lv", v.Root, "", 11, TextAnchor.UpperCenter, UiKit.TextColor);
@@ -495,17 +530,18 @@ namespace RatRpg.Unity
 
             // heroes
             ReadCursor();
-            for (int i = 0; i < HeroDef.Count; i++)
+            PlaceParty(dt);
+            for (int i = 0; i < _heroes.Length; i++)
             {
                 var hv = _heroes[i];
-                var u = G.Heroes[i];
-                bool hired = s.IsHired((HeroClass)i);
+                var u = G.SlotUnit(i);
+                bool hired = G.SlotHired(i);
                 if (hv.Root.gameObject.activeSelf != hired) hv.Root.gameObject.SetActive(hired);
                 if (!hired) continue;
                 hv.Lunge = Mathf.Max(0, hv.Lunge - dt);
                 hv.Hurt = Mathf.Max(0, hv.Hurt - dt);
-                int hat = s.HeroHats[i];
-                var who = G.PartyMember((HeroClass)i);
+                int hat = G.SlotHat(i);
+                var who = G.SlotMember(i);
                 long whoId = who != null ? who.Id : 0;
                 if (hat != hv.HatShown || whoId != hv.MemberShown) { hv.HatShown = hat; hv.MemberShown = whoId; PartyTab.ShowHat(hv.Hat, hat, HeroScale); LoadHeroFrames(i, hat); } // bare head under a cosmetic hat [cross:C]
                 float lunge = hv.Lunge > 0 && !PartyCheering ? Mathf.Round(10f * Mathf.Sqrt(hv.Lunge / 0.12f) / HeroScale) * HeroScale : 0f; // snap forward, ease back

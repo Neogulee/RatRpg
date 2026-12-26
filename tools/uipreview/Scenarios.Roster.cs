@@ -20,7 +20,8 @@ public static partial class PreviewProgram
         var board0 = s.Board.Select(m => m.Clone()).ToList();
         var nursery0 = s.Nursery.ToList();
         double acorns0 = s.Acorns, boardAt0 = s.BoardRefreshAt;
-        int prest0 = s.Prestiges;
+        int prest0 = s.Prestiges, table0 = s.ExpeditionTable;
+        double ore0 = s.Ore;
         // keyword gear off for the tour: chests put it on by themselves since 12-19 (notes/game-feel.md 5), and the
         // header's tag counts below are about the members' own tags
         var equipped0 = (Item[])s.Equipped.Clone();
@@ -48,6 +49,7 @@ public static partial class PreviewProgram
             RosterLevelRow();
             RosterTextSizes();
             RosterRefreshCost();
+            RosterSeats();
         }
         finally
         {
@@ -61,7 +63,7 @@ public static partial class PreviewProgram
             s.NextMemberId = next0;
             s.Board.Clear(); s.Board.AddRange(board0);
             s.Nursery.Clear(); s.Nursery.AddRange(nursery0);
-            s.Acorns = acorns0; s.BoardRefreshAt = boardAt0; s.Prestiges = prest0;
+            s.Acorns = acorns0; s.BoardRefreshAt = boardAt0; s.Prestiges = prest0; s.Ore = ore0; s.ExpeditionTable = table0;
             Array.Copy(equipped0, s.Equipped, equipped0.Length);
             RosterNotices.BoardNews = false;
             G.RefreshHeroStats(false);
@@ -639,5 +641,244 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.3f);
         if (a.Job != CampJob.None) throw new Exception("roster: a miner sent on the expedition kept mining");
         ExpectText(Loc.F("roster_camp_n", 1), "camp count after a worker left");
+    }
+
+    // F3b: the expedition table (locked / level 1 / 2), the free seats (empty, send, trade places, rest), two of a class,
+    // and the strip with six rats at three widths
+    private static void RosterSeats()
+    {
+        var g = G; var s = g.S;
+        foreach (var m in g.Bench()) s.Members.Remove(m);
+        for (int i = 0; i < s.BackRow.Length; i++) s.BackRow[i] = false;
+        s.ExpeditionTable = 0;
+        var ui = FakeRuntime.All<UiRoot>().First();
+        Action tab = () => { ui.SetPanelOpen(true, 0); var pv = FakeRuntime.All<PanelView>().First(); pv.Select(1); pv.Select(0); FakeRuntime.Run(0.4f); };
+        RosterHoldFight(true);
+        RosterCalm();
+        try
+        {
+            // before the first migration: the view says when, nothing to press
+            s.Prestiges = 0; s.Ore = 5000;
+            tab();
+            if (SeatCards() != 0) throw new Exception("seats: free seat cards before the table stands");
+            RosterButton("Table").onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            if (!RosterTab().TableOpen) throw new Exception("seats: the table did not open");
+            ExpectText(Loc.Get("roster_table_locked"), "table locked line");
+            if (RosterButton("TableUp").interactable) throw new Exception("seats: the table can be built before the first migration");
+            Shot("desk_clear_1920_table_locked");
+
+            // after it: cost and what is missing, then enough ore
+            s.Prestiges = 1; s.Ore = 372;
+            FakeRuntime.Run(0.3f);
+            ExpectText(Loc.F("roster_table_short", NumberFormat.Short(g.TableUpgradeCost - 372)), "ore missing for the table");
+            if (RosterButton("TableUp").interactable) throw new Exception("seats: the table can be built without the ore");
+            Shot("desk_clear_1920_table_short");
+            s.Ore = 1200;
+            // rats at rest: a second slinger, a better digger, a herbalist
+            var sling2 = g.AddMember(HeroClass.Slinger, 4, MemberTrait.Brave, KeywordTag.Hunt);
+            var dig2 = g.AddMember(HeroClass.Digger, 3, MemberTrait.Stubborn, KeywordTag.Stone);
+            var herb2 = g.AddMember(HeroClass.Herbalist, 2, MemberTrait.None, null);
+            RosterCalm();
+            FakeRuntime.Run(0.3f);
+            if (!PanelView.BadgeStates(g)[0]) throw new Exception("seats: no dot on the party tab with enough ore for the table");
+            RosterButton("TableUp").onClick.Invoke();
+            FakeRuntime.Run(0.4f);
+            if (g.TableLevel != 1 || g.PartySlots != 5) throw new Exception("seats: build did not open a seat");
+            ExpectNotice(Loc.Get("slot_opened"), "seat opened notice");
+            ExpectText(Loc.F("roster_table_next", 6), "what the next level opens");
+            Shot("desk_clear_1920_table_1");
+            FakeRuntime.Click(Loc.Get("roster_close"));
+            FakeRuntime.Run(0.3f);
+            // six cards: an empty seat with a button and the arrival level, a locked one saying which level opens it
+            if (SeatCards() != 2) throw new Exception("seats: expected an empty and a locked seat card, got " + SeatCards());
+            ExpectText(Loc.F("seat_empty", 5), "empty seat card");
+            ExpectText(Loc.F("seat_rest", 3, g.ArrivalLevel(sling2, 4)), "who rests and the arrival level");
+            ExpectText(Loc.F("seat_opens_at", 2), "locked seat card");
+            if (!PanelView.BadgeStates(g)[0]) throw new Exception("seats: no dot on the party tab with an empty seat");
+            RosterCalm();
+            FakeRuntime.Run(2.6f);
+            Shot("desk_clear_1920_seats_empty");
+
+            // send: any class is offered; the 4-star slinger joins at 80% of the average
+            RosterButton("SeatButton", 0).onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            if (RosterTab().PickerSlot != 4) throw new Exception("seats: the list did not open for seat 5");
+            int cands = FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "Candidate");
+            if (cands != 3) throw new Exception("seats: expected 3 resting rats of any class, got " + cands);
+            int arrive = g.ArrivalLevel(sling2, 4);
+            ExpectText(Loc.F("roster_arrive", arrive), "arrival level in the list");
+            Shot("desk_clear_1920_seats_picker");
+            FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Send" && RowOf(b).Contains(MemberDef.NameOf(sling2))).onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            if (g.SlotMember(4) != sling2 || g.SlotLevel(4) != arrive) throw new Exception("seats: the rat did not sit down at the promised level");
+            if (RosterTab().PickerSlot >= 0 || SeatCards() != 1) throw new Exception("seats: the card did not take the rat");
+            // two slingers: the lower one's class effect is greyed out
+            if (g.SlotBuffActive(4) || !g.SlotBuffActive(1)) throw new Exception("seats: expected the home slinger to lead");
+            ExpectText(Loc.Get("seat_buff_twice"), "second slinger's class effect line");
+
+            // level 2, the last seat
+            s.Ore = 25000;
+            FakeRuntime.Run(0.3f);
+            RosterButton("SeatButton", 0).onClick.Invoke(); // the locked card leads to the table
+            FakeRuntime.Run(0.3f);
+            if (!RosterTab().TableOpen) throw new Exception("seats: the locked card does not lead to the table");
+            RosterButton("TableUp").onClick.Invoke();
+            FakeRuntime.Run(0.4f);
+            RosterCalm();
+            ExpectText(Loc.Get("table_max"), "every seat is set");
+            if (FakeRuntime.All<UnityEngine.UI.Button>().Any(b => b.gameObject.name == "TableUp" && b.gameObject.activeInHierarchy)) throw new Exception("seats: still an upgrade button at the top level");
+            Shot("desk_clear_1920_table_2");
+            // an empty seat at the table is a button too
+            FakeRuntime.All<UnityEngine.UI.Button>().Where(b => b.gameObject.name == "TableSeat").ElementAt(5).onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            if (RosterTab().PickerSlot != 5) throw new Exception("seats: an empty seat at the table does not open the list");
+            if (!FakeRuntime.All<UnityEngine.UI.Button>().Any(b => b.gameObject.name == "Trade")) throw new Exception("seats: nobody offers to trade places");
+            FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Send" && RowOf(b).Contains(MemberDef.NameOf(dig2))).onClick.Invoke();
+            FakeRuntime.Run(1.6f);
+            if (SeatCards() != 0) throw new Exception("seats: covers left with every seat taken");
+            CheckSlimCards("normal");
+            Shot("desk_clear_1920_seats_six");
+
+            // trade places from the home slinger's list: levels go along, gear stays
+            int lvHome = g.SlotLevel(1), lvSeat = g.SlotLevel(4);
+            var home = g.SlotMember(1);
+            RosterButton("Swap", 1).onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            Shot("desk_clear_1920_seats_trade");
+            RosterButton("Trade").onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            if (g.SlotMember(1) != sling2 || g.SlotMember(4) != home || g.SlotLevel(1) != lvSeat || g.SlotLevel(4) != lvHome) throw new Exception("seats: trading places went wrong");
+            if (!g.SlotBuffActive(4)) throw new Exception("seats: the higher slinger should lead from the free seat");
+
+            // every text size, both languages at the largest
+            int ts0 = ui.TextSizeIndex;
+            for (int ts = 0; ts < UiRoot.TextScales.Length; ts++)
+            {
+                ui.TextSizeIndex = ts;
+                FakeRuntime.Run(0.3f);
+                tab();
+                FakeRuntime.Run(1.5f);
+                CheckSlimCards("text size " + ts);
+                Shot("desk_clear_1920_seats_six_text" + ts);
+            }
+            RosterButton("Table").onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            Shot("desk_clear_1920_table_2_xl");
+            Runner.SetLanguage("en");
+            FakeRuntime.Run(0.4f);
+            ui = FakeRuntime.All<UiRoot>().First();
+            tab();
+            CheckSlimCards("English, largest");
+            Shot("desk_clear_1920_seats_six_en_xl");
+            ui.TextSizeIndex = ts0;
+            FakeRuntime.Run(0.3f);
+            tab();
+            Shot("desk_clear_1920_seats_six_en");
+            Runner.SetLanguage("ko");
+            FakeRuntime.Run(0.4f);
+            ui = FakeRuntime.All<UiRoot>().First();
+            tab();
+
+            // the strip: six rats in strip order, clear of each other, at three widths; a back row steps behind
+            ui.SetPanelOpen(false, 0);
+            s.BackRow[2] = true; // the herbalist to the very back
+            RosterCalm();
+            double rich = s.Acorns;
+            s.Acorns = 10; // the board tour's acorns multiply damage by millions: without them somebody stands to be fought in the pictures
+            g.RefreshHeroStats(true);
+            foreach (int w in new[] { 1920, 1280, 1000 })
+            {
+                Screen.width = w;
+                FakeRuntime.Run(2f);
+                CheckStripSix(w);
+                RosterHoldFight(false); // the picture with somebody to fight
+                for (int k = 0; k < 60 && (k < 10 || g.Enemies.Count(u => u.Alive) < 2); k++) FakeRuntime.Run(0.1f);
+                RosterHoldFight(true);
+                Shot("desk_clear_" + w + "_strip_six");
+            }
+            s.Acorns = rich;
+            g.RefreshHeroStats(true);
+            Screen.width = 1920;
+            FakeRuntime.Run(1f);
+            // a blow by the rat in seat 5 moves that rat, not the home slinger (the event's class is the same)
+            var enemy = g.Enemies.FirstOrDefault();
+            Fire(new GameEvent { Type = GameEventType.HeroAttack, A = (int)HeroClass.Slinger, Slot = 4, V = 5, S = enemy == null ? "" : enemy.SpawnId.ToString() });
+            float seatX = StripHero("Hero_Seat5").anchoredPosition.x, homeX = StripHero("Hero_Slinger").anchoredPosition.x;
+            FakeRuntime.Run(0.05f);
+            if (StripHero("Hero_Seat5").anchoredPosition.x <= seatX + 1) throw new Exception("strip: seat 5's blow did not lunge seat 5");
+            if (Math.Abs(StripHero("Hero_Slinger").anchoredPosition.x - homeX) > 1) throw new Exception("strip: seat 5's blow lunged the home slinger");
+
+            // back to rest: the seat empties, the strip closes up
+            ui.SetPanelOpen(true, 0);
+            tab();
+            RosterButton("Swap", 5).onClick.Invoke();
+            FakeRuntime.Run(0.3f);
+            RosterButton("Unseat").onClick.Invoke();
+            FakeRuntime.Run(1.5f);
+            if (!g.SlotEmpty(5) || SeatCards() != 1) throw new Exception("seats: rest did not empty the seat");
+            if (FakeRuntime.All<RectTransform>().Any(r => r.gameObject.name == "Hero_Seat6" && r.gameObject.activeInHierarchy)) throw new Exception("strip: a resting rat is still drawn");
+            FakeRuntime.Run(0.1f);
+            if (herb2.Job != CampJob.None) throw new Exception("seats: unexpected job");
+        }
+        finally
+        {
+            for (int i = 4; i < Game.MaxPartySlots; i++) { s.Party[i] = 0; s.HeroLevels[i] = 0; }
+            s.ExpeditionTable = 0;
+            Screen.width = 1920;
+            RosterHoldFight(false);
+        }
+    }
+
+    private static int SeatCards()
+    {
+        return FakeRuntime.All<UnityEngine.UI.Image>().Count(i => i.gameObject.name == "Seat" && i.gameObject.activeInHierarchy);
+    }
+
+    private static RectTransform StripHero(string name)
+    {
+        return FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == name && r.gameObject.activeInHierarchy);
+    }
+
+    /// <summary>Six cards inside the tab, none over another, chips inside their card.</summary>
+    private static void CheckSlimCards(string when)
+    {
+        var cards = FakeRuntime.All<UnityEngine.UI.Image>().Where(i => i.gameObject.name == "Hero" && i.gameObject.activeInHierarchy).Select(i => i.rectTransform).ToList();
+        if (cards.Count != 6) throw new Exception("seats (" + when + "): " + cards.Count + " cards");
+        var area = ((RectTransform)cards[0].parent).WorldRect;
+        for (int i = 0; i < cards.Count; i++)
+        {
+            var a = cards[i].WorldRect;
+            if (a.x < area.x - 0.5f || a.x + a.width > area.x + area.width + 0.5f || a.y < area.y - 0.5f) throw new Exception("seats (" + when + "): a card leaves the tab");
+            for (int j = 0; j < i; j++)
+            {
+                var b = cards[j].WorldRect;
+                if (a.x < b.x + b.width - 0.5f && b.x < a.x + a.width - 0.5f && a.y < b.y + b.height - 0.5f && b.y < a.y + a.height - 0.5f) throw new Exception("seats (" + when + "): two cards overlap");
+            }
+        }
+        foreach (var chip in FakeRuntime.All<UnityEngine.UI.Image>().Where(i => (i.gameObject.name == "Trait" || i.gameObject.name == "Tag") && i.gameObject.activeInHierarchy))
+        {
+            var cardRt = (RectTransform)RosterAncestor(chip.transform, "Hero");
+            if (cardRt == null) continue;
+            if (chip.rectTransform.WorldRect.x + chip.rectTransform.WorldRect.width > cardRt.WorldRect.x + cardRt.WorldRect.width + 0.5f) throw new Exception("seats (" + when + "): a chip runs past its card");
+        }
+    }
+
+    /// <summary>Six rats on the strip, foremost first as Game.StripOrder says; hp bars and level texts clear of each other and of the enemies.</summary>
+    private static void CheckStripSix(int w)
+    {
+        var order = G.StripOrder();
+        if (order.Count != 6) throw new Exception("strip " + w + ": " + order.Count + " in the strip order");
+        float last = float.MaxValue, lastBar = float.MaxValue;
+        foreach (int slot in order)
+        {
+            var root = StripHero(Game.IsHomeSlot(slot) ? "Hero_" + G.SlotClass(slot) : "Hero_Seat" + (slot + 1));
+            var bar = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "HpBg" && i.transform.parent == root).rectTransform.WorldRect;
+            float x = bar.x + bar.width / 2;
+            if (x >= last) throw new Exception("strip " + w + ": slot " + slot + " stands out of order");
+            if (bar.x + bar.width > lastBar) throw new Exception("strip " + w + ": hp bars overlap at slot " + slot);
+            if (bar.x < 0) throw new Exception("strip " + w + ": slot " + slot + " stands off the strip");
+            last = x; lastBar = bar.x;
+        }
     }
 }

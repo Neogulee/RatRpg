@@ -54,6 +54,8 @@ namespace RatRpg.Core
 
         // meta
         public int[] Buildings = new int[Enums.BuildingCount];
+        public const int MaxExpeditionTable = MaxPartySlots - 4;
+        public int ExpeditionTable;                           // F3b: village building "expedition table", each level opens a free party slot (0..2)
         public int[] Talents = new int[Enums.TalentCount];
         public const int SkillCount = 2;
         public double[] SkillCooldown = new double[SkillCount]; // seconds until usable again
@@ -160,6 +162,7 @@ namespace RatRpg.Core
             Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, MaxFailStreak);
             KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
             if (FocusTag < -1 || FocusTag >= KeywordDef.TagCount) FocusTag = -1;
+            ExpeditionTable = Clamp(ExpeditionTable, 0, MaxExpeditionTable); // before the family: it decides which slots exist
             for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);
             EnsureFamily();
             for (int i = 0; i < Buildings.Length; i++) Buildings[i] = Clamp(Buildings[i], 0, 100); // costs grow x1.6 a level: nobody gets near this
@@ -267,8 +270,8 @@ namespace RatRpg.Core
         public bool HasTradition(int tier, int choice) { return Traditions[tier] == choice; }
         public bool IsHired(HeroClass h) { return IsHiredAt((int)h); }
 
-        /// <summary>How many party slots are open: the home slots for now (F3b step 2 opens the free ones).</summary>
-        public int PartySlots { get { return HeroDef.Count; } }
+        /// <summary>How many party slots are open: the home slots, plus one free slot per level of the expedition table.</summary>
+        public int PartySlots { get { return HeroDef.Count + ExpeditionTable; } }
 
         public Member MemberById(long id)
         {

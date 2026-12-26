@@ -21,6 +21,8 @@ namespace RatRpg.Sim
         public bool Crafts;                 // keeps an heirloom marked and refits keyword gear that fell behind (L3)
         public AutoPlayer.RosterStrategy Roster = AutoPlayer.RosterStrategy.None; // burrow family (F4)
         public bool NeverVisitsMeta;        // never opens the village or the talent list: ore and acorns are spent only by the game itself (untended_cost)
+        public bool Table = true;           // buys the expedition table (F3b)
+        public HeroClass? FreeSlotClass;    // experiment: only this class goes to the free slots
         public bool NoGear;                 // ablation: never equip items
         public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
         public bool NoOrders;               // ablation: the regulars' board stays shut (bots never swap an order by hand)
@@ -58,6 +60,8 @@ namespace RatRpg.Sim
         public List<(double t, string key)> NoveltyTimes = new List<(double, string)>(); // first sightings (G: "something new")
         public HashSet<string> NoveltySeen = new HashSet<string>();
         public int MembersAtEnd;
+        public List<double> SlotTimes = new List<double>();      // when the 5th / 6th party slot opened (F3b)
+        public List<(double t, double share)> FreeSlotShare = new List<(double, double)>(); // per sample: free slots' share of party dps
         public List<(double t, int stage)> RunWalls = new List<(double, int)>(); // furthest stage of each run, at its migration
         public List<(double t, int tier, int count)> TopTag = new List<(double, int, int)>(); // per sample: best tag tier and its count
         public List<(double t, int stage, bool firstEver)> BossKillTimes = new List<(double, int, bool)>(); // every boss kill (online and offline)
@@ -158,6 +162,7 @@ namespace RatRpg.Sim
                     return "legendary:" + (c >= 0 ? e.S.Substring(c + 1) : "?"); // a new legendary power
                 case GameEventType.HatUnlocked: return "hat:" + e.A;
                 case GameEventType.TrophyGained: return "trophy:" + e.A + ":" + e.V; // a boss trophy, and each better one
+                case GameEventType.SlotUnlocked: return "slot:" + e.A; // a new seat in the party
                 case GameEventType.EliteAppeared: return "elite:" + e.A; // each zone-boss temperament, the first time it is met
                 case GameEventType.RareAppeared: return "rare:" + e.S; // each biome's golden runaway, the first time it steps out
                 case GameEventType.SynergyTierUp: return "tier:" + e.A + ":" + e.V;
@@ -202,6 +207,7 @@ namespace RatRpg.Sim
                 case GameEventType.NewSpecies:
                 case GameEventType.WallCloser:
                 case GameEventType.RelicFound:
+                case GameEventType.SlotUnlocked:
                     return true;
                 case GameEventType.BuildingUp:
                 case GameEventType.TalentUp:
@@ -217,11 +223,13 @@ namespace RatRpg.Sim
         public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300)
         {
             int bossStage = 0; double bossLeft = 0;
+            AutoPlayer.FreeSlotClass = p.FreeSlotClass;
             var g = Game.NewGame(seed);
             if (p.HeroWeights != null) g.S.HeroAutoWeights = (double[])p.HeroWeights.Clone();
             if (p.FocusTag >= 0) g.SetFocusTag((KeywordTag)p.FocusTag);
             g.RecordCombatEvents = false;
             g.OrdersEnabled = !p.NoOrders;
+            g.TableEnabled = p.Table; // auto-build would build it behind the back of a "no table" run
             var rng = new Rng(seed * 7919 + 13);
             var res = new RunResult { Name = p.Name, Hours = hours };
             double end = hours * 3600;
@@ -298,6 +306,7 @@ namespace RatRpg.Sim
                     res.BuildingSamples.Add((g.S.PlayTime, (int[])g.S.Buildings.Clone()));
                     int topC = 0; for (int tg = 0; tg < KeywordDef.TagCount; tg++) topC = Math.Max(topC, g.TagCount((KeywordTag)tg));
                     res.TopTag.Add((g.S.PlayTime, KeywordDef.Tier(topC), topC));
+                    { double all = 0, free = 0; for (int i = 0; i < g.PartySlots; i++) if (g.SlotHired(i)) { double d = g.SlotDmg(i) / g.SlotInterval(i); all += d; if (!Game.IsHomeSlot(i)) free += d; } res.FreeSlotShare.Add((g.S.PlayTime, all > 0 ? free / all : 0)); }
                     res.Samples.Add(new Sample
                     {
                         Time = g.S.PlayTime, Stage = g.S.Stage, MaxStage = g.S.MaxStage, BestStage = g.S.BestStageEver,
@@ -328,6 +337,7 @@ namespace RatRpg.Sim
                 { var nk = NoveltyKey(e); if (nk != null && res.NoveltySeen.Add(nk)) res.NoveltyTimes.Add((e.Time, nk)); }
                 switch (e.Type)
                 {
+                    case GameEventType.SlotUnlocked: res.SlotTimes.Add(e.Time); break;
                     case GameEventType.Prestige:
                         res.PrestigeTimes.Add(e.Time);
                         int wall; if (int.TryParse(e.S, out wall)) res.RunWalls.Add((e.Time, wall));
@@ -406,6 +416,7 @@ namespace RatRpg.Sim
                     if (!g.LevelUp(h) && rng.Chance(0.3)) break;
                 }
                 for (int k = 0; k < 20; k++) if (!g.BuyBuilding((BuildingType)rng.Range(0, Enums.BuildingCount))) break;
+                if (g.UpgradeTable() || g.PartySlots > HeroDef.Count) AutoPlayer.FillFreeSlots(g, AutoPlayer.RosterStrategy.None, null, rng, null);
                 for (int k = 0; k < 20; k++) if (!g.BuyTalent((TalentType)rng.Range(0, Enums.TalentCount))) break;
                 for (int t = 0; t < 3; t++) if (g.CanChooseTradition(t)) g.ChooseTradition(t, rng.Range(0, 2));
                 if (g.CanPrestige() && sinceProgress > 600 && rng.Chance(0.3)) { g.Prestige(); }
@@ -413,15 +424,16 @@ namespace RatRpg.Sim
             }
             if (g.AutoMigrateUnlocked && !p.RandomPlayer) g.S.AutoMigrate = true;
             if (p.Crafts) AutoPlayer.KeepFavorites(g, g.MainTag());
+            if (p.Table && !p.NeverVisitsMeta) AutoPlayer.SpendOre(g, true); // before the roster: a new seat is filled on the same visit
             AutoPlayer.ManageRoster(g, p.Roster, rng, (b, a) => { if (b > 0) res.SwapDpsRatio.Add(a / b); });
             AutoPlayer.SpendGold(g, Weights(g, p));
-            if (!p.NeverVisitsMeta) AutoPlayer.SpendOre(g);
+            if (!p.NeverVisitsMeta) AutoPlayer.SpendOre(g, p.Table);
             AutoPlayer.TidyInventory(g);
             AutoPlayer.ChooseTraditions(g, p.TraditionPolicy);
             if (AutoPlayer.ShouldPrestige(g, sinceProgress))
             {
                 g.Prestige();
-                if (!p.NeverVisitsMeta) { AutoPlayer.SpendAcorns(g); AutoPlayer.SpendOre(g); }
+                if (!p.NeverVisitsMeta) { AutoPlayer.SpendAcorns(g); AutoPlayer.SpendOre(g, p.Table); }
                 AutoPlayer.SpendGold(g, Weights(g, p));
             }
             else if (!p.NeverVisitsMeta) AutoPlayer.SpendAcorns(g, 0.1);

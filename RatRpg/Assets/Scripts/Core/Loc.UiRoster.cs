@@ -37,7 +37,7 @@ namespace RatRpg.Core
             Add("roster_pups", "아기 쥐 {0} 자라는 중 {1}", "{0} pup(s) growing {1}");
             Add("roster_pups_short", "아기 {0} · {1}", "pups {0} · {1}");
             Add("roster_pups_tip", "구출한 아기 쥐는 시간이 지나면 찻집 식구로 자라요. 가장 먼저 온 아기가 {0} 자랐어요.", "Rescued pups grow into teahouse hands over time. The oldest one is {0} grown.");
-            Add("roster_board", "게시판", "Shop board");
+            Add("roster_board", "게시판", "Board");
             Add("roster_board_n", "게시판 {0}", "Board {0}");
             Add("roster_board_locked_tip", "첫 이주 뒤에 가게 게시판이 열려요: 도토리로 새 식구를 데려와요.", "The shop board opens after your first migration: hire new rats with acorns.");
             Add("roster_board_tip", "가게 게시판: 직업이 다른 새 얼굴을 도토리로 데려와요.", "Shop board: hire new faces of different classes with acorns.");
@@ -82,6 +82,39 @@ namespace RatRpg.Core
             Add("roster_job_full", "자리 없음 ({0}/{1})", "Full ({0}/{1})");
             Add("roster_job_count", "{0}/{1}명", "{0}/{1}");
             Add("roster_job_now", "지금: {0}", "Now: {0}");
+
+            // F3b: the expedition table and the free seats
+            Add("roster_table", "식탁", "Table");
+            Add("roster_table_title", "원정 식탁: 원정대가 둘러앉는 자리", "Expedition table: the brigade's seats");
+            Add("roster_table_level", "{0}단계 / {1}", "Level {0} / {1}");
+            Add("roster_table_locked", "첫 이주 뒤에 지을 수 있어요", "Can be built after your first migration");
+            Add("roster_table_next", "다음 단계: {0}번 자리가 열려요", "Next level: opens seat {0}");
+            Add("roster_table_cost", "광석 {0} (가진 광석 {1})", "{0} ore (you have {1})");
+            Add("roster_table_short", "{0} 부족", "{0} short");
+            Add("roster_table_build", "짓기", "Build");
+            Add("roster_table_up", "올리기", "Upgrade");
+            Add("roster_table_keep", "이주해도 식탁은 그대로 남아요", "The table stays when you migrate");
+            Add("roster_table_free", "빈자리", "Empty");
+            Add("roster_table_shut", "{0}단계", "Lv {0}");
+            Add("roster_table_unhired", "아직", "Not yet");
+            Add("roster_swap_free_hint", "이 자리엔 아무 직업이나 앉을 수 있어요.\n빈자리로 가면 원정대 평균의 80% 레벨로 합류해요.", "Any class may sit here.\nIn an empty seat a rat joins at 80% of the party's average level.");
+            Add("seat_empty", "{0}번 자리가 비어 있어요", "Seat {0} is empty");
+            Add("seat_rest", "쉬는 식구 {0} · 합류하면 Lv.{1}", "{0} resting · joins at Lv.{1}");
+            Add("seat_nobody", "쉬는 식구가 없어요.\n아기 쥐·게시판·보스 상자로 모아요.", "Nobody is resting.\nPups, the shop board and boss chests bring rats.");
+            Add("seat_send", "식구 보내기", "Send a rat");
+            Add("seat_locked", "{0}번 자리", "Seat {0}");
+            Add("seat_opens_at", "원정 식탁 {0}단계에서 열림", "Opens at expedition table Lv.{0}");
+            Add("seat_to_table", "식탁 보기", "See the table");
+            Add("seat_pick_title", "{0}번 자리: 누구를 보낼까요?", "Seat {0}: who goes?");
+            Add("seat_rest_btn", "쉬게 하기", "Rest");
+            Add("seat_rest_tip", "레벨을 들고 찻집으로 돌아가 쉬어요. 장비는 자리에 남아요.", "Goes back to rest with its level. The gear stays with the seat.");
+            Add("seat_trade", "자리 바꾸기", "Trade places");
+            Add("seat_no", "지금 {0}번 자리", "now in seat {0}");
+            Add("seat_trade_tip", "두 식구가 레벨을 들고 자리를 맞바꿔요.\n장비·모자·줄은 자리에 남아요.", "The two trade places, levels and all.\nGear, hat and row stay with the seat.");
+            Add("seat_buff_twice", "직업 효과는 레벨 높은 쪽 하나만", "Class effect: only the higher level counts");
+            Add("seat_buff_twice_tip", "같은 직업이 둘 이상이면 직업 효과는 레벨이 가장 높은 식구 것만 들어가요.", "With several of a class, only the highest-level one's class effect counts.");
+            Add("seat_row_front", "앞줄", "Front");
+            Add("seat_row_back", "뒷줄", "Back");
         }
     }
 }
