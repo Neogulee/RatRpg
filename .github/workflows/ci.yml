@@ -87,14 +87,14 @@ jobs:
         run: dotnet build tools/unitycheck -c Release
       - name: Unit tests
         run: dotnet run --project sim -c Release --no-build -- test
-      # the Windows branch of the window code (size, on top, fullscreen apps, clicks, dragging) runs nowhere else; the guard
-      # is for branches from before the tool existed
-      - name: Window code against a fake user32
-        if: hashFiles('tools/win32fake/run.sh') != ''
-        run: bash tools/win32fake/run.sh
       - name: Balance & fun metrics
         id: balance
         run: dotnet run --project sim -c Release --no-build -- balance
+      # the Windows branch of the window code (size, on top, fullscreen apps, clicks, dragging) runs nowhere else. After the
+      # balance gate, and also when that is red: neither result hides the other, and either one fails the job
+      - name: Window code against a fake user32
+        if: ${{ !cancelled() }}
+        run: bash tools/win32fake/run.sh
       - name: Report to job summary
         if: always()
         run: |

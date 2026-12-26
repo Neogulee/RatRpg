@@ -69,7 +69,7 @@ public static class FakeRuntime
     {
         var m = target.GetType().GetMethod(method, Any, null, Type.EmptyTypes, null);
         if (m == null) return;
-        try { m.Invoke(target, null); }
+        try { if (m.Invoke(target, null) is IEnumerator co && target is MonoBehaviour mb) mb.StartCoroutine(co); } // Start may be a coroutine
         catch (TargetInvocationException e) { Record(target.GetType().Name + "." + method, e.InnerException); }
     }
 
@@ -88,15 +88,23 @@ public static class FakeRuntime
             if (mb._destroyed || !mb.enabled || !mb.gameObject.activeInHierarchy) continue;
             if (!mb._started) { mb._started = true; Invoke(mb, "Start"); }
             Invoke(mb, "Update");
-            foreach (var co in mb._coroutines.ToList())
-            {
-                try { if (!co.MoveNext()) mb._coroutines.Remove(co); }
-                catch (Exception e) { Record("coroutine", e); mb._coroutines.Remove(co); }
-            }
+            foreach (var co in mb._coroutines.ToList()) if (!(co.Current is WaitForEndOfFrame)) Step(mb, co);
         }
         UnityEngine.Object.FlushDestroy();
         Behaviours.RemoveAll(b => b._destroyed);
         Layout();
+        if (Drawing != null) Drawing();
+        foreach (var mb in Behaviours.ToList())
+            foreach (var co in mb._coroutines.ToList()) if (co.Current is WaitForEndOfFrame) Step(mb, co);
+    }
+
+    /// <summary>The frame is laid out and about to be drawn; coroutines waiting for the end of the frame come after it.</summary>
+    public static Action Drawing;
+
+    private static void Step(MonoBehaviour mb, IEnumerator co)
+    {
+        try { if (!co.MoveNext()) mb._coroutines.Remove(co); }
+        catch (Exception e) { Record("coroutine", e); mb._coroutines.Remove(co); }
     }
 
     public static void Run(float seconds, float fps = 30)

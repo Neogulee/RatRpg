@@ -404,7 +404,8 @@ namespace UnityEngine
     {
         public static readonly List<string> Errors = new List<string>();
         public static void Log(object o) { Console.WriteLine("[log] " + o); }
-        public static void LogWarning(object o) { Console.WriteLine("[warn] " + o); }
+        public static Action<string> Warned; // checks
+        public static void LogWarning(object o) { Console.WriteLine("[warn] " + o); if (Warned != null) Warned(o.ToString()); }
         public static void LogException(Exception e) { Errors.Add(e.ToString()); Console.WriteLine("[exception] " + e); }
     }
 
@@ -429,7 +430,9 @@ namespace UnityEngine
         }
     }
 
-    public class Material : Object { public Material() { } public Material(Shader s) { } public Texture mainTexture { get; set; } }
+    /// <summary>What a graphic is really drawn with: filled in by a rebuild (tools/win32fake).</summary>
+    public sealed class CanvasRenderer { public bool cull; public int materialCount; internal Material Set; public Material GetMaterial() { return Set; } }
+    public class Material : Object { public Material() { } public Material(Shader s) { shader = s; } public Shader shader { get; set; } public Texture mainTexture { get; set; } }
     public class Shader : Object { public bool isSupported { get { return true; } } }
     public static class SystemInfo { public static UnityEngine.Rendering.GraphicsDeviceType graphicsDeviceType = UnityEngine.Rendering.GraphicsDeviceType.Direct3D11; }
 
@@ -566,10 +569,31 @@ namespace UnityEngine.UI
 
     public class Graphic : UIBehaviour
     {
-        private static readonly Material Default = new Material();
+        // as in uGUI's Graphic.cs: one shared default, taken from the canvas when nobody has set it
+        internal static readonly Material CanvasDefault = new Material(new Shader { name = "UI/Default" });
+        /// <summary>Checks: a uGUI where setting the shared default changes nothing.</summary>
+        internal static bool SharedDefaultFixed;
+        protected static Material s_DefaultUI = null;
+        public static Material defaultGraphicMaterial { get { return SharedDefaultFixed ? CanvasDefault : s_DefaultUI ?? (s_DefaultUI = CanvasDefault); } }
         private Material _material;
-        public Material defaultMaterial { get { return Default; } }
-        public Material material { get { return _material ?? Default; } set { _material = value; } }
+        public Material defaultMaterial { get { return defaultGraphicMaterial; } }
+        public Material material { get { return _material ?? defaultMaterial; } set { _material = value; SetMaterialDirty(); } }
+        /// <summary>What the renderer has: set by a rebuild (a new graphic's first, or after SetMaterialDirty) before the frame is
+        /// drawn, not by the getter.</summary>
+        internal Material Drawn { get { return canvasRenderer.Set; } }
+        internal bool MaterialDirty = true;
+        public CanvasRenderer canvasRenderer { get; } = new CanvasRenderer();
+        public virtual bool IsActive() { return enabled && gameObject.activeInHierarchy; }
+        /// <summary>uGUI's UpdateMaterial, before the frame is drawn.</summary>
+        internal void RebuildMaterial()
+        {
+            if (!IsActive()) { MaterialDirty = true; return; } // rebuilt when shown (OnEnable)
+            if (!MaterialDirty) return;
+            canvasRenderer.Set = material;
+            canvasRenderer.materialCount = 1;
+            MaterialDirty = false;
+        }
+        public virtual void SetMaterialDirty() { MaterialDirty = true; }
         public Color color { get; set; } = Color.white;
         public bool raycastTarget { get; set; } = true;
         public RectTransform rectTransform { get { return (RectTransform)transform; } }

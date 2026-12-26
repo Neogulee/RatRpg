@@ -182,7 +182,8 @@ namespace UnityEngine
     }
     public static class Resources { public static T GetBuiltinResource<T>(string path) where T : Object { return null; } public static T Load<T>(string path) where T : Object { return null; } }
     public class Shader : Object { public bool isSupported { get { return true; } } }
-    public class Material : Object { public Material(Shader s) { } public Texture mainTexture { get; set; } }
+    public sealed class CanvasRenderer : Component { public bool cull { get; set; } public int materialCount { get; set; } public Material GetMaterial() { return null; } }
+    public class Material : Object { public Material(Shader s) { } public Shader shader { get; set; } public Texture mainTexture { get; set; } }
     public enum TextureFormat { RGBA32 }
     public enum FilterMode { Point, Bilinear }
     public enum TextureWrapMode { Repeat, Clamp }
@@ -272,6 +273,10 @@ namespace UnityEngine.UI
         public RectTransform rectTransform { get { return null; } }
         public virtual Material material { get; set; }
         public virtual Material defaultMaterial { get { return null; } }
+        protected static Material s_DefaultUI = null;
+        public virtual void SetMaterialDirty() { }
+        public CanvasRenderer canvasRenderer { get { return null; } }
+        public virtual bool IsActive() { return true; }
     }
     public class MaskableGraphic : Graphic { }
     public class Image : MaskableGraphic

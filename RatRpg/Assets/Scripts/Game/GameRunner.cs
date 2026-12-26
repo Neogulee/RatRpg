@@ -759,6 +759,7 @@ namespace RatRpg.Unity
         {
             _msDraw = Math.Max(0, _work.Elapsed.TotalMilliseconds - _msOwn - _msOthers);
             _sumDraw += _msDraw;
+            TransparentUi.Verify(Time.unscaledTime);
             Watchdog.Phase = "between frames (showing the picture, sound device, Windows messages)";
         }
 
@@ -953,7 +954,6 @@ namespace RatRpg.Unity
                 else if (front != null && front != _topmostLeftTo) Debug.Log("[window] " + Clock() + " not on top: " + front + " is in front and always on top itself");
                 _topmostLeftTo = back ? null : front;
             }
-            if (Transparent && !_transparentFailed && _windowPlaced) TransparentUi.Apply(true); // UI built since the last pass
             if (busy) _perfYield += elapsed; else if (mini) _perfMini += elapsed;
         }
 

@@ -19,7 +19,7 @@ struct State {
     int32_t cursorX, cursorY, keyLeft, keyAlt;
     int32_t shellState;             // SHQueryUserNotificationState's answer (5 = accepts notifications)
     int32_t autoHide;               // an auto-hidden taskbar at the bottom
-    int32_t shellHangMs;            // Explorer hangs this long before it answers
+    volatile int32_t shellHeld;     // Explorer hangs: nobody gets an answer until this is 0 again
     int32_t nMove, nAppBar, nShellState, nStyle; // calls so far
     int32_t mainThreadShellCalls;   // shell calls from the thread that called fake_state
     uint16_t otherClass[64];
@@ -28,6 +28,12 @@ static struct State s;
 static __thread int isMain;
 struct State *fake_state(void) { isMain = 1; return &s; }
 
+static void explorer(int32_t *calls)
+{
+    __sync_fetch_and_add(calls, 1);
+    if (isMain) { s.mainThreadShellCalls++; return; } // counted as a failure; waiting too would hang the check itself
+    while (s.shellHeld) usleep(1000);
+}
 static int width(Rect r) { return r.r - r.l; }
 static int height(Rect r) { return r.b - r.t; }
 static void front(intptr_t h) { if (h == GAME) s.gameZ = s.otherZ + 1; else s.otherZ = s.gameZ + 1; }
@@ -94,16 +100,12 @@ int RtlGetVersion(uint32_t *v) { v[1] = 10; v[2] = 0; v[3] = 22631; return 0; }
 
 intptr_t SHAppBarMessage(uint32_t msg, uint8_t *d)
 {
-    __sync_fetch_and_add(&s.nAppBar, 1);
-    if (isMain) s.mainThreadShellCalls++;
-    if (s.shellHangMs) usleep(s.shellHangMs * 1000);
+    explorer(&s.nAppBar);
     return s.autoHide && *(uint32_t *)(d + 20) == 3 ? 1 : 0; // APPBARDATA.uEdge at 20 on x64; 3 = bottom
 }
 int SHQueryUserNotificationState(int *state)
 {
-    __sync_fetch_and_add(&s.nShellState, 1);
-    if (isMain) s.mainThreadShellCalls++;
-    if (s.shellHangMs) usleep(s.shellHangMs * 1000);
+    explorer(&s.nShellState);
     *state = s.shellState;
     return 0;
 }
