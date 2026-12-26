@@ -1,8 +1,8 @@
 """Render the draw lists exported by the UI preview into PNG screenshots.
 Approximate: real Unity text metrics and layout differ slightly. Also reports text that overflows its box.
-usage: python3 render.py <dir with *.json>
+usage: python3 render.py <dir with *.json> [--strict]        (RENDER_JOBS=<n>: that many shots at once, default 1)
 """
-import json, os, re, sys
+import contextlib, io, json, os, re, sys
 from PIL import Image, ImageDraw, ImageFont
 
 FONT = "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"
@@ -321,7 +321,9 @@ def render_one(d, path, issues, img, check):
         x, y, w, h = op["r"]
         cx, cy, cw, ch = op["clip"]
         if w < 1 or h < 1: continue
-        layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        # each op is drawn on a layer just big enough for it (a full-canvas layer per op was 9/10 of the time). lx, ly: the
+        # layer's corner on the canvas; coordinates are shifted by whole pixels only, so the result is the same bytes
+        layer, lx, ly = None, 0, 0
         col = rgba(op["c"])
         if op["t"] == "img":
             if "s" in op and op["s"] in sprites:
@@ -334,9 +336,15 @@ def render_one(d, path, issues, img, check):
                     b = b.point(lambda v: v * col[2] // 255); a = a.point(lambda v: v * col[3] // 255)
                     sp = Image.merge("RGBA", (r, g, b, a))
                 if op.get("rot"): sp = sp.rotate(op["rot"], expand=True)
-                layer.paste(sp, (int(x), int(y)), sp)
+                lx, ly = max(0, int(x)), max(0, int(y))
+                ex, ey = min(W, int(x) + sp.width), min(H, int(y) + sp.height)
+                if ex > lx and ey > ly:
+                    layer = Image.new("RGBA", (ex - lx, ey - ly), (0, 0, 0, 0))
+                    layer.paste(sp, (int(x) - lx, int(y) - ly), sp)
             else:
-                ImageDraw.Draw(layer).rectangle([x, y, x + w - 1, y + h - 1], fill=col)
+                lx, ly = max(0, int(x)), max(0, int(y))
+                ex, ey = min(W, int(x + w - 1) + 1), min(H, int(y + h - 1) + 1)
+                if ex > lx and ey > ly: layer = Image.new("RGBA", (ex - lx, ey - ly), col)
         else:
             # contrast: text color vs the average of what is already drawn behind it
             if op["c"][3] > 0.9 and not op.get("ol") and w > 4 and h > 4 and "Float" not in op["name"] and idx not in veiled:
@@ -363,20 +371,26 @@ def render_one(d, path, issues, img, check):
             if al.startswith("Upper"): ty = y
             elif al.startswith("Middle"): ty = y + (h - total_h) / 2
             else: ty = y + h - total_h
-            dr = ImageDraw.Draw(layer)
-            if sharp(op["size"], fname): dr.fontmode = "1"
-            maxw = 0
+            widths = [sum(f.getlength(s) for s, _ in line) for line in lines]
+            maxw = max([0] + widths)
+            left = x if al.endswith("Left") else (x + (w - maxw) / 2 if al.endswith("Center") else x + w - maxw)
+            pad = int(op["size"]) + 4  # glyphs reach a little past their advance and line box
+            lx, ly = max(0, int(left) - pad), max(0, int(ty) - pad)
+            ex, ey = min(W, int(left + maxw) + pad), min(H, int(ty + total_h) + pad)
+            if ex > lx and ey > ly: layer = Image.new("RGBA", (ex - lx, ey - ly), (0, 0, 0, 0))
+            dr = ImageDraw.Draw(layer) if layer is not None else None
+            if dr is not None and sharp(op["size"], fname): dr.fontmode = "1"
             for i, line in enumerate(lines):
-                lw = sum(f.getlength(s) for s, _ in line)
-                maxw = max(maxw, lw)
+                if dr is None: break
+                lw = widths[i]
                 if al.endswith("Left"): tx = x
                 elif al.endswith("Center"): tx = x + (w - lw) / 2
                 else: tx = x + w - lw
                 for s, c in line:
                     if op.get("ol"):
-                        dr.text((tx, ty + i * lh), s, font=f, fill=c, stroke_width=1, stroke_fill=(0, 0, 0, int(c[3] * 0.8)))
+                        dr.text((tx - lx, ty + i * lh - ly), s, font=f, fill=c, stroke_width=1, stroke_fill=(0, 0, 0, int(c[3] * 0.8)))
                     else:
-                        dr.text((tx, ty + i * lh), s, font=f, fill=c)
+                        dr.text((tx - lx, ty + i * lh - ly), s, font=f, fill=c)
                     tx += f.getlength(s)
             visible = cw > 0 and ch > 0
             # remember where header text really ends, to catch it running into pips/buttons
@@ -389,11 +403,10 @@ def render_one(d, path, issues, img, check):
                     and not ("/Toast/" in op["name"] and w < 380):  # a pill grows to its text in Unity; only a full-width one can spill (12-19)
                 issues.append(f"{os.path.basename(path)}: text wider than its box ({maxw:.0f}>{w:.0f}px) at {op['name']}: {op['s'][:40]!r}")
         # clip
-        mask = Image.new("L", (W, H), 0)
-        if cw >= 1 and ch >= 1:
-            ImageDraw.Draw(mask).rectangle([cx, cy, cx + cw - 1, cy + ch - 1], fill=255)
-        layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", (W, H), 0), mask))
-        img = Image.alpha_composite(img, layer)
+        if layer is None or cw < 1 or ch < 1: continue
+        kx0, ky0 = max(lx, int(cx)), max(ly, int(cy))
+        kx1, ky1 = min(lx + layer.width, int(cx + cw - 1) + 1), min(ly + layer.height, int(cy + ch - 1) + 1)
+        if kx1 > kx0 and ky1 > ky0: img.alpha_composite(layer.crop((kx0 - lx, ky0 - ly, kx1 - lx, ky1 - ly)), (kx0, ky0))
     # header text must not run into the zone pips or the header buttons
     blockers = [(op["name"], op["r"]) for op in d["ops"] if op["t"] == "img" and op["c"][3] > 0.05
                 and op["name"].split("/")[-1] in ("Pip", "Push", "Skill0", "Skill1")]
@@ -415,12 +428,23 @@ def render_one(d, path, issues, img, check):
                 issues.append(f"{os.path.basename(path)}: two enemies overlap at {[round(v) for v in a[:2]]}")
     return img
 
+def job(path):
+    """One shot, for a worker process: what it printed and the issues it found."""
+    out, issues = io.StringIO(), []
+    with contextlib.redirect_stdout(out): print(render(path, issues))
+    return out.getvalue(), issues
+
 if __name__ == "__main__":
     d = sys.argv[1]
     issues = []
-    for f in sorted(os.listdir(d)):
-        if f.endswith(".json"):
-            print(render(os.path.join(d, f), issues))
+    paths = [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(".json")]
+    jobs = max(1, int(os.environ.get("RENDER_JOBS") or 1))
+    if jobs > 1:
+        from multiprocessing import Pool
+        with Pool(jobs) as pool:
+            for text, found in pool.imap(job, paths): print(text, end="", flush=True); issues += found  # in file order
+    else:
+        for p in paths: print(render(p, issues))
     print(f"{len(issues)} layout issue(s)")
     for i in issues[:80]: print("  " + i)
     sys.exit(1 if issues and "--strict" in sys.argv else 0)
