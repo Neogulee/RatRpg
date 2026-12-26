@@ -64,6 +64,27 @@ namespace RatRpg.Sim
             });
         }
 
+        [Test] public static void NewerSave_IsReported_EvenWhenNothingElseIsReadable()
+        {
+            InTemp((f, dir) =>
+            {
+                A.True(!f.NewerKept);
+                File.WriteAllText(f.MainPath, Newer(1000));
+                SaveFiles.LoadResult r;
+                A.True(Load(f, out r) == null && r == null, "a new game");
+                A.True(f.NewerKept, "and the player can be told why");
+                A.True(f.Write(Json(5)));
+                Load(f, out r);
+                A.True(f.NewerKept && r.NewerKept, "still so at the next start");
+            });
+            InTemp((f, dir) =>
+            {
+                File.WriteAllText(f.MainPath, Json(5));
+                SaveFiles.LoadResult r; Load(f, out r);
+                A.True(!f.NewerKept);
+            });
+        }
+
         [Test] public static void NewerSave_IsLeftAlone_AndTheOldBuildKeepsItsOwn()
         {
             InTemp((f, dir) =>

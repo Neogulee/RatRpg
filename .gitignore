@@ -22,6 +22,8 @@ tools/unitycheck/bin/
 tools/unitycheck/obj/
 tools/uipreview/bin/
 tools/uipreview/obj/
+tools/win32fake/bin/
+tools/win32fake/obj/
 preview_out/
 
 # Python caches

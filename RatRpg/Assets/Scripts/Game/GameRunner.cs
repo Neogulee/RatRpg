@@ -152,6 +152,13 @@ namespace RatRpg.Unity
             _bootMark = now;
         }
 
+        /// <summary>Private memory of the whole process (textures, sound and Mono's heap included), "?" where unknown.</summary>
+        private static string ProcessMb()
+        {
+            try { using (var p = System.Diagnostics.Process.GetCurrentProcess()) return (p.PrivateMemorySize64 / (1024.0 * 1024.0)).ToString("0") + "MB"; }
+            catch (Exception) { return "?"; }
+        }
+
         private static string ManagedMb() { return (GC.GetTotalMemory(false) / (1024.0 * 1024.0)).ToString("0.0") + "MB"; }
 
         // ---- staying nearby (redesign R3): strip length/position, monitor, capture hide ---------------------------
@@ -357,9 +364,12 @@ namespace RatRpg.Unity
         private void RequestReapply(string reason, bool byUser = false)
         {
             float now = Time.unscaledTime;
+            // a minimized window has no rectangle to size or place: the work was done on nothing and then forgotten, and the
+            // strip came back in its old shape (PLAT-22). Done on the first frame after the restore instead.
+            if (WindowTools.IsMinimized()) { _heldReapply = reason; return; }
             if (!byUser && !_reapplyLimit.Allow(now))
             {
-                if (_reapplyLimit.Blocked == 1) Debug.LogWarning("[window] " + Clock() + " re-apply loop? (" + reason + ") — pausing automatic re-applies for 60 s");
+                if (_reapplyLimit.Blocked == 1) Debug.LogWarning("[window] " + Clock() + " many re-applies (" + reason + ") — pausing the automatic ones for " + _reapplyLimit.Pause.ToString("0") + " s");
                 _heldReapply = reason; // done once the pause is over, so the window never stays in the wrong size
                 return;
             }
@@ -407,13 +417,16 @@ namespace RatRpg.Unity
                 var w = WorldRect;
                 return (x >= w.X && x < w.Right && y >= w.Y && y < w.Bottom) || (HitMask.Current != null && HitMask.Current.Hits(x, y));
             };
-            PixelHit.AfterSample = () => { if (_windowPlaced) WindowTools.TickClickThrough(HitsGame); }; // flip on the same frame
+            PixelHit.AfterSample = () => { if (_windowPlaced) WindowTools.TickClickThrough(HitsGame); AfterDrawing(); }; // flip on the same frame
+            // a headset or a screen with speakers came or went: Unity restarts its sound output on the main thread (PLAT-05, a
+            // P0 suspect). Stamped, so a [hitch] line next to it tells.
+            AudioSettings.OnAudioConfigurationChanged += OnAudioDevice;
             _ui.Init(this);
             Mark("ui");
 
             if (!fresh) ApplyOfflineProgress();
-            _showRecovered = !fresh;
-            if (!Game.OfflineRunning && _showRecovered) { _showRecovered = false; ShowSaveRecovered(); } // else after the offline popup, so it is on top
+            _showSaveNews = true;
+            if (!Game.OfflineRunning) { _showSaveNews = false; ShowSaveNews(); } // else after the offline popup, so it is on top
             Mark("offline");
             StartCoroutine(ApplyWindow());
             StartCoroutine(StartMusicAfterFirstFrame());
@@ -457,7 +470,9 @@ namespace RatRpg.Unity
             // remembered spot first (pulled back on screen if the monitors changed); the bar docks by default
             else if (!WindowTools.RestorePosition(preset) && preset != WindowTools.SizePreset.Compact)
                 WindowTools.DockBottom(Screen.width, Screen.height);
-            if (AlwaysOnTop) WindowTools.SetAlwaysOnTop(true);
+            // not while stepped back: a fullscreen game that changes the resolution moves the work area, which re-applies the
+            // window - and put the strip on top of that very game (playtest P5)
+            if (AlwaysOnTop && !Yielding) WindowTools.SetAlwaysOnTop(true);
             if (HideFromCapture) WindowTools.SetHideFromCapture(true);
             _windowPlaced = true;
         }
@@ -511,11 +526,44 @@ namespace RatRpg.Unity
 
         private float _lastSave = -100f;
 
-        /// <summary>save.json was missing or broken and a backup was loaded: say so, and from how long ago.</summary>
-        private void ShowSaveRecovered()
+        // ---- saves that keep failing (PLAT-15): it was only in the log, so hours of play could be lost without a word
+        private const int TellAfterFailures = 3; // about a minute of autosaves; one that fails now and then is made up for by the next
+        private bool _saveTroubleTold;
+
+        private void TickSaveTrouble()
         {
+            int failed = SaveSystem.FailuresInARow;
+            if (!_saveTroubleTold && failed >= TellAfterFailures)
+            {
+                _saveTroubleTold = true;
+                Debug.LogWarning("[save] " + Clock() + " " + failed + " saves failed in a row: telling the player");
+                _ui.ShowPopup(Loc.Get("save_failing_title"), Loc.Get("save_failing_body"), Loc.Get("ok"), null, null, null); // stays until read
+            }
+            else if (_saveTroubleTold && failed == 0)
+            {
+                _saveTroubleTold = false;
+                Debug.Log("[save] " + Clock() + " saving works again");
+                _ui.Toast(Loc.Get("save_failing_over"), 8f);
+            }
+        }
+
+        /// <summary>
+        /// What the player should know about how loading went. save.json was missing or broken and a backup was loaded: say so,
+        /// and from how long ago. Or a newer build's save is here (an old exe was started): why the progress is not there,
+        /// and that it is safe - once per build, not at every sign-in of an auto-started old copy.
+        /// </summary>
+        private void ShowSaveNews()
+        {
+            if (SaveSystem.NewerKept)
+            {
+                if (PlayerPrefs.GetInt("save_newer_told", 0) == GameState.CurrentVersion) return;
+                PlayerPrefs.SetInt("save_newer_told", GameState.CurrentVersion);
+                PlayerPrefs.Save();
+                _ui.ShowPopup(Loc.Get("save_newer_title"), Loc.Get("save_newer_body"), Loc.Get("ok"), null, null, null);
+                return; // nothing was damaged
+            }
             var r = SaveSystem.LastLoad;
-            if (r == null || !r.Recovered || r.NewerKept) return; // NewerKept: nothing was damaged (its own notice: notes/platform.md)
+            if (r == null || !r.Recovered) return;
             double age = Math.Max(0, SaveSystem.NowUnix() - _loadedSaveUnix);
             _ui.ShowPopup(Loc.Get("save_recovered_title"), Loc.F("save_recovered_body", NumberFormat.Duration(age)), Loc.Get("ok"), null, null, null);
         }
@@ -545,7 +593,7 @@ namespace RatRpg.Unity
         private const int OfflineSliceMs = 30, OfflineSliceTicks = 1000;
         private readonly System.Collections.Generic.List<GameEvent> _offNotable = new System.Collections.Generic.List<GameEvent>();
         private readonly System.Diagnostics.Stopwatch _offClock = new System.Diagnostics.Stopwatch();
-        private bool _showRecovered;
+        private bool _showSaveNews;
         private double _loadedSaveUnix;
 
         /// <summary>One frame's share. True while there is more to do.</summary>
@@ -583,7 +631,7 @@ namespace RatRpg.Unity
             var notable = _offNotable.ToArray();
             _offNotable.Clear();
             foreach (var e in notable) Dispatch(e);
-            if (_showRecovered) { _showRecovered = false; ShowSaveRecovered(); }
+            if (_showSaveNews) { _showSaveNews = false; ShowSaveNews(); }
         }
 
         // ---- hitches (12-23 playtest P0: the game froze for about a minute and the log said nothing) ------------------
@@ -598,11 +646,13 @@ namespace RatRpg.Unity
         /// the previous frame took (small numbers = the time went somewhere else: drawing, UI, the OS).</summary>
         private void NoteHitch(float gap)
         {
+            int gcs = GC.CollectionCount(0) - _gcSeen;
+            _gcSeen += gcs;
             if (gap <= HitchSeconds || _perfFrames < 5) return;
             Debug.LogWarning("[hitch] " + Clock() + " " + gap.ToString("0.0") + "s since the last frame (" + (gap > 10f ? "counted as sleep: offline catch-up" : "caught up in steps")
-                + "); the frame before: window " + _msWindow + "ms, sim " + _msSim + "ms in " + _lastSteps + " steps, save " + _msSave + "ms; "
+                + "); the frame before: window " + _msWindow + "ms, sim " + _msSim + "ms in " + _lastSteps + " steps, save " + _msSave + "ms, other scripts " + _msOthers.ToString("0") + "ms, layout and drawing " + _msDraw.ToString("0") + "ms, " + gcs + " garbage collections; "
                 + (_focused ? "focused" : "unfocused") + (Yielding ? ", yielding" : "") + (WindowTools.IsMinimized() ? ", minimized" : "") + (FullCanvas ? ", full canvas" : "")
-                + ", target " + Application.targetFrameRate + "fps, zone " + Game.S.Zone + ", managed heap " + ManagedMb()
+                + ", target " + Application.targetFrameRate + "fps, zone " + Game.S.Zone + ", managed heap " + ManagedMb() + ", memory " + ProcessMb()
                 + (gap > 3f && Watchdog.LastStall != null ? "; stuck in: " + Watchdog.LastStall + " (hitch.log)" : ""));
         }
 
@@ -611,6 +661,7 @@ namespace RatRpg.Unity
             NoteHitch(Time.unscaledDeltaTime);
             if (Time.unscaledDeltaTime > _longestFrame && _perfFrames > 5) { _longestFrame = Time.unscaledDeltaTime; _longestPhase = Watchdog.LastStall; }
             _work.Reset(); _work.Start();
+            _msDraw = 0;
             Watchdog.Beat();
             Watchdog.Phase = "window: restore, drag";
             TickRestore();
@@ -626,7 +677,8 @@ namespace RatRpg.Unity
             {
                 Watchdog.Phase = "window: once-a-second policy";
                 Watchdog.Context = (_focused ? "focused" : "unfocused") + (Yielding ? ", yielding" : "") + (_wasMinimized ? ", minimized" : "") + ", zone " + Game.S.Zone + ", heap " + ManagedMb();
-                float since = _policyTimer; _policyTimer = 0; ApplyFramePolicy(since);
+                _heapLow = Math.Min(_heapLow, GC.GetTotalMemory(false));
+                float since = _policyTimer; _policyTimer = 0; ApplyFramePolicy(since); TickSaveTrouble();
             }
             Watchdog.Phase = "window: click-through";
             if (_windowPlaced) WindowTools.TickClickThrough(HitsGame);
@@ -654,7 +706,7 @@ namespace RatRpg.Unity
             // throttled background windows can deliver frames seconds apart: catch up in full
             _acc += dt;
             int steps = 0;
-            if (Game.OfflineRunning) { Watchdog.Phase = "offline catch-up"; if (TickOffline()) { _msSim = _work.ElapsedMilliseconds - _msWindow; return; } }
+            if (Game.OfflineRunning) { Watchdog.Phase = "offline catch-up"; if (TickOffline()) { _msSim = _work.ElapsedMilliseconds - _msWindow; _msOwn = _work.Elapsed.TotalMilliseconds; return; } }
             while (_acc >= Step && steps < 400)
             {
                 _acc -= Step;
@@ -679,9 +731,29 @@ namespace RatRpg.Unity
             if (_perfTimer >= PerfLogEvery)
             {
                 _perfTimer = 0;
-                Debug.Log("[perf] " + Clock() + " managed heap " + ManagedMb() + ", " + PerfLine() + ", zone " + Game.S.Zone);
+                Debug.Log("[perf] " + Clock() + " managed heap " + ManagedMb() + " (" + HeapLine() + "), memory " + ProcessMb() + ", " + PerfLine() + ", zone " + Game.S.Zone);
             }
-            Watchdog.Phase = "after GameRunner (other scripts, drawing, sound, the OS)";
+            Watchdog.Phase = "other scripts' updates (UI, battlefield, sound)";
+            _msOwn = _work.Elapsed.TotalMilliseconds;
+        }
+
+        // ---- the rest of the frame (PLAT-13, P0): everything after our own Update used to be one blur in the logs. LateUpdate
+        // runs when every script's Update is done, the end-of-frame coroutine (PixelHit) after layout and drawing.
+        private double _msOwn, _msOthers, _msDraw;
+        private double _sumOwn, _sumOthers, _sumDraw;
+
+        private void LateUpdate()
+        {
+            _msOthers = Math.Max(0, _work.Elapsed.TotalMilliseconds - _msOwn);
+            _sumOwn += _msOwn; _sumOthers += _msOthers;
+            Watchdog.Phase = "UI layout and drawing";
+        }
+
+        private void AfterDrawing()
+        {
+            _msDraw = Math.Max(0, _work.Elapsed.TotalMilliseconds - _msOwn - _msOthers);
+            _sumDraw += _msDraw;
+            Watchdog.Phase = "between frames (showing the picture, sound device, Windows messages)";
         }
 
         private int _tickErrors;
@@ -719,11 +791,17 @@ namespace RatRpg.Unity
 
         private void FlushEvents()
         {
-            // copy because handlers may cause more events (e.g. clicking)
-            var list = Game.Events.ToArray();
+            // copy because handlers may cause more events (e.g. clicking), into a reused list: this runs up to 20 times a
+            // second for days. A handler that flushes in turn takes the next list.
+            var list = _spareLists.Count > 0 ? _spareLists.Pop() : new System.Collections.Generic.List<GameEvent>();
+            list.AddRange(Game.Events);
             Game.Events.Clear();
-            foreach (var e in list) Dispatch(e);
+            for (int i = 0; i < list.Count; i++) Dispatch(list[i]);
+            list.Clear();
+            _spareLists.Push(list);
         }
+
+        private readonly System.Collections.Generic.Stack<System.Collections.Generic.List<GameEvent>> _spareLists = new System.Collections.Generic.Stack<System.Collections.Generic.List<GameEvent>>();
 
         private void Dispatch(GameEvent e)
         {
@@ -761,7 +839,9 @@ namespace RatRpg.Unity
 
         public void ResetSave()
         {
-            SaveSystem.Delete();
+            bool worth = Game.S.PlayTime >= 600; // a second reset right after must not replace the copy with the empty game
+            SaveSystem.Delete(worth);
+            if (worth) Debug.Log("[save] data reset at zone " + Game.S.Zone + "; the old save stays as save.before-reset.json");
             var state = new GameState { RngState = (ulong)DateTime.UtcNow.Ticks, Language = Game.S.Language, NumberStyle = Game.S.NumberStyle };
             state.CarryRecordsFrom(Game.S); // personal records survive a restart
             Game = new Game(state);
@@ -804,7 +884,9 @@ namespace RatRpg.Unity
             WindowTools.FlashTaskbar();
         }
 
-        private void OnDestroy() { UiRoot.AttentionWanted -= OnAttention; }
+        private void OnDestroy() { UiRoot.AttentionWanted -= OnAttention; AudioSettings.OnAudioConfigurationChanged -= OnAudioDevice; }
+
+        private static void OnAudioDevice(bool deviceChanged) { Debug.Log("[audio] " + Clock() + " sound output restarted" + (deviceChanged ? ": the device changed" : "")); }
 
         /// <summary>True while another app is fullscreen on our monitor: 2 fps and not on top (audio may read this).</summary>
         public bool Yielding { get; private set; }
@@ -813,8 +895,9 @@ namespace RatRpg.Unity
         // repeat on its own is debounced or rate-limited, counted, and logged with its reason
         private readonly Debounced _yieldState = new Debounced(3f, 0.4f); // slow to step back, quick to return
         private readonly RateLimit _topmostLimit = new RateLimit(3, 30f, 60f);
-        private readonly RateLimit _reapplyLimit = new RateLimit(4, 20f, 60f);
+        private readonly RateLimit _reapplyLimit = new RateLimit(4, 20f, 60f, 10f); // the first pause is short: a dock or a wake-up, not a loop
         private int _yieldFlips;
+        private string _topmostLeftTo;
 
         /// <summary>
         /// The window is mostly unfocused (10 fps): a click decision made once per 100 ms lags behind a quick hand —
@@ -832,13 +915,14 @@ namespace RatRpg.Unity
             if (!was) Application.targetFrameRate = WindowPlacement.FrameRate(true, WindowTools.IsMinimized(), Yielding);
         }
 
-        private string _heldReapply; // an automatic re-size refused by the rate limit, waiting for the pause to end
+        private string _heldReapply; // a re-size refused by the rate limit or while minimized, waiting for that to end
+        private const string HeldBack = " (held back earlier)";
 
         private void ApplyFramePolicy(float elapsed = 0f)
         {
             float now = Time.unscaledTime;
-            if (_heldReapply != null && !_reapplyLimit.IsBlocked(now)) { string r = _heldReapply; _heldReapply = null; RequestReapply(r + " (held back earlier)"); }
             bool mini = WindowTools.IsMinimized();
+            if (_heldReapply != null && !mini && !_reapplyLimit.IsBlocked(now)) { string r = _heldReapply; _heldReapply = null; RequestReapply(r.EndsWith(HeldBack, StringComparison.Ordinal) ? r : r + HeldBack); }
             if (_yieldState.Update(WindowTools.OtherAppFullscreen(), now))
             {
                 Yielding = _yieldState.Value;
@@ -850,10 +934,18 @@ namespace RatRpg.Unity
             bool busy = Yielding; // (its 3 s hold must not keep the game at 2 fps once the player is back in it)
             Application.targetFrameRate = WindowPlacement.FrameRate(_focused || Time.unscaledTime < _hoverUntil, mini, busy && !_focused);
             // not before ApplyWindow has set it once (the focus event at startup ran this first: a false "re-applied", log 12-18)
-            if (AlwaysOnTop && !busy && _windowPlaced && !_topmostLimit.IsBlocked(now) && WindowTools.EnsureTopmost())
+            if (AlwaysOnTop && !busy && _windowPlaced && !_topmostLimit.IsBlocked(now))
             {
-                if (_topmostLimit.Allow(now)) Debug.Log("[window] " + Clock() + " always-on-top re-applied");
-                else Debug.LogWarning("[window] always-on-top keeps getting lost: pausing the guard for 60 s");
+                bool back = WindowTools.EnsureTopmost();
+                string front = WindowTools.TopmostLostTo;
+                if (back)
+                {
+                    if (_topmostLimit.Allow(now)) Debug.Log("[window] " + Clock() + " always-on-top re-applied (in front: " + front + ")");
+                    else Debug.LogWarning("[window] " + Clock() + " always-on-top keeps getting lost (in front: " + front + "): pausing the guard for 60 s");
+                }
+                // lost and left so, because what is in front is pinned on top itself: say so once per such window
+                else if (front != null && front != _topmostLeftTo) Debug.Log("[window] " + Clock() + " not on top: " + front + " is in front and always on top itself");
+                _topmostLeftTo = back ? null : front;
             }
             if (Transparent && !_transparentFailed && _windowPlaced) TransparentUi.Apply(true); // UI built since the last pass
             if (busy) _perfYield += elapsed; else if (mini) _perfMini += elapsed;
@@ -865,6 +957,21 @@ namespace RatRpg.Unity
         private float _longestFrame; // since the last [perf] line
         private string _longestPhase;
         private float _perfYield, _perfMini;
+
+        // P8: "the heap is 29 MB" cannot tell a leak from garbage not collected yet. The lowest reading (once a second) comes
+        // right after a collection and is close to what is really kept: that one must stay level from line to line.
+        private long _heapLow = long.MaxValue;
+        private int _gcSeen, _gcAtPerf;
+
+        private string HeapLine()
+        {
+            int gcs = GC.CollectionCount(0);
+            string line = "lowest " + (_heapLow == long.MaxValue ? "?" : (_heapLow / (1024.0 * 1024.0)).ToString("0.0") + "MB") + ", " + (gcs - _gcAtPerf) + " collections, sprites "
+                + SpriteFactory.Count + ", icons tracked " + UiKit.TrackedIcons;
+            _heapLow = long.MaxValue;
+            _gcAtPerf = gcs;
+            return line;
+        }
 
         private string PerfLine()
         {
@@ -880,12 +987,15 @@ namespace RatRpg.Unity
                           _perfYield.ToString("0") + "s, minimized " + _perfMini.ToString("0") + "s, window: yield flips " + _yieldFlips +
                           ", topmost re-applied " + _topmostLimit.Total + ", re-applies " + _reapplyLimit.Total + " (+" + _reapplyLimit.Blocked +
                           " held back), click-through flips " + WindowTools.ClickThroughToggles +
+                          ", ms per frame: this script " + PerFrame(_sumOwn) + ", others " + PerFrame(_sumOthers) + ", layout+drawing " + PerFrame(_sumDraw) +
                           ", pixel reads " + PixelHit.Reads + " (avg " + (PixelHit.ReadMsTotal / Math.Max(1, PixelHit.Reads)).ToString("0.00") + "ms, max " + PixelHit.ReadMsMax.ToString("0.0") + "ms), longest frame " + _longestFrame.ToString("0.0") + "s" + (_longestFrame > 3f && _longestPhase != null ? " in " + _longestPhase : "");
             _longestFrame = 0; PixelHit.Reads = 0; PixelHit.ReadMsTotal = PixelHit.ReadMsMax = 0;
+            _sumOwn = _sumOthers = _sumDraw = 0;
             _perfFrames = 0; _perfYield = 0; _perfMini = 0; _yieldFlips = 0;
             _topmostLimit.ResetCounters(); _reapplyLimit.ResetCounters(); WindowTools.ClickThroughToggles = 0;
             return line;
         }
+        private string PerFrame(double ms) { return (ms / Math.Max(1, _perfFrames)).ToString("0.0"); }
         private void OnApplicationQuit() { Watchdog.Stop(); SaveAll(true); }
     }
 }

@@ -214,6 +214,43 @@ namespace RatRpg.Sim
             A.True(!d.Update(false, 7) && d.Update(false, 7.4f) && !d.Value);
         }
 
+        [Test] public static void RateLimit_ShortPauseForABurst_LongForALoop()
+        {
+            // a laptop put in its dock: six area changes in five seconds, then quiet. Settled 10 s later, not 60
+            var r = new RateLimit(4, 20f, 60f, 10f);
+            int done = 0;
+            for (int i = 0; i < 6; i++) if (r.Allow(i)) done++;
+            A.Eq(4, done);
+            A.Near(10, r.Pause, 0);
+            A.True(r.IsBlocked(13.9f) && !r.IsBlocked(14f));
+            A.True(r.Allow(14f), "what was held back gets through right after the pause");
+            // a real loop (a change every 2 s for 10 minutes) still ends up at 4 a minute or so
+            r = new RateLimit(4, 20f, 60f, 10f);
+            done = 0;
+            for (float t = 0; t < 600; t += 2f) if (r.Allow(t)) done++;
+            A.Near(60, r.Pause, 0);
+            A.True(done <= 40, done + " in ten minutes");
+            // without the extra argument every pause is the long one, as before
+            r = new RateLimit(3, 30f, 60f);
+            A.True(r.Allow(0) && r.Allow(1) && r.Allow(2) && !r.Allow(3) && r.IsBlocked(62.9f) && !r.IsBlocked(63f));
+        }
+
+        [Test] public static void DataReset_LeavesOneCopy_ThatTheGameNeverReads()
+        {
+            InTemp(f =>
+            {
+                f.Write("ok1"); f.Write("ok2");
+                var w = new SaveWriter(f);
+                w.DeleteAll(true);
+                A.Eq("ok2", File.ReadAllText(f.BeforeResetPath));
+                A.Eq(1, Directory.GetFiles(f.Dir).Length, "nothing else is left");
+                A.True(f.Load(Good) == null, "a reset is a reset");
+                f.Write("ok3");
+                w.DeleteAll(); // a second reset with nothing worth keeping
+                A.Eq("ok2", File.ReadAllText(f.BeforeResetPath));
+            });
+        }
+
         [Test] public static void PixelReads_OnlyWhenTheyCanChangeTheAnswer()
         {
             A.True(HitMask.ShouldSample(false, 1, 0, 0.01f), "the cursor moved");

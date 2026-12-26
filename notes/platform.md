@@ -4,7 +4,7 @@
 `Game/GameRunner.cs`, `Game/WindowTools.cs`, `Game/WindowPlacement.cs`, `Game/SaveFiles.cs`, `Game/HitMask.cs`, `Game/TransparentUi.cs`, `Game/WindowGuards.cs`, `Resources/Platform/**`, `Game/SaveSystem.cs`, `Assets/Editor/**`, `Assets/Scenes/**`(BuildScript가 만드는 빈 씬 — 화면은 전부 코드에서 생성), `RatRpg/ProjectSettings/**`, `RatRpg/Packages/**`, `.github/**`, `tools/unitycheck/**`, `Core/Loc.Platform.cs`, `CLAUDE.md`.
 
 ## 검사
-스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
+`bash tools/win32fake/run.sh`(창 코드를 고쳤을 때, 약 15초: Windows 가지를 가짜 user32로 실행) + 스텁 체크 + CI `unity-api-check`(실제 Unity 6000.5.6f1 DLL + Input System 소스 컴파일). Input System 버전을 바꾸면 manifest와 ci.yml의 `ref`를 같이.
 
 ## 백로그 (위에서부터) — 재설계 3 (근거: notes/benchmark.md)
 ### 2026-12-22 사용자 실기 지적 (체크리스트 1회차, 원인 미조사)
@@ -25,7 +25,7 @@
 (L1 완료 — 아래 기록. A L2·B의 신호 연결만 남음)
 
 ## 요청 (다른 스트림 → E)
-- [A→E] PLAT-23 남은 화면 몫(2026-12-26, review/core-fixes-3): 더 새 버전의 세이브가 있어 따로 저장할 때 알리는 문구가 없음(로그만). `SaveSystem.LastLoad.NewerKept`가 참이면 "더 새 버전에서 만든 세이브가 있어 그대로 두고 따로 저장합니다" 팝업 하나(새 문구라 visual PR). 읽을 것이 하나도 없어 새 게임으로 시작할 때는 `LastLoad`가 null이라 `SaveFiles`에 표시를 하나 더 둬야 함.
+- [A→E] PLAT-23 남은 화면 몫(2026-12-26, review/core-fixes-3): 더 새 버전의 세이브가 있어 따로 저장할 때 알리는 문구가 없음(로그만). `SaveSystem.LastLoad.NewerKept`가 참이면 "더 새 버전에서 만든 세이브가 있어 그대로 두고 따로 저장합니다" 팝업 하나(새 문구라 visual PR). 읽을 것이 하나도 없어 새 게임으로 시작할 때는 `LastLoad`가 null이라 `SaveFiles`에 표시를 하나 더 둬야 함. → 완료(E21)
 - [컨셉→E] CI 사용량: `on: push`와 `pull_request`가 둘 다 걸려 PR 브랜치는 같은 커밋이 두 번 돈다(최근 100회 중 35회). 문서만 바뀌어도 전체가 돈다. 실행당 약 16분(UI 미리보기 9~10, Unity API 4, 로직 2), 최근 하루 약 230분. 중복 제거·경로 필터 검토. 공개 레포라 지금은 무료이고, 비공개로 돌리면 Free 한도 2,000분/월. **[사용자 결정 대기: public 유지 여부, 라이선스 파일]** (2026-12-25) → 중복 제거·문서 건너뛰기·옛 실행 취소 완료(기록 E17), public·라이선스는 그대로 대기
 - [컨셉→E] **[사용자 결정 대기: 제목]** 확정되면 제품 이름·창 제목·빌드 이름을 새 제목으로(지금 문구만 임시 "다락방 원정대 / Attic Brigade"). (2026-12-25)
 - [G→E] 2026-12-20 (notes/game-feel.md 9절, [cross:E]): 전체 캔버스 드래그가 위아래로 커서를 따라감 — `ContentDrag(dx, dy)`, `WindowPlacement.DragEdge`(가장자리 24px 스냅, 그 밖은 `DockEdge.None`으로 떠 있음), `WorldInClient(..., floatY)`, `GameRunner.StripPlace`/`StripY`(prefs `strip_y`, 초기화 키에 추가). 창 모드(전체 캔버스 아님)의 `StripEdge`는 그대로(떠 있음 → 아래).
@@ -281,3 +281,20 @@ Win32·GPU 동작은 전부 실기 재확인 필요.
 - PLAT-19: 클릭 판정이 예외를 내면 영영 멈추지 않고 "통과"로 답한 뒤 계속. PLAT-24: 게임은 하나만 실행(`forceSingleInstance`), Alt+Enter 전체화면 끔.
 - 남긴 것: PLAT-15(저장이 계속 실패할 때 알림 — 새 문구라 visual PR, `SaveWriter.FailuresInARow` 준비됨), PLAT-05(오디오 장치 변경 로그), PLAT-13(스크립트 몫 계측·캔버스 분리), PLAT-20(배율, B1), PLAT-23(`{}` 세이브, A).
 
+### E21 플랫폼 감사 3: 저장 알림·창 재적용·양보 중 항상 위·가짜 user32 (PLAT-15·23·18·22·09·05·13, 2026-12-26)
+가짜 user32로 요청 순서까지는 확인했고, 실제 Windows의 반응은 전부 실기 확인 필요(체크리스트 13).
+- **`tools/win32fake`(새 도구)**: `#if UNITY_STANDALONE_WIN` 가지는 지금까지 컴파일만 되고 어디서도 실행된 적이 없었다. 미리보기의 가짜 Unity + C로 쓴 가짜 user32/shell32(`win32.c`)로 돌린다. 22항목: 전체화면 양보, 항상 위, 클릭 통과, 최소화, 도킹, 투명 전환, 탐색기가 멈춘 동안 끌기. **머지 전 main 코드로 돌리면 3개가 실패**(아래 ★) — 고친 뒤 전부 통과. Windows가 실제로 그렇게 움직인다는 증명은 아니다.
+- ★ **P5 후보 하나 확인·수정**: 양보(전체화면 앱 뒤로 물러남) 중에 작업 영역이 바뀌면(전체화면 게임이 해상도를 바꿀 때) 창을 다시 맞추면서 `SetAlwaysOnTop(true)`를 불러 그 게임 위로 올라갔다. → 양보 중에는 안 올림. 사용자가 본 "들쭉날쭉"이 이것인지는 모름. 항상 위를 잃으면 앞에 있던 창 클래스를 로그에(`always-on-top re-applied (in front: …)`, `not on top: … always on top itself`).
+- ★ **PLAT-22**: 최소화 중에 요청된 창 재적용은 크기를 못 얻어 헛돌고 잊혔다 → 복원된 첫 프레임에 함. ★ 자동 재적용 제한의 첫 쉼 60 → 10초(도킹 뒤 맞춰지기까지 57초 → 15초 안). 쉰 뒤 60초 안에 또 걸리면 전처럼 60초라 진짜 되풀이는 막힌다.
+- **PLAT-15**: 저장이 3번 이어서 실패하면(약 1분) 팝업 한 번, 다시 되면 알림 한 줄. **PLAT-23**: 더 새 버전의 세이브를 피해 따로 저장할 때 팝업, 빌드마다 한 번(`save_newer_told`).
+- **PLAT-18**: 데이터 초기화 때 `save.before-reset.json` 한 벌(10분 넘게 한 게임만, 게임은 안 읽음). 되살리려면 끄고 `save.json`으로 이름 바꾸기. 화면에는 안내하지 않음.
+- **PLAT-09(E 몫)**: 이벤트 전달 목록 재사용, `TransparentUi`가 Graphic 수백 개 배열을 1초마다 새로 만들지 않음(가짜 런타임에서 한 번에 21KB → 1.9KB).
+- **P0·P8·PLAT-13·05 로그**: 워치독 자국을 "다른 스크립트 / UI 배치·그리기 / 프레임 사이"로 나눔(전에는 GameRunner 뒤가 한 덩어리). `[hitch]`에 그 ms·GC 횟수·프로세스 메모리. `[perf]`에 **힙 최저값**(GC 직후 값에 가까움 — 이것이 줄마다 오르면 누수, 평평하면 아님), GC 횟수, 그림·아이콘 수, 프레임당 ms(이 스크립트 / 나머지 / 배치+그리기). 소리 장치가 바뀌면 `[audio] … sound output restarted`.
+- 확인만 한 것: **PLAT-21** 고쳐져 있음(탐색기가 1.5초씩 멈춘 동안 60프레임을 끌어도 주 스레드 호출 0번, 기다린 프레임 없음). PLAT-18 한 번에 교체·PLAT-22 복원 직후 확인도 됨. `sh - 80` 대체값은 창 핸들이 없을 때만(그대로 둠). PLAT-11은 조합이 유한해 그대로 두고 그림 수를 `[perf]`에 남김. PLAT-28 조치 없음(`PropertyFuzzTests`·`FuzzTests`는 고정 시드). PLAT-17은 그대로 둠이 기본(선택지: `analysis-1226/leftovers.md` 0절).
+- 남은 것: PLAT-10과 PLAT-09 소리 쪽(D), `BadgeStates`(B2), `UiRoot`의 배열(B1). 멈춘 디스크가 답을 아예 안 하면(실패가 아니라 매달림) 저장 알림이 안 뜬다.
+
+### E22 CI 미리보기 시간 (2026-12-26, PR #217 `stream/platform-ci`)
+- 미리보기 단계 851·1239초(최근 두 실행) → **143초**(#217, 시드 셋 모두 통과). CI 한 번 전체는 14~21분 → **3분 35초**, 이제 가장 긴 잡은 Unity API(3분 21초).
+- `render.py`가 그리기 하나마다 창 전체 크기의 층을 만들던 것을 그 그림 크기만큼만 만든다 [cross:B1]. 같은 JSON으로 PNG 500장이 바이트까지 같음. 이 환경에서 한 벌 약 1분. `RENDER_JOBS=n`이면 여러 장 동시에.
+- `ui_preview.sh`는 시드 셋을 동시에 돌리고 줄 앞에 `[시드]`를 붙인다. 하나가 죽어도 나머지는 끝까지 돌고 결과가 남는다.
+- 시드 91901의 `no enemy to set on fire`는 main(8a24c93)에서도 같음: `Liveliness`가 `g.Enemies.Clear()`로 적을 지우는데, 그 스테이지의 적이 이미 다 나온 뒤면 새 적이 영영 안 온다(게임이 아니라 검사 쪽 문제) → B1.

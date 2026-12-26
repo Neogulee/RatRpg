@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,6 +17,7 @@ namespace RatRpg.Unity
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
         private static Material _mat;
         private static bool _tried;
+        private static readonly List<Graphic> _graphics = new List<Graphic>(512); // reused: this runs every second for days
 
         private static Material Mat
         {
@@ -30,17 +32,24 @@ namespace RatRpg.Unity
             }
         }
 
-        /// <summary>Swap materials on every active Graphic (call when transparency changes and about once a second,
-        /// to catch UI built since). Cheap enough at 1 Hz for a few hundred graphics.</summary>
+        /// <summary>Swap materials on every Graphic (call when transparency changes and about once a second, to catch UI
+        /// built since). Walks the canvases into one reused list instead of FindObjectsByType's new array of hundreds
+        /// (PLAT-09); hidden graphics are included, so a menu is right on its first frame.</summary>
         public static void Apply(bool transparent)
         {
             var m = Mat;
             if (m == null) return;
-            foreach (var g in Object.FindObjectsByType<Graphic>(FindObjectsSortMode.None))
+            foreach (var c in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
             {
-                if (transparent) { if (g.material == g.defaultMaterial) g.material = m; }
-                else if (g.material == m) g.material = null; // back to the default
+                if (!c.isRootCanvas) continue; // reached through its root
+                c.GetComponentsInChildren(true, _graphics);
+                foreach (var g in _graphics)
+                {
+                    if (transparent) { if (g.material == g.defaultMaterial) g.material = m; }
+                    else if (g.material == m) g.material = null; // back to the default
+                }
             }
+            _graphics.Clear();
         }
 #else
         public static void Apply(bool transparent) { }

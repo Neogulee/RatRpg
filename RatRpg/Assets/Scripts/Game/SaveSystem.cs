@@ -19,6 +19,9 @@ namespace RatRpg.Unity
         /// <summary>How the last <see cref="Load"/> went (null on first launch). Recovered = an older backup was used.</summary>
         public static SaveFiles.LoadResult LastLoad { get; private set; }
 
+        /// <summary>A newer build's save is in the folder; this build left it alone and keeps its own files beside it.</summary>
+        public static bool NewerKept { get { return Files.NewerKept; } }
+
         public static double NowUnix() { return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0; }
 
         /// <summary>Newest readable save: save.json, else the newest of the 3 rotating backups. Null on first launch.</summary>
@@ -53,6 +56,9 @@ namespace RatRpg.Unity
             }
         }
 
+        /// <summary>Saves that failed since the last good one (0 = the disk is fine, or nothing was saved yet).</summary>
+        public static int FailuresInARow { get { return _writer == null ? 0 : _writer.FailuresInARow; } }
+
         /// <summary>Save as a single copy-pasteable line (backup or moving to another PC).</summary>
         public static string Export(Game g)
         {
@@ -68,6 +74,7 @@ namespace RatRpg.Unity
             catch (Exception) { return null; }
         }
 
-        public static void Delete() { Writer.DeleteAll(); }
+        /// <param name="keepCopy">Keep the save as save.before-reset.json (worth it once there is progress to lose).</param>
+        public static void Delete(bool keepCopy = false) { Writer.DeleteAll(keepCopy); }
     }
 }
