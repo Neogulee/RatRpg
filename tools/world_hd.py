@@ -145,9 +145,15 @@ def far(biome):
     c = Canvas(PERIOD, FAR_H)
     cloud, f1, f2 = P(biome, 'cloud'), P(biome, 'far'), P(biome, 'far2')
     rnd = random.Random('far' + biome)
-    for i in range(10):                                   # cloud band, lower half
-        cx = i * 32 + rnd.randint(0, 12)
-        for j in range(3): c.ell(cx + j * 10 - 10, 52 - (j % 2) * 5, 12, 9, cloud, wrap=True)
+    # clouds in the lower half. 12-26: they were ten equal clouds touching into one belt with an even scalloped top,
+    # which over a desktop read as a band laid across the strip; now separate clouds of different sizes and heights
+    # with sky between them. The sewer is underground: no sky (its old wall hid the belt; the ruin would not).
+    x = rnd.randint(0, 14)
+    while biome != 'sewer' and x < PERIOD - 8:
+        n, r = rnd.choice((2, 3, 3, 4)), rnd.choice((8, 10, 11, 13))
+        base = 52 + rnd.randint(-7, 5)
+        for j in range(n): c.ell(x + j * (r - 2), base - (j % 2) * (r // 2), r, r * .72, cloud, wrap=True)
+        x += n * (r - 2) + r + rnd.randint(10, 38)
     if biome == 'meadow':
         for x in range(PERIOD):
             top = int(58 - 8 * wave(x, 2, .3) - 5 * wave(x, 5, 1.7))
@@ -161,18 +167,52 @@ def far(biome):
         for x in range(PERIOD):
             for y in range(int(70 - 4 * wave(x, 3, 0)), FAR_H): c.put(x, y, f1)
     elif biome == 'sewer':
-        for x0 in range(0, PERIOD, 80):                   # brick arches + pipes
-            c.rect(x0, 30, x0 + 79, FAR_H - 1, f1)
-            c.ell(x0 + 40, FAR_H - 2, 24, 32, None)
-            c.rect(x0 + 6, 20, x0 + 11, FAR_H - 1, f2); c.rect(x0 + 3, 18, x0 + 14, 21, f2)
-        for x0 in range(0, PERIOD, 80):
-            for y in range(int(FAR_H - 34), FAR_H):
-                for x in range(x0 + 16, x0 + 65):
-                    if ((x + .5 - (x0 + 40)) / 24) ** 2 + ((y + .5 - (FAR_H - 2)) / 32) ** 2 <= 1: c.put(x, y, None)
+        # 12-26: the far wall was one slab with a ruler-straight top; over a desktop (transparent mode, user's
+        # screenshot) it stood there like a pane of glass. Now the ruin of an aqueduct: runs of arches of different
+        # heights whose tops have crumbled, fallen spans where the desktop shows through, stand pipes and a chimney.
+        rnd = random.Random('far-sewer-ruin')
+        def run(x0, x1, top, arches, fall_l=0, fall_r=0, upper=()):
+            """A stretch of wall from x0 to x1 (top row `top`) on arches [(centre x, half width, height)]. fall_l / fall_r:
+            how many cells of its end have fallen away in steps. upper: [(xa, xb, rise)] stretches where a course or two
+            of the storey above still stands, so no run keeps one height for long."""
+            tops = {}
+            for x in range(x0, x1 + 1):
+                t = top
+                for (xa, xb, rise) in upper:
+                    if xa <= x <= xb: t = top - min(rise, 3 * (1 + min(x - xa, xb - x) // 2))           # stepped shoulders
+                if fall_l and x - x0 < fall_l: t = top + int((fall_l - (x - x0)) * 1.35 // 3 * 3)       # brick-high steps
+                if fall_r and x1 - x < fall_r: t = max(t, top + int((fall_r - (x1 - x)) * 1.35 // 3 * 3))
+                tops[x] = t
+            x = x0 + rnd.randint(3, 9)
+            while x < x1 - 4:                                                              # bricks missing along the top
+                w, d = rnd.choice((3, 4, 4, 6)), rnd.choice((2, 2, 3, 5))
+                for xx in range(x, min(x1, x + w)): tops[xx] += d
+                x += w + rnd.randint(5, 14)
+            for x, t in tops.items():
+                for y in range(min(t, FAR_H - 1), FAR_H): c.put(x % PERIOD, y, f1)
+            for (cx, rx, ry) in arches:                                                    # the openings, a darker rim inside each
+                for y in range(FAR_H - ry - 3, FAR_H):
+                    for x in range(cx - rx - 3, cx + rx + 4):
+                        d = ((x + .5 - cx) / rx) ** 2 + ((y + .5 - (FAR_H - 1)) / ry) ** 2
+                        if d <= 1: c.put(x % PERIOD, y, None)
+                        elif d <= 1.16 and c.get(x % PERIOD, y) is not None: c.put(x % PERIOD, y, f2)
+        def pipe(x, top, cap=3, w=5):
+            c.rect(x, top, x + w - 1, FAR_H - 1, f2); c.rect(x - cap, top - 3, x + w - 1 + cap, top, f2)
+        run(10, 96, 37, [(34, 17, 30), (74, 15, 26)], fall_l=5, fall_r=16, upper=[(44, 62, 6)])               # two arches, the right end fallen
+        pipe(118, 15)                                                                      # a tall stand pipe ...
+        c.rect(123, 44, 138, 46, f2); c.rect(136, 44, 138, 58, f2)                         # ... with an elbow down to the next run
+        run(132, 214, 29, [(156, 16, 36), (193, 14, 30)], fall_l=9, fall_r=4, upper=[(168, 184, 9), (200, 209, 3)])            # the tall run
+        c.rect(218, 62, 229, FAR_H - 1, f1); c.rect(222, 55, 226, 61, f1)                  # a pier left standing where a span fell
+        pipe(240, 26, cap=2, w=4)
+        run(250, 306, 44, [(276, 17, 27)], fall_l=3, fall_r=13, upper=[(254, 266, 6)])                          # a low run, its shoulder gone
+        for (x, y) in ((101, 71), (104, 74), (99, 76), (232, 73), (236, 76), (311, 72), (314, 75), (4, 74)):   # rubble where spans fell
+            c.rect(x, y, x + rnd.choice((2, 3)), FAR_H - 1, f1)
+        for (cx, cy, r) in ((112, 9, 4), (117, 5, 3), (236, 20, 3)): c.ell(cx, cy, r, r * .8, cloud)       # steam off the pipes
     elif biome == 'catcastle':
-        for x in range(PERIOD):
-            for y in range(56, FAR_H): c.put(x, y, f1)   # wall
-            if x % 12 < 6: c.put(x, 55, f1); c.put(x, 54, f1)
+        for x in range(PERIOD):                           # the curtain wall: three heights between the towers, real merlons
+            top = 58 if 40 <= x < 150 else 52 if 150 <= x < 250 else 61      # (12-26: it was one line with 2px teeth, a ruled edge)
+            for y in range(top, FAR_H): c.put(x, y, f1)
+            if x % 8 < 4: c.rect(x, top - 3, x, top - 1, f1)
         for (x0, h) in ((40, 40), (150, 58), (250, 46)):
             c.rect(x0 - 8, FAR_H - h, x0 + 8, FAR_H - 1, f2)
             c.tri(x0, FAR_H - h - 1, 10, 14, f1)
@@ -192,7 +232,8 @@ def mid(biome):
     m1, m2 = P(biome, 'mid'), P(biome, 'mid2')
     for x in range(PERIOD):
         top = int(MID_H - (16 + 6 * wave(x, 2, 0) + 4 * wave(x, 5, 1.3)))
-        if biome == 'sewer': top = MID_H - 12 - (x * 37 % 7) // 2
+        if biome == 'sewer':                              # heaps of fallen brick, in brick-high steps (12-26: it was a
+            top = MID_H - (7 + int(4 * wave(x, 3, .9) + 3.5 * wave(x, 7, 2.3) + 4) // 2 * 2) - (x * 37 % 7) // 4   # railing, one height all along)
         for y in range(top, MID_H): c.put(x, y, m1 if y > top + 1 else m2)
     for (bx, r) in ((40, 12), (68, 8), (152, 14), (236, 10), (292, 8)):
         base = int(MID_H - (16 + 6 * wave(bx, 2, 0) + 4 * wave(bx, 5, 1.3)))
