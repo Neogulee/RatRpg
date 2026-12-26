@@ -50,7 +50,6 @@ public static unsafe class Win32Fake
             if (eachFrame != null) eachFrame();
             if (W->Iconic == 0) { Screen.width = W->Game.Ri - W->Game.L; Screen.height = W->Game.B - W->Game.T; }
             FakeRuntime.Frame(0.05f);
-            DrawMaterials();
             if (W->ShellHeld == 0) ShellAnswers();
         }
     }
@@ -82,9 +81,8 @@ public static unsafe class Win32Fake
         int wrong = 0;
         foreach (var g in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None))
         {
-            if (!g.gameObject.activeInHierarchy) { g.MaterialDirty = true; continue; } // rebuilt when shown (OnEnable)
-            if (g.MaterialDirty) { g.Drawn = g.material; g.MaterialDirty = false; }
-            if (!_watchMaterials) continue;
+            g.RebuildMaterial();
+            if (!_watchMaterials || !g.IsActive()) continue;
             if ((g.Drawn != UnityEngine.UI.Graphic.CanvasDefault) == Runner.FullCanvas) { _drawnRight++; continue; }
             wrong++;
             if (_firstWrong == null) _firstWrong = g.gameObject.name;
@@ -127,6 +125,7 @@ public static unsafe class Win32Fake
         System.IO.File.WriteAllText(System.IO.Path.Combine(FakeRuntime.DataPath, "save.json"), RatRpg.Core.SaveCodec.Serialize(new RatRpg.Core.GameState { RngState = 8041 }));
         AppDomain.CurrentDomain.ProcessExit += (_, __) => { try { System.IO.Directory.Delete(FakeRuntime.DataPath, true); } catch (Exception) { } };
 
+        FakeRuntime.Drawing = DrawMaterials;
         Console.WriteLine("start");
         typeof(Bootstrap).GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
         Runner = UnityEngine.Object.FindAnyObjectByType<GameRunner>();
@@ -143,6 +142,7 @@ public static unsafe class Win32Fake
         Dock();
         SeeThroughSwitch();
         DragWithExplorerHung();
+        MaterialSwapIgnored(); // last: the old way stays on for the rest of the session
 
         foreach (var e in FakeRuntime.Exceptions) Check("no exceptions", false, e);
         Console.WriteLine(_failed == 0 ? "win32fake: all passed" : "win32fake: " + _failed + " FAILED");
@@ -213,6 +213,55 @@ public static unsafe class Win32Fake
         UiRoot.Current.ShowPopup("title", "body", "ok", null, null, null);
         Run(0.05f);
         CheckMaterials("a popup in its first frame");
+    }
+
+    /// <summary>A Unity in which swapping the shared default material changes nothing: noticed from what is drawn, said once,
+    /// and every graphic gets the material by hand as it used to.</summary>
+    private static void MaterialSwapIgnored()
+    {
+        Console.WriteLine("see-through material, if Unity ignored the swap");
+        Check("no false alarm until now", !TransparentUi.FellBack, "fell back");
+        _watchMaterials = false;
+        var ownMat = new Material(new Shader { name = "Own" });
+        var own = UiKit.Image("Own", UiRoot.Current.transform.GetChild(0), Color.white);
+        own.material = ownMat;
+        UnityEngine.UI.Graphic.SharedDefaultFixed = true;
+        var said = new System.Collections.Generic.List<string>();
+        UnityEngine.Debug.Warned = l => { if (l.Contains("see-through material")) said.Add(l); };
+        Runner.Transparent = true;
+        Run(1f);
+        Check("noticed within a second, and back to the old way", TransparentUi.FellBack, "not");
+        Run(3f);
+        Check("one warning, with the count and the first one's path and shader", said.Count == 1 && said[0].Contains(" graphics drawn") && said[0].Contains("Canvas/") && said[0].Contains("(UI/Default)"), said.Count + ": " + string.Join(" | ", said));
+        int right, wrong;
+        Count(out right, out wrong);
+        Check("they have it after all, but for the last second's", right > 100 && wrong <= right / 10, wrong + " without, " + right + " with");
+        Check("one with a material of its own keeps it", own.Drawn == ownMat, "changed");
+        Runner.Transparent = false;
+        Run(0.2f);
+        Count(out right, out wrong);
+        Check("switched off: all back to Unity's default", right == 0 && wrong > 100 && own.Drawn == ownMat, right + " still with it");
+        Runner.Transparent = true;
+        Run(3f);
+        Count(out right, out wrong);
+        Check("on again: the old way at once, no second warning", right > 100 && wrong <= right / 10 && said.Count == 1, wrong + " without, " + right + " with, warnings " + said.Count);
+        // the shared default works again: a session that fell back must leave nothing of the swap behind
+        UnityEngine.UI.Graphic.SharedDefaultFixed = false;
+        Runner.Transparent = false;
+        Run(0.2f);
+        Count(out right, out wrong);
+        Check("off for good: nothing left behind", right == 0 && UnityEngine.UI.Graphic.defaultGraphicMaterial == UnityEngine.UI.Graphic.CanvasDefault, right + " still with it");
+        UnityEngine.Debug.Warned = null;
+    }
+
+    private static void Count(out int premul, out int plain)
+    {
+        premul = plain = 0;
+        foreach (var g in UnityEngine.Object.FindObjectsByType<UnityEngine.UI.Graphic>(FindObjectsSortMode.None))
+        {
+            if (!g.IsActive() || g.Drawn == null) continue;
+            if (g.Drawn == UnityEngine.UI.Graphic.CanvasDefault) plain++; else if (g.Drawn.shader.name.Contains("PremulAlpha")) premul++;
+        }
     }
 
     private static void Minimized()

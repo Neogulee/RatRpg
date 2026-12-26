@@ -759,6 +759,7 @@ namespace RatRpg.Unity
         {
             _msDraw = Math.Max(0, _work.Elapsed.TotalMilliseconds - _msOwn - _msOthers);
             _sumDraw += _msDraw;
+            TransparentUi.Verify(Time.unscaledTime);
             Watchdog.Phase = "between frames (showing the picture, sound device, Windows messages)";
         }
 
