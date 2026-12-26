@@ -453,6 +453,14 @@ namespace RatRpg.Unity
 
         private int _zoomInUse;
 
+        /// <summary>A place in the scene (layer units) as a strip position whose right half ends before the dock: what is
+        /// clicked there must not lie over the dock's buttons (a narrow strip).</summary>
+        private float ClearOfDock(float x, float half)
+        {
+            float to = SceneOffset + x * Zoom;
+            return DockReserve == null ? to : Mathf.Min(to, _rt.rect.width - DockReserve() - half - 2f);
+        }
+
         private void ApplyZoom()
         {
             _zoomInUse = FittingZoom();
@@ -549,6 +557,8 @@ namespace RatRpg.Unity
                 hv.ShowingAttack = atk;
                 float bob = AnimateHero(i, hv, u, walking, atk, dt); // frames: breathe / walk / happy / idle acts (R6)
                 hv.Root.anchoredPosition = new Vector2(hv.BaseX + lunge, GroundY - 4 + bob);
+                hv.HpBox.anchoredPosition = new Vector2(-lunge, -10); // the bar and the level stay put while the rat strikes: six in a row, they ran into the neighbour's
+                hv.Level.rectTransform.anchoredPosition = new Vector2(-lunge, -16);
                 bool alive = u.Alive;
                 hv.Sprite.color = !u.Alive ? new Color(0.4f, 0.4f, 0.45f, 0.7f) : hv.Hurt > 0 ? new Color(1f, 0.55f, 0.55f)
                     : u.PoisonTimer > 0 ? new Color(0.7f, 1f, 0.6f) : _heroTintNow; // day/night tint (C B plan)
@@ -665,7 +675,7 @@ namespace RatRpg.Unity
             {
                 float frac = (float)(G.CartVisibleTimer / Balance.CartVisibleTime);
                 var crt = _cart.GetComponent<RectTransform>();
-                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(100, DesignWidth - 40, frac) * Zoom, (GroundY + 108) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3); // over the skill icons
+                crt.anchoredPosition = new Vector2(Mathf.Lerp(SceneOffset + 100 * Zoom, ClearOfDock(DesignWidth - 40, 30), frac), (GroundY + 108) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3); // over the skill icons
                 _cartArrow.rectTransform.anchoredPosition = new Vector2(0, 6 + Mathf.Abs(Mathf.Sin(Time.time * 5)) * 5);
             }
 
@@ -677,7 +687,7 @@ namespace RatRpg.Unity
                 float k = 1f - (float)(G.PupVisibleTimer / Balance.PupVisibleTime);
                 var prt = _pup.GetComponent<RectTransform>();
                 prt.sizeDelta = new Vector2(_pupW * Zoom, _pupH * Zoom);
-                prt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(30, DesignWidth - 30, k) * Zoom, (GroundY - 6) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 9)) * 4);
+                prt.anchoredPosition = new Vector2(Mathf.Lerp(SceneOffset + 30 * Zoom, ClearOfDock(DesignWidth - 30, _pupW * Zoom / 2f), k), (GroundY - 6) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 9)) * 4);
             }
 
             _uiTimer -= dt;

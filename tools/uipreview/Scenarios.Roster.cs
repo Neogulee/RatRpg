@@ -803,6 +803,22 @@ public static partial class PreviewProgram
                 Screen.width = w;
                 FakeRuntime.Run(2f);
                 CheckStripSix(w);
+                foreach (int at in g.StripOrder().Where((x, n) => n % 2 == 1)) // every other rat mid-strike: bars and levels still apart
+                    Fire(new GameEvent { Type = GameEventType.HeroAttack, A = (int)g.SlotClass(at), Slot = at, V = 5, S = "" });
+                FakeRuntime.Run(0.03f);
+                CheckStripSix(w);
+                // a lost pup at the end of its walk, and a cart just arriving, keep off the dock's buttons
+                var view = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+                double pupT = g.PupVisibleTimer, cartT = g.CartVisibleTimer;
+                g.PupVisibleTimer = 0.4; g.CartVisibleTimer = Balance.CartVisibleTime;
+                FakeRuntime.Run(0.05f);
+                foreach (var rt in new[] { view.PupRect, view.CartRect })
+                {
+                    if (!rt.gameObject.activeInHierarchy) throw new Exception("strip " + w + ": " + rt.gameObject.name + " is not out");
+                    if (rt.WorldRect.x + rt.WorldRect.width > view.DockEdge + 0.5f) throw new Exception("strip " + w + ": " + rt.gameObject.name + " lies over the dock");
+                }
+                g.PupVisibleTimer = 0; g.CartVisibleTimer = 0;
+                FakeRuntime.Run(0.1f);
                 RosterHoldFight(false); // the picture with somebody to fight
                 for (int k = 0; k < 60 && (k < 10 || g.Enemies.Count(u => u.Alive) < 2); k++) FakeRuntime.Run(0.1f);
                 RosterHoldFight(true);
@@ -880,14 +896,19 @@ public static partial class PreviewProgram
     {
         var order = G.StripOrder();
         if (order.Count != 6) throw new Exception("strip " + w + ": " + order.Count + " in the strip order");
-        float last = float.MaxValue, lastBar = float.MaxValue;
+        float last = float.MaxValue, lastBar = float.MaxValue, lastText = float.MaxValue;
         foreach (int slot in order)
         {
             var root = StripHero(Game.IsHomeSlot(slot) ? "Hero_" + G.SlotClass(slot) : "Hero_Seat" + (slot + 1));
             var bar = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "HpBg" && i.transform.parent == root).rectTransform.WorldRect;
             float x = bar.x + bar.width / 2;
             if (x >= last) throw new Exception("strip " + w + ": slot " + slot + " stands out of order");
-            if (bar.x + bar.width > lastBar) throw new Exception("strip " + w + ": hp bars overlap at slot " + slot);
+            if (bar.x + bar.width > lastBar - 2) throw new Exception("strip " + w + ": hp bars closer than 2px at slot " + slot);
+            var lv = FakeRuntime.All<UnityEngine.UI.Text>().First(t => t.gameObject.name == "Lv" && t.transform.parent == root);
+            float half = (RosterKit.ChipWidth(lv.text, 11) - 12) / 2; // drawn at its own size whatever the zoom
+            var lr = lv.rectTransform.WorldRect; float mid = lr.x + lr.width / 2;
+            if (mid + half > lastText - 2) throw new Exception("strip " + w + ": level texts run together at slot " + slot);
+            lastText = mid - half;
             if (bar.x < 0) throw new Exception("strip " + w + ": slot " + slot + " stands off the strip");
             last = x; lastBar = bar.x;
         }

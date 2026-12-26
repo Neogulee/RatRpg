@@ -36,6 +36,7 @@ namespace RatRpg.Unity
             public Button Swap, RowBtn;           // F3: front/back toggle under the portrait (tall cards)
             public float FlashUntil = -1f;
             public float BadgeX, BadgeY, StatsTop, CardW, CardH, TextX;
+            public float RowX;                    // left end of the bottom row's level buttons
             public string BadgeSig;
         }
 
@@ -154,11 +155,11 @@ namespace RatRpg.Unity
             r.B1.gameObject.SetActive(!training);
             r.Max.gameObject.SetActive(!training && hired && !Slim); // three to a row: no room (hold or right-click the level button)
             UiKit.SetFontSize(UiKit.Label(r.Auto), training ? 12 : 10);
-            if (training) UiKit.Place(r.Auto.GetComponent<RectTransform>(), 0, 0, 1, 0, r.BadgeX, 8, 8, -40);
+            if (training) UiKit.Place(r.Auto.GetComponent<RectTransform>(), 0, 0, 1, 0, r.RowX, 8, 8, -40);
             else UiKit.PlaceAt(r.Auto.GetComponent<RectTransform>(), 1, 0, -8, 8, AutoW, 32, 1, 0);
-            if (Slim) { if (!training) UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, r.BadgeX, 8, 8 + AutoW + 4, -40); return; }
+            if (Slim) { if (!training) UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, r.RowX, 8, 8 + AutoW + 4, -40); return; }
             UiKit.PlaceAt(r.Max.GetComponent<RectTransform>(), 1, 0, -(8 + AutoW + 4), 8, MaxW, 32, 1, 0);
-            UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, r.BadgeX, 8, 8 + AutoW + 4 + (hired ? MaxW + 4 : 0), -40); // two lines at 12px
+            UiKit.Place(r.B1.GetComponent<RectTransform>(), 0, 0, 1, 0, r.RowX, 8, 8 + AutoW + 4 + (hired ? MaxW + 4 : 0), -40); // two lines at 12px
         }
 
         private const float AutoW = 48, MaxW = 48;
@@ -280,6 +281,7 @@ namespace RatRpg.Unity
                 UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, left, 44, 8, nameH + (ownLine ? 30 : 4)); // the chip row lifts the bottom (RefreshBadges); pixel font [cross:B1]
                 r.StatsTop = nameH + (ownLine ? 30 : 4);
                 // bottom row: the level-up button and, beside it, the auto toggle (the name gets the card's full width)
+                r.RowX = left;
                 r.Training = -1; // placed on the next refresh (LayoutLevelRow)
                 if (Slim) LayoutSlim(r, cw, ch);
                 else UiKit.SetFontSize(r.Name, 14);
@@ -298,7 +300,7 @@ namespace RatRpg.Unity
             UiKit.PlaceAt(r.Portrait.rectTransform, 0, 1, 8, -8, pw, 49 * k, 0, 1);
             ShowHat(r.Hat, r.HatShown, k);
             r.HatScale = k;
-            r.BadgeX = left;
+            r.BadgeX = r.RowX = left;
             UiKit.SetFontSize(r.Name, SlimNameSize);
             UiKit.SetFontSize(r.Stats, 11);
             r.StatsTop = 42;
@@ -536,9 +538,18 @@ namespace RatRpg.Unity
             bool canSwap = (same > 0 || other) && unlocked; // nobody to swap with: no button (it read "↔ 0", UI-28); the row toggle takes its place
             if (r.Swap.gameObject.activeSelf != canSwap) r.Swap.gameObject.SetActive(canSwap);
             if (canSwap) UiKit.SetButton(r.Swap, same > 0 ? Loc.F("roster_swap_n", same) : Loc.Get("roster_swap"), true);
-            r.Swap.GetComponent<Image>().color = UiKit.Hex("6b5a8a");
             var swapRt = r.Swap.GetComponent<RectTransform>();
-            UiKit.PlaceAt(r.RowBtn.GetComponent<RectTransform>(), 0, 0, 8, canSwap ? 44 : 8, swapRt.sizeDelta.x, canSwap ? 22 : 32, 0, 0);
+            float under = swapRt.sizeDelta.x; // the column under the portrait
+            if (Slim)
+            {
+                // largest text: the word is wider than the small portrait; the button takes what it needs from the level button's end
+                under = r.TextX - 16;
+                float w = canSwap ? Mathf.Max(under, RosterKit.ChipWidth(UiKit.Label(r.Swap).text, 11)) : under;
+                swapRt.sizeDelta = new Vector2(w, swapRt.sizeDelta.y);
+                if (Mathf.Abs(r.RowX - (16 + w)) > 0.1f) { r.RowX = 16 + w; r.Training = -1; }
+            }
+            r.Swap.GetComponent<Image>().color = UiKit.Hex("6b5a8a");
+            UiKit.PlaceAt(r.RowBtn.GetComponent<RectTransform>(), 0, 0, 8, canSwap ? 44 : 8, under, canSwap ? 22 : 32, 0, 0);
             string trait = show && m.Trait != MemberTrait.None ? Loc.Get(MemberDef.TraitLocKey(m.Trait)) : null;
             string tag = show && m.Tag.HasValue ? RosterKit.TagWithInnate(m.Tag.Value) : null; // A13b: the keyword it is born with
             bool toggle = r.RowBtn.gameObject.activeSelf;

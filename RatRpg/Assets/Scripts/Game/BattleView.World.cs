@@ -96,6 +96,8 @@ namespace RatRpg.Unity
         private Image _sign;
         public RectTransform SignRect { get { return _sign != null ? _sign.rectTransform : null; } }
         public RectTransform CartRect { get { return _cart != null ? (RectTransform)_cart.transform : null; } }
+        /// <summary>Where the dock begins, in strip units (preview checks).</summary>
+        public float DockEdge { get { return _rt.rect.width - (DockReserve != null ? DockReserve() : 0f); } }
         public RectTransform PupRect { get { return _pup != null ? (RectTransform)_pup.transform : null; } }
 
         /// <summary>Is the pointer over the signpost (its hover tells the zone and goal)?</summary>
