@@ -29,6 +29,7 @@ namespace RatRpg.Core
             Add("settings_next_monitor_hint", "누를 때마다 다음 모니터로 옮겨 가요", "Moves to the next monitor each time");
             Add("set_language_hint", "한국어 ↔ English", "한국어 ↔ English");
             Add("set_uizoom_hint", "띠와 메뉴를 통째로 키우거나 줄여요. 자동은 화면 크기에 맞춰요", "Scales the strip and the menu together. Auto follows your screen size");
+            Add("set_charzoom_hint", "쥐들과 땅을 키우거나 줄여요. 픽셀이 흐려지지 않게 정수 배율만", "Makes the rats and the ground bigger or smaller. Whole numbers only, so pixels stay crisp");
             Add("set_toasts_hint", "\"중요한 것만\"은 첫 발견·이주·엔딩·막힘 도움말만 보여 줘요", "\"Important only\" keeps first finds, migrations, the ending and hints when stuck");
             Add("set_volume_hint", "공격·동전·알림 소리. 0이면 꺼져요", "Hits, coins and notices. 0 turns them off");
             Add("set_music_hint", "지역마다 다른 배경 음악. 0이면 꺼져요", "The tune of each land. 0 turns it off");
@@ -39,8 +40,10 @@ namespace RatRpg.Core
             Add("set_bg_hint", "다른 창에서 일하는 동안의 소리: 그대로, 작게, 끄기", "Sound while you work in another window: same, quieter or off");
             Add("set_keep_hint", "이 등급부터 보관함에 남기고 나머지는 광석으로 바꿔요. 키워드 장비는 늘 남겨요", "Gear of this rarity and up goes to the stash, the rest becomes ore. Keyword gear is always kept");
             Add("set_help_hint", "다섯 쪽짜리 짧은 설명서", "A short guide in five pages");
-            Add("set_export_hint", "세이브를 글자로 복사해요. 메모장에 붙여 넣어 보관하세요", "Copies your save as text. Paste it somewhere safe");
-            Add("set_import_hint", "복사해 둔 세이브를 불러와요. 바꾸기 전에 한 번 물어봐요", "Loads a copied save. Asks before replacing this one");
+            Add("set_export_hint", "세이브를 글자로 바꿔 클립보드에 복사해요. 메모장에 붙여 넣어 보관하세요", "Copies your save to the clipboard as text. Paste it somewhere safe");
+            Add("set_export_short", "세이브 내보내기", "Export save");
+            Add("set_import_short", "세이브 가져오기", "Import save");
+            Add("set_import_hint", "클립보드에 복사해 둔 세이브를 불러와요. 바꾸기 전에 한 번 물어봐요", "Loads the save you copied to the clipboard. Asks before replacing this one");
             Add("set_reset_hint", "모든 진행을 지워요. 지우기 전에 한 번 물어봐요", "Erases all progress. Asks first");
             Add("set_frame_clear", "투명 모드에서는 창 테두리가 없어요. 투명 모드를 끄면 쓸 수 있어요", "There is no window frame while see-through is on. Turn that off to use this");
             Add("set_numstyle", "숫자 표기: {0}", "Numbers: {0}");

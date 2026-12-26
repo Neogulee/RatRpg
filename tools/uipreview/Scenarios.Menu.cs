@@ -13,6 +13,8 @@ public static partial class PreviewProgram
     {
         ChestOpens();
         MenuPages();
+        SettingsWhole();
+        GoldAgrees();
         SettingsRows();
         GearUpkeep();
         EmptyPlots();
@@ -375,6 +377,73 @@ public static partial class PreviewProgram
         });
     }
 
+    /// <summary>
+    /// User 12-26: the settings ended in half a button. With the rows only Windows has, in every language and text size:
+    /// the whole page shows at once; in a short opaque window it scrolls, and scrolled down the last button is whole.
+    /// </summary>
+    private static void SettingsWhole()
+    {
+        SettingsTab.ShowWindowsRows = true;
+        OnDesk(() =>
+        {
+            foreach (var lang in new[] { "ko", "en" })
+            {
+                if (Loc.Lang != lang) Runner.SetLanguage(lang);
+                for (int size = 0; size < UiRoot.TextScales.Length; size++)
+                {
+                    MenuUi.TextSizeIndex = size;
+                    FakeRuntime.Run(0.3f);
+                    OpenTab(5);
+                    var list = FakeRuntime.All<ScrollRect>().First(r => r.gameObject.name == "List");
+                    var view = list.viewport.WorldRect;
+                    foreach (var b in FakeRuntime.All<Button>().Where(b => b.gameObject.name == "B" || b.gameObject.name.StartsWith("Do_")))
+                    {
+                        var r = ((RectTransform)b.transform).WorldRect;
+                        if (r.y < view.y - 0.1f || r.y + r.height > view.y + view.height + 0.1f) throw new Exception("settings " + lang + " text " + size + ": " + FakeRuntime.ButtonText(b) + " is cut");
+                    }
+                    if (FakeRuntime.All<Image>().Any(i => i.gameObject.name == "ScrollThumb" && i.enabled)) throw new Exception("settings " + lang + " text " + size + ": a scroll bar on a page that fits");
+                    Shot("desk_clear_1920_settings_whole_" + lang + "_" + size);
+                }
+            }
+            MenuUi.TextSizeIndex = 1;
+            MenuUi.SetTransparent(false);
+            FakeRuntime.ClearBackground = false;
+            Screen.width = 1280; Screen.height = 300;
+            FakeRuntime.Run(0.3f);
+            OpenTab(5);
+            if (!FakeRuntime.All<Image>().Any(i => i.gameObject.name == "ScrollThumb" && i.enabled)) throw new Exception("a page longer than the window shows no scroll bar");
+            var sr = FakeRuntime.All<ScrollRect>().First(r => r.gameObject.name == "List");
+            sr.content.anchoredPosition = new Vector2(0, sr.content.rect.height - sr.viewport.rect.height);
+            FakeRuntime.Run(0.3f);
+            var last = ((RectTransform)Named("Do_set_reset").transform).WorldRect;
+            if (last.y < sr.viewport.WorldRect.y - 0.1f) throw new Exception("scrolled to the end, the last settings button is still cut");
+            Shot("07b_settings_short_end");
+        });
+        SettingsTab.ShowWindowsRows = false;
+    }
+
+    /// <summary>User 12-26: 23.2ab in the menu and 144ab on the dock at once. Whatever the gold does, the two say the same in every frame.</summary>
+    private static void GoldAgrees()
+    {
+        OnDesk(() =>
+        {
+            var g = G; double gold0 = g.S.Gold;
+            OpenTab(5);
+            var sign = FakeRuntime.All<Text>().First(t => t.gameObject.name == "Gold" && t.transform.parent.gameObject.name == "Dock");
+            var line = FakeRuntime.All<Text>().First(t => t.gameObject.name == "Value" && t.transform.parent.gameObject.name == "Resources" && t.text.Contains(Loc.Get("per_sec")));
+            var said = new HashSet<string>();
+            for (int i = 0; i < 90; i++)
+            {
+                g.S.Gold = 1e6 * (1 + i * 7 % 31); // up and down between reads, as auto-training does
+                FakeRuntime.Run(0.034f);
+                if (!line.text.StartsWith(sign.text + "<")) throw new Exception("menu gold " + line.text + " / dock gold " + sign.text);
+                said.Add(sign.text);
+            }
+            if (said.Count < 5) throw new Exception("the gold on screen hardly moved: " + said.Count + " figures in 3 s");
+            g.S.Gold = gold0;
+        });
+    }
+
     private static Button Named(string name, int n = 0)
     {
         var b = FakeRuntime.All<Button>().Where(x => x.gameObject.name == name).Skip(n).FirstOrDefault();
@@ -459,7 +528,6 @@ public static partial class PreviewProgram
                 if (FakeRuntime.All<Button>().Any(b => b.gameObject.name == "B" && b.GetComponentInChildren<Text>().text == size0)) throw new Exception("window size and strip length both shown while see-through");
             }
             else throw new Exception("the settings check expects the see-through canvas");
-            if (!FakeRuntime.All<Image>().Any(i => i.gameObject.name == "ScrollThumb" && i.enabled)) throw new Exception("a page longer than the window shows no scroll bar");
             // number style (DES-03): the row steps it, the whole UI follows
             int ns = G.S.NumberStyle; double gold = G.S.Gold;
             G.S.Gold = 1.59e28;
@@ -482,6 +550,11 @@ public static partial class PreviewProgram
             FakeRuntime.Run(0.3f);
             ExpectOnScreen(Loc.Get("set_boss_music_hint"), "boss drums help");
             Shot("desk_clear_1920_settings_help");
+            FakeRuntime.Unhover();
+            Row("set_worldzoom").GetComponent<TooltipSource>().OnPointerEnter(null);
+            FakeRuntime.Run(0.3f);
+            ExpectOnScreen(Loc.Get("keys_hint"), "the shortcuts, on the character zoom row");
+            Shot("desk_clear_1920_settings_keys");
             FakeRuntime.Unhover();
         });
     }

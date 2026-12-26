@@ -24,6 +24,7 @@ namespace RatRpg.Unity
         private ITab _tab;
         private int _tabIndex = -1;
         private float _refresh;
+        private string _goldSaid; // the shared snapshot the gold line was written from
         private static int _lastTab;
 
         private static readonly string[] TabKeys = { "tab_party", "tab_gear", "tab_village", "tab_migrate", "tab_records", "tab_settings" };
@@ -147,11 +148,17 @@ namespace RatRpg.Unity
         private void Update()
         {
             if (Mathf.Abs(((RectTransform)transform).rect.height - _laidH) > 0.5f) LayoutTabs();
+            var g = _ui.Game;
+            // the same snapshot in the same frame as the dock's sign (user 12-26: 23.2ab here, 144ab there)
+            string gold = _ui.GoldShown;
+            if (!ReferenceEquals(gold, _goldSaid))
+            {
+                _goldSaid = gold;
+                UiKit.SetText(_gold, gold + UiKit.Rich(" +" + NumberFormat.Short(g.GoldPerSecEma) + Loc.Get("per_sec"), UiKit.TextDim));
+            }
             _refresh -= Time.unscaledDeltaTime;
             if (_refresh > 0) return;
             _refresh = 0.2f;
-            var g = _ui.Game;
-            UiKit.SetText(_gold, NumberFormat.Short(g.S.Gold) + UiKit.Rich(" +" + NumberFormat.Short(g.GoldPerSecEma) + Loc.Get("per_sec"), UiKit.TextDim));
             UiKit.SetText(_ore, NumberFormat.Short(g.S.Ore));
             UiKit.SetText(_acorns, NumberFormat.Short(g.S.Acorns));
             UpdateBadges(g);
