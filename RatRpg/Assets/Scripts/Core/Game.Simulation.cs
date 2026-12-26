@@ -43,6 +43,7 @@ namespace RatRpg.Core
         {
             if (_off != null) { StepOffline(int.MaxValue); EndOffline(); } // one at a time: the absence under way is finished first
             if (!(seconds > 0)) seconds = 0; // NaN too
+            if (!(dt > 0) || double.IsInfinity(dt)) dt = 0.25; // a step of no length would never get there
             double cap = OfflineCapSeconds;
             _off = new OfflineReport
             {
