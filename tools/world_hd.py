@@ -507,7 +507,12 @@ DECOS = ['flower', 'grass', 'rock', 'clover', 'mushroom', 'fern', 'puddle', 'gra
 
 
 # ---------------------------------------------------------------- the dock: notice board + teapot teahouse + hanging money sign (B's fixed layout x2)
-DOCK_W, DOCK_H = 156, 80
+# B1's request (12-25): 156x88, the money sign 8px higher, so the teapot's lid knob shows under it. Until B1 and C switch
+# together, the picture stays 156x80 and B1 lifts the sign when it draws (Game/WorldArt.LiftSign, which stands down by
+# itself once the sprite is 88 rows). Set DOCK_LIFT = 8 to export the 88-row dock (hd_dock, hd_dock_open, lit_ of both):
+#   DOCK_LIFT=8 python3 tools/world_hd.py dock /tmp/dock88.png     a look at it without touching PixelArt.cs
+DOCK_LIFT = int(os.environ.get('DOCK_LIFT', '0'))
+DOCK_W, DOCK_H = 156, 80 + DOCK_LIFT
 
 
 def _area(x, y, w, h):
@@ -515,8 +520,8 @@ def _area(x, y, w, h):
     return x * 2, DOCK_H - (y + h) * 2, x * 2 + w * 2 - 1, DOCK_H - y * 2 - 1
 
 
-BOARD, DOOR, MONEY = _area(1, 13, 28, 21), _area(49, 0, 12, 14), _area(38, 27, 34, 9)
-TEAPOT_AT = (62, 13)                                                 # top-left of the 96x72 teapot picture in the dock
+BOARD, DOOR, MONEY = _area(1, 13, 28, 21), _area(49, 0, 12, 14), _area(38, 27 + DOCK_LIFT // 2, 34, 9)
+TEAPOT_AT = (62, 13 + DOCK_LIFT)                                     # top-left of the 96x72 teapot picture in the dock
 
 
 def dock(open_door=False):
@@ -656,3 +661,18 @@ def build_all():
         rows, pal = ground(b).rows()
         out.append(('ground_' + b, rows, pal))   # replaces art.py's 16x24 tile (same 48x72 units in the view)
     return out
+
+
+if __name__ == '__main__':                                  # python3 tools/world_hd.py dock <out.png>   the dock (closed | open) at 4x
+    import sys
+    from PIL import Image
+    if sys.argv[1:2] == ['dock']:
+        both = [dock().rows(), dock(True).rows()]
+        s = 4
+        im = Image.new('RGBA', (2 * (DOCK_W + 4) * s, (DOCK_H + 4) * s), (52, 60, 84, 255))
+        for i, (rows, pal) in enumerate(both):
+            for y, r in enumerate(rows):
+                for x, ch in enumerate(r):
+                    c = pal.get(ch)
+                    if c: im.paste(tuple(int(c[j:j + 2], 16) for j in (0, 2, 4)) + (255,), (i * (DOCK_W + 4) * s + (x + 2) * s, (y + 2) * s, i * (DOCK_W + 4) * s + (x + 3) * s, (y + 3) * s))
+        im.save(sys.argv[2]); print(sys.argv[2], im.size, '%dx%d' % (DOCK_W, DOCK_H))
