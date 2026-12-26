@@ -204,11 +204,12 @@ namespace RatRpg.Sim
             L("| 봇 | 구간 | 시간당 광석 | 처치 | 분해 | 이주 때 녹임(보상) | 캠프 | 주문 |");
             L("|---|---|---|---|---|---|---|---|");
             var lv = new StringBuilder();
+            const double every = 60; // fine enough to tell 5 % of an hour
             int[] marks = { 5, 10, 20, 30, 40, 50, 60 };
             foreach (var who in Who)
             {
                 var rs = new RunResult[n];
-                Parallel.For(0, n, i => rs[i] = Runner.Run(P(who), 20, (ulong)(3000 + i)));
+                Parallel.For(0, n, i => rs[i] = Runner.Run(P(who), 20, (ulong)(3000 + i), 0.2, every));
                 foreach (var (a, b) in new[] { (0.0, 2.0), (2.0, 5.0), (5.0, 10.0), (10.0, 20.0) })
                 {
                     // means, so the parts add up to the total
@@ -221,7 +222,7 @@ namespace RatRpg.Sim
                     double sum = by.Sum();
                     L($"| {who} | {a:0}~{b:0}h | {sum:0} | " + string.Join(" | ", by.Select(x => $"{x:0} ({100 * x / sum:0}%)")) + " |");
                 }
-                lv.Append($"| {who} | " + string.Join(" | ", marks.Select(m => { var ts = rs.Select(r => { var hit = r.OreSamples.FirstOrDefault(x => x.levels >= m); return hit.bySource == null ? 99 : hit.t / 3600; }).ToList(); double md = Med(ts); return md >= 99 ? "-" : md.ToString("0.0") + "h"; })) + " | " + Med(rs.Select(r => (double)r.OreSamples.Last(x => x.t <= 12 * 3600 + 1).levels)).ToString("0") + " |\n");
+                lv.Append($"| {who} | " + string.Join(" | ", marks.Select(m => { var ts = rs.Select(r => { var hit = r.OreSamples.FirstOrDefault(x => x.levels >= m); return hit.bySource == null ? 99 : hit.t / 3600; }).ToList(); double md = Med(ts); return md >= 99 ? "-" : md.ToString("0.00") + "h"; })) + " | " + Med(rs.Select(r => (double)r.OreSamples.Last(x => x.t <= 12 * 3600 + 1).levels)).ToString("0") + " |\n");
             }
             L("");
             L("건물 레벨 합이 닿는 시각(식탁 제외):");

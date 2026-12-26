@@ -210,7 +210,7 @@ namespace RatRpg.Core
 
         public static double SalvageValue(Item it)
         {
-            return Math.Round(Balance.SalvageOre[(int)it.Rarity] * (1 + 0.15 * (it.Zone - 1)));
+            return Math.Round(Balance.SalvageOre[(int)it.Rarity] * (1 + Balance.SalvageOrePerZone * (it.Zone - 1)));
         }
     }
 }

@@ -58,7 +58,8 @@ namespace RatRpg.Unity
             return Mathf.Max(1, (int)(Mathf.Min(2f, room / artPx) * k + 0.01f)) / k;
         }
 
-        private static string Mark(Item it) { return it == null ? "0" : it.Id + ":" + it.Zone + ":" + it.Rerolls; }
+        /// <summary>What a tile shows of an item. Not its zone: that moves for all gear at once (the detail card watches it).</summary>
+        private static string Mark(Item it) { return it == null ? "0" : it.Id + ":" + it.Rerolls; }
 
         private string Signature()
         {
