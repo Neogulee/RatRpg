@@ -29,6 +29,33 @@ namespace RatRpg.Core
             return n;
         }
 
+        /// <summary>
+        /// The build's tag count: what every home slot wears whether or not its hero is hired yet in this run, plus the free seats
+        /// someone sits in, plus their tags. In a fight <see cref="TagCount"/> counts (only who is there); this one is what the
+        /// party will have again once everybody is back, so choices about gear go by it (QA2-01: right after a migration the
+        /// keeper is alone, the fight's tiers read 0, and auto-equip traded the build away).
+        /// </summary>
+        public int BuildTagCount(KeywordTag t)
+        {
+            int n = 0;
+            for (int i = 0; i < PartySlots; i++)
+            {
+                if (SlotEmpty(i)) continue;
+                for (int part = 0; part < 3; part++) n += TagsOn(S.GetEquippedAt(i, (ItemSlot)part), t);
+                var m = SlotMember(i);
+                if (m != null && m.Tag == t) n++;
+            }
+            return n;
+        }
+        public int BuildTagTier(KeywordTag t) { return KeywordDef.Tier(BuildTagCount(t)); }
+
+        private static int TagsOn(Item it, KeywordTag t)
+        {
+            int n = 0;
+            if (it != null) foreach (var k in it.Keywords) if (k != Keyword.None && KeywordDef.TagOf(k) == t) n++;
+            return n;
+        }
+
         private readonly int[] _tierWas = new int[KeywordDef.TagCount];
         private bool _kwSeen; // the first refresh (new game / load) is not news
 

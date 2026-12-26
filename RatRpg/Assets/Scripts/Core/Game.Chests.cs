@@ -92,7 +92,7 @@ namespace RatRpg.Core
         public KeywordTag? MainTag()
         {
             int best = -1, n = 0;
-            for (int t = 0; t < KeywordDef.TagCount; t++) if (_tagCount[t] > n) { n = _tagCount[t]; best = t; }
+            for (int t = 0; t < KeywordDef.TagCount; t++) { int c = BuildTagCount((KeywordTag)t); if (c > n) { n = c; best = t; } } // also while the others wait to be hired again
             return best < 0 ? (KeywordTag?)null : (KeywordTag)best;
         }
     }
