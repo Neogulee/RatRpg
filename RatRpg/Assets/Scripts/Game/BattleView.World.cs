@@ -11,7 +11,7 @@ namespace RatRpg.Unity
     // Units inside the layers: 3 per art pixel, magnified by Zoom like the fighters, so everything is whole pixels.
     public sealed partial class BattleView
     {
-        private RectTransform _far, _mid, _edge, _props, _scenery;
+        private RectTransform _far, _mid, _edge, _props, _scenery, _endLayer;
         // trees, bushes and grass bits ride with the ground while the party marches (12-20: they stood still while the
         // ground and hills slid — "foreground trees don't move with the scroll"); one pattern of width _sceneryPeriod
         // laid twice and slid round, like the repeating layers. Camp, sign, flags and gate stay put: they are the map.
@@ -38,21 +38,88 @@ namespace RatRpg.Unity
         /// <summary>Builds the layer containers in drawing order: far, mid, edge (behind the ground tiles), then props.</summary>
         private void InitWorldBack()
         {
-            _far = WorldLayer("Far");
-            _mid = WorldLayer("Mid");
-            _edge = WorldLayer("GroundEdgeLayer"); // under the tiles: their grass tufts stay in front of the bumps
+            _backClip = ClipLayer("BackClip"); _edgeClip = ClipLayer("EdgeClip");
+            _far = WorldLayer("Far", _backClip);
+            _mid = WorldLayer("Mid", _backClip);
+            _edge = WorldLayer("GroundEdgeLayer", _edgeClip); // under the tiles: their grass tufts stay in front of the bumps
         }
+
+        // ---- the strip's own ends (UI-09): where it stops short of the screen's edge the ground breaks off (C's
+        // "ground_<biome>_end") instead of being cut straight down. The layers behind stop a little earlier, so what is
+        // still cut straight (hills, clouds) ends over the turf's lip; the bumps stop where the piece has its own.
+        private RectTransform _backClip, _edgeClip, _tileClip;
+        private readonly Image[] _ends = new Image[2]; // left, right
+        private readonly bool[] _endOn = new bool[2];
+        private string _endArtOf;
+        private bool _endArt;
+        private (string, int, int, int, bool, bool) _endKey;
+        private const float HdPx = TileW / 32f, EndBack = 6 * HdPx, EndBumps = 16 * HdPx;
+
+        private RectTransform ClipLayer(string name)
+        {
+            var rt = UiKit.Rect(name, _rt);
+            UiKit.Place(rt, 0, 0, 1, 1);
+            rt.gameObject.AddComponent<RectMask2D>();
+            return rt;
+        }
+
+        /// <summary>Does the strip stop before the screen does, on the left and on the right? Only see-through: an opaque window ends with its frame.</summary>
+        private void FindEnds(out bool left, out bool right)
+        {
+            left = right = false;
+            if (_endArtOf != _biomeKey) { _endArtOf = _biomeKey; _endArt = PixelArt.Get("ground_" + _biomeKey) != null && PixelArt.Get("ground_" + _biomeKey + "_end") != null; } // asked every frame: no new strings
+            if (!_transparent || !_endArt) return;
+            var run = _ui.Runner;
+            if (run != null && run.FullCanvas) { var w = run.WorldRect; left = w.X > 1; right = w.X + w.W < Screen.width - 1; }
+            else left = right = Screen.width < Screen.currentResolution.width - 1; // a window of the strip's own size
+        }
+
+        private void LayoutEnds()
+        {
+            if (_tileClip == null || string.IsNullOrEmpty(_biomeKey)) return;
+            bool left, right;
+            FindEnds(out left, out right);
+            int march = (int)_march % 16, across = (int)(_rt.rect.width / Zoom / HdPx + 0.01f); // whole art pixels, or the piece would sit between the tiles' pixels
+            var key = (_biomeKey, march, across, _zoomInUse, left, right);
+            if (key == _endKey) return;
+            _endKey = key;
+            _endOn[0] = left; _endOn[1] = right;
+            Clip(_backClip, EndBack); Clip(_edgeClip, EndBumps); Clip(_tileClip, TileW);
+            for (int i = 0; i < 2; i++)
+            {
+                if (_ends[i] == null)
+                {
+                    if (!_endOn[i]) continue;
+                    _ends[i] = UiKit.Image("GroundEnd", _endLayer, _tiles.Count > 0 ? _tiles[0].color : Color.white);
+                }
+                _ends[i].gameObject.SetActive(_endOn[i]);
+                if (!_endOn[i]) continue;
+                int at = i == 0 ? 0 : across - 32;
+                _ends[i].sprite = WorldArt.GroundEnd(_biomeKey, (((at + march * 2) % 32) + 32) % 32, i == 0); // the tiles' pattern goes on into it, marching too
+                UiKit.PlaceAt(_ends[i].rectTransform, 0, 0, at * HdPx, GroundY + TileSurface, TileW, TileH, 0, 1);
+            }
+        }
+
+        /// <summary>Cuts what lies in this layer that far from the strip's broken ends (not at an end that is the screen's edge).</summary>
+        private void Clip(RectTransform clip, float inset)
+        {
+            UiKit.Place(clip, 0, 0, 1, 1, _endOn[0] ? inset * Zoom : 0f, 0, _endOn[1] ? inset * Zoom : 0f, 0);
+        }
+
+        /// <summary>A sliding layer's place inside its clip: the clip's left edge moved in, the picture did not.</summary>
+        private float ClipShift(float inset) { return _endOn[0] ? -inset * Zoom : 0f; }
 
         private void InitWorldFront()
         {
+            _endLayer = WorldLayer("GroundEnds"); // over the tiles, under everything that stands on them
             _scenery = WorldLayer("Scenery"); // behind the camp, sign and flags
             _props = WorldLayer("Props");
             _critterLayer = WorldLayer("Critters");
         }
 
-        private RectTransform WorldLayer(string name)
+        private RectTransform WorldLayer(string name, RectTransform parent = null)
         {
-            var rt = UiKit.Rect(name, _rt);
+            var rt = UiKit.Rect(name, parent != null ? parent : _rt);
             UiKit.Place(rt, 0, 0, 1, 1);
             rt.pivot = Vector2.zero;
             return rt;
@@ -61,7 +128,7 @@ namespace RatRpg.Unity
         private void ZoomWorld(Vector3 v)
         {
             if (_far == null) return;
-            _far.localScale = v; _mid.localScale = v; _edge.localScale = v; _props.localScale = v; _scenery.localScale = v; _critterLayer.localScale = v;
+            _far.localScale = v; _mid.localScale = v; _edge.localScale = v; _props.localScale = v; _scenery.localScale = v; _endLayer.localScale = v; _critterLayer.localScale = v;
             _worldDirty = true;
         }
 
@@ -152,7 +219,7 @@ namespace RatRpg.Unity
             Color far, mid;
             BiomeTints(out far, out mid);
             var farSp = PhaseBand(WorldArt.Far(_biomeKey), "far"); var midSp = PhaseBand(WorldArt.Mid(_biomeKey), "mid"); // dawn/dusk/night bands (C)
-            if (WorldArt.Coloured(farSp)) far = new Color(1f, 1f, 1f, _biomeKey == "sewer" ? 0.32f : 0.5f); // already painted in the biome's pastels [cross:C]; the sewer's is one wall with a straight top, a pane of glass on the desktop unless fainter
+            if (WorldArt.Coloured(farSp)) far = new Color(1f, 1f, 1f, 0.5f); // already painted in the biome's pastels [cross:C]
             if (WorldArt.Coloured(midSp)) mid = new Color(1f, 1f, 1f, 0.5f);
             FillLayer(_far, _farImgs, farSp, "Far", GroundY - 2 * U, far, wUnits);
             FillLayer(_mid, _midImgs, midSp, "Mid", GroundY - 2 * U, mid, wUnits);
@@ -282,16 +349,30 @@ namespace RatRpg.Unity
             int before = (int)_march;
             if (G.Marching && !PartyCheering) _march += dt * MarchSpeed;
             _marchStep = (int)_march - before;
-            Slide(_far, 0.2f); Slide(_mid, 0.45f); Slide(_edge, 1f);
-            if (_scenery != null) _scenery.anchoredPosition = new Vector2(-((int)_march % _sceneryPeriodPx) * U * Zoom, 0); // with the ground
+            LayoutEnds();
+            Slide(_far, 0.2f, EndBack); Slide(_mid, 0.45f, EndBack); Slide(_edge, 1f, EndBumps);
+            if (_scenery != null) { _scenery.anchoredPosition = new Vector2(-((int)_march % _sceneryPeriodPx) * U * Zoom, 0); HideOverEnds(); } // with the ground
             int t = (int)_march % 16; // the 16-px ground tile
-            _groundTiles.anchoredPosition = new Vector2(-t * U * Zoom, 0);
+            _groundTiles.anchoredPosition = new Vector2(-t * U * Zoom + ClipShift(TileW), 0);
         }
 
-        private void Slide(RectTransform layer, float speed)
+        /// <summary>A tree or stone never hangs over a broken end, nor is it cut there: it is gone while it would.</summary>
+        private void HideOverEnds()
+        {
+            float slid = ((int)_march % _sceneryPeriodPx) * U, from = _endOn[0] ? 2 * HdPx : float.MinValue, to = _endOn[1] ? _rt.rect.width / Zoom - 2 * HdPx : float.MaxValue;
+            for (int i = 0; i < _sceneryUsed; i++)
+            {
+                var im = _sceneryImgs[i];
+                float x = im.rectTransform.anchoredPosition.x - slid, half = im.rectTransform.sizeDelta.x / 2f;
+                bool whole = x - half >= from && x + half <= to || x + half < from || x - half > to;
+                if (im.enabled != whole) im.enabled = whole;
+            }
+        }
+
+        private void Slide(RectTransform layer, float speed, float inset)
         {
             int s = (int)(_march * speed) % WorldArt.Period; // whole art pixels only
-            layer.anchoredPosition = new Vector2(-s * U * Zoom, 0);
+            layer.anchoredPosition = new Vector2(-s * U * Zoom + ClipShift(inset), 0);
         }
     }
 }
