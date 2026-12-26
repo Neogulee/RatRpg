@@ -1209,7 +1209,11 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.4f);
         Func<bool> popup = () => FakeRuntime.All<UnityEngine.UI.Text>().Any(t => t.gameObject.activeInHierarchy && t.text == Loc.Get("ending_title"));
         var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
-        g.ResetCombat(); // everyone on their feet, whatever the fight before this did
+        // everyone on their feet and staying there, whatever the fight before this did: a reset fight does not wake the fallen,
+        // and a stage too hard for them would lay them down again before they cheer (seed 8041)
+        g.ResetCombat();
+        foreach (var h in g.Heroes) h.Hp = h.MaxHp;
+        Runner.enabled = false;
         Fire(new GameEvent { Type = GameEventType.Ending });
         FakeRuntime.Run(0.1f);
         if (popup()) throw new Exception("ending: the popup came before the scene");
@@ -1226,6 +1230,8 @@ public static partial class PreviewProgram
         if (SpriteFactory.Get("hero_digger_happy") != null && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null && (im.sprite.name.Contains("_happy") || im.sprite.name.Contains("_cheer"))))
             throw new Exception("ending: the party does not cheer");
         Shot("desk_clear_1920_ending");
+        g.TransitionTimer = 0;
+        Runner.enabled = true;
         FakeRuntime.Run(RatRpg.Unity.BattleView.EndingLength);
         if (battle.EndingPlaying || !popup()) throw new Exception("ending: no popup after the scene");
         Shot("desk_clear_1920_ending_popup");

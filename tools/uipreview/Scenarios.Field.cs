@@ -183,12 +183,15 @@ public static partial class PreviewProgram
             {
                 g.S.Stage = (b * BiomeDef.ZonesPerBiome + 2) * Balance.StagesPerZone + 4;
                 g.ResetCombat(); g.TransitionTimer = 0;
-                FakeRuntime.Run(0.2f);
+                foreach (var h in g.Heroes) h.Hp = h.MaxHp;
                 Screen.width = 1920;
                 margins(320, 320);
+                Runner.enabled = false; // these are far too hard for the party: seen, not fought
                 CheckEnds(biomes[b], true, true, wrong);
                 Shot("desk_clear_1920_ends_" + biomes[b]);
+                Runner.enabled = true;
             }
+            Runner.enabled = false;
             foreach (int zoom in new[] { 4, 5, 6 })
             {
                 BattleView.WorldZoom = zoom;
@@ -215,6 +218,7 @@ public static partial class PreviewProgram
         }
         finally
         {
+            Runner.enabled = true;
             PlayerPrefs.DeleteKey("strip_margin_l"); PlayerPrefs.DeleteKey("strip_margin_r");
             BattleView.WorldZoom = zoomBefore;
             ui = FakeRuntime.All<UiRoot>().First();
@@ -223,6 +227,7 @@ public static partial class PreviewProgram
         }
         Screen.width = 1920; Screen.height = 1032;
         g.S.Stage = stageBefore; g.ResetCombat();
+        foreach (var h in g.Heroes) h.Hp = h.MaxHp;
         FakeRuntime.Run(0.4f);
         ClearNotices();
         if (wrong.Count > 0) throw new Exception("ends: " + wrong.Count + " wrong\n  " + string.Join("\n  ", wrong.Take(30)));
