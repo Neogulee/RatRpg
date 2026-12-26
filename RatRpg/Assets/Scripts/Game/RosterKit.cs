@@ -152,6 +152,26 @@ namespace RatRpg.Unity
             return t;
         }
 
+        /// <summary>
+        /// A rat's name with stars (and a level) on one line of a list row, whatever the name: five stars at the asked size, else
+        /// "★4", else a step smaller, else without the level. The longest names ("Persimmon the Ember Mage") wrapped into the next line.
+        /// </summary>
+        public static void NameLine(Text t, int size, float width, Member m, string level = null)
+        {
+            string name = MemberDef.NameOf(m), five = "  " + Stars(m.Stars), one = " " + UiKit.Rich("★" + m.Stars, UiKit.Accent);
+            string lv = level == null ? "" : "  " + UiKit.Rich(level, UiKit.TextDim);
+            foreach (int s in new[] { size, 12, 11 })
+            {
+                UiKit.SetFontSize(t, s);
+                foreach (string text in new[] { name + five + lv, name + one + lv })
+                    if (Fits(t, text, width)) { UiKit.SetText(t, text); return; }
+            }
+            UiKit.SetText(t, name + one);
+        }
+
+        /// <summary>Does this fit on one line of the label (an estimate a little on the safe side)?</summary>
+        public static bool Fits(Text t, string text, float width) { return ChipWidth(text, t.fontSize) - 12 <= width; }
+
         /// <summary>A light top edge and a dark bottom edge: this one can be pressed (the chips beside it are flat and dark, only to read).</summary>
         public static Button Raised(Button b)
         {

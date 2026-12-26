@@ -516,7 +516,7 @@ namespace RatRpg.Unity
                 else if (Slim || r.Tall)
                 {
                     // level on its own line, five stars after it where they fit, else "★4"
-                    nameLines = Math.Min(2, WrapLines(name, r.Name.fontSize, r.TextW)) + 1;
+                    nameLines = Math.Min(2, WrapLines(name, r.Name.fontSize, r.TextW * 1.02f)) + 1;
                     string lv = L > 0 ? Loc.F("level", L) : "";
                     if (lv != "") name += "\n" + UiKit.Rich(lv, UiKit.Accent);
                     if (stars) name += (lv == "" ? "\n" : "  ") + (RosterKit.ChipWidth(lv + "  ★★★★★", r.Name.fontSize) - 12 <= r.TextW * 1.06f ? RosterKit.Stars(mem.Stars) : UiKit.Rich("★" + mem.Stars, UiKit.Accent));

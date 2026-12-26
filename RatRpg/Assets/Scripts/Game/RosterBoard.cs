@@ -89,9 +89,11 @@ namespace RatRpg.Unity
                 var lines = About(g, m);
                 var now = g.SlotMember((int)m.Class); // About's last line but one, when somebody has the job
                 // the rat first (concept, 12-26): as big as whole screen pixels allow while its words keep their lines
-                float words = 40 + 6 + 15 * 4 + 6 + 52, k = tall ? RosterKit.FitScale(_cards, cw - 24, ch - 8 - 8 - words) : RosterKit.FitScale(_cards, cw * 0.4f, ch - 12);
+                const float nameH = 40, hireH = 48, lineU = 15; // units: name and stars, the button under the words, one line of words
+                float words = 4 + nameH + 2 + lineU * 4 + 10 + hireH, k = tall ? RosterKit.FitScale(_cards, cw - 24, ch - 4 - 8 - words) : RosterKit.FitScale(_cards, cw * 0.4f, ch - 12);
+                if (tall && k < 2) { words = 4 + nameH + 2 + lineU * 3 + 1 + hireH; k = RosterKit.FitScale(_cards, cw - 24, ch - 4 - 2 - words); } // a low card (2x text): one line of words less rather than a tiny rat
                 float pw = RosterKit.FaceW * k, ph = RosterKit.FaceH * k;
-                float plateH = !tall ? ch - 8 : Mathf.Max(ph + 8, ch - 4 - words);
+                float plateH = !tall ? ch - 8 : Mathf.Max(ph + 2, ch - 4 - words);
                 var plate = UiKit.Image("Plate", card, PartyTab.PlateColor(m.Class)).rectTransform;
                 UiKit.PlaceAt(plate, 0, 1, 4, -4, tall ? cw - 8 : pw + 4, plateH, 0, 1);
                 var floor = UiKit.Image("Floor", plate, new Color(0, 0, 0, 0.10f)).rectTransform;
@@ -102,15 +104,18 @@ namespace RatRpg.Unity
                 float top = tall ? 4 + plateH + 4 : 6, left = tall ? 8 : 16 + pw;
                 var anchor = tall ? TextAnchor.UpperCenter : TextAnchor.UpperLeft;
                 var name = UiKit.Text("Name", card, MemberDef.NameOf(m) + "\n" + RosterKit.Stars(m.Stars), 14, anchor);
-                UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -(top + 40), 8, top);
+                if (!RosterKit.Fits(name, MemberDef.NameOf(m), cw - left - 8)) UiKit.SetFontSize(name, 12);
+                UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -(top + nameH), 8, top);
                 var sub = UiKit.Text("Info", card, "", 12, anchor);
-                float room = ch - top - 44 - 50, lineH = sub.fontSize * 1.25f;
-                UiKit.Place(sub.rectTransform, 0, 0, 1, 1, left, 50, 8, top + 44);
+                float room = ch - top - nameH - 2 - hireH, lineH = sub.fontSize * 1.25f;
+                UiKit.Place(sub.rectTransform, 0, 0, 1, 1, left, hireH, 8, top + nameH + 2);
                 // short of lines: who has the job now goes first, then the quirk's description (both are in the tooltip or the cards);
                 // what hiring changes always stays
                 Func<int> need = () => { int c = 0; foreach (var l in lines) c += Math.Max(1, (int)Math.Ceiling((RosterKit.ChipWidth(l, sub.fontSize) - 12) / ((cw - left - 8) * 1.04f))); return c; };
                 if (need() * lineH > room + 2) { int at = lines.Count - 2; if (at > 0 && now != null) lines.RemoveAt(at); }
+                if (need() * lineH > room + 2) lines[lines.Count - 1] = AfterHire(g, m, true);
                 if (need() * lineH > room + 2) lines[0] = RosterKit.TraitName(m);
+                if (need() * lineH > room + 2 && m.Tag.HasValue) { lines[0] += "  " + RosterKit.TagName(m.Tag.Value); lines.RemoveAt(1); }
                 string info = string.Join("\n", lines.ToArray());
                 UiKit.SetText(sub, info);
                 var hire = UiKit.Button("Hire", card, "", null, 12);
@@ -127,6 +132,16 @@ namespace RatRpg.Unity
             var lines = new List<string>();
             lines.Add(m.Trait == MemberTrait.None ? UiKit.Rich(RosterKit.TraitName(m), UiKit.TextDim) : RosterKit.TraitName(m) + UiKit.Rich("  " + Loc.Get(MemberDef.TraitDescLocKey(m.Trait)), UiKit.TextDim));
             if (m.Tag.HasValue) lines.Add(RosterKit.TagWithInnate(m.Tag.Value));
+            string cls = Loc.Get("class_" + (int)m.Class);
+            var now = g.SlotMember((int)m.Class);
+            if (now != null) lines.Add(UiKit.Rich(Loc.F("roster_board_now", cls), UiKit.TextDim) + " " + RosterKit.Stars(now.Stars));
+            lines.Add(AfterHire(g, m, false));
+            return lines;
+        }
+
+        /// <summary>What hiring changes: how many of the class rest, and whether two could merge (short: without the class's name, the card has it).</summary>
+        private static string AfterHire(Game g, Member m, bool brief)
+        {
             int rest = 0;
             bool twin = false;
             foreach (var o in g.Members)
@@ -135,11 +150,8 @@ namespace RatRpg.Unity
                 if (!g.InParty(o)) rest++;
                 if (o.Stars == m.Stars && m.Stars < MemberDef.MaxStars) twin = true;
             }
-            string cls = Loc.Get("class_" + (int)m.Class);
-            var now = g.SlotMember((int)m.Class);
-            if (now != null) lines.Add(UiKit.Rich(Loc.F("roster_board_now", cls), UiKit.TextDim) + " " + RosterKit.Stars(now.Stars));
-            lines.Add(UiKit.Rich(Loc.F("roster_board_after", cls, rest, rest + 1), UiKit.TextDim) + (twin ? UiKit.Rich(" · " + Loc.Get("roster_board_twin"), UiKit.Good) : ""));
-            return lines;
+            string line = brief ? Loc.F("roster_board_after_s", rest, rest + 1) : Loc.F("roster_board_after", Loc.Get("class_" + (int)m.Class), rest, rest + 1);
+            return UiKit.Rich(line, UiKit.TextDim) + (twin ? UiKit.Rich(" · " + Loc.Get("roster_board_twin"), UiKit.Good) : "");
         }
 
         private static string Tip(Member m)

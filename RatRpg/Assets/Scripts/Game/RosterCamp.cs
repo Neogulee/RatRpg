@@ -153,12 +153,15 @@ namespace RatRpg.Unity
                 var face = UiKit.Icon("Face", row, "hero_" + HeroDef.Get(m.Class).Key, 1, false);
                 face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
                 RosterKit.PlaceFace(face, 8, 64);
-                var name = UiKit.Text("Name", row, MemberDef.NameOf(m) + "  " + RosterKit.Stars(m.Stars), 13, TextAnchor.LowerLeft);
+                var name = UiKit.Text("Name", row, "", 13, TextAnchor.LowerLeft);
+                float textW = _root.rect.width - 12 - 4 - left - (narrow ? 8 : buttonsW); // the list's own margins off
+                RosterKit.NameLine(name, 13, textW, m);
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -31, narrow ? 8 : buttonsW, 7);
                 string trait = m.Trait == MemberTrait.Diligent ? UiKit.Rich(RosterKit.TraitName(m) + " +50%", UiKit.Accent) : RosterKit.TraitName(m);
                 // in words too: the lit button alone told the job by colour
-                trait = (m.Job == CampJob.None ? UiKit.Rich(Loc.Get("roster_job_resting"), UiKit.TextDim) : UiKit.Rich(Loc.F("roster_job_now", Loc.Get("roster_job_" + (int)m.Job)), UiKit.Good)) + (m.Trait == MemberTrait.None ? "" : " · " + trait);
-                var sub = UiKit.Text("Sub", row, trait, 12, TextAnchor.UpperLeft, UiKit.TextDim);
+                string doing = (m.Job == CampJob.None ? UiKit.Rich(Loc.Get("roster_job_resting"), UiKit.TextDim) : UiKit.Rich(Loc.F("roster_job_now", Loc.Get("roster_job_" + (int)m.Job)), UiKit.Good));
+                var sub = UiKit.Text("Sub", row, doing, 12, TextAnchor.UpperLeft, UiKit.TextDim);
+                if (m.Trait != MemberTrait.None && RosterKit.Fits(sub, doing + " · " + trait, textW)) UiKit.SetText(sub, doing + " · " + trait); // else only the row's tooltip has the quirk
                 UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left, -53, narrow ? 8 : buttonsW, 33);
                 var buttons = new Button[4];
                 for (int b = 0; b < 4; b++)
