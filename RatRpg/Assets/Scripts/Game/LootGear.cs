@@ -561,7 +561,7 @@ namespace RatRpg.Unity
             if (it.Slot != ItemSlot.Charm)
             {
                 var mr = UiKit.Row("Main", _detail, 24, UiKit.WithAlpha(UiKit.Bg, 0.3f));
-                var mt = UiKit.Text("T", mr, Loc.F("item_main_" + (int)it.Slot, Math.Round(it.MainPct * g.ForgeMult)), 12);
+                var mt = UiKit.Text("T", mr, Loc.F("item_main_" + (int)it.Slot, Num(it.MainPct * g.ForgeMult, 0)), 12);
                 UiKit.Place(mt.rectTransform, 0, 0, 1, 1, 6, 6, 6, 0);
                 RollBar(mr, RollOf(it.MainRoll, true), 6, 100, 2, 3);
             }
@@ -572,7 +572,7 @@ namespace RatRpg.Unity
                 var a = it.Affixes[i];
                 bool forged = a.Type == AffixType.DmgPct || a.Type == AffixType.HpPct || a.Type == AffixType.GoldPct;
                 var row = UiKit.Row("Affix", _detail, 24, UiKit.WithAlpha(UiKit.Bg, 0.3f));
-                string says = Loc.F("affix_" + (int)a.Type, Math.Round(forged ? a.Value * g.ForgeMult : a.Value, 1));
+                string says = Loc.F("affix_" + (int)a.Type, Num(forged ? a.Value * g.ForgeMult : a.Value, 1));
                 var t = UiKit.Text("T", row, says, 12);
                 OneLine(t, DetailW - 104, 12, says);
                 UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 6, 96, 0);
@@ -637,6 +637,12 @@ namespace RatRpg.Unity
                 }
         }
 
+        /// <summary>A stat on the page: whole digits while they can be read, shortened from 100,000 on (stars multiply).</summary>
+        private static string Num(double v, int digits)
+        {
+            return v >= 1e5 ? NumberFormat.Short(v) : Math.Round(v, digits).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
         /// <summary>An ore lump before a price at the right end of a button.</summary>
         private static void OreLabel(Button b)
         {
@@ -694,7 +700,7 @@ namespace RatRpg.Unity
                 double d = Math.Round(a[k] - b[k], 1);
                 if (Math.Abs(d) < 0.05) continue;
                 string unit = k == (int)AffixType.LifeSteal ? "" : "%";
-                parts.Add(UiKit.Rich(Loc.Get("cmp_stat_" + k) + (d > 0 ? " ▲" : " ▼") + Math.Abs(d).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + unit, d > 0 ? UiKit.Good : UiKit.BadText));
+                parts.Add(UiKit.Rich(Loc.Get("cmp_stat_" + k) + (d > 0 ? " ▲" : " ▼") + Num(Math.Abs(d), 1) + unit, d > 0 ? UiKit.Good : UiKit.BadText));
             }
             if (cur != null && cur.Legendary != LegendaryEffect.None && it.Legendary != cur.Legendary)
                 parts.Add(UiKit.Rich(Loc.Get("cmp_lose_legend"), UiKit.BadText));
