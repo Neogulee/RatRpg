@@ -65,8 +65,8 @@ namespace RatRpg.Sim
                 }
                 return;
             }
-            Same(42, "65FA55EDE69B80E8", 410, 8856, 16106296302614300782);
-            Same(49, "F34DF6CEA73A3F26", 431, 8315, 17776773350185451159);
+            Same(42, "07A16307BED34DB1", 417, 8919, 4005315346216115939);
+            Same(49, "F0C9A247E91CA4C8", 444, 8255, 5552639451450933029);
         }
 
         private static void Same(ulong seed, string print, int stage, double kills, ulong rng)

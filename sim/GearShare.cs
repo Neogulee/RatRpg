@@ -178,8 +178,8 @@ namespace RatRpg.Sim
         {
             L("## 3. 이주 직후 속도 (직전 판 최고 스테이지 대비)");
             L("");
-            L("| 봇 | 구간 | 이주 5분 뒤 | 15분 뒤 | 이주 간격 | 첫 이주 |");
-            L("|---|---|---|---|---|---|");
+            L("| 봇 | 구간 | 이주 5분 뒤 | 15분 뒤 | 이주 간격 | 첫 이주 | 키워드 장비 이주 전→15분 뒤(평균) | 시너지 단계 합 전→15분 뒤(평균) | 단계가 깎인 이주 |");
+            L("|---|---|---|---|---|---|---|---|---|");
             foreach (var who in Who)
             {
                 var rs = new RunResult[n];
@@ -189,7 +189,9 @@ namespace RatRpg.Sim
                     var rc = rs.SelectMany(r => r.Reclimbs).Where(x => x.Time >= a * 3600 && x.Time < b * 3600).ToList();
                     var gaps = new List<double>();
                     foreach (var r in rs) for (int i = 1; i < r.PrestigeTimes.Count; i++) if (r.PrestigeTimes[i] >= a * 3600 && r.PrestigeTimes[i] < b * 3600) gaps.Add((r.PrestigeTimes[i] - r.PrestigeTimes[i - 1]) / 60);
-                    L($"| {who} | {a:0}~{b:0}h | {Med(rc.Where(x => x.At5 >= 0).Select(x => 100.0 * x.At5 / x.Before)):0}% | {Med(rc.Where(x => x.At15 >= 0).Select(x => 100.0 * x.At15 / x.Before)):0}% | {Med(gaps):0}분 | {(a == 0 ? Med(rs.Select(r => r.FirstPrestigeTime / 60)).ToString("0.0") + "분" : "")} |");
+                    var bl = rc.Where(x => x.Build != null && x.Build15 != null).ToList();
+                    string kept = bl.Count == 0 ? "- | - | -" : $"{bl.Average(x => x.Build[0]):0.00} → {bl.Average(x => x.Build15[0]):0.00} | {bl.Average(x => x.Build[1]):0.00} → {bl.Average(x => x.Build15[1]):0.00} | {100.0 * bl.Count(x => x.Build15[1] < x.Build[1]) / bl.Count:0}%";
+                    L($"| {who} | {a:0}~{b:0}h | {Med(rc.Where(x => x.At5 >= 0).Select(x => 100.0 * x.At5 / x.Before)):0}% | {Med(rc.Where(x => x.At15 >= 0).Select(x => 100.0 * x.At15 / x.Before)):0}% | {Med(gaps):0}분 | {(a == 0 ? Med(rs.Select(r => r.FirstPrestigeTime / 60)).ToString("0.0") + "분" : "")} | {kept} |");
                 }
             }
             L("");
