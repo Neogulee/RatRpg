@@ -112,6 +112,13 @@ namespace RatRpg.Unity
             return Mathf.Max(1, Mathf.Round(units * k)) / k;
         }
 
+        /// <summary>The biggest whole-pixel scale (canvas units per art pixel, like <see cref="ArtScale"/>) at which a hero fits a box.</summary>
+        public static float FitScale(Transform on, float maxW, float maxH)
+        {
+            float k = CanvasScale(on);
+            return Mathf.Max(1, Mathf.Floor(Mathf.Min(maxW / FaceW, maxH / FaceH) * k + 0.001f)) / k;
+        }
+
         /// <summary>Screen pixels per canvas unit where this lives.</summary>
         public static float CanvasScale(Transform on)
         {

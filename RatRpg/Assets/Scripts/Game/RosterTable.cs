@@ -79,8 +79,9 @@ namespace RatRpg.Unity
             UiKit.Clear(_seats);
             int n = Game.MaxPartySlots;
             var size = _seats.rect.size;
-            float gap = 6, w = Mathf.Min(112, (size.x - gap * (n - 1)) / n), x0 = (size.x - w * n - gap * (n - 1)) / 2;
-            float k = size.y >= 160 && w >= 86 ? 2 : 1, faceH = 49 * k, block = 8 + faceH + 10 + 26;
+            float gap = 6, w = Mathf.Min(150, (size.x - gap * (n - 1)) / n), x0 = (size.x - w * n - gap * (n - 1)) / 2;
+            const float under = 10 + 26; // the plank and the name line
+            float k = RosterKit.FitScale(_seats, w - 4, size.y - 8 - under), faceH = RosterKit.FaceH * k, block = 8 + faceH + under; // as big as the seats allow, whole screen pixels
             float top = Mathf.Max(0, (size.y - block) / 2);
             for (int i = 0; i < n; i++)
             {
@@ -94,11 +95,10 @@ namespace RatRpg.Unity
                 UiKit.PlaceAt(rt, 0, 1, x0 + i * (w + gap), -top, w, 8 + faceH, 0, 1);
                 if (m != null)
                 {
-                    var face = UiKit.Icon("Face", rt, "hero_" + HeroDef.Get(m.Class).Key, k);
+                    var face = UiKit.Icon("Face", rt, "hero_" + HeroDef.Get(m.Class).Key, k, false);
                     face.sprite = PartyTab.MemberFace(m) ?? face.sprite;
                     if (!here) face.color = new Color(0.2f, 0.2f, 0.25f, 1); // not hired yet this run
-                    var fr = face.rectTransform; // the size the icon was fitted to: whole screen pixels per art pixel
-                    UiKit.PlaceAt(fr, 0.5f, 0, 0, 0, fr.sizeDelta.x, fr.sizeDelta.y, 0.5f, 0);
+                    UiKit.PlaceAt(face.rectTransform, 0.5f, 0, 0, 0, RosterKit.FaceW * k, faceH, 0.5f, 0);
                 }
                 var mark = UiKit.Label(b);
                 UiKit.SetText(mark, m != null ? "" : empty ? UiKit.Rich("+", UiKit.Accent) : Loc.F("roster_table_shut", i - HeroDef.Count + 1));
