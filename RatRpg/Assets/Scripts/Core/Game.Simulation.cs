@@ -628,7 +628,7 @@ namespace RatRpg.Core
                 if (e.Cooldown > 0) continue;
                 e.Cooldown += e.Interval * EliteIntervalMult(e);
                 var target = e.Has(EnemyTrait.BackRow) ? MostWoundedHero() : RowTarget();
-                if (target == null) return;
+                if (target == null) break; // nobody left to hit: settle the wipe below in this same tick (CORE-19)
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
                 if (e.Has(EnemyTrait.BackRow) && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
                 if (e.Has(EnemyTrait.BackRow)) dmg *= TrophyBackRowMult;
