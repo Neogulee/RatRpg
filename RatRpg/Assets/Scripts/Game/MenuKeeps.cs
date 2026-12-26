@@ -93,7 +93,7 @@ namespace RatRpg.Unity
             return null;
         }
 
-        /// <summary>Puts the strip into the pop-up that was just opened: the box grows by its height, the words keep their place above it.</summary>
+        /// <summary>Puts the strip into the pop-up that was just opened: under the words, the box a little taller.</summary>
         public static void AddToPopup(UiRoot ui)
         {
             var layer = ui.PopupLayer;
@@ -101,12 +101,12 @@ namespace RatRpg.Unity
             var box = Child(layer.GetChild(layer.childCount - 1), "Box");
             var body = box != null ? Child(box, "Body") : null;
             if (body == null) return;
-            const float grow = Height + 8;
+            const float grow = 40, Wide = 356; // the box has some air under five lines of words already
             box.sizeDelta = new Vector2(box.sizeDelta.x, box.sizeDelta.y + grow);
-            body.offsetMin = new Vector2(body.offsetMin.x, body.offsetMin.y + grow); // above the strip
+            body.offsetMin = new Vector2(body.offsetMin.x, body.offsetMin.y + Height + 8); // above the strip
             var row = UiKit.Rect("Keeps", box);
-            UiKit.Place(row, 0, 0, 1, 0, 34, 50, 34, -(50 + Height));
-            new KeepsStrip(row, box.GetComponent<Image>().sprite != null).Refresh(ui.Game, box.sizeDelta.x - 68);
+            UiKit.PlaceAt(row, 0.5f, 0, 0, 50, Wide, Height, 0.5f, 0);
+            new KeepsStrip(row, box.GetComponent<Image>().sprite != null).Refresh(ui.Game, Wide);
         }
     }
 }

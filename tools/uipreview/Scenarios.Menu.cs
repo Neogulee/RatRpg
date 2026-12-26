@@ -689,6 +689,7 @@ public static partial class PreviewProgram
             // worse by the score, put on by hand: pinned, says so, and goes back to automatic
             if (!weak.Pinned || !Active("Pin")) throw new Exception("no pin on a piece put on by hand");
             ExpectOnScreen(Loc.Get("gear_pinned"), "why it stays");
+            FakeRuntime.Run(0.8f); // the glint fades
             Shot("desk_clear_1920_gear_pinned");
             Named("Unpin").onClick.Invoke(); FakeRuntime.Run(0.3f);
             if (weak.Pinned || Active("Pin") || Active("Unpin")) throw new Exception("the pin did not come off");

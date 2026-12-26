@@ -14,7 +14,7 @@ namespace RatRpg.Unity
     /// </summary>
     public sealed class GearTab : ITab
     {
-        private const float SideWide = 244f, SideNarrow = 212f, TileGap = 4f;
+        private const float SideWide = 244f, SideNarrow = 224f, TileGap = 4f;
 
         private UiRoot _ui;
         private RectTransform _area, _list, _scroll, _side, _detail;
@@ -172,7 +172,7 @@ namespace RatRpg.Unity
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, 6, -18, 4, 0);
                 var body = UiKit.Rect("Body", card);
                 UiKit.Place(body, 0, 0, 1, 1);
-                if (waiting) body.gameObject.AddComponent<CanvasGroup>().alpha = 0.5f;
+                if (waiting) body.gameObject.AddComponent<CanvasGroup>().alpha = 0.7f;
                 if (!g.SlotEmpty(slot)) Face(body, g.SlotClass(slot), g.SlotMember(slot), px, 3, 3);
                 for (int s = 0; s < 3; s++)
                     TileButton(waiting ? "WaitSlot" : "Slot", body, g.SlotEquipped(slot, (ItemSlot)s), (ItemSlot)s, px, FaceW * px + 6 + s * (tile + 3), 3, false);
@@ -488,7 +488,8 @@ namespace RatRpg.Unity
                 var a = it.Affixes[i];
                 bool forged = a.Type == AffixType.DmgPct || a.Type == AffixType.HpPct || a.Type == AffixType.GoldPct;
                 var row = UiKit.Row("Affix", _detail, 24, UiKit.WithAlpha(UiKit.Bg, 0.3f));
-                var t = UiKit.Text("T", row, Loc.F("affix_" + (int)a.Type, Math.Round(forged ? a.Value * g.ForgeMult : a.Value, 1)), 12);
+                string says = Loc.F("affix_" + (int)a.Type, Math.Round(forged ? a.Value * g.ForgeMult : a.Value, 1));
+                var t = UiKit.Text("T", row, says, LootArt.Width(says, 12) > DetailW - 104 ? 10 : 12);
                 UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 6, 96, 0);
                 RollBar(row, RollOf(a.Roll, false), 6, 100, 2, 3);
                 var b = UiKit.Button("Reroll", row, Loc.F("gear_reroll", NumberFormat.Short(rc)), () => _ui.Runner.Act(() => g.Reroll(it, ix)), 11);

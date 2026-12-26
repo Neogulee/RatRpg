@@ -74,7 +74,7 @@ namespace RatRpg.Core
             Add("gear_follows_zone", "수치는 이번 살림의 최고 지역({0})을 따라가요", "Numbers follow this run's best zone ({0})");
             Add("gear_waits_for", "{0} 대기 중", "waits for {0}");
             Add("gear_waiting", "기다리는 장비 — 영웅이 다시 오면 바로 입어요", "Waiting gear — worn as soon as its hero is back");
-            Add("gear_pinned", "손으로 고정: 자동 장착이 바꾸지 않아요", "Pinned by hand: auto-equip leaves it alone");
+            Add("gear_pinned", "손으로 고정: 자동으로 안 바뀜", "Pinned by hand: stays on");
             Add("gear_unpin", "자동으로 되돌리기", "Back to automatic");
             Add("gear_unpin_tip", "고정을 풀어요. 다음에 더 좋은 장비를 얻으면 알아서 갈아입어요", "Takes the pin off. The next better find goes on by itself");
             Add("roll", "굴림", "Roll");
