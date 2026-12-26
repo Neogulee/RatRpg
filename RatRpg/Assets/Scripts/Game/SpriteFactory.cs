@@ -10,6 +10,8 @@ namespace RatRpg.Unity
     {
         private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
         private static readonly HashSet<string> Missing = new HashSet<string>();
+        /// <summary>Sprites built so far, one small texture each (for the [perf] line).</summary>
+        public static int Count { get { return Cache.Count; } }
 
         public static Sprite Get(string key)
         {

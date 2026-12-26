@@ -487,6 +487,7 @@ namespace UnityEngine
     }
 
     public sealed class AudioListener : Behaviour { }
+    public static class AudioSettings { public delegate void AudioConfigurationChangeHandler(bool deviceWasChanged); public static event AudioConfigurationChangeHandler OnAudioConfigurationChanged; public static void Simulate(bool device) { if (OnAudioConfigurationChanged != null) OnAudioConfigurationChanged(device); } }
 
     public sealed class AudioSource : Behaviour
     {

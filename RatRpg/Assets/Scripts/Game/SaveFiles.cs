@@ -32,6 +32,12 @@ namespace RatRpg.Unity
         /// <summary>Single backup written by builds before rotation existed; still read as a last resort.</summary>
         public string LegacyBackupPath { get { return Path.Combine(Dir, _stem + ".bak.json"); } }
         public string CorruptPath { get { return Path.Combine(Dir, _stem + ".corrupt.json"); } }
+        /// <summary>The save as it was at the last data reset, never read by the game: a wrong click can be undone by hand
+        /// (quit, rename it to save.json).</summary>
+        public string BeforeResetPath { get { return Path.Combine(Dir, _stem + ".before-reset.json"); } }
+        /// <summary>The last <see cref="Load"/> met a newer build's save and left it alone (also when nothing here was readable
+        /// and Load returned null).</summary>
+        public bool NewerKept { get; private set; }
 
         /// <summary>Where a load came from.</summary>
         public sealed class LoadResult
@@ -54,9 +60,11 @@ namespace RatRpg.Unity
         public LoadResult Load(Func<string, bool> parse, Func<string, bool> isNewer = null, string ownTag = null)
         {
             _stem = "save";
+            NewerKept = false;
             var shared = Candidates();
             if (isNewer == null || !NewerComesFirst(shared, parse, isNewer)) return LoadFrom(shared, parse);
             _stem = "save." + ownTag;
+            NewerKept = true;
             Warn("save: a newer version's save is here; it stays as it is, this version uses " + Path.GetFileName(MainPath));
             var r = LoadFrom(Candidates(), parse);
             if (r == null)
@@ -231,8 +239,14 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Remove every save file (data reset).</summary>
-        public void DeleteAll()
+        /// <param name="keepCopy">Leave the current save behind as <see cref="BeforeResetPath"/>.</param>
+        public void DeleteAll(bool keepCopy = false)
         {
+            if (keepCopy)
+            {
+                try { if (File.Exists(MainPath)) File.Copy(MainPath, BeforeResetPath, true); }
+                catch (Exception e) { Warn("save: no copy from before the reset: " + e.Message); }
+            }
             var all = new string[BackupCount + 4];
             Candidates().CopyTo(all, 0);
             all[BackupCount + 3] = CorruptPath;
@@ -279,9 +293,9 @@ namespace RatRpg.Unity
         }
 
         /// <summary>Forget what is waiting and remove every save file.</summary>
-        public void DeleteAll()
+        public void DeleteAll(bool keepCopy = false)
         {
-            lock (_disk) { Interlocked.Exchange(ref _pending, null); _files.DeleteAll(); }
+            lock (_disk) { Interlocked.Exchange(ref _pending, null); _files.DeleteAll(keepCopy); }
         }
 
         private void Loop()

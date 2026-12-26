@@ -685,9 +685,7 @@ namespace RatRpg.Unity
                 WinRect work, full;
                 // our own rectangle even while minimized or maximized: MonitorFromRect copes with any
                 if (!GetWindowRect(fg, out fr) || !GetWindowRect(Handle, out wr) || !TryMonitor(ToWin(wr), out work, out full)) return false;
-                _cls.Length = 0;
-                GetClassNameW(fg, _cls, _cls.Capacity);
-                string cls = _cls.ToString();
+                string cls = ClassOf(fg);
                 uint style = (uint)GetWindowLongPtr(fg, GWL_STYLE).ToInt64();
                 if (!WindowPlacement.IsFullscreenApp(state, ToWin(fr), full, style, cls)) return false;
                 LastFullscreenClass = cls + ", " + ToWin(fr) + ", style 0x" + style.ToString("X8") + ", shell state " + state;
@@ -715,6 +713,7 @@ namespace RatRpg.Unity
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassNameW(IntPtr hWnd, System.Text.StringBuilder name, int max);
 
         private static readonly System.Text.StringBuilder _cls = new System.Text.StringBuilder(64);
+        private static string ClassOf(IntPtr h) { _cls.Length = 0; GetClassNameW(h, _cls, _cls.Capacity); return _cls.ToString(); }
 
         public static bool IsMinimized()
         {
@@ -936,6 +935,10 @@ namespace RatRpg.Unity
         }
         private const uint WS_EX_TOPMOST = 0x00000008;
 
+        /// <summary>After <see cref="EnsureTopmost"/>: null = the strip was on top (or minimized); else it had lost that, and
+        /// this window class was in front ("" = none or our own). For the log (playtest P5).</summary>
+        public static string TopmostLostTo;
+
         /// <summary>
         /// Always-on-top guard (called about once a second): if our window lost TOPMOST, put it back — but only while
         /// a normal app is in front. When the foreground is itself topmost (Start menu, tray flyouts, another pinned
@@ -946,16 +949,20 @@ namespace RatRpg.Unity
             try
             {
                 var h = Handle;
+                TopmostLostTo = null;
                 if (h == IntPtr.Zero || IsIconic(h)) return false;
                 if (((uint)GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64() & WS_EX_TOPMOST) != 0) return false;
                 var fg = GetForegroundWindow();
-                if (fg != IntPtr.Zero && fg != h && ((uint)GetWindowLongPtr(fg, GWL_EXSTYLE).ToInt64() & WS_EX_TOPMOST) != 0) return false;
+                bool other = fg != IntPtr.Zero && fg != h;
+                TopmostLostTo = other ? ClassOf(fg) : "";
+                if (other && ((uint)GetWindowLongPtr(fg, GWL_EXSTYLE).ToInt64() & WS_EX_TOPMOST) != 0) return false;
                 SetAlwaysOnTop(true);
                 return true;
             }
             catch (Exception) { return false; }
         }
 #else
+        public static string TopmostLostTo;
         public static bool EnsureTopmost() { return false; }
         public static void NoGhostWindow() { }
         public static bool GrowUp(int extra) { return false; }

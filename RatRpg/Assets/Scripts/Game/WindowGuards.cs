@@ -29,21 +29,26 @@ namespace RatRpg.Unity
 
     /// <summary>
     /// At most <see cref="Max"/> actions per <see cref="Window"/> seconds; past that, blocked for <see cref="Cooldown"/>
-    /// seconds (a guard against window-move/resize loops we have not foreseen). Counts everything for the [perf] log.
+    /// seconds (a guard against window-move/resize loops we have not foreseen). A first refusal can be shorter
+    /// (<see cref="FirstCooldown"/>): waking up in a dock moves the work area several times in a few seconds and is no loop;
+    /// being refused again within a cooldown of the last pause is. Counts everything for the [perf] log.
     /// </summary>
     public sealed class RateLimit
     {
         public readonly int Max;
-        public readonly float Window, Cooldown;
+        public readonly float Window, Cooldown, FirstCooldown;
+        /// <summary>Length of the latest pause.</summary>
+        public float Pause { get; private set; }
         public int Total { get; private set; }
         public int Blocked { get; private set; }
         private readonly float[] _times;
         private int _next, _count;
         private float _blockedUntil = -1f;
 
-        public RateLimit(int max, float windowSeconds, float cooldownSeconds)
+        public RateLimit(int max, float windowSeconds, float cooldownSeconds, float firstCooldownSeconds = -1f)
         {
             Max = max; Window = windowSeconds; Cooldown = cooldownSeconds;
+            FirstCooldown = firstCooldownSeconds < 0f ? cooldownSeconds : firstCooldownSeconds;
             _times = new float[max];
         }
 
@@ -53,7 +58,9 @@ namespace RatRpg.Unity
             if (now < _blockedUntil) { Blocked++; return false; }
             if (_count == Max && now - _times[_next] < Window)
             {
-                _blockedUntil = now + Cooldown;
+                Pause = _blockedUntil < 0f || now - _blockedUntil >= Cooldown ? FirstCooldown : Cooldown;
+                _blockedUntil = now + Pause;
+                _count = 0; // a clean slate after the pause: what was held back must get through then
                 Blocked++;
                 return false;
             }

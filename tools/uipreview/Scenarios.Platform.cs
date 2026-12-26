@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using RatRpg.Core;
 using RatRpg.Unity;
 using UnityEngine;
 
@@ -12,6 +13,61 @@ public static partial class PreviewProgram
         DragStrip(true);
         DragStrip(false);
         RestoreFrameRate();
+        ReapplyWaitsForTheRestore();
+        NewerSaveNotice();
+        AudioSettings.Simulate(true); // a headset unplugged: only a log line, but it must not throw
+    }
+
+    /// <summary>A re-size asked for while minimized must not be spent on a window without a shape (PLAT-22).</summary>
+    private static void ReapplyWaitsForTheRestore()
+    {
+        int w0 = Screen.width, h0 = Screen.height;
+        WindowTools.SimulatedMinimized = true;
+        FakeRuntime.Run(0.2f);
+        Screen.width = 777; // any size a re-apply would not leave
+        Runner.ReapplyWindow();
+        FakeRuntime.Run(1.5f);
+        if (Screen.width != 777) throw new Exception("re-apply: ran while minimized (" + Screen.width + " wide)");
+        WindowTools.SimulatedMinimized = false;
+        FakeRuntime.Run(0.2f);
+        if (Screen.width == 777) throw new Exception("re-apply: forgotten after the restore");
+        Screen.width = w0; Screen.height = h0;
+        FakeRuntime.Run(0.4f);
+    }
+
+    /// <summary>An old exe finds a newer build's save (PLAT-23): the popup fits in both languages, and is shown once.</summary>
+    private static void NewerSaveNotice()
+    {
+        string old = GameState.CurrentVersion.ToString(), dir = System.IO.Path.Combine(FakeRuntime.DataPath, "newer");
+        System.IO.Directory.CreateDirectory(dir);
+        string json = SaveCodec.Serialize(G.S).Replace("{\"v\":" + old + ",", "{\"v\":" + (GameState.CurrentVersion + 1) + ",");
+        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "save.json"), json);
+        // the real loader on a folder of its own, then the real notice
+        var files = typeof(SaveSystem).GetField("_files", BindingFlags.NonPublic | BindingFlags.Static);
+        var last = typeof(SaveSystem).GetProperty("LastLoad");
+        object files0 = files.GetValue(null), last0 = last.GetValue(null);
+        string lang0 = Loc.Lang;
+        try
+        {
+            files.SetValue(null, new SaveFiles(dir));
+            if (SaveSystem.Load() != null || !SaveSystem.NewerKept) throw new Exception("newer save: not recognised");
+            var show = typeof(GameRunner).GetMethod("ShowSaveNews", BindingFlags.NonPublic | BindingFlags.Instance);
+            foreach (var lang in new[] { "ko", "en" })
+            {
+                Loc.Lang = lang;
+                PlayerPrefs.DeleteKey("save_newer_told");
+                show.Invoke(Runner, null);
+                FakeRuntime.Run(0.3f);
+                ExpectText(Loc.Get("save_newer_title"), "newer save popup (" + lang + ")");
+                Shot("21e_save_newer_" + lang);
+                FakeRuntime.Click(Loc.Get("ok"));
+                FakeRuntime.Run(0.2f);
+                show.Invoke(Runner, null);
+                FakeRuntime.Run(0.2f);
+                if (FakeRuntime.All<UnityEngine.UI.Text>().Any(t => t.gameObject.activeInHierarchy && t.text == Loc.Get("save_newer_title"))) throw new Exception("newer save: told twice");
+            }
+        }
+        finally { files.SetValue(null, files0); last.SetValue(null, last0); Loc.Lang = lang0; System.IO.Directory.Delete(dir, true); }
     }
 
     /// <summary>Hours away are caught up over several frames (CORE-11); quitting in the middle still saves all of it.</summary>
@@ -23,9 +79,9 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.05f);
         typeof(GameRunner).GetMethod("OnApplicationQuit", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(Runner, null);
         if (G.OfflineRunning || G.S.PlayTime - t0 < 3 * 3600 - 1) throw new Exception("offline: quitting half-way dropped time (" + (G.S.PlayTime - t0) + "s of 10800)");
-        var saved = RatRpg.Core.SaveCodec.Deserialize(System.IO.File.ReadAllText(System.IO.Path.Combine(FakeRuntime.DataPath, "save.json")));
+        var saved = SaveCodec.Deserialize(System.IO.File.ReadAllText(System.IO.Path.Combine(FakeRuntime.DataPath, "save.json")));
         if (Math.Abs(saved.PlayTime - G.S.PlayTime) > 1) throw new Exception("offline: the save on quitting has play time " + saved.PlayTime + ", the game " + G.S.PlayTime);
-        FakeRuntime.Click(RatRpg.Core.Loc.Get("ok"));
+        FakeRuntime.Click(Loc.Get("ok"));
         FakeRuntime.Run(0.2f);
     }
 
