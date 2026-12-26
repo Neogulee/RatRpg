@@ -476,8 +476,10 @@ public static partial class PreviewProgram
         if (mine == null) throw new Exception("roster: the notices do not hear a reset");
         mine.DynamicInvoke();
         if (RosterNotices.BoardNews) throw new Exception("roster: board news survived a reset");
+        double oreWas = s.Ore; s.Ore = 0; // ore for the expedition table is a reason of its own for the dot
         FakeRuntime.Run(0.5f);
         if (RosterBadge(FakeRuntime.All<Dock>().First())) throw new Exception("roster: the dock's dot stays after the news is gone");
+        s.Ore = oreWas;
         RosterNotices.BoardNews = true;
         ui.SetPanelOpen(true, 0);
         FakeRuntime.Run(0.3f);
@@ -643,6 +645,15 @@ public static partial class PreviewProgram
         ExpectText(Loc.F("roster_camp_n", 1), "camp count after a worker left");
     }
 
+    /// <summary>The swap button on one slot's card (cards with nobody to swap with have none, so counting buttons does not find it).</summary>
+    private static UnityEngine.UI.Button SwapOf(int slot)
+    {
+        var row = ((Array)typeof(PartyTab).GetField("_rows", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(RosterTab())).GetValue(slot);
+        var b = (UnityEngine.UI.Button)row.GetType().GetField("Swap").GetValue(row);
+        if (!b.gameObject.activeInHierarchy) throw new Exception("roster: slot " + slot + "'s card has no swap button");
+        return b;
+    }
+
     // F3b: the expedition table (locked / level 1 / 2), the free seats (empty, send, trade places, rest), two of a class,
     // and the strip with six rats at three widths
     private static void RosterSeats()
@@ -674,7 +685,7 @@ public static partial class PreviewProgram
             ExpectText(Loc.F("roster_table_short", NumberFormat.Short(g.TableUpgradeCost - 372)), "ore missing for the table");
             if (RosterButton("TableUp").interactable) throw new Exception("seats: the table can be built without the ore");
             Shot("desk_clear_1920_table_short");
-            s.Ore = 1200;
+            s.Ore = g.TableUpgradeCost * 1.5;
             // rats at rest: a second slinger, a better digger, a herbalist
             var sling2 = g.AddMember(HeroClass.Slinger, 4, MemberTrait.Brave, KeywordTag.Hunt);
             var dig2 = g.AddMember(HeroClass.Digger, 3, MemberTrait.Stubborn, KeywordTag.Stone);
@@ -718,7 +729,7 @@ public static partial class PreviewProgram
             ExpectText(Loc.Get("seat_buff_twice"), "second slinger's class effect line");
 
             // level 2, the last seat
-            s.Ore = 25000;
+            s.Ore = g.TableUpgradeCost * 1.25;
             FakeRuntime.Run(0.3f);
             RosterButton("SeatButton", 0).onClick.Invoke(); // the locked card leads to the table
             FakeRuntime.Run(0.3f);
@@ -743,7 +754,7 @@ public static partial class PreviewProgram
             // trade places from the home slinger's list: levels go along, gear stays
             int lvHome = g.SlotLevel(1), lvSeat = g.SlotLevel(4);
             var home = g.SlotMember(1);
-            RosterButton("Swap", 1).onClick.Invoke();
+            SwapOf(1).onClick.Invoke();
             FakeRuntime.Run(0.3f);
             Shot("desk_clear_1920_seats_trade");
             RosterButton("Trade").onClick.Invoke();
@@ -812,7 +823,7 @@ public static partial class PreviewProgram
             // back to rest: the seat empties, the strip closes up
             ui.SetPanelOpen(true, 0);
             tab();
-            RosterButton("Swap", 5).onClick.Invoke();
+            SwapOf(5).onClick.Invoke();
             FakeRuntime.Run(0.3f);
             RosterButton("Unseat").onClick.Invoke();
             FakeRuntime.Run(1.5f);

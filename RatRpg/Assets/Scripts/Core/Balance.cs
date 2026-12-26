@@ -180,11 +180,11 @@ namespace RatRpg.Core
         public static double MemberCatchUpFrac = 1.0;      // a member joining the party arrives at least at this share of the slot's current level (F4)
         // the expedition table (F3b): ore for its 1st / 2nd level (= the 5th / 6th party slot), open after the first migration like the notice board.
         // `slots 8 12`: 120/1200 opened both by 1.8h (active); 800/20000 = 1.6h and 4.7h, +2% best stage at 12h, other buildings unchanged
-        public static double[] TableCost = { 800, 20000 };
+        public static double[] TableCost = { 2000, 30000 }; // 12-26 with the orders in: was 800/20000 (casual ending 8.0 h over 48 seeds, floor 8.0)
         public static int TableUnlockPrestiges = 1;
         // training in a free slot costs the same whatever the class (home slots: 5 .. 25000 by class, which made a second digger
         // 100x a second ember mage): who to send is a question of role, stars, quirk and tag, not of price. Also the power knob.
-        public static double[] FreeSlotBaseCost = { 120, 1500 };
+        public static double[] FreeSlotBaseCost = { 1200, 1500 }; // 12-26: 5th was 120 (the 6th seat opens around the ending, so it can stay cheap; with the table price above and the smaller order pay: casual 8.0 -> 8.4 h, active 5.5 -> 5.7 h)
         public static double EmptySlotJoinFrac = 0.8;      // F3b: a rat sent to an empty free slot arrives at least at this share of the party's average level
         public static double TraitGluttonHeal = 2.0, TraitCuriousDiscount = 0.15, TraitTimidCut = 0.10, TraitBraveDmg = 0.15, TraitBraveAt = 0.7;
         public static double TraitLuckyLuck = 0.10, TraitStubbornHp = 0.2, TraitNimbleSpeed = 0.10;
@@ -301,13 +301,13 @@ namespace RatRpg.Core
         public static int[] OrderAwakenNeeds = { 60, 120 };
         public static int OrderEasyStamps = 5;           // the first few orders ask for less: the first wall (10-40 min) should already see one filled
         public static double OrderEasyFrac = 0.3;
-        public static double OrderGoldSeconds = 60;      // gold = this many seconds of income
+        public static double OrderGoldSeconds = 20;      // gold = this many seconds of income
         public static double OrderOreBase = 20, OrderOrePerZone = 0.15; // ore = base x (1 + this x (zone - 1))
-        public static double OrderKeys = 2;              // toward the next boss chest
+        public static double OrderKeys = 1;              // toward the next boss chest
         public static double OrderSwapSeconds = 1800;    // play time between swaps by hand
         public static double OrderStaleSeconds = 1800;   // no progress for this long (left the biome, never clicks carts): a new order comes by itself
         public static int OrderStampsPerTier = 10;
-        public static double RegularGoldBonus = 0.05;    // gold per regulars' tier
+        public static double RegularGoldBonus = 0.02;    // gold per regulars' tier
         public static int[] RegularGuestTiers = { 1, 3, 6, 10 }; // a regular of 3+ stars moves in
         public static double[] RegularStarWeights = { 0, 0, 65, 28, 7 };
         // lost pup: rare "look up" moment (A12). Separate dice from the fight.

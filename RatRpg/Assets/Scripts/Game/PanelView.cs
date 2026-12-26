@@ -211,8 +211,8 @@ namespace RatRpg.Unity
                 if (g.IsHeroUnlocked(h) && !g.S.IsHired(h) && g.S.Gold >= g.CostOf(h, 0)) Because(ref party, Loc.F("badge_hire", Loc.HeroName(h)));
             }
             if (g.BoardUnlocked && RosterNotices.BoardNews) Because(ref party, Loc.Get("badge_board"));
-            // F3b: ore for the next seat at the table (auto-build buys it by itself), or a seat standing empty while somebody rests
-            if (!g.AutoBuildOn && g.CanUpgradeTable()) Because(ref party, Loc.F("badge_table", NumberFormat.Short(g.TableUpgradeCost)));
+            // F3b: ore for the next seat at the table (auto-build takes it within seconds when somebody rests; ore that stays is for the player to decide), or a seat standing empty while somebody rests
+            if (g.CanUpgradeTable()) Because(ref party, Loc.F("badge_table", NumberFormat.Short(g.TableUpgradeCost)));
             for (int i = HeroDef.Count; i < g.PartySlots; i++)
                 if (g.SlotEmpty(i) && RosterPicker.AnyResting(g, i)) { Because(ref party, Loc.Get("badge_seat")); break; }
             string builds = null, talents = null;

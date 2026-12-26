@@ -416,7 +416,7 @@ namespace RatRpg.Unity
             if (g.PupsGrowing > 0)
             {
                 // the long form, else the short one where the header is narrow (large text), else only the tooltip has it
-                float room = _head.rectTransform.rect.width;
+                float room = _area.rect.width - 3 * (BoardW + 4) - 8; // up to the three buttons (the label itself is only as wide as its last text)
                 foreach (string key in PupLines)
                 {
                     string full = head + "  ·  " + UiKit.Rich(Loc.F(key, g.PupsGrowing, NumberFormat.Pct(g.NextPupGrowth)), UiKit.Good);
@@ -530,9 +530,12 @@ namespace RatRpg.Unity
             bool show = unlocked && m != null && !_compact;
             int same = 0; // resting rats who could take this slot: its class, or anyone for a free seat
             if (m != null) for (int c = 0; c < _resting.Length; c++) if (Game.IsHomeSlot(r.Slot) ? c == r.Slot : g.IsHeroUnlocked((HeroClass)c)) same += _resting[c];
-            bool canSwap = same > 0 && unlocked; // nobody to swap with: no button (it read "↔ 0", UI-28); the row toggle takes its place
+            // the list also trades places with, and rests, whoever sits at the table: a free seat always has it
+            bool other = m != null && g.CanUnassignSlot(r.Slot);
+            for (int i = HeroDef.Count; i < g.PartySlots && !other; i++) other = g.CanSwapSlots(r.Slot, i) && !g.SlotEmpty(i);
+            bool canSwap = (same > 0 || other) && unlocked; // nobody to swap with: no button (it read "↔ 0", UI-28); the row toggle takes its place
             if (r.Swap.gameObject.activeSelf != canSwap) r.Swap.gameObject.SetActive(canSwap);
-            if (canSwap) UiKit.SetButton(r.Swap, Loc.F("roster_swap_n", same), true);
+            if (canSwap) UiKit.SetButton(r.Swap, same > 0 ? Loc.F("roster_swap_n", same) : Loc.Get("roster_swap"), true);
             r.Swap.GetComponent<Image>().color = UiKit.Hex("6b5a8a");
             var swapRt = r.Swap.GetComponent<RectTransform>();
             UiKit.PlaceAt(r.RowBtn.GetComponent<RectTransform>(), 0, 0, 8, canSwap ? 44 : 8, swapRt.sizeDelta.x, canSwap ? 22 : 32, 0, 0);

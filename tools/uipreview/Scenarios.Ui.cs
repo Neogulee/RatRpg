@@ -1128,11 +1128,13 @@ public static partial class PreviewProgram
             var life = ((System.Collections.IList)typeof(RatRpg.Unity.BattleView).GetField("_life", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(view))[0];
             life.GetType().GetField("IdleKind").SetValue(life, 4); life.GetType().GetField("IdleT").SetValue(life, 0f); life.GetType().GetField("IdleDur").SetValue(life, 3f);
             life.GetType().GetField("SinceAttack").SetValue(life, 9f);
-            Runner.enabled = false; g.Enemies.Clear();
-            FakeRuntime.Run(0.1f);
+            // a quiet moment, whatever the fight was doing: nobody marching, fallen, cheering or mid-blow
+            Runner.enabled = false; g.Enemies.Clear(); g.TransitionTimer = 0; g.Heroes[0].Hp = g.Heroes[0].MaxHp; g.Heroes[0].Cooldown = 1;
+            life.GetType().GetField("HappyT").SetValue(life, 0f); life.GetType().GetField("AtkShow").SetValue(life, 0f);
+            FakeRuntime.Run(0.2f);
             bool sits = heroFrame("digger_sit");
             Runner.enabled = true;
-            if (!sits) throw new Exception("the sitting frame is never shown");
+            if (!sits) throw new Exception("the sitting frame is never shown (" + string.Join(",", FakeRuntime.All<UnityEngine.UI.Image>().Where(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null).Select(im => im.sprite.name)) + "; act " + life.GetType().GetField("IdleKind").GetValue(life) + ", since " + life.GetType().GetField("SinceAttack").GetValue(life) + ", alive " + g.Heroes[0].Alive + ")");
         }
         // swaying grass and critters
         bool sway = false;
