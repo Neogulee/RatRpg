@@ -8,6 +8,9 @@ happy, hurt, wind-up, strike, cheer, bare head) is derived from that base in cod
 
 build(key, pose, mood, bare, step) -> Frame with to_rows() / image()   (same call as heroes48.build)
 All coordinates below are in the 52x52 source; OFF[key] is where the 40x48 window starts.
+
+Hair styles (2026-12-26, tools/hero_styles.py): build(..., style=n) starts from heroes_tea_src/styles/<key>_s<n>.png
+instead, the same cleaned base frame with only the hair redrawn. styles(key) counts them (0 = the founder herself).
 """
 import os
 from PIL import Image
@@ -160,8 +163,23 @@ def _outlined(g, layers):
             if 0 <= nx < N and 0 <= ny < N and g[ny][nx] is None: g[ny][nx] = OUT
 
 
-def _load(key):
-    """The cleaned base frame as a 52x52 grid of hex strings / None (source coordinates)."""
+STYLES = os.path.join(SRC, 'styles')
+
+
+def styles(key):
+    """How many looks the hero has: 1 (as drawn) + the redrawn hair styles found (numbered from 1, no gaps)."""
+    n = 1
+    while os.path.exists(os.path.join(STYLES, '%s_s%d.png' % (key, n))): n += 1
+    return n
+
+
+def _load(key, style=0):
+    """The cleaned base frame as a 52x52 grid of hex strings / None (source coordinates, after the flip)."""
+    if style:                                                # already clean and flipped: written by tools/hero_styles.py
+        if (key, style) not in _base:
+            px = Image.open(os.path.join(STYLES, '%s_s%d.png' % (key, style))).convert('RGBA').load()
+            _base[(key, style)] = [[('%02x%02x%02x' % px[x, y][:3]) if px[x, y][3] >= 128 else None for x in range(N)] for y in range(N)]
+        return [r[:] for r in _base[(key, style)]]
     if key in _base: return [r[:] for r in _base[key]]
     sp = _spec_raw(key)
     im = Image.open(os.path.join(SRC, key + '.png')).convert('RGBA'); px = im.load()
@@ -276,8 +294,13 @@ def _lift_foot(g, keep, cols):
         g[n - 1][x] = None
 
 
+_ref = [None]                                                # the founder's frame at the same step, while a style is being built
+
+
 def _free(g, x, y, c):
-    if 0 <= x < N and 0 <= y < N and g[y][x] is None: g[y][x] = c
+    """Draw in an empty cell. For a hair style "empty" is read from the founder's frame, so what a strike throws lands
+    on the same cells whatever the hair (the lit_ overlays are the founder's)."""
+    if 0 <= x < N and 0 <= y < N and (_ref[0] or g)[y][x] is None: g[y][x] = c
 
 
 def _strike(g, key, sp, lean):
@@ -339,11 +362,17 @@ class Frame:
         return im
 
 
-def build(key, pose='idle', mood='open', bare=False, step=None):
+def build(key, pose='idle', mood='open', bare=False, step=None, style=0):
     """pose: idle | breathe | windup | atk | cheer | sit. mood: open | blink | happy | hurt. bare: no job headwear (a cosmetic
-    hat is worn instead). step: walk frame 0-3 (left foot up / both down / right foot up / both down)."""
+    hat is worn instead). step: walk frame 0-3 (left foot up / both down / right foot up / both down).
+    style: 0 the founder, 1.. a redrawn hair style (see styles())."""
+    return Frame(_grid(key, pose, mood, bare, step, style), _spec(key)['off'])
+
+
+def _grid(key, pose, mood, bare, step, style, fx=True):
     sp = _spec(key)
-    g = _load(key)
+    g = _load(key, style)
+    _ref[0] = _grid(key, pose, mood, bare, step, 0, fx=False) if (style and fx) else None
     if bare:
         for box, m in sp['bare']:
             x0, y0, x1, y1 = box
@@ -370,16 +399,17 @@ def build(key, pose='idle', mood='open', bare=False, step=None):
     lean = sp.get('lean', 1)
     if pose == 'atk':
         if lean: _shift_upper(g, sp['keep'], lean, 0)                 # leans into the strike, toward the enemies
-        _strike(g, key, sp, lean)
+        if fx: _strike(g, key, sp, lean)
     if pose == 'windup':                                              # gathering: the body settles a pixel and leans back
         _shift_upper(g, sp['keep'], -1 if lean else 0, 1)
-        if key == 'slinger': _pull(g, sp)
+        if key == 'slinger' and fx: _pull(g, sp)
+    _ref[0] = None
     if pose == 'breathe': _shift_upper(g, sp['keep'], 0, 1)           # breathing out
     if pose == 'sit':                                                 # resting: sunk down onto her heels, the shoes peeking out
         _shift_upper(g, sp['keep'], 0, 3)
     if step == 0: _lift_foot(g, sp['keep'], sp['feet'][0])
     if step == 2: _lift_foot(g, sp['keep'], sp['feet'][1])
-    return Frame(g, sp['off'])
+    return g
 
 
 if __name__ == '__main__':
