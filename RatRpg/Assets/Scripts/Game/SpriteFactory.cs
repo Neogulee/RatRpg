@@ -33,14 +33,49 @@ namespace RatRpg.Unity
         public static Sprite Get(string key, Member m)
         {
             if (MemberLook.IsPlain(m)) return Get(key);
-            string k = key + MemberLook.Suffix(m);
+            string look = MemberLook.Suffix(m);
+            Dictionary<string, Sprite> frames;
+            if (!Looks.TryGetValue(look, out frames)) Looks[look] = frames = new Dictionary<string, Sprite>();
             Sprite s;
-            if (Cache.TryGetValue(k, out s)) return s;
+            if (frames.TryGetValue(key, out s)) return s;
             var ps = PixelArt.Get(key);
             if (ps == null) return null; // optional frames (_cheer, _blink) are asked for with a fallback
             s = Build(MemberLook.Apply(ps, m));
-            Cache[k] = s;
+            frames[key] = s;
             return s;
+        }
+
+        // One set of frames per look (UI-35). The notice board brings three new looks at every refresh, and the looks of rats who
+        // never came or left stayed here for good: PruneLooks drops them.
+        private static readonly Dictionary<string, Dictionary<string, Sprite>> Looks = new Dictionary<string, Dictionary<string, Sprite>>();
+        private static readonly HashSet<string> Idle = new HashSet<string>();
+
+        /// <summary>Looks with frames in memory.</summary>
+        public static int LookCount { get { return Looks.Count; } }
+
+        /// <summary>
+        /// Destroy the frames of looks nobody wears. A look goes at the second call in a row that finds it unused, so a picture
+        /// on its way out (a list about to be rebuilt, a rat leaving the strip) never loses its sprite while still shown.
+        /// </summary>
+        public static void PruneLooks(HashSet<string> worn)
+        {
+            var drop = new List<string>();
+            foreach (var look in Looks.Keys)
+            {
+                if (worn.Contains(look)) Idle.Remove(look);
+                else if (!Idle.Add(look)) drop.Add(look);
+            }
+            foreach (var look in drop)
+            {
+                foreach (var s in Looks[look].Values)
+                {
+                    if (s == null) continue;
+                    UnityEngine.Object.Destroy(s.texture);
+                    UnityEngine.Object.Destroy(s);
+                }
+                Looks.Remove(look);
+                Idle.Remove(look);
+            }
         }
 
         private static Sprite Build(PixelSprite ps)

@@ -1,6 +1,6 @@
 namespace RatRpg.Core
 {
-    // Strings owned by stream B3 (B3 굴 식구 화면). Add new keys here only: Add("key", "한국어", "English");
+    // Strings owned by stream B3 (B3 찻집 식구 화면). Add new keys here only: Add("key", "한국어", "English");
     // Keys must be unique across all Loc files (a duplicate throws at startup).
     public static partial class Loc
     {
@@ -49,6 +49,9 @@ namespace RatRpg.Core
             Add("roster_board_cost", "도토리 {0}", "{0} acorns");
             Add("roster_board_acorns", "가진 도토리 {0} · 데려온 쥐는 레벨 없이 찻집에서 쉬어요(바꾸기로 원정에 보내요)", "Acorns: {0} · hired rats rest in the teahouse untrained (send them with Swap)");
             Add("roster_board_full", "찻집이 가득 찼어요 ({0}/{1}) — 바꾸기 목록에서 쉬는 식구를 내보내면 자리가 나요", "The teahouse is full ({0}/{1}) — release a resting rat from a Swap list to make room");
+            Add("roster_board_now", "지금 원정 {0}", "{0} on duty:");
+            Add("roster_board_after", "쉬는 {0} {1}→{2}", "Resting {0}: {1}→{2}");
+            Add("roster_board_twin", "합치기 ★+1 가능", "can merge ★+1");
             Add("roster_board_empty", "모두 데려왔어요. 새 얼굴을 기다려요.", "Everyone's hired. New faces will come.");
             Add("roster_toast_pup", "아기 쥐가 자라 찻집 식구가 됐어요: {0}", "A pup grew up and joined the teahouse: {0}");
             Add("roster_toast_join", "새 식구: {0}", "New rat in the teahouse: {0}");
@@ -75,10 +78,14 @@ namespace RatRpg.Core
             Add("roster_jobs_3", "정찰", "Scout");
             Add("roster_job_res_1", "광석 +{0}/시간 · 지금까지 {1}", "Ore +{0}/h · {1} dug so far");
             Add("roster_job_res_2", "원정대 최대 체력 +{0}", "Party max HP +{0}");
-            Add("roster_job_res_3", "상자 카드 운 +{0}", "Chest card luck +{0}");
+            Add("roster_job_res_3", "영웅 이상 확률 +{0}%p", "Epic or better +{0} pts");
             Add("roster_job_desc_1", "광석이 시간마다 쌓여요(지역이 높을수록 많이). 마을 건물에 써요.", "Ore piles up over time (more in higher zones). Spend it in the village.");
             Add("roster_job_desc_2", "요리 재료로 원정대 최대 체력이 올라요(최대 +{0}).", "Cooking raises the party's max HP (up to +{0}).");
-            Add("roster_job_desc_3", "정찰하면 보스 상자 카드가 좋아져요.", "Scouting makes boss chest cards better.");
+            Add("roster_job_desc_3", "정찰하면 보스 상자에서 좋은 장비가 더 잘 나와요.", "Scouting finds better gear in boss chests.");
+            Add("roster_job_none", "아직 효과 없음", "No effect yet");
+            Add("roster_job_resting", "쉬는 중", "Resting");
+            Add("roster_job_epic", "영웅 등급 이상이 나올 확률 {0}", "Chance of epic or better: {0}");
+            Add("roster_job_epic_up", "영웅 등급 이상이 나올 확률 {0} → {1}", "Chance of epic or better: {0} → {1}");
             Add("roster_job_full", "자리 없음 ({0}/{1})", "Full ({0}/{1})");
             Add("roster_job_count", "{0}/{1}명", "{0}/{1}");
             Add("roster_job_now", "지금: {0}", "Now: {0}");

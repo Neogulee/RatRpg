@@ -50,6 +50,7 @@ public static partial class PreviewProgram
             RosterTextSizes();
             RosterRefreshCost();
             RosterSeats();
+            RosterLookCache();
         }
         finally
         {
@@ -318,6 +319,14 @@ public static partial class PreviewProgram
             n++;
         }
         if (n == 0) throw new Exception("roster: no faces to measure (" + where + ")");
+        // the rat is what a card is about (12-26): never under x2 on a screen this size, and it stands inside its plate
+        foreach (var po in FakeRuntime.All<UnityEngine.UI.Image>().Where(i => i.gameObject.name == "Portrait"))
+        {
+            var plate = FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "Plate" && i.transform.parent == po.transform.parent);
+            var pr = po.rectTransform.WorldRect; var lr = plate.rectTransform.WorldRect;
+            if (pr.width / po.sprite.rect.width < 2.99f) throw new Exception("roster: a portrait at only x" + (pr.width / po.sprite.rect.width).ToString("0.0") + " (" + where + ")");
+            if (pr.y < lr.y - 0.5f || pr.y + pr.height > lr.y + lr.height + 0.5f) throw new Exception("roster: a portrait stands outside its plate (" + where + ")");
+        }
         // a portrait fills its plate (2 units to spare on each side), also after UiKit has refitted what it remembers
         foreach (var po in FakeRuntime.All<UnityEngine.UI.Image>().Where(i => i.gameObject.name == "Portrait"))
         {
@@ -419,6 +428,21 @@ public static partial class PreviewProgram
         if (picker > 1000) throw new Exception("roster: an open swap list makes " + picker + " bytes per refresh with nothing new to show (it rebuilt or sorted: was 4256, now ~130)");
     }
 
+    /// <summary>UI-35: looks nobody wears any more leave the sprite cache (every board refresh brought three for good).</summary>
+    private static void RosterLookCache()
+    {
+        var s = G.S;
+        var worn = new HashSet<string>(s.Members.Concat(s.Board).Select(m => MemberLook.Suffix(m)));
+        foreach (var m in s.Members) PartyTab.MemberFace(m);
+        for (int i = 0; i < 100; i++)
+            PartyTab.MemberFace(new Member { Class = (HeroClass)(i % HeroDef.Count), NameIndex = 0, Look = i * 7 + 1 });
+        int full = SpriteFactory.LookCount;
+        FakeRuntime.Run(65f); // two rounds of RosterNotices' half-minute check
+        if (full < 20 || SpriteFactory.LookCount > worn.Count) throw new Exception("roster: " + SpriteFactory.LookCount + " looks kept of " + full + ", " + worn.Count + " worn");
+        foreach (var m in s.Members) if (PartyTab.MemberFace(m) == null || PartyTab.MemberFace(m).texture == null) throw new Exception("roster: a rat of the teahouse lost its face");
+        Console.WriteLine("[roster] looks in memory: " + full + " -> " + SpriteFactory.LookCount + " (" + worn.Count + " worn)");
+    }
+
     /// <summary>Let the game's queued events reach every listener the way GameRunner does (UI, sounds, roster notices).</summary>
     private static void PumpEvents(float seconds)
     {
@@ -493,6 +517,7 @@ public static partial class PreviewProgram
         s.Acorns = 1000;
         FakeRuntime.Run(0.3f);
         ExpectText(Loc.Get("roster_board_hire"), "hire button");
+        ExpectText(Loc.F("roster_board_after", Loc.Get("class_" + (int)g.Board[0].Class), 0, 1), "what hiring changes, on the card");
         Shot("desk_clear_1920_roster_board");
         // hire the first: it joins the burrow (notice), the board keeps the other two
         var first = g.Board[0];
@@ -612,6 +637,17 @@ public static partial class PreviewProgram
         jobBtn(b, 1).onClick.Invoke(); FakeRuntime.Run(0.6f);
         if (g.JobCount(CampJob.Ore) != 2) throw new Exception("roster: two miners expected, got " + g.JobCount(CampJob.Ore));
         if (jobBtn(c, 1).interactable) throw new Exception("roster: a full job is still clickable for a third rat");
+        ExpectText(Loc.Get("roster_job_none"), "a job nobody does says so, not +0.00");
+        ExpectText(Loc.Get("roster_job_resting"), "a resting rat says so");
+        // the scouts' number is a chance (UI-38): the view's sum must agree with the game's own rolls
+        var dice = new Rng(12345);
+        int epic = 0, rolls = 200000;
+        double luck = g.Luck + Balance.ChestLuck + 0.5;
+        for (int i = 0; i < rolls; i++) if (ItemGen.RollRarity(dice, luck, true) >= Rarity.Epic) epic++;
+        if (Math.Abs(epic / (double)rolls - RosterCamp.EpicChance(g, 0.5)) > 0.005) throw new Exception("roster: the epic chance shown (" + RosterCamp.EpicChance(g, 0.5) + ") is not the one rolled (" + epic / (double)rolls + ")");
+        jobBtn(c, 3).onClick.Invoke(); FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("roster_job_res_3", ((RosterCamp.EpicChance(g, g.CampScoutLuck) - RosterCamp.EpicChance(g, 0)) * 100).ToString("0.0")), "what the scouts bring, with a unit");
+        Shot("desk_clear_1920_roster_camp_scout");
         jobBtn(c, 2).onClick.Invoke(); FakeRuntime.Run(0.3f);
         if (c.Job != CampJob.Cook) throw new Exception("roster: cooking not assigned");
         if (g.CampOrePerHour <= 0 || g.CampCookHp <= 0) throw new Exception("roster: camp jobs bring nothing");
