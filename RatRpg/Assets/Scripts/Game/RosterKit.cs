@@ -60,29 +60,50 @@ namespace RatRpg.Unity
             return TagName(t) + "  " + UiKit.Rich(Loc.Get(KeywordDef.LocKey(k)), UiKit.Accent) + "\n" + Loc.Get(KeywordDef.DescLocKey(k)) + "\n" + UiKit.Rich(Loc.Get("member_tag_hint"), UiKit.TextDim);
         }
 
-        /// <summary>"◆돌 2 · ◆불씨 1" — the party's tag counts (members + gear), or a dim "none".</summary>
+        /// <summary>
+        /// "◆ 돌 2  ◆ 불씨 1" — the build's tag counts (members + gear), or a dim "none". The build's, not the fight's: right after a
+        /// migration only the keeper is hired and the fight counts next to nothing, while the build is all still there. A tag some of
+        /// which waits for its hero has its words dim (its ◆ keeps the colour); the header's tooltip says how much.
+        /// </summary>
         public static string PartyTags(Game g, bool sayNone = true)
         {
-            var parts = new List<string>();
+            string s = "";
             for (int i = 0; i < KeywordDef.TagCount; i++)
             {
-                int n = g.TagCount((KeywordTag)i);
-                if (n > 0) parts.Add(TagName((KeywordTag)i) + " " + n);
+                var t = (KeywordTag)i;
+                int n = g.BuildTagCount(t);
+                if (n == 0) continue;
+                if (s.Length > 0) s += "  ";
+                s += g.TagCount(t) >= n ? TagName(t) + " " + n : UiKit.Rich("◆", TagColor(t)) + UiKit.Rich(" " + Loc.Get(KeywordDef.TagLocKey(t)) + " " + n, UiKit.TextDim);
             }
-            if (parts.Count == 0) return sayNone ? UiKit.Rich(Loc.Get("roster_tags_none"), UiKit.TextDim) : "";
-            return string.Join("  ", parts.ToArray());
+            return s.Length > 0 || !sayNone ? s : UiKit.Rich(Loc.Get("roster_tags_none"), UiKit.TextDim);
         }
 
-        /// <summary>"◆2 ◆1" in tag colors: the party's tag counts when there is little room.</summary>
+        /// <summary>"◆2 ◆1" in tag colors: the same counts when there is little room (dim = waits, as above).</summary>
         public static string PartyTagsShort(Game g)
         {
-            var parts = new List<string>();
+            string s = "";
             for (int i = 0; i < KeywordDef.TagCount; i++)
             {
-                int n = g.TagCount((KeywordTag)i);
-                if (n > 0) parts.Add(UiKit.Rich("◆", TagColor((KeywordTag)i)) + n);
+                var t = (KeywordTag)i;
+                int n = g.BuildTagCount(t);
+                if (n == 0) continue;
+                s += (s.Length > 0 ? " " : "") + UiKit.Rich("◆", TagColor(t)) + (g.TagCount(t) >= n ? n.ToString() : UiKit.Rich(n.ToString(), UiKit.TextDim));
             }
-            return string.Join(" ", parts.ToArray());
+            return s;
+        }
+
+        /// <summary>Tooltip lines for the tags that wait for heroes who are not back yet; "" when none does.</summary>
+        public static string TagsWaiting(Game g)
+        {
+            string s = "";
+            for (int i = 0; i < KeywordDef.TagCount; i++)
+            {
+                var t = (KeywordTag)i;
+                int n = g.BuildTagCount(t), now = g.TagCount(t);
+                if (now < n) s += "\n" + TagName(t) + " " + n + UiKit.Rich("  " + Loc.F("roster_tags_wait", now, n - now), UiKit.TextDim);
+            }
+            return s;
         }
 
         // ---- "did what the list shows change?" as one number (UI-29): the open lists ask five times a second, and used to

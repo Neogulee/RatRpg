@@ -50,6 +50,7 @@ public static partial class PreviewProgram
             RosterTextSizes();
             RosterRefreshCost();
             RosterSeats();
+            RosterBuildWaits();
             RosterLookCache();
         }
         finally
@@ -494,6 +495,61 @@ public static partial class PreviewProgram
         FakeRuntime.Click(Loc.Get("roster_close")); FakeRuntime.Run(0.2f);
         Console.WriteLine("[roster] refresh bytes: cards " + cards + ", swap list +" + picker + ", jobs +" + camp);
         if (picker > 1000) throw new Exception("roster: an open swap list makes " + picker + " bytes per refresh with nothing new to show (it rebuilt or sorted: was 4256, now ~130)");
+    }
+
+    // right after a migration: only the keeper is hired, the others' keyword gear waits in their slots. The header and the swap
+    // list count the build, not what fights this moment (it read as if the build had been lost).
+    private static void RosterBuildWaits()
+    {
+        var g = G; var s = g.S;
+        RosterHoldFight(true); // auto-training would hire them back at once
+        var levels = (int[])s.HeroLevels.Clone(); var worn = (Item[])s.Equipped.Clone();
+        foreach (var m in g.Bench()) s.Members.Remove(m);
+        for (int i = 0; i < s.Equipped.Length; i++) s.Equipped[i] = null;
+        for (int i = 0; i < HeroDef.Count; i++) g.SlotMember(i).Tag = i == 0 ? KeywordTag.Stone : i == 1 ? KeywordTag.Hunt : (KeywordTag?)null;
+        var rng = new Rng(5);
+        Func<KeywordTag, ItemSlot, Item> gear = (t, part) => { var it = ItemGen.GenerateKeyworded(rng, rng, s.NextItemId++, 5, 0, Rarity.Rare, t); it.Slot = part; it.Keywords.RemoveRange(1, it.Keywords.Count - 1); return it; };
+        s.SetEquippedAt(0, ItemSlot.Weapon, gear(KeywordTag.Stone, ItemSlot.Weapon));
+        for (int i = 1; i < HeroDef.Count; i++) s.SetEquippedAt(i, ItemSlot.Armor, gear(i == 3 ? KeywordTag.Ember : KeywordTag.Stone, ItemSlot.Armor));
+        g.AddMember(HeroClass.Digger, 4, MemberTrait.Brave, KeywordTag.Ember);
+        for (int i = 1; i < s.HeroLevels.Length; i++) s.HeroLevels[i] = 0;
+        s.HeroLevels[0] = 12;
+        g.Events.Clear();
+        g.RefreshHeroStats(true);
+        var ui = FakeRuntime.All<UiRoot>().First();
+        ui.SetPanelOpen(true, 0);
+        s.Nursery.Clear(); s.Nursery.Add(s.PlayTime - Balance.PupGrowSeconds * 0.4); s.Nursery.Add(s.PlayTime);
+        FakeRuntime.All<PanelView>().First().Select(1); FakeRuntime.All<PanelView>().First().Select(0);
+        RosterCalm();
+        FakeRuntime.Run(0.4f);
+        if (g.BuildTagCount(KeywordTag.Stone) != 4 || g.TagCount(KeywordTag.Stone) != 2 || g.TagCount(KeywordTag.Ember) != 0 || g.BuildTagCount(KeywordTag.Ember) != 1)
+            throw new Exception("roster: the check wants a build that waits: stone " + g.TagCount(KeywordTag.Stone) + " of " + g.BuildTagCount(KeywordTag.Stone));
+        var head = FakeRuntime.All<UnityEngine.UI.Text>().First(t => t.gameObject.name == "PartyTags" && t.gameObject.activeInHierarchy);
+        if (s.Nursery.Count > 0 && head.text == "") throw new Exception("roster: the pups' line pushed the build's tags out of the header");
+        s.Nursery.Clear(); // room for the long form
+        FakeRuntime.Run(0.4f);
+        foreach (var t in new[] { KeywordTag.Stone, KeywordTag.Ember, KeywordTag.Hunt }) ExpectInString(head.text, Loc.Get(KeywordDef.TagLocKey(t)) + " " + g.BuildTagCount(t), "the build's tags in the header right after a migration");
+        ExpectInString(head.text, UiKit.Rich("◆", RosterKit.TagColor(KeywordTag.Ember)) + UiKit.Rich(" " + Loc.Get(KeywordDef.TagLocKey(KeywordTag.Ember)) + " 1", UiKit.TextDim), "a waiting tag is dim");
+        Shot("desk_clear_1920_roster_build_waits");
+        if (!FakeRuntime.HoverNamed("PartyTags")) throw new Exception("roster: the header's tags have no tooltip");
+        FakeRuntime.Run(0.3f);
+        ExpectText(Loc.F("roster_tags_wait", 2, 2), "how much of a tag waits");
+        Shot("desk_clear_1920_roster_build_waits_tip");
+        FakeRuntime.Unhover();
+        RosterButton("Swap", 0).onClick.Invoke();
+        FakeRuntime.Run(0.3f);
+        ExpectInString(FakeRuntime.DrawList(), "4→3", "the swap list counts the build (stone 4→3, not 2→1)");
+        ExpectInString(FakeRuntime.DrawList(), "1→2", "the swap list counts the build (ember 1→2)");
+        Shot("desk_clear_1920_roster_build_waits_picker");
+        FakeRuntime.Click(Loc.Get("roster_close"));
+        // the last hero back: nothing is dim any more
+        Array.Copy(levels, s.HeroLevels, levels.Length);
+        g.RefreshHeroStats(true);
+        FakeRuntime.Run(0.4f);
+        if (RosterKit.TagsWaiting(g) != "" || !RosterKit.PartyTags(g).Contains(RosterKit.TagName(KeywordTag.Stone) + " 4")) throw new Exception("roster: tags still wait with every hero back");
+        Array.Copy(worn, s.Equipped, worn.Length);
+        g.RefreshHeroStats(true);
+        RosterHoldFight(false);
     }
 
     /// <summary>UI-35: looks nobody wears any more leave the sprite cache (every board refresh brought three for good).</summary>

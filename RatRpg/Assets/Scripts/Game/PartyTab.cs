@@ -87,7 +87,7 @@ namespace RatRpg.Unity
             _head = UiKit.Text("RosterHead", area, "", 12, TextAnchor.MiddleLeft, UiKit.TextDim);
             _tags = UiKit.Text("PartyTags", area, "", 12, TextAnchor.MiddleRight);
             _tags.raycastTarget = true;
-            UiKit.Tooltip(_tags, () => UiKit.Rich(Loc.Get("roster_tags"), UiKit.Accent) + "\n" + Loc.Get("member_tag_hint"));
+            UiKit.Tooltip(_tags, () => UiKit.Rich(Loc.Get("roster_tags"), UiKit.Accent) + RosterKit.TagsWaiting(_ui.Game) + "\n" + Loc.Get("member_tag_hint"));
             _head.raycastTarget = true;
             UiKit.Tooltip(_head, () => _ui.Game.PupsGrowing > 0 ? Loc.F("roster_pups_tip", NumberFormat.Pct(_ui.Game.NextPupGrowth)) : "");
             _boardBtn = UiKit.Button("Board", area, Loc.Get("roster_board"), OpenBoard, 11);
@@ -464,7 +464,8 @@ namespace RatRpg.Unity
             if (g.PupsGrowing > 0)
             {
                 // the long form, else the short one where the header is narrow (large text), else only the tooltip has it
-                float room = _area.rect.width - 3 * (BoardW + 4) - 8; // up to the three buttons (the label itself is only as wide as its last text)
+                string few = RosterKit.PartyTagsShort(g); // the build comes before the long words about pups
+                float room = _area.rect.width - 3 * (BoardW + 4) - 8 - (few.Length > 0 ? RosterKit.ChipWidth(few, _tags.fontSize) + 16 : 0); // up to the three buttons (the label itself is only as wide as its last text)
                 foreach (string key in PupLines)
                 {
                     string full = head + "  ·  " + UiKit.Rich(Loc.F(key, g.PupsGrowing, NumberFormat.Pct(g.NextPupGrowth)), UiKit.Good);

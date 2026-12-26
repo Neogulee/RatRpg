@@ -87,7 +87,7 @@ namespace RatRpg.Unity
                 if (!g.CanPlace(m, _slot)) continue;
                 sig = RosterKit.Sig(RosterKit.Sig(RosterKit.Sig(RosterKit.Sig(sig, m), g.LevelOf(m)), g.ArrivalLevel(m, _slot)), g.SlotOf(m));
             }
-            for (int i = 0; i < KeywordDef.TagCount; i++) sig = RosterKit.Sig(sig, g.TagCount((KeywordTag)i));
+            for (int i = 0; i < KeywordDef.TagCount; i++) sig = RosterKit.Sig(sig, g.BuildTagCount((KeywordTag)i));
             if (sig == _builtFor) return;
             _builtFor = sig;
             var cands = Candidates(g, _slot);
@@ -171,14 +171,14 @@ namespace RatRpg.Unity
             }
         }
 
-        /// <summary>"◆돌 1→2 · ◆불씨 2→1": how sending this rat would move the party's tag counts (null if no change).</summary>
+        /// <summary>"◆돌 1→2 · ◆불씨 2→1": how sending this rat would move the build's tag counts, the ones in the tab's header (null if no change).</summary>
         public static string TagDelta(Game g, Member incoming, Member outgoing)
         {
             KeywordTag? a = incoming.Tag, b = outgoing == null ? null : outgoing.Tag;
             if (a == b) return null;
             var parts = new List<string>();
-            if (a.HasValue) { int n = g.TagCount(a.Value); parts.Add(Loc.F("roster_tag_delta", RosterKit.TagName(a.Value), n, n + 1)); }
-            if (b.HasValue) { int n = g.TagCount(b.Value); parts.Add(Loc.F("roster_tag_delta", RosterKit.TagName(b.Value), n, Math.Max(0, n - 1))); }
+            if (a.HasValue) { int n = g.BuildTagCount(a.Value); parts.Add(Loc.F("roster_tag_delta", RosterKit.TagName(a.Value), n, n + 1)); }
+            if (b.HasValue) { int n = g.BuildTagCount(b.Value); parts.Add(Loc.F("roster_tag_delta", RosterKit.TagName(b.Value), n, Math.Max(0, n - 1))); }
             return "(" + string.Join(" · ", parts.ToArray()) + ")";
         }
 

@@ -9,6 +9,7 @@ namespace RatRpg.Core
             // F1: party tab by member, the swap list
             Add("roster_head", "찻집 식구 {0}/{1} · 쉬는 식구 {2}", "Teahouse {0}/{1} · resting {2}");
             Add("roster_tags", "파티 태그", "Party tags");
+            Add("roster_tags_wait", "(지금 {0}, 영웅을 기다리는 것 {1})", "({0} now, {1} waiting for a hero)");
             Add("roster_tags_none", "파티 태그 없음", "No party tags yet");
             Add("roster_swap", "바꾸기", "Swap");
             Add("roster_swap_n", "바꾸기 {0}", "Swap {0}");
