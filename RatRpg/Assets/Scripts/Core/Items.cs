@@ -19,6 +19,7 @@ namespace RatRpg.Core
         public Rarity Rarity;
         public int Zone;           // the zone MainPct and the options' values are for. Gear in the party's hands follows GameState.GearZone
         public double MainPct;     // weapon: +dmg%, armor: +hp%, charm: 0
+        public int Stars;          // by the depth it was found at (ItemGen.RollStars): never changes
         public double MainRoll;    // how good a roll MainPct was (like Affix.Roll); 0 = not known yet
         public List<Affix> Affixes = new List<Affix>();
         public LegendaryEffect Legendary;
@@ -39,10 +40,12 @@ namespace RatRpg.Core
         /// <summary>
         /// Single comparable number used for auto-equip. Approximates the % power the item adds.
         /// </summary>
-        public double Score(HeroClass forClass)
+        public double Score(HeroClass forClass) { return Score(forClass, Balance.ScoreDmgWeight[(int)forClass]); }
+
+        /// <summary><paramref name="dmgW"/>: how much damage numbers are worth on the wearer (its share of the party's hits).</summary>
+        public double Score(HeroClass forClass, double dmgW)
         {
-            double dmgW = forClass == HeroClass.Herbalist ? 0.6 : forClass == HeroClass.Digger ? 0.8 : 1.0;
-            double hpW = forClass == HeroClass.Digger ? 1.0 : 0.6;
+            double hpW = Balance.ScoreHpWeight[(int)forClass];
             double s = 0;
             if (Slot == ItemSlot.Weapon) s += MainPct * dmgW;
             if (Slot == ItemSlot.Armor) s += MainPct * hpW;
@@ -97,7 +100,28 @@ namespace RatRpg.Core
             return Rarity.Common;
         }
 
-        public static Item Generate(Rng rng, long id, int zone, double luck, bool boss, Rarity? forced = null)
+        // ---- stars
+        public static int StarCap(int zone) { return Balance.StarCapBase + (Math.Max(1, zone) - 1) / Balance.StarZonesPerCap; }
+        public static int StarFloor(int zone) { return Math.Max(0, StarCap(zone) - Balance.StarSpread); }
+        /// <summary>Stars of a find from this zone. Own dice, so the fight's never move; without them: the floor.</summary>
+        public static int RollStars(Rng starRng, int zone)
+        {
+            int s = StarFloor(zone), cap = StarCap(zone);
+            while (starRng != null && s < cap && starRng.Chance(Balance.StarChance)) s++;
+            return s;
+        }
+        public static double StarsMult(int stars) { return Math.Pow(Balance.StarMult, stars); }
+
+        private static double RarityMult(Item it) { return Balance.RarityStatMult[Math.Max(0, Math.Min(Balance.RarityStatMult.Length - 1, (int)it.Rarity))]; } // may be asked before a save is checked
+        /// <summary>The middling main stat / option value of a piece like this at a zone (x its roll = its number).</summary>
+        private static double UsualMain(Item it, int zone) { return MainValue(zone, RarityMult(it) * StarsMult(it.Stars)); }
+        private static double UsualAffix(Item it, AffixType t, int zone)
+        {
+            double v = AffixValue(t, zone, RarityMult(it));
+            return t == AffixType.DmgPct || t == AffixType.HpPct || t == AffixType.GoldPct ? v * StarsMult(it.Stars) : v;
+        }
+
+        public static Item Generate(Rng rng, long id, int zone, double luck, bool boss, Rarity? forced = null, Rng starRng = null)
         {
             var it = new Item
             {
@@ -107,15 +131,14 @@ namespace RatRpg.Core
                 Zone = Math.Max(1, zone),
                 NameSeed = rng.Range(0, 1000),
             };
-            int r = (int)it.Rarity;
-            double mult = Balance.RarityStatMult[r];
+            it.Stars = RollStars(starRng, it.Zone);
             if (it.Slot != ItemSlot.Charm)
             {
                 it.MainRoll = Math.Round(rng.Range(Balance.ItemMainRollMin, Balance.ItemMainRollMax), 3);
-                it.MainPct = Math.Round(MainValue(it.Zone, mult) * it.MainRoll, 1);
+                it.MainPct = Math.Round(UsualMain(it, it.Zone) * it.MainRoll, 1);
             }
 
-            int n = Balance.RarityAffixCount[r] + (it.Slot == ItemSlot.Charm ? 1 : 0);
+            int n = Balance.RarityAffixCount[(int)it.Rarity] + (it.Slot == ItemSlot.Charm ? 1 : 0);
             var used = new HashSet<AffixType>();
             for (int i = 0; i < n; i++)
             {
@@ -123,7 +146,7 @@ namespace RatRpg.Core
                 int guard = 0;
                 do { t = (AffixType)rng.Range(0, 6); } while (used.Contains(t) && ++guard < 20);
                 used.Add(t);
-                it.Affixes.Add(RollAffix(rng, t, it.Zone, mult));
+                it.Affixes.Add(RollAffix(rng, t, it));
             }
             if (it.Rarity == Rarity.Legendary)
                 it.Legendary = (LegendaryEffect)rng.Range(1, 7);
@@ -134,11 +157,13 @@ namespace RatRpg.Core
         /// Gear with keywords (boss chests, L2). Same numbers as a normal drop of that rarity (at least rare), plus keywords
         /// rolled from <paramref name="kwRng"/> so the fight's dice don't move. <paramref name="tag"/> forces every keyword's tag.
         /// </summary>
-        public static Item GenerateKeyworded(Rng rng, Rng kwRng, long id, int zone, double luck, Rarity? forced = null, KeywordTag? tag = null, int minKeywords = 0)
+        public static Item GenerateKeyworded(Rng rng, Rng kwRng, long id, int zone, double luck, Rarity? forced = null, KeywordTag? tag = null, int minKeywords = 0, Rng starRng = null)
         {
             var r = forced ?? RollRarity(rng, luck, true);
             if (r < Rarity.Rare) r = Rarity.Rare;
-            var it = Generate(rng, id, zone, luck, true, r);
+            var it = Generate(rng, id, zone, luck, true, r, starRng);
+            int stars = Math.Max(it.Stars, StarCap(zone) - Balance.ChestStarFloor);
+            if (stars != it.Stars) { it.Stars = stars; int z = it.Zone; it.Zone = 0; Rescale(it, z); }
             int n = Math.Max(KeywordDef.CountFor(it.Rarity, kwRng), minKeywords);
             for (int i = 0; i < n; i++)
             {
@@ -150,10 +175,11 @@ namespace RatRpg.Core
             return it;
         }
 
-        public static Affix RollAffix(Rng rng, AffixType t, int zone, double rarityMult)
+        /// <summary>A fresh option of this kind for this piece, at the zone its numbers are for.</summary>
+        public static Affix RollAffix(Rng rng, AffixType t, Item it)
         {
             double roll = Math.Round(rng.Range(Balance.AffixRollMin, Balance.AffixRollMax), 3);
-            return new Affix(t, Math.Round(AffixValue(t, zone, rarityMult) * roll, 1), roll);
+            return new Affix(t, Math.Round(UsualAffix(it, t, it.Zone) * roll, 1), roll);
         }
 
         /// <summary>
@@ -166,12 +192,11 @@ namespace RatRpg.Core
             zone = Math.Max(1, zone);
             if (zone == it.Zone) return;
             ReadRolls(it);
-            double mult = Balance.RarityStatMult[(int)it.Rarity];
-            if (it.Slot != ItemSlot.Charm) it.MainPct = Math.Round(MainValue(zone, mult) * it.MainRoll, 1);
+            if (it.Slot != ItemSlot.Charm) it.MainPct = Math.Round(UsualMain(it, zone) * it.MainRoll, 1);
             for (int i = 0; i < it.Affixes.Count; i++)
             {
                 var a = it.Affixes[i];
-                it.Affixes[i] = new Affix(a.Type, Math.Round(AffixValue(a.Type, zone, mult) * a.Roll, 1), a.Roll);
+                it.Affixes[i] = new Affix(a.Type, Math.Round(UsualAffix(it, a.Type, zone) * a.Roll, 1), a.Roll);
             }
             it.Zone = zone;
         }
@@ -179,13 +204,12 @@ namespace RatRpg.Core
         /// <summary>Fill in the rolls of an item that only has numbers (saves up to v5).</summary>
         public static void ReadRolls(Item it)
         {
-            double mult = Balance.RarityStatMult[Math.Max(0, Math.Min(Balance.RarityStatMult.Length - 1, (int)it.Rarity))]; // may be called before a save is checked
             int from = Math.Max(1, it.Zone);
-            if (it.MainRoll <= 0 && it.Slot != ItemSlot.Charm) it.MainRoll = it.MainPct / MainValue(from, mult);
+            if (it.MainRoll <= 0 && it.Slot != ItemSlot.Charm) it.MainRoll = it.MainPct / UsualMain(it, from);
             for (int i = 0; i < it.Affixes.Count; i++)
             {
                 var a = it.Affixes[i];
-                if (a.Roll <= 0) it.Affixes[i] = new Affix(a.Type, a.Value, a.Value / AffixValue(a.Type, from, mult));
+                if (a.Roll <= 0) it.Affixes[i] = new Affix(a.Type, a.Value, a.Value / UsualAffix(it, a.Type, from));
             }
         }
 
@@ -208,9 +232,11 @@ namespace RatRpg.Core
             return 0;
         }
 
-        public static double SalvageValue(Item it)
+        /// <summary>Ore a piece melts into, priced at a zone (Game.SalvageValue: the furthest zone ever).</summary>
+        public static double SalvageValue(Item it, int zone)
         {
-            return Math.Round(Balance.SalvageOre[(int)it.Rarity] * (1 + Balance.SalvageOrePerZone * (it.Zone - 1)));
+            return Math.Round(Balance.SalvageOre[(int)it.Rarity] * (1 + Balance.SalvageOrePerZone * (Math.Max(1, zone) - 1)));
         }
+        public static double SalvageValue(Item it) { return SalvageValue(it, it.Zone); }
     }
 }

@@ -84,7 +84,7 @@ namespace RatRpg.Core
             for (int t = 0; t < KeywordDef.TagCount; t++) if (_tagCount[t] > 0) _anyKeyword = true;
             for (int t = 0; t < KeywordDef.TagCount; t++)
             {
-                int tier = KeywordDef.Tier(_tagCount[t]);
+                int tier = BuildTagTier((KeywordTag)t); // the build's: the same pieces are no news when their heroes are hired again (QA2-14)
                 if (_kwSeen && tier > _tierWas[t]) Emit(GameEventType.SynergyTierUp, t, tier);
                 _tierWas[t] = tier;
             }

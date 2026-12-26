@@ -40,6 +40,8 @@ namespace RatRpg.Core
         OrderDone,             // ...and was filled and paid by itself (A = slot, V = stamps so far, S = Order.EventText: "kind:species:need:reward")
         RegularTierUp,         // a full stamp card (A = tier, V = 1 if a regular moved in)
         SlotUnlocked,          // F3b: the expedition table grew and a party slot opened (A = Slot = the new slot, V = table level)
+        GearUpgraded,          // auto-equip made the party clearly stronger (A = class, Slot, V = party damage or hp after / before, the larger; S = "item id:stars:d|h", d = damage rose more)
+        BagOverflow,           // the full bag melted a keyword piece to make room (A = rarity, V = ore, S = "item id:part:name seed")
     }
 
     public struct GameEvent
@@ -134,6 +136,7 @@ namespace RatRpg.Core
         private readonly Rng _pupRng;
         public double RareTimer;         // until the next golden runaway (online only)
         private readonly Rng _rareRng;
+        private readonly Rng _starRng;   // stars of finds: never shifts the fight's or the keywords' dice
         private readonly Rng _kwRng;     // keyword dice (follow-ups, ore) and chest keyword rolls: never shifts the fight's stream    // own stream: a pup never shifts the fight's dice
         public double FrenzyTimer;
         public double ReviveTimer;
@@ -192,7 +195,9 @@ namespace RatRpg.Core
                 CartTimer = S.CartTimer; PupTimer = S.PupTimer; RareTimer = S.RareTimer;
                 FrenzyTimer = S.FrenzyTimer; GoldPerSecEma = S.GoldPerSecEma;
             }
+            _starRng = new Rng((seed ?? state.RngState) ^ 0x94D049BB133111EBUL);
             _orderRng = new Rng((seed ?? state.RngState) ^ 0x27D4EB2F165667C5UL);
+            ClearEmptySeats(); // saves up to v6 could leave gear on one
             SettleLegacyChests();
             // what is already possible in the save was announced when it became so
             _prestigeNotified = CanPrestige();

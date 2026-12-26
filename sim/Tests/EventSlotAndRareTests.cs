@@ -16,7 +16,7 @@ namespace RatRpg.Sim
         {
             GameEventType.HeroHired, GameEventType.LevelUp, GameEventType.HeroMilestone, GameEventType.SkillUnlocked, GameEventType.HeroAttack,
             GameEventType.HeroHealed, GameEventType.HeroHurt, GameEventType.HeroPoisoned, GameEventType.HeroRevived, GameEventType.ItemEquipped,
-            GameEventType.RowChanged, GameEventType.MemberAssigned,
+            GameEventType.RowChanged, GameEventType.MemberAssigned, GameEventType.GearUpgraded,
         };
 
         [Test] public static void Events_AboutAHero_NameTheirSlot_AllOthersNameNone()

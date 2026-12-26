@@ -116,7 +116,7 @@ namespace RatRpg.Core
             Add("seat_to_table", "식탁 보기", "See the table");
             Add("seat_pick_title", "{0}번 자리: 누구를 보낼까요?", "Seat {0}: who goes?");
             Add("seat_rest_btn", "쉬게 하기", "Rest");
-            Add("seat_rest_tip", "레벨을 들고 찻집으로 돌아가 쉬어요. 장비는 자리에 남아요.", "Goes back to rest with its level. The gear stays with the seat.");
+            Add("seat_rest_tip", "레벨을 들고 찻집으로 돌아가 쉬어요. 장비는 어울리는 식구나 보관함으로 가요.", "Goes back to rest with its level. The gear goes to whoever it suits, or the stash.");
             Add("seat_trade", "자리 바꾸기", "Trade places");
             Add("seat_no", "지금 {0}번 자리", "now in seat {0}");
             Add("seat_trade_tip", "두 식구가 레벨을 들고 자리를 맞바꿔요.\n장비·모자·줄은 자리에 남아요.", "The two trade places, levels and all.\nGear, hat and row stay with the seat.");

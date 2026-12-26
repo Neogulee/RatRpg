@@ -217,6 +217,7 @@ namespace RatRpg.Core
                 ["id"] = (double)it.Id, ["slot"] = (int)it.Slot, ["r"] = (int)it.Rarity,
                 ["q"] = it.MainRoll, ["a"] = aff, ["leg"] = (int)it.Legendary, ["n"] = it.NameSeed,
             };
+            if (it.Stars > 0) d["st"] = it.Stars;
             if (it.Rerolls > 0) d["rr"] = it.Rerolls;
             if (it.Recruit != null) d["rec"] = MemberTo(it.Recruit);
             if (it.Pinned) d["pin"] = true;
@@ -231,6 +232,7 @@ namespace RatRpg.Core
                 Id = (long)D(o, "id"), Slot = (ItemSlot)I(o, "slot", 0), Rarity = (Rarity)I(o, "r", 0), Zone = I(o, "z", 1),
                 MainPct = D(o, "m"), MainRoll = D(o, "q"), Legendary = (LegendaryEffect)I(o, "leg", 0), NameSeed = I(o, "n", 0),
             };
+            it.Stars = I(o, "st", 0); // v7; older gear has none
             bool rolls = o.ContainsKey("q"); // v6: [kind, roll]; before: [kind, value at zone z]
             if (o.TryGetValue("a", out var a) && a is List<object> al)
                 foreach (var x in al)

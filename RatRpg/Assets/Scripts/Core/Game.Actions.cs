@@ -192,7 +192,7 @@ namespace RatRpg.Core
         public double MigrationOre()
         {
             int climbed = Math.Max(0, S.MaxZone - ZoneOf(S.RunStartStage));
-            return Math.Floor(Balance.MigrationOrePerZone * climbed * (1 + 0.15 * (S.MaxZone - 1)));
+            return Math.Floor(Balance.MigrationOrePerZone * climbed * (1 + Balance.MigrationOreDepth * (S.MaxZone - 1)));
         }
 
         public bool Prestige()
@@ -270,7 +270,7 @@ namespace RatRpg.Core
             }
             else
             {
-                var it = ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck + 2 + luckBonus, false);
+                var it = ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck + 2 + luckBonus, false, null, _starRng);
                 Emit(GameEventType.CartClicked, 2, (int)it.Rarity);
                 ReceiveItem(it);
             }

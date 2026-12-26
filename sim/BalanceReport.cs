@@ -158,6 +158,13 @@ namespace RatRpg.Sim
             }
             values["class_min_impact"] = minImpact;
             values["gear_impact"] = (1 - Prog("nogear") / baseStage) * 100;
+            // gear as moments (gear-share-plan): upgrades that move the party's sheet, how often and how long without one
+            double UpgradesPerHour(string k, Func<RunResult, (double a, double b)> band) { return Med(by[k].Where(r => r.EndingTime > 0).Select(r => { var (a, b) = band(r); return b <= a ? double.NaN : r.GearUpgrades.Count(x => x.t >= a && x.t < b) * 3600 / (b - a); }).Where(x => !double.IsNaN(x))); }
+            values["gear_upgrades_h"] = UpgradesPerHour("active", r => (3 * 3600, r.EndingTime));
+            values["gear_upgrades_idle_h"] = UpgradesPerHour("idle", r => (3 * 3600, r.EndingTime));
+            values["gear_upgrades_post_h"] = UpgradesPerHour("active", r => (r.EndingTime, r.EndingTime + 36000));
+            values["gear_drought_h"] = Med(by["casual"].Where(r => r.EndingTime > 3600).Select(r => GearFeel.Drought(r, 3600, r.EndingTime)));
+            values["gear_room_slots"] = Med(by["active"].Where(r => r.RoomSlotsPost >= 0).Select(r => (double)r.RoomSlotsPost));
             values["cart_value"] = (Prog("active6") / Prog("nocart") - 1) * 100;
             values["pup_value"] = (Prog("active6") / Prog("nopup") - 1) * 100;
             values["order_value"] = (Prog("active6") / Prog("noorders") - 1) * 100;

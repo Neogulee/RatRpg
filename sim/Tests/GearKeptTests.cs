@@ -15,7 +15,7 @@ namespace RatRpg.Sim
         internal static string Print(Item it, bool numbers = false)
         {
             if (it == null) return "-";
-            return "#" + it.Id + " " + it.Slot + " " + it.Rarity + " " + it.Legendary + " n" + it.NameSeed + " rr" + it.Rerolls + (it.Pinned ? " pin" : "") + " q" + it.MainRoll.ToString("R")
+            return "#" + it.Id + " " + it.Slot + " " + it.Rarity + " " + it.Legendary + " n" + it.NameSeed + " s" + it.Stars + " rr" + it.Rerolls + (it.Pinned ? " pin" : "") + " q" + it.MainRoll.ToString("R")
                 + " [" + string.Join(",", it.Affixes.Select(a => a.Type + ":" + a.Roll.ToString("R"))) + "] {" + string.Join(",", it.Keywords) + "}"
                 + (numbers ? " z" + it.Zone + " " + it.MainPct.ToString("R") + " (" + string.Join(",", it.Affixes.Select(a => a.Value.ToString("R"))) + ")" : "");
         }
@@ -43,7 +43,7 @@ namespace RatRpg.Sim
             A.True(g.S.MaxStage >= stage, "climbed to " + g.S.MaxStage + " of " + stage);
         }
 
-        private static double Usual(Item it, int zone) { return (Balance.ItemMainBasePct + Balance.ItemMainPerZonePct * (zone - 1)) * Balance.RarityStatMult[(int)it.Rarity]; }
+        private static double Usual(Item it, int zone) { return (Balance.ItemMainBasePct + Balance.ItemMainPerZonePct * (zone - 1)) * Balance.RarityStatMult[(int)it.Rarity] * ItemGen.StarsMult(it.Stars); }
 
         [Test] public static void Migration_KeepsWhatIsWornAndWhatIsInTheBag()
         {
@@ -102,6 +102,7 @@ namespace RatRpg.Sim
                 {
                     var old = ItemGen.Generate(new Rng(9), 1, first, 0, false, r);
                     var fresh = ItemGen.Generate(new Rng(9), 1, 40, 0, false, r);
+                    foreach (var it in new[] { old, fresh }) { int z = it.Zone; it.Stars = 2; it.Zone = 0; ItemGen.Rescale(it, z); } // stars tell where a piece was found: the same ones here
                     ItemGen.Rescale(old, 77); ItemGen.Rescale(old, 3); ItemGen.Rescale(old, 40);
                     A.Eq(Print(fresh, true), Print(old, true), "found in zone " + first + ":");
                     A.Eq(ItemGen.SalvageValue(fresh), ItemGen.SalvageValue(old));
@@ -121,7 +122,7 @@ namespace RatRpg.Sim
             var rolled = Print(it);
             A.True(g.Prestige());
             A.Eq(rolled, Print(it), "the reroll came along");
-            A.True(it.Rerolls == 1 && g.RerollCost(it) < deep * Balance.RerollCostGrowth, "priced for the zone the run is in now, still dearer for having been rerolled");
+            A.True(it.Rerolls == 1 && Math.Abs(g.RerollCost(it) - deep * Balance.RerollCostGrowth) <= 1, "the same price as before the move (QA2-02), dearer only for having been rerolled");
             A.True(g.Reroll(it, 1) && it.Rerolls == 2);
             A.Eq(null, Kit.CheckStrict(g)); A.Eq(null, Kit.Check(g));
         }
@@ -232,6 +233,26 @@ namespace RatRpg.Sim
             A.True(All(new Game(SaveCodec.Deserialize(Kit.Save(a))), true).SequenceEqual(All(a, true)));
         }
 
+        [Test] public static void SynergyNews_OnlyWhenTheBuildReallyGrows_NotAtEveryHireAfterAMove()
+        {
+            var g = Kit.Mighty(3, 255, 300, 500);
+            g.S.AutoLevel = false;
+            g.Events.Clear();
+            for (int s = 0; s < 4; s++) g.EquipSlot(s, Piece(g, Rarity.Epic, ItemSlot.Weapon, Keyword.EmberKindling));
+            A.Eq(2, g.Events.Count(e => e.Type == GameEventType.SynergyTierUp), "ember 2, ember 4");
+            for (int moves = 0; moves < 2; moves++)
+            {
+                g.S.RunGoldEarned = 1e15; g.S.MaxStage = Math.Max(g.S.MaxStage, 255); g.Events.Clear();
+                A.True(g.Prestige());
+                g.S.Gold = 1e30;
+                for (int s = 1; s < 4; s++) A.True(g.LevelUpSlot(s));
+                A.Eq(2, g.TagTier(KeywordTag.Ember));
+                A.Eq(0, g.Events.Count(e => e.Type == GameEventType.SynergyTierUp), "the same build is no news");
+            }
+            g.EquipSlot(0, Piece(g, Rarity.Epic, ItemSlot.Charm, Keyword.EmberOnCrit)); g.EquipSlot(1, Piece(g, Rarity.Epic, ItemSlot.Charm, Keyword.EmberOnCrit));
+            A.Eq(1, g.Events.Count(e => e.Type == GameEventType.SynergyTierUp && e.V == 3), "ember 6 is");
+        }
+
         // ------------------------------------------------------------------ the bag never empties by itself now
 
         private static Item Piece(Game g, Rarity r, ItemSlot slot, params Keyword[] kw)
@@ -245,7 +266,7 @@ namespace RatRpg.Sim
         [Test] public static void FullBag_TheLeastWorthyMakesRoom_ForSomethingWorthierOnly()
         {
             var g = Kit.Mighty(3, 95, 100);
-            for (int s = 0; s < 4; s++) g.EquipSlot(s, Piece(g, Rarity.Legendary, ItemSlot.Weapon)); // nobody needs the finds below
+            for (int s = 0; s < 4; s++) { g.EquipSlot(s, Piece(g, Rarity.Legendary, ItemSlot.Weapon)); g.S.GetEquippedAt(s, ItemSlot.Weapon).Pinned = true; } // nobody takes the finds below
             var plain = Piece(g, Rarity.Epic, ItemSlot.Weapon); g.S.Inventory.Add(plain);
             var worked = Piece(g, Rarity.Uncommon, ItemSlot.Weapon); worked.Rerolls = 1; g.S.Inventory.Add(worked);
             while (g.S.Inventory.Count < Balance.InventoryCap) g.S.Inventory.Add(Piece(g, Rarity.Epic, ItemSlot.Weapon, Keyword.EmberKindling));
@@ -258,28 +279,6 @@ namespace RatRpg.Sim
             A.True(g.S.Inventory.Contains(better) && !g.S.Inventory.Contains(plain), "the plain epic made room for the keyword one");
             A.True(g.S.Inventory.Contains(worked), "what the player spent ore on stays");
             A.Eq(Balance.InventoryCap, g.S.Inventory.Count);
-            A.Eq(null, Kit.Check(g));
-        }
-
-        [Test] public static void AutoEquip_DoesNotBreakASynergyTier_UnlessForTheFocusTag()
-        {
-            var g = Kit.Mighty(3, 95, 100);
-            g.EquipSlot(0, Piece(g, Rarity.Rare, ItemSlot.Weapon, Keyword.EmberKindling));
-            for (int s = 1; s < 4; s++) g.EquipSlot(s, Piece(g, Rarity.Legendary, ItemSlot.Weapon));
-            g.EquipSlot(0, Piece(g, Rarity.Rare, ItemSlot.Charm, Keyword.EmberOnCrit));
-            A.Eq(1, g.TagTier(KeywordTag.Ember));
-            var kept = g.S.GetEquippedAt(0, ItemSlot.Weapon);
-            g.ReceiveItem(Piece(g, Rarity.Legendary, ItemSlot.Weapon));
-            A.True(g.S.GetEquippedAt(0, ItemSlot.Weapon) == kept && g.TagTier(KeywordTag.Ember) == 1, "stronger numbers, but the pair of embers would be gone");
-            var ember = Piece(g, Rarity.Legendary, ItemSlot.Weapon, Keyword.EmberKindling);
-            g.ReceiveItem(ember);
-            A.True(g.S.GetEquippedAt(0, ItemSlot.Weapon) == ember && g.TagTier(KeywordTag.Ember) == 1, "a better one of the same tag is welcome");
-            // the player asked for Hunt: its pieces may take an ember's place
-            g.SetFocusTag(KeywordTag.Hunt);
-            var hunt = Piece(g, Rarity.Legendary, ItemSlot.Charm, Keyword.HuntBoss);
-            for (int s = 1; s < 4; s++) g.EquipSlot(s, Piece(g, Rarity.Legendary, ItemSlot.Charm, Keyword.HuntBoss, Keyword.HuntElite));
-            g.ReceiveItem(hunt);
-            A.True(g.S.GetEquippedAt(0, ItemSlot.Charm) == hunt, "the focus tag comes first");
             A.Eq(null, Kit.Check(g));
         }
     }

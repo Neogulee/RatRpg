@@ -65,8 +65,8 @@ namespace RatRpg.Sim
                 }
                 return;
             }
-            Same(42, "07A16307BED34DB1", 417, 8919, 4005315346216115939);
-            Same(49, "F0C9A247E91CA4C8", 444, 8255, 5552639451450933029);
+            Same(42, "DA3F42FEF4636DDA", 482, 9205, 16604016440752716287);
+            Same(49, "C762E9B5F9BA2963", 490, 9562, 8391331799261113456);
         }
 
         private static void Same(ulong seed, string print, int stage, double kills, ulong rng)
@@ -133,7 +133,7 @@ namespace RatRpg.Sim
         [Test] public static void Offline_KeepsPaceWithOnline()
         {
             double on = 0, off = 0; // several saves: one alone is at the mercy of its dice
-            for (ulong seed = 8000; seed < 8012; seed++) // one save swings by +-10%: four were not enough (32 seeds: 0.995)
+            for (ulong seed = 8000; seed < 8036; seed++) // one save swings by +-10%: four were not enough (32 seeds: 0.995)
             {
                 var g = Play(Game.NewGame(seed), 3, 0.2);
                 g.S.AutoMigrate = true;

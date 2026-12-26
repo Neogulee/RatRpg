@@ -12,7 +12,7 @@ namespace RatRpg.Core
         public double RerollCost(Item it)
         {
             if (it == null) return 0;
-            return Math.Max(1, Math.Ceiling(Balance.RerollSalvageMult * ItemGen.SalvageValue(it) * Math.Pow(Balance.RerollCostGrowth, it.Rerolls)));
+            return Math.Max(1, Math.Ceiling(Balance.RerollSalvageMult * SalvageValue(it) * Math.Pow(Balance.RerollCostGrowth, it.Rerolls)));
         }
 
         public bool CanReroll(Item it, int affixIndex)
@@ -31,8 +31,7 @@ namespace RatRpg.Core
             var pool = new List<AffixType>();
             for (int t = 0; t < 6; t++) if (!used.Contains((AffixType)t)) pool.Add((AffixType)t);
             var type = pool.Count > 0 ? pool[_kwRng.Range(0, pool.Count)] : it.Affixes[affixIndex].Type;
-            double mult = Balance.RarityStatMult[(int)it.Rarity];
-            it.Affixes[affixIndex] = ItemGen.RollAffix(_kwRng, type, it.Zone, mult);
+            it.Affixes[affixIndex] = ItemGen.RollAffix(_kwRng, type, it);
             RefreshHeroStats(false);
             Emit(GameEventType.ItemRerolled, affixIndex, (int)type, it.Id.ToString());
             return true;

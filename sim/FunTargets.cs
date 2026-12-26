@@ -51,6 +51,12 @@ namespace RatRpg.Sim
             new Target("mini_vs_active",      "미니 모드(2시간마다 패널)/적극형 진행 비율 @20h", 0.5, 1.0, "x") { Info = true }, // hands-off cost; 5 seeds of chaos
             new Target("class_min_impact",    "영웅 1명 제외 시 최소 진행 감소 (3~6h)",        8, 80, "%"),
             new Target("gear_impact",         "장비 없이 플레이 시 진행 감소 (3~6h)",          15, 85, "%"),
+            // 12-27 gear as moments (gear-share-plan): before stars 0.17 / 0.4 / 0.07 an hour and 4.2 h without one. The caps: not a toast machine
+            new Target("gear_upgrades_h",     "의미 있는 장비 업그레이드/시간, 3h~엔딩 (적극형)", 0.6, 6, "x") { Info = true },
+            new Target("gear_upgrades_idle_h", "의미 있는 장비 업그레이드/시간, 3h~엔딩 (방치형)", 0.5, 6, "x") { Info = true },
+            new Target("gear_upgrades_post_h", "의미 있는 장비 업그레이드/시간, 엔딩 뒤 10h (적극형)", 0.4, 6, "x") { Info = true },
+            new Target("gear_drought_h",      "장비 업그레이드 가장 긴 가뭄, 1h~엔딩 (캐주얼)", 0, 3.0, "h") { Info = true },
+            new Target("gear_room_slots",     "더 나은 것이 나올 여지가 남은 칸 @엔딩+5h (적극형)", 6, 18, "count") { Info = true },
             new Target("cart_value",          "치즈 수레 클릭의 진행 이득 (3~6h)",          3, 30, "%"),
             new Target("skill_value",         "액티브 스킬 사용의 진행 이득 (0.5~2h, 자동 시전 전)", 2, 25, "%") { Info = true }, // after auto-cast (6th migration) both personas cast; ~5-7% early, still near seed chaos
             new Target("run_length_min",      "이주 간격 중앙값, 첫 10시간 (적극형)",        10, 70, "min"),

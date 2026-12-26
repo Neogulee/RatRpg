@@ -93,8 +93,9 @@ namespace RatRpg.Sim
             solo.Events.Clear();
             var weapon = new Item { Id = solo.S.NextItemId++, Slot = ItemSlot.Weapon, Rarity = Rarity.Rare, Zone = 1, MainPct = 50 };
             solo.ReceiveItem(weapon);
-            A.True(solo.Events.Count == 2 && solo.Events[0].Type == GameEventType.ItemEquipped && solo.Events[0].Slot == 0 && solo.Events[0].S == weapon.Id.ToString()
-                && solo.Events[1].Type == GameEventType.ItemDropped && solo.Events[1].V == 1 && solo.Events[1].Slot == 0 && solo.Events[1].A == (int)Rarity.Rare && solo.Events[1].S == "0:0", "an upgrade: worn, then announced: " + string.Join(" ", solo.Events));
+            A.True(solo.Events.Count == 3 && solo.Events[0].Type == GameEventType.ItemEquipped && solo.Events[0].Slot == 0 && solo.Events[0].S == weapon.Id.ToString()
+                && solo.Events[1].Type == GameEventType.GearUpgraded && solo.Events[1].Slot == 0 && solo.Events[1].V > 1.4 && solo.Events[1].S == weapon.Id + ":0:d"
+                && solo.Events[2].Type == GameEventType.ItemDropped && solo.Events[2].V == 1 && solo.Events[2].Slot == 0 && solo.Events[2].A == (int)Rarity.Rare && solo.Events[2].S == "0:0", "an upgrade: worn, then announced: " + string.Join(" ", solo.Events));
             solo.Events.Clear();
             solo.ReceiveItem(new Item { Id = solo.S.NextItemId++, Slot = ItemSlot.Weapon, Rarity = Rarity.Common, Zone = 1, MainPct = 1 });
             A.True(solo.Events.Count == 2 && solo.Events[0].Type == GameEventType.ItemDropped && solo.Events[0].V == 0 && solo.Events[0].Slot == -1 && solo.Events[0].S == "-1:0" && solo.Events[1].Type == GameEventType.ItemSalvaged && solo.Events[1].V > 0, "junk: announced, then melted: " + string.Join(" ", solo.Events));

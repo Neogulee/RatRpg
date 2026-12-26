@@ -149,13 +149,13 @@ namespace RatRpg.Sim
             double c = g.SlotCost(4, 10); g.PlaceMember(mage, 4);
             A.Near(c, g.SlotCost(4, 10), c * 1e-9); A.Eq(join, g.SlotLevel(4), "a swap keeps the seat's level");
             A.Eq(join, a.Level); A.True(!g.InParty(a));
-            // out and back: the level comes along, the gear waits in the seat
+            // out and back: the level comes along, the gear goes to someone else or the bag
             var charm = new Item { Id = 900, Slot = ItemSlot.Charm, Rarity = Rarity.Rare, Zone = 3 };
             g.EquipSlot(4, charm);
             g.Events.Clear();
             A.True(g.UnassignSlot(4) && g.SlotEmpty(4) && !g.InParty(mage) && mage.Level == join);
             A.True(g.Events.Any(e => e.Type == GameEventType.MemberAssigned && e.Slot == 4 && e.V == 0));
-            A.True(g.SlotEquipped(4, ItemSlot.Charm) == charm);
+            A.True(g.SlotEquipped(4, ItemSlot.Charm) == null && (g.S.Inventory.Contains(charm) || g.S.Equipped.Contains(charm)));
             A.Eq(5, g.StripOrder().Count);
         }
 

@@ -143,6 +143,11 @@ namespace RatRpg.Sim
                         foreach (var kv in was)
                         {
                             var now = s.Equipped[kv.Key];
+                            if (act.StartsWith("trade") || act.StartsWith("place") || act.StartsWith("unseat"))
+                            {
+                                // a rat moving to a seat nobody sat in takes its gear along, pin and all; one sent home gives it back
+                                if (act.StartsWith("unseat") || s.Equipped.Any(x => x != null && x.Id == kv.Value && x.Pinned)) continue;
+                            }
                             if (byHand && kv.Key / 3 == HandSlot(act)) continue; // the player changed that rat's gear
                             if (now == null || now.Id != kv.Value || !now.Pinned)
                                 throw new AssertFailed("seed " + seed + " start " + variant + " step " + f.Step + ": pinned item #" + kv.Value + " on slot " + kv.Key / 3 + "/" + (ItemSlot)(kv.Key % 3)

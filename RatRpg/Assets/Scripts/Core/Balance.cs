@@ -114,6 +114,14 @@ namespace RatRpg.Core
         public static double ItemMainPerZonePct = 6;     // + per zone
         public static double ItemMainRollMin = 0.85, ItemMainRollMax = 1.15; // luck of the roll: main stat...
         public static double AffixRollMin = 0.7, AffixRollMax = 1.3;         // ...and options. Kept for good; the zone part follows the run
+        // stars (12-27, notes/analysis-1226/gear-share-plan.md): what the depth of a find leaves on it for good. The numbers of all gear
+        // follow the run's zone, so without them nothing found later was better than what one had; the cap AND the floor climb with depth
+        public static double StarChance = 0.3;      // from the floor up: this chance of one more, up to the cap
+        public static int StarZonesPerCap = 12;     // cap = StarCapBase + (drop zone - 1) / this: one more per biome, on and on
+        public static int StarCapBase = 1;
+        public static int StarSpread = 3;           // floor = cap - this
+        public static double StarMult = 1.5;        // main stat and "+%" options x this per star (crit, speed, lifesteal have caps: untouched)
+        public static int ChestStarFloor = 1;       // boss chest gear: at least cap - this
         public static double[] SalvageOre = { 1, 2, 5, 12, 30 };
         public static double SalvageOrePerZone = 0.10; // 12-26: was 0.15. Gear that stays is replaced by its betters all run long, so more of it melts (`gearshare` table 4)
         public static int InventoryCap = 24;
@@ -124,7 +132,13 @@ namespace RatRpg.Core
         public static double[] SynergyTagMult = { 1.0, 1.75, 2.5, 3.5 }; // that tag's keyword effects x this per tier (0..3)
         public static double EpicSecondKeywordChance = 0.35;
         public static double KeywordScoreBase = 10, KeywordScorePerZone = 2; // auto-equip "value" of one keyword
-        public static double FocusTagScoreBonus = 1.0; // 12-25 focus tag: auto-equip values a keyword of the chosen tag this much more (x2)
+        // auto-equip's score (12-27): damage numbers count by who does the hitting, so the best goes to the main damage dealer and
+        // what it replaces is handed on. Before, they went to whoever's gear was oldest: the active ending was 1.1 h slower for it
+        public static double[] ScoreDmgWeight = { 1.0, 0.45, 0.03, 0.05 }; // by class, while its hero is not hired in this run
+        public static double ScoreShareFloor = 0.03;   // hired: its gearless damage a second over the party's best, never below this
+        public static double[] ScoreHpWeight = { 1.0, 0.3, 0.3, 0.3 };     // by class
+        public static double BuildTagScoreMult = 1.0;  // a piece with the build tag (chosen, else the party's main) scores x (1 + this): about 1.7 stars
+        public static double GearUpgradeNotice = 1.10; // an auto-equip that lifts the party's damage or hp (sheet) this much is news (GearUpgraded)
         public static int AutoEquipKeepsTiers = 1;     // CORE-05: auto-equip never swaps a synergy tier away for numbers (0 = scores only)
         // ember
         public static double BurnFraction = 1.2;     // of the hit that lit it, dealt over BurnDuration
@@ -170,7 +184,7 @@ namespace RatRpg.Core
         //      1 key per boss, 3 for a first-ever one. L4: 22 keys a chest = ~3.5-4 picks/h (active), ending active 6.2h (18: 5.5h)
         public static double ChestKeysNeeded = 22, ChestKeysPerBoss = 1, ChestKeysFirstKill = 3;
         public static double ChestLuck = 1.0;       // extra rarity luck for the chest item
-        public static int ChestMainTagKeywords = 2;  // the chest item carries this many keywords of the party's main tag (runs are ~30 min: builds must form fast)
+        public static int ChestMainTagKeywords = 1;  // the chest item carries this many keywords of the party's main tag (12-27: was 2: three pieces finished tier 3 and rats of the tag had nothing to add)
 
         // ---- keeping a favorite (L3): rerolling one option costs this many salvages of the item, more each time
         public static double RerollSalvageMult = 1.0, RerollCostGrowth = 1.5;
@@ -242,8 +256,9 @@ namespace RatRpg.Core
         public static double AcornGoldBonus = 0.0;       // per held acorn
 
         // gear stays with the party since 12-26 (it used to melt here); the village still gets its ore: for every zone climbed
-        // this run, this many ore, worth more the deeper the run got (+15 % a zone)
+        // this run, this many ore, worth more the deeper the run got
         public static double MigrationOrePerZone = 2;
+        public static double MigrationOreDepth = 0.15;   // +15 % a zone of the run\'s furthest
 
         // ---------- Talents (cost in acorns) ----------
         public static double TalentCostBase = 1;
