@@ -1,6 +1,6 @@
 # 장비 몫 키우기 2단계 기획 (2026-12-26, design 에이전트)
 
-- 기준: `origin/main` `911d10a`(장비 유지 1단계 #224) + **QA2-01 수정**(`origin/stream/gameplay-fix1` `9825c8b`, 이주마다 시너지 보호가 풀리던 것). 아래 "전" 값은 따로 적지 않으면 QA2-01을 고친 규칙에서 잰 것이다. 이 PR은 문서만이다(게임 코드·수치 없음).
+- 기준: `origin/main` `911d10a`(장비 유지 1단계 #224) + **QA2-01 수정**(`9825c8b`, 이주마다 시너지 보호가 풀리던 것 — 쓰는 동안 #227로 main에 들어갔다). 아래 "전" 값은 따로 적지 않으면 QA2-01을 고친 규칙에서 잰 것이다. 이 PR은 문서만이다(게임 코드·수치 없음).
 - 사용자 지시(그대로): "그다음 장비가 전투력에서 차지하는 몫을 체감되게 키우고 밸런스를 다시 맞춰. 전후 수치를 재서 보고해. 악세서리 칸은 추가하지 않아."
 - 수치는 전부 sim으로 돌려 정했다. 덮어쓰기로 안 되는 규칙은 작업 폴더의 임시 패치로 쟀다(커밋 안 함): `/home/claude/out/design/temp/gearfeel_temp_v4_final_on_fix1.patch` + `GearFeel.cs`. 원본 출력은 `/home/claude/out/design/raw/`.
 - 실제 Unity·Windows에서는 아무것도 확인하지 못했다(이 환경에 Unity가 없다). 화면 쪽은 지시만 적었고 그려 보지 않았다.
@@ -246,7 +246,7 @@
 
 ## 4. 구현 지시 (gear 에이전트용)
 
-전제: **QA2-01 수정(`stream/gameplay-fix1`)이 main에 들어간 뒤** main을 받아 시작한다. 아래 줄 번호·함수 이름은 그 뒤의 main 기준이다. `Core/`는 C# 9·UnityEngine 금지, 수치는 `Balance.cs`.
+전제: QA2-01 수정(#227)이 들어간 main(`ce84061` 뒤)을 받아 시작한다. 아래 함수 이름은 그 main 기준이다(`BuildTagCount`·`TagsOn`·`BreaksSynergy(cur, it)`). `Core/`는 C# 9·UnityEngine 금지, 수치는 `Balance.cs`.
 
 ### 4-1. 덩어리 순서와 통과 조건
 | # | 덩어리 | 통과 조건 |
