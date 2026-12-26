@@ -1139,6 +1139,7 @@ public static partial class PreviewProgram
             FakeRuntime.Run(0.2f);
             bool sits = heroFrame("digger_sit");
             Runner.enabled = true;
+            g.ResetCombat(); // the enemies cleared above count as neither beaten nor still to come: with the whole stage out already, no more would ever arrive (seed 91901)
             if (!sits) throw new Exception("the sitting frame is never shown (" + string.Join(",", FakeRuntime.All<UnityEngine.UI.Image>().Where(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null).Select(im => im.sprite.name)) + "; act " + life.GetType().GetField("IdleKind").GetValue(life) + ", since " + life.GetType().GetField("SinceAttack").GetValue(life) + ", alive " + g.Heroes[0].Alive + ")");
         }
         // swaying grass and critters
@@ -1153,8 +1154,8 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.2f);
         if (FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Glow") < 1) throw new Exception("no frenzy glow under the party");
         // a burning enemy and a big hit on it; a level-up
-        // one of our own in a fight that stands still: waiting for one depended on the seed (91901: nobody there for four
-        // seconds; 8703: it fell before its flame was drawn)
+        // one of our own in a fight that stands still: waiting for one depended on the seed (91901: nobody came;
+        // 8703: it fell before its flame was drawn)
         g.ResetCombat(); g.TransitionTimer = 0; g.FrenzyTimer = 10; g.Enemies.Clear();
         foreach (var h in g.Heroes) h.Hp = h.MaxHp;
         Runner.enabled = false;
