@@ -432,6 +432,7 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "gearshare": return GearShareTool.Run(args);
                 case "skillvalue":
                 {
                     // progress gain from active skills (3~6h average best stage, like the report's skill_value) for how they are cast

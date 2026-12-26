@@ -543,7 +543,7 @@ namespace RatRpg.Core
             KwOnKill(e, killer, ref g);
             AddGold(g);
             EmitCombat(GameEventType.EnemyKilled, e.IsBoss ? 1 : 0, g, e.Key);
-            if (Rng.Chance(Balance.OreChancePerKill * (1 + 0.1 * LeadLevel(HeroClass.Digger) / 25.0))) S.Ore += Math.Max(1, Math.Floor(S.Zone / 3.0));
+            if (Rng.Chance(Balance.OreChancePerKill * (1 + 0.1 * LeadLevel(HeroClass.Digger) / 25.0))) GainOre(Math.Max(1, Math.Floor(S.Zone / 3.0)), OreSource.Kills);
 
             double drop = e.IsBoss ? Balance.BossItemDropChance : Balance.ItemDropChance;
             if (PartyHasLegendary(LegendaryEffect.Fortune)) drop *= 1.5;

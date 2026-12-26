@@ -24,6 +24,8 @@ namespace RatRpg.Sim
         public bool Table = true;           // buys the expedition table (F3b)
         public HeroClass? FreeSlotClass;    // experiment: only this class goes to the free slots
         public bool NoGear;                 // ablation: never equip items
+        public bool NoGearKeepOre;          // ...but salvage them, so only the fighting value of gear is gone (gearshare)
+        public bool NoLoot;                 // ablation: drops and chests bring no gear at all, nor its ore (gearshare)
         public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
         public bool NoOrders;               // ablation: the regulars' board stays shut (bots never swap an order by hand)
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
@@ -81,6 +83,8 @@ namespace RatRpg.Sim
         public int OrderStamps;
         public int BossFails, Wipes, WipesAtBoss, CartsSeen, CartsClicked, Legendaries;
         public double GearShare;
+        public List<Reclimb> Reclimbs = new List<Reclimb>();    // the first minutes of each run, against the run before (gearshare)
+        public List<(double t, double[] bySource, double ore, int levels)> OreSamples = new List<(double, double[], double, int)>(); // cumulative ore income by source, held ore, building levels
         public List<int> SameBiomeMax = new List<int>(); // per sample and hired hero: most equipped items sharing one biome (0..3)
         public double[] HeroLevelsAtEnd;
         public Dictionary<int, int> RarityDrops = new Dictionary<int, int>();
@@ -92,6 +96,8 @@ namespace RatRpg.Sim
             return best;
         }
     }
+
+    public sealed class Reclimb { public double Time; public int Before; public int At5 = -1, At15 = -1; }
 
     public static class Runner
     {
@@ -221,7 +227,7 @@ namespace RatRpg.Sim
         }
 
         // 0.2 plays the same game as the real tick (CORE-12). To run the real one pass (double)0.05f, what GameRunner ticks with: 0.05 is not the same number.
-        public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300)
+        public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300, Action<Game> watch = null)
         {
             int bossStage = 0; double bossLeft = 0;
             AutoPlayer.FreeSlotClass = p.FreeSlotClass;
@@ -230,6 +236,7 @@ namespace RatRpg.Sim
             if (p.FocusTag >= 0) g.SetFocusTag((KeywordTag)p.FocusTag);
             g.RecordCombatEvents = false;
             g.OrdersEnabled = !p.NoOrders;
+            g.LootEnabled = !p.NoLoot;
             var rng = new Rng(seed * 7919 + 13);
             var res = new RunResult { Name = p.Name, Hours = hours };
             double end = hours * 3600;
@@ -266,7 +273,14 @@ namespace RatRpg.Sim
                 // how much of its clock a frontier boss used (a boss at the run's best stage: the ones that could be a wall)
                 if (g.BossSpawned && g.Enemies.Count > 0 && g.S.Stage >= g.S.MaxStage) { bossStage = g.S.Stage; bossLeft = g.BossTimer / g.BossTimeLimitNow; }
                 else if (bossStage > 0) { if (g.S.Stage == bossStage + 1) res.FrontierBossClockUsed.Add(1 - bossLeft); bossStage = 0; }
-                if (p.NoGear) StripGear(g);
+                if (p.NoGear || p.NoGearKeepOre) StripGear(g, p.NoGearKeepOre);
+                if (watch != null) watch(g);
+                if (res.Reclimbs.Count > 0)
+                {
+                    var rc = res.Reclimbs[res.Reclimbs.Count - 1];
+                    if (rc.At5 < 0 && g.S.RunTime >= 300 && g.S.RunTime < 330) rc.At5 = g.S.MaxStage;
+                    if (rc.At15 < 0 && g.S.RunTime >= 900 && g.S.RunTime < 930) rc.At15 = g.S.MaxStage;
+                }
 
                 // cart: decide once per appearance whether this player clicks it
                 if (g.CartVisible)
@@ -304,6 +318,7 @@ namespace RatRpg.Sim
                     nextSample += sampleEvery;
                     for (int h = 0; h < HeroDef.Count; h++) if (g.S.IsHired((HeroClass)h)) res.SameBiomeMax.Add(SameBiomeMax(g, (HeroClass)h));
                     res.BuildingSamples.Add((g.S.PlayTime, (int[])g.S.Buildings.Clone()));
+                    res.OreSamples.Add((g.S.PlayTime, (double[])g.OreTally.Clone(), g.S.Ore, g.TotalBuildingLevels()));
                     int topC = 0; for (int tg = 0; tg < KeywordDef.TagCount; tg++) topC = Math.Max(topC, g.TagCount((KeywordTag)tg));
                     res.TopTag.Add((g.S.PlayTime, KeywordDef.Tier(topC), topC));
                     { double all = 0, free = 0; for (int i = 0; i < g.PartySlots; i++) if (g.SlotHired(i)) { double d = g.SlotDmg(i) / g.SlotInterval(i); all += d; if (!Game.IsHomeSlot(i)) free += d; } res.FreeSlotShare.Add((g.S.PlayTime, all > 0 ? free / all : 0)); }
@@ -345,6 +360,7 @@ namespace RatRpg.Sim
                         res.RunLog.Add($"{e.Time / 60:0}m z{int.Parse(e.S) / Balance.StagesPerZone} +{NumberFormat.Short(e.V)}");
                         res.RunMaxStages.Add(int.Parse(e.S));
                         if (res.FirstPrestigeTime < 0) res.FirstPrestigeTime = e.Time;
+                        res.Reclimbs.Add(new Reclimb { Time = e.Time, Before = int.Parse(e.S) });
                         break;
                     // failures only count when the player could see them (not during offline fast-forward)
                     case GameEventType.BossFailed: if (online) { res.BossFails++; res.FailTimes.Add(e.Time); res.FailStages.Add(e.A); } break;
@@ -390,8 +406,16 @@ namespace RatRpg.Sim
             g.RefreshHeroStats(false);
         }
 
-        private static void StripGear(Game g)
+        private static void StripGear(Game g, bool keepOre = false)
         {
+            if (keepOre)
+            {
+                for (int i = 0; i < g.S.Equipped.Length; i++) if (g.S.Equipped[i] != null) { g.S.Inventory.Add(g.S.Equipped[i]); g.S.Equipped[i] = null; }
+                if (g.S.Inventory.Count == 0) return;
+                foreach (var it in g.S.Inventory.ToArray()) g.SalvageFromInventory(it);
+                g.RefreshHeroStats(false);
+                return;
+            }
             bool any = g.S.Inventory.Count > 0;
             for (int i = 0; i < g.S.Equipped.Length; i++) if (g.S.Equipped[i] != null) { g.S.Equipped[i] = null; any = true; }
             if (any) { g.S.Inventory.Clear(); g.RefreshHeroStats(false); }

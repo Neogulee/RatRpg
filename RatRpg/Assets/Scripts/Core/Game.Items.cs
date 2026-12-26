@@ -20,8 +20,21 @@ namespace RatRpg.Core
             _goldThisSecond += g;
         }
 
+        /// <summary>Where ore comes from, for the simulator's reports (this session only, not saved).</summary>
+        public enum OreSource { Kills, Salvage, Migration, Camp, Orders }
+        public readonly double[] OreTally = new double[5];
+        private void GainOre(double ore, OreSource from)
+        {
+            S.Ore += ore;
+            OreTally[(int)from] += ore;
+        }
+
+        /// <summary>Experiments: false = drops and chests bring no gear (the dice still roll, so the fight is the same).</summary>
+        public bool LootEnabled = true;
+
         public void ReceiveItem(Item it)
         {
+            if (!LootEnabled) return;
             if (it.Rarity == Rarity.Legendary) S.LegendariesFound++;
             // V: 0 = kept/salvaged, 1 = equipped as an upgrade, 2 = gave a hero a legendary power they lacked.
             // The UI only celebrates 2 — legendaries are common enough later that "found one" alone is noise.
@@ -48,7 +61,7 @@ namespace RatRpg.Core
         {
             if (it.Id == S.HeirloomId) S.HeirloomId = 0; // melted by hand: the mark goes with it
             double ore = ItemGen.SalvageValue(it);
-            S.Ore += ore;
+            GainOre(ore, OreSource.Salvage);
             EmitCombat(GameEventType.ItemSalvaged, (int)it.Rarity, ore);
         }
 

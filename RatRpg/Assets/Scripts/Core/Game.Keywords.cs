@@ -209,7 +209,7 @@ namespace RatRpg.Core
             double ch = Kw(killer, Keyword.TreasureCharge);
             if (ch > 0) killer.TreasureCharge = Balance.TreasureChargePct * ch;
             double ore = Kw(killer, Keyword.TreasureOre);
-            if (ore > 0 && _kwRng.Chance(Math.Min(0.9, Balance.TreasureOreChance * ore))) S.Ore += Math.Max(1, Math.Floor(S.Zone / 3.0));
+            if (ore > 0 && _kwRng.Chance(Math.Min(0.9, Balance.TreasureOreChance * ore))) GainOre(Math.Max(1, Math.Floor(S.Zone / 3.0)), OreSource.Kills);
             for (int i = 0; i < PartySlots; i++)
             {
                 var o = Heroes[i];

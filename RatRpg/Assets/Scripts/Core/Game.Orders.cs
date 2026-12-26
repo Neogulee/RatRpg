@@ -118,7 +118,7 @@ namespace RatRpg.Core
             PostOrder(slot, o.Kind);
             switch (o.Kind)
             {
-                case OrderKind.Hunt: S.Ore += pay; break;
+                case OrderKind.Hunt: GainOre(pay, OreSource.Orders); break;
                 case OrderKind.Bosses:
                 case OrderKind.Awaken:
                     S.ChestKeys += pay;

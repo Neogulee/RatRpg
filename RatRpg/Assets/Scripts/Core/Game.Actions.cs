@@ -203,7 +203,7 @@ namespace RatRpg.Core
             for (int i = 0; i < S.Equipped.Length; i++) if (S.Equipped[i] != null) { ore += ItemGen.SalvageValue(S.Equipped[i]); S.Equipped[i] = null; }
             foreach (var it in S.Inventory) ore += ItemGen.SalvageValue(it);
             S.Inventory.Clear();
-            S.Ore += ore;
+            GainOre(ore, OreSource.Migration);
             S.Gold = 0;
             S.RunGoldEarned = 0;
             S.RunTime = 0;
