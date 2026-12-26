@@ -48,18 +48,11 @@ namespace RatRpg.Core
             bool newPower = false;
             if (had != null && heroGot >= 0) newPower = (had[(int)Heroes[heroGot].Class] & (1 << (int)it.Legendary)) == 0;
             Events.Add(new GameEvent { Type = GameEventType.ItemDropped, Time = S.PlayTime, A = (int)it.Rarity, V = newPower ? 2 : upgrade ? 1 : 0, Slot = heroGot, S = (heroGot < 0 ? -1 : (int)Heroes[heroGot].Class) + ":" + (int)it.Legendary });
-            if (upgrade) return;
-            if ((it.HasKeywords || (int)it.Rarity >= S.KeepMinRarity) && S.Inventory.Count < Balance.InventoryCap)
-            {
-                S.Inventory.Add(it);
-                return;
-            }
-            Salvage(it);
+            if (!upgrade) PutAway(it, it.HasKeywords || (int)it.Rarity >= S.KeepMinRarity);
         }
 
         private void Salvage(Item it)
         {
-            if (it.Id == S.HeirloomId) S.HeirloomId = 0; // melted by hand: the mark goes with it
             double ore = ItemGen.SalvageValue(it);
             GainOre(ore, OreSource.Salvage);
             EmitCombat(GameEventType.ItemSalvaged, (int)it.Rarity, ore);
@@ -71,18 +64,45 @@ namespace RatRpg.Core
         public bool TryAutoEquip(Item it)
         {
             int best = -1; double bestGain = 0;
+            ItemGen.Rescale(it, S.GearZone); // found further back while farming: worth as much as anything else the party has
             for (int i = 0; i < PartySlots; i++)
             {
                 if (!S.IsHiredAt(i)) continue;
                 var h = Heroes[i].Class;
                 var cur = S.GetEquippedAt(i, it.Slot);
                 if (cur != null && cur.Pinned) continue; // the player's own pick stays
+                if (cur != null && BreaksSynergy(i, cur, it)) continue;
                 double gain = EquipScore(it, h) - (cur == null ? 0 : EquipScore(cur, h));
                 if (gain > bestGain) { bestGain = gain; best = i; }
             }
             if (best < 0) return false;
             EquipSlotAuto(best, it);
             return true;
+        }
+
+        /// <summary>
+        /// CORE-05: would putting <paramref name="it"/> over <paramref name="cur"/> leave the party with fewer synergy tiers? Gear
+        /// stays for good now, so a build is worth keeping: auto-equip never does that. Tags the player did not ask for may give
+        /// way to a piece of the tag they did (the focus tag).
+        /// </summary>
+        private bool BreaksSynergy(int slot, Item cur, Item it)
+        {
+            if (Balance.AutoEquipKeepsTiers == 0 || !cur.HasKeywords) return false;
+            int change = 0;
+            for (int t = 0; t < KeywordDef.TagCount; t++)
+            {
+                var tag = (KeywordTag)t;
+                int now = TagTier(tag), then = KeywordDef.Tier(TagCountIfSlot(tag, slot, it));
+                if (S.FocusTag >= 0 && t != S.FocusTag && then < now && HasTag(it, S.FocusTag)) continue;
+                change += then - now;
+            }
+            return change < 0;
+        }
+
+        private static bool HasTag(Item it, int tag)
+        {
+            foreach (var k in it.Keywords) if (k != Keyword.None && (int)KeywordDef.TagOf(k) == tag) return true;
+            return false;
         }
 
         /// <summary>Item.Score as auto-equip sees it: keywords of the player's focus tag count extra.</summary>
@@ -106,6 +126,7 @@ namespace RatRpg.Core
         {
             var old = S.GetEquippedAt(slot, it.Slot);
             if (old == it) return;
+            ItemGen.Rescale(it, S.GearZone);
             var h = Heroes[slot].Class;
             it.Pinned = old != null && EquipScore(it, h) < EquipScore(old, h);
             Wear(slot, it);
@@ -122,7 +143,7 @@ namespace RatRpg.Core
             var old = S.GetEquippedAt(slot, it.Slot);
             if (old != null) old.Pinned = false;
             S.SetEquippedAt(slot, it.Slot, it);
-            // the codex (per class) counts every way of coming to wear a power: drop, chest, by hand, heirloom, handed on
+            // the codex (per class) counts every way of coming to wear a power: drop, chest, by hand, handed on
             if (it.Legendary != LegendaryEffect.None) S.LegendaryPowers[(int)Heroes[slot].Class] |= 1 << (int)it.Legendary;
             EmitHero(GameEventType.ItemEquipped, slot, (int)it.Rarity, it.Id.ToString());
         }
@@ -132,31 +153,33 @@ namespace RatRpg.Core
         {
             var old = S.GetEquippedAt(slot, it.Slot);
             Wear(slot, it);
+            RefreshKeywords(); // the next pick goes by the tags as they are now
             if (old != null)
             {
                 // the old item may fit someone else
-                if (!TryAutoEquip(old)) PutAway(old, old.HasKeywords || (int)old.Rarity >= S.KeepMinRarity);
+                if (!TryAutoEquip(old)) PutAway(old, old.HasKeywords || (int)old.Rarity >= S.KeepMinRarity || old.Rerolls > 0);
             }
             RefreshHeroStats(false);
         }
 
         /// <summary>
-        /// Something taken off: into the bag if it is worth keeping and there is room, else salvage. The marked heirloom is
-        /// always kept; in a full bag the least worthy piece makes room (plain gear before keyword gear, then by ore).
+        /// Something nobody wears: into the bag if it is worth keeping, else salvage. The bag stays through migrations, so it
+        /// is full most of the time: then the least worthy piece makes room for a worthier one.
         /// </summary>
         private void PutAway(Item it, bool keep)
         {
-            bool heirloom = it.Id != 0 && it.Id == S.HeirloomId;
-            if (heirloom && S.Inventory.Count >= Balance.InventoryCap)
+            if (keep && S.Inventory.Count >= Balance.InventoryCap)
             {
                 Item least = null;
-                foreach (var x in S.Inventory)
-                    if (least == null || (x.HasKeywords != least.HasKeywords ? least.HasKeywords : ItemGen.SalvageValue(x) < ItemGen.SalvageValue(least))) least = x;
-                if (least != null) { S.Inventory.Remove(least); Salvage(least); }
+                foreach (var x in S.Inventory) if (least == null || Worth(x) < Worth(least)) least = x;
+                if (least != null && Worth(least) < Worth(it)) { S.Inventory.Remove(least); Salvage(least); }
             }
-            if ((keep || heirloom) && S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(it);
+            if (keep && S.Inventory.Count < Balance.InventoryCap) { ItemGen.Rescale(it, S.GearZone); S.Inventory.Add(it); }
             else Salvage(it);
         }
+
+        /// <summary>How much a piece deserves its place in a full bag: rarity, a keyword about as much as one rarity, and anything the player spent ore on first.</summary>
+        private static int Worth(Item it) { return (int)it.Rarity * 2 + (it.HasKeywords ? 2 : 0) + (it.Keywords.Count > 1 ? 1 : 0) + (it.Rerolls > 0 ? 100 : 0); }
 
         public void SalvageFromInventory(Item it)
         {

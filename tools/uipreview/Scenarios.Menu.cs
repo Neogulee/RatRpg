@@ -318,7 +318,7 @@ public static partial class PreviewProgram
         string lang0 = Loc.Lang;
         var worn = g.S.Equipped.Select(i => i == null ? null : i.Clone()).ToArray();
         var bag = g.S.Inventory.Select(i => i.Clone()).ToList();
-        double ore = g.S.Ore; long heirloom = g.S.HeirloomId; int prestiges = g.S.Prestiges;
+        double ore = g.S.Ore; int prestiges = g.S.Prestiges;
         MenuUi.SetTransparent(true);
         FakeRuntime.ClearBackground = true;
         Screen.width = 1920; Screen.height = 1080 - 48;
@@ -327,7 +327,7 @@ public static partial class PreviewProgram
         body();
         Array.Copy(worn, g.S.Equipped, worn.Length);
         g.S.Inventory.Clear(); g.S.Inventory.AddRange(bag);
-        g.S.Ore = ore; g.S.HeirloomId = heirloom; g.S.Prestiges = prestiges;
+        g.S.Ore = ore; g.S.Prestiges = prestiges;
         g.RefreshHeroStats(true);
         g.Events.Clear();
         MenuUi.TextSizeIndex = size0;
@@ -486,8 +486,8 @@ public static partial class PreviewProgram
         });
     }
 
-    // gear upkeep (L3): pick a tile, see its card; refit, reroll, heirloom, equip — each answers on the tile, and the
-    // heirloom's return after a move is told in a toast
+    // gear upkeep (L3): pick a tile, see its card; reroll, equip — each answers on the tile; the migrate page
+    // says that gear comes along
     private static void GearUpkeep()
     {
         var g = G;
@@ -501,6 +501,7 @@ public static partial class PreviewProgram
             var old = ItemGen.GenerateKeyworded(rng, rng, g.S.NextItemId++, Math.Max(1, zone - 8), 0, Rarity.Legendary, KeywordTag.Stone, 2);
             old.Slot = ItemSlot.Charm;
             g.S.Inventory.Add(old);
+            g.RefreshHeroStats(false); // worth the run's zone, wherever it was found
             for (int i = 0; i < 12; i++) g.S.Inventory.Add(ItemGen.Generate(rng, g.S.NextItemId++, Math.Max(1, zone - i % 4), 0, false, (Rarity)(2 + i % 3)));
             g.S.Ore = 1e9;
             OpenTab(1);
@@ -509,16 +510,9 @@ public static partial class PreviewProgram
             FakeRuntime.Run(0.3f);
             ExpectText(Loc.Get(KeywordDef.DescLocKey(old.Keywords[0])), "keyword text on the item card");
             if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Equip") != hired.Count) throw new Exception("one equip button per hero");
-            ExpectButton(Loc.F("gear_refit", zone, NumberFormat.Short(g.RefitCost(old))), "refit button with its price");
+            ExpectText(Loc.F("gear_follows_zone", g.S.GearZone), "whose zone the numbers are");
+            if (Active("Refit") || Active("Heirloom")) throw new Exception("refit and heirloom are gone (12-26)");
             Shot("desk_clear_1920_gear_card");
-
-            Named("Refit").onClick.Invoke();
-            FakeRuntime.Run(0.07f);
-            if (old.Zone != zone) throw new Exception("refit did nothing");
-            if (!Active("Flash")) throw new Exception("nothing lit up after a refit");
-            FakeRuntime.Run(0.8f);
-            if (Active("Flash")) throw new Exception("the glint stayed");
-            if (Active("Refit")) throw new Exception("refit offered for an item of this zone");
 
             var before = old.Affixes[0].Type;
             Named("Reroll").onClick.Invoke();
@@ -531,16 +525,12 @@ public static partial class PreviewProgram
             if (Named("Reroll").interactable) throw new Exception("reroll offered without ore");
             g.S.Ore = 1e9;
 
-            Named("Heirloom").onClick.Invoke();
             FakeRuntime.Run(0.8f);
-            if (g.Heirloom != old || !Active("HeirloomMark")) throw new Exception("heirloom not marked");
-            Named("Heirloom").GetComponent<TooltipSource>().OnPointerEnter(null);
-            FakeRuntime.Run(0.3f);
-            Shot("desk_clear_1920_gear_heirloom");
-            FakeRuntime.Unhover();
+            if (Active("Flash")) throw new Exception("the glint stayed");
             OpenTab(3);
-            ExpectText(Loc.F("migrate_heirloom", GearTab.BaseName(old)), "the heirloom on the migrate page");
-            Named("HeirloomRow").onClick.Invoke();
+            ExpectText(Loc.Get("migrate_keeps"), "gear comes along, says the migrate page");
+            Shot("desk_clear_1920_migrate_keeps");
+            OpenTab(1);
             FakeRuntime.Run(0.3f);
 
             Named("Item").onClick.Invoke();
@@ -550,9 +540,6 @@ public static partial class PreviewProgram
             if (g.S.GetEquipped((HeroClass)hired[0], ItemSlot.Charm) != old) throw new Exception("equip button did not equip");
             if (!Active("Flash")) throw new Exception("nothing lit up after equipping");
             ExpectText(Loc.F("gear_worn_by", Loc.HeroName((HeroClass)hired[0]).Split(' ').Last()), "who wears it");
-            RunnerEvent(new GameEvent { Type = GameEventType.HeirloomReturned, A = hired[0], S = old.Id.ToString() });
-            FakeRuntime.Run(0.5f);
-            ExpectOnScreen(Loc.Get("heirloom_back").Split('{')[0], "heirloom toast");
         });
     }
 

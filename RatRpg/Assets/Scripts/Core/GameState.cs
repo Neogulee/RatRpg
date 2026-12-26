@@ -6,7 +6,7 @@ namespace RatRpg.Core
     /// <summary>Everything that is saved. Runtime-only combat state lives in <see cref="Game"/>.</summary>
     public sealed class GameState
     {
-        public const int CurrentVersion = 5; // 2: item keywords (L1), 3: burrow family members (F1), 4: party slots (F3b), 5: expedition table, orders, housekeeping
+        public const int CurrentVersion = 6; // 2: item keywords (L1), 3: burrow family members (F1), 4: party slots (F3b), 5: expedition table, orders, housekeeping, 6: gear stays through migrations (rolls saved, heirloom gone)
         public int Version = CurrentVersion;
 
         // currencies
@@ -22,6 +22,7 @@ namespace RatRpg.Core
         public int Stage = 1;
         public int MaxStage = 1;           // highest stage reached this run
         public int BestStageEver = 1;
+        public int RunStartStage = 1;      // where this run set off (1, or past the shortcut)
         public bool Farming;
         public double FarmTimer;
         public const int MaxFailStreak = 30;
@@ -47,9 +48,6 @@ namespace RatRpg.Core
         public List<int> ChestZones = new List<int>();        // legacy: chests waiting on the shelf (pre 2026-12-18 saves; settled on load)
         public List<Item> ChestOffer = new List<Item>();      // legacy: an opened chest's cards (pre 2026-12-18 saves; settled on load)
         public int ChestsOpened;
-        public long HeirloomId;                               // L3: item marked to survive the next migration (0 = none)
-        public Item HeirloomPending;                          // L3: heirloom waiting for its hero's hire after a migration
-        public int HeirloomHero = -1;                         // its party slot
         public long NextItemId = 1;
 
         // meta
@@ -159,6 +157,7 @@ namespace RatRpg.Core
             Stage = Clamp(Stage, 1, MaxStageAllowed);
             MaxStage = Clamp(MaxStage, Stage, MaxStageAllowed);
             BestStageEver = Clamp(BestStageEver, MaxStage, MaxStageAllowed);
+            RunStartStage = Clamp(RunStartStage, 1, MaxStage);
             WallBestHpFrac = Math.Min(1, Num(WallBestHpFrac)); WallStage = Clamp(WallStage, 0, MaxStageAllowed);
             Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, MaxFailStreak);
             KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
@@ -197,22 +196,20 @@ namespace RatRpg.Core
             RememberHired();
             ChestOffer.RemoveAll(x => x == null);
             foreach (var it in ChestOffer) SanitizeItem(it);
-            if (HeirloomPending != null) { SanitizeItem(HeirloomPending); HeirloomPending.Pinned = false; }
             foreach (var it in Inventory) it.Pinned = false; // only what someone wears can be the player's pick
             foreach (var it in ChestOffer) it.Pinned = false;
-            if (HeirloomHero < -1 || HeirloomHero >= PartySlots) HeirloomHero = -1; // no such slot: it goes to the bag
             Board.RemoveAll(m => m == null);
             foreach (var m in Board) SanitizeMember(m);
             var known = new HashSet<string>();
             foreach (var a in AchievementDef.All) known.Add(a.Id);
             Achievements.RemoveAll(id => !known.Remove(id)); // unknown ids and repeats (each one is worth gold)
             while (Inventory.Count > Balance.InventoryCap) Inventory.RemoveAt(Inventory.Count - 1);
-            // the next id is above every id in use (two items with one id confuse the heirloom mark)
+            // the next id is above every id in use (two items with one id confuse the menu)
             if (NextItemId < 1 || NextItemId > MaxItemId) NextItemId = 1;
             foreach (var it in Equipped) if (it != null) NextItemId = Math.Max(NextItemId, it.Id + 1);
             foreach (var it in Inventory) NextItemId = Math.Max(NextItemId, it.Id + 1);
             foreach (var it in ChestOffer) NextItemId = Math.Max(NextItemId, it.Id + 1);
-            if (HeirloomPending != null) NextItemId = Math.Max(NextItemId, HeirloomPending.Id + 1);
+            ScaleGear();
             var keys = new List<string>(Bestiary.Keys);
             foreach (var k in keys) if (!BiomeDef.IsKnownEnemy(k)) Bestiary.Remove(k); else Bestiary[k] = Num(Bestiary[k]);
             NumberStyle = Clamp(NumberStyle, 0, 2);
@@ -261,15 +258,24 @@ namespace RatRpg.Core
             it.Rarity = (Rarity)Clamp((int)it.Rarity, 0, 4);
             it.Legendary = (LegendaryEffect)Clamp((int)it.Legendary, 0, 6);
             it.Zone = Clamp(it.Zone, 1, MaxStageAllowed);
-            it.MainPct = Math.Min(Num(it.MainPct), 1e9);
+            it.MainPct = Math.Min(Num(it.MainPct), 1e9); it.MainRoll = Num(it.MainRoll);
             it.NameSeed = Math.Max(0, it.NameSeed);
             for (int i = 0; i < it.Affixes.Count; i++)
             {
                 var a = it.Affixes[i];
                 a.Type = (AffixType)Clamp((int)a.Type, 0, 5);
-                a.Value = Math.Min(Num(a.Value), a.Type == AffixType.CritChance || a.Type == AffixType.LifeSteal || a.Type == AffixType.AtkSpeedPct ? 100 : 1e9);
+                a.Value = Math.Min(Num(a.Value), 1e9); a.Roll = Num(a.Roll);
                 it.Affixes[i] = a;
             }
+            // the rolls are what the numbers come from (saves up to v5 have only the numbers): inside what the dice can give
+            ItemGen.ReadRolls(it);
+            it.MainRoll = it.Slot == ItemSlot.Charm ? 0 : Math.Min(Balance.ItemMainRollMax, Math.Max(Balance.ItemMainRollMin, it.MainRoll));
+            for (int i = 0; i < it.Affixes.Count; i++)
+            {
+                var a = it.Affixes[i];
+                it.Affixes[i] = new Affix(a.Type, a.Value, Math.Min(Balance.AffixRollMax, Math.Max(Balance.AffixRollMin, a.Roll)));
+            }
+            it.Zone = 0; // the numbers are written again for the run's zone (ScaleGear)
         }
 
         private static double Num(double v) { return double.IsNaN(v) || double.IsInfinity(v) || v < 0 ? 0 : v; }
@@ -334,5 +340,20 @@ namespace RatRpg.Core
         }
         public int Zone { get { return (Stage - 1) / Balance.StagesPerZone + 1; } }
         public int MaxZone { get { return (MaxStage - 1) / Balance.StagesPerZone + 1; } }
+
+        /// <summary>
+        /// The zone all gear the party has is worth: the furthest zone of this run. A migration brings it back to where the new
+        /// run sets off, the climb raises it again, and stepping back to farm changes nothing.
+        /// </summary>
+        public int GearZone { get { return MaxZone; } }
+
+        /// <summary>Bring everything worn and in the bag to <see cref="GearZone"/>. Cheap when nothing moved.</summary>
+        public void ScaleGear()
+        {
+            int z = GearZone;
+            foreach (var it in Equipped) if (it != null && it.Zone != z) ItemGen.Rescale(it, z);
+            foreach (var it in Inventory) if (it.Zone != z) ItemGen.Rescale(it, z);
+            foreach (var it in ChestOffer) if (it != null && it.Zone != z) ItemGen.Rescale(it, z);
+        }
     }
 }

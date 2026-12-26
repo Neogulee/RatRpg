@@ -67,17 +67,10 @@ namespace RatRpg.Core
             Add("gear_reroll", "바꾸기 {0}", "Reroll {0}");
             Add("gear_reroll_tip", "이 옵션을 다른 종류로 바꿔요. 할수록 비싸져요. 광석 {0} (보유 {1})", "Swaps this option for a different kind. Costs more each time. {0} ore (you have {1})");
             Add("gear_equip_tip", "{0}에게 끼우기. 화살표는 전투력 변화예요", "Put it on {0}. The arrow is the change in power");
-            Add("gear_refit", "지역 {0}에 맞춤  {1}", "Refit to zone {0}  {1}");
-            Add("gear_refit_tip", "장비 수치를 지역 {0}에서 지역 {1} 수준으로 올려요. 키워드와 전설 능력은 그대로예요", "Raises its numbers from zone {0} to zone {1}. Keywords and legendary powers stay");
-            Add("gear_refit_heirloom", "가보라서 절반 값이에요", "Half price: it is an heirloom");
-            Add("gear_heirloom_set", "가보로 정하기", "Make it the heirloom");
-            Add("gear_heirloom_on", "가보예요 · 누르면 취소", "The heirloom · click to undo");
-            Add("gear_heirloom_tip", "가보는 이주할 때 녹지 않고 따라와요. 하나만 정할 수 있고, 수치는 지역 1에서 다시 시작해요", "The heirloom comes along when you migrate instead of melting. One piece only; its numbers restart at zone 1");
-            Add("gear_heirloom_now", "지금 가보: {0}", "Heirloom now: {0}");
-            Add("heirloom_back", "가보가 따라왔어요: {0} → {1}", "The heirloom came along: {0} → {1}");
-            Add("heirloom_back_bag", "가보가 따라왔어요: {0} (보관함)", "The heirloom came along: {0} (stash)");
-            Add("migrate_heirloom", "가보 {0}은(는) 함께 가요", "The heirloom {0} comes along");
-            Add("migrate_heirloom_none", "가보 없음 · 장비 하나를 데려갈 수 있어요", "No heirloom · one piece of gear can come along");
+            Add("gear_in_bag", "보관함", "in the stash");
+            Add("gear_follows_zone", "수치는 이번 살림에서 가장 멀리 간 지역({0})을 따라가요", "Numbers follow the furthest zone of this run ({0})");
+            Add("migrate_keeps", "장비와 보관함은 그대로 가져가요. 수치만 새 살림의 지역에 맞춰져요.", "Worn gear and the stash come along. Only their numbers follow the new run's zone.");
+            Add("migrate_ore", "올라온 만큼 광석 +{0}", "Ore +{0} for the climb");
             Add("synergy_toast", "{0} 시너지 {1}단계 — {2}", "{0} synergy tier {1} — {2}");
         }
     }

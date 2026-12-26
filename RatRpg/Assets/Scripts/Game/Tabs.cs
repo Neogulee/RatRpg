@@ -14,9 +14,8 @@ namespace RatRpg.Unity
         private UiRoot _ui;
         private MenuColumns _page;
         private Text _info;
-        private Button _migrate, _heirloom;
-        private RectTransform _heirloomTile;
-        private string _heirloomShown;
+        private Button _migrate;
+        private Text _keeps;
         private Button _autoMigrate, _autoTalents;
         private readonly Text[] _tText = new Text[Enums.TalentCount];
         private readonly Text[] _tradText = new Text[3];
@@ -35,13 +34,10 @@ namespace RatRpg.Unity
             _autoMigrate = UiKit.Button("AutoMigrate", top, "", () => _ui.Game.S.AutoMigrate = !_ui.Game.S.AutoMigrate, 10);
             UiKit.Place(_autoMigrate.GetComponent<RectTransform>(), 0, 0, 1, 0, 8, 5, 8, -28);
 
-            // the heirloom (L3): which piece of gear comes along; a click goes to the gear page, where it is marked
-            var hr = _page.Row("Heirloom", 40, 0, UiKit.WithAlpha(UiKit.Bg, 0f));
-            _heirloom = UiKit.Button("HeirloomRow", hr, "", () => _ui.SetPanelOpen(true, 1), 11, UiKit.PanelLight);
-            UiKit.Place((RectTransform)_heirloom.transform, 0, 0, 1, 1);
-            UiKit.Label(_heirloom).alignment = TextAnchor.MiddleLeft;
-            UiKit.Place(UiKit.Label(_heirloom).rectTransform, 0, 0, 1, 1, 46, 0, 6, 0);
-            UiKit.Tooltip(_heirloom, () => Loc.Get("gear_heirloom_tip"));
+            // what comes along: all of the gear (12-26); the village gets some ore for the climb
+            var kr = _page.Row("Keeps", 40, 0, UiKit.WithAlpha(UiKit.Bg, 0f));
+            _keeps = UiKit.Text("T", kr, "", 11, TextAnchor.MiddleLeft, UiKit.TextDim);
+            UiKit.Place(_keeps.rectTransform, 0, 0, 1, 1, 8, 0, 6, 0);
 
             _page.Head(Loc.Get("trad_title"), 0);
             for (int tier = 0; tier < 3; tier++)
@@ -95,38 +91,23 @@ namespace RatRpg.Unity
             double before = Game.AcornDamageMult(g.S.Acorns), after = Game.AcornDamageMult(g.S.Acorns + g.PendingAcorns());
             _ui.ShowPopup(Loc.Get("migrate_title"), Loc.F("migrate_confirm", NumberFormat.Short(g.PendingAcorns()))
                 + "\n" + UiKit.Rich(Loc.F("migrate_gain", NumberFormat.Short(before), NumberFormat.Short(after), NumberFormat.Short(after / before)), UiKit.Good)
-                + "\n" + UiKit.Rich(HeirloomLine(g), UiKit.TextDim)
+                + "\n" + UiKit.Rich(KeepsLine(g), UiKit.TextDim)
                 + "\n" + Loc.Get("migrate_desc"),
                 Loc.Get("ok"), () => g.Prestige(), Loc.Get("cancel"), null);
         }
 
-        /// <summary>"Heirloom: Acorn Mallet (zone 12) comes along" or how to pick one.</summary>
-        private static string HeirloomLine(Game g)
+        /// <summary>"Gear and bag come along. Ore +120": what a migration now does with your things.</summary>
+        private static string KeepsLine(Game g)
         {
-            var it = g.Heirloom;
-            return it == null ? Loc.Get("migrate_heirloom_none") : Loc.F("migrate_heirloom", GearTab.BaseName(it));
-        }
-
-        private void ShowHeirloom(Game g)
-        {
-            var it = g.Heirloom;
-            string sig = HeirloomLine(g) + (it == null ? "" : ":" + it.Id);
-            UiKit.SetButton(_heirloom, HeirloomLine(g), true);
-            if (sig == _heirloomShown) return;
-            _heirloomShown = sig;
-            if (_heirloomTile != null) UnityEngine.Object.Destroy(_heirloomTile.gameObject);
-            float px = LootArt.Snap(_heirloom.transform, 1.3f), size = 24 * px;
-            var box = UiKit.Rect("HeirloomTile", _heirloom.transform);
-            UiKit.PlaceAt(box, 0, 0.5f, 5, 0, size, size, 0, 0.5f);
-            GearTab.Tile(box, it, ItemSlot.Charm, px);
-            _heirloomTile = box;
+            double ore = g.MigrationOre();
+            return Loc.Get("migrate_keeps") + (ore > 0 ? " " + Loc.F("migrate_ore", NumberFormat.Short(ore)) : "");
         }
 
         public void Refresh()
         {
             var g = _ui.Game;
             _page.Layout();
-            ShowHeirloom(g);
+            UiKit.SetText(_keeps, KeepsLine(g));
             double pending = g.PendingAcorns();
             var sb = new StringBuilder();
             sb.Append(UiKit.Rich(Loc.Get("migrate_title"), UiKit.Accent)).Append('\n');

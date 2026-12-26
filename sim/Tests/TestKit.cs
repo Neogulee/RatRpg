@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using RatRpg.Core;
 
@@ -208,14 +209,8 @@ namespace RatRpg.Sim
                 string err = ItemErr(s, it, seen, itemIds);
                 if (err != null) return "bag: " + err;
             }
-            if (s.HeirloomPending != null)
-            {
-                string err = ItemErr(s, s.HeirloomPending, seen, itemIds);
-                if (err != null) return "waiting heirloom: " + err;
-            }
             // a pin is the player's "leave this on": it only means something on a piece that is worn
             foreach (var it in s.Inventory) if (it.Pinned) return "bag: item #" + it.Id + " is pinned though nobody wears it";
-            if (s.HeirloomPending != null && s.HeirloomPending.Pinned) return "waiting heirloom: item #" + s.HeirloomPending.Id + " is pinned though nobody wears it";
             // ---- the synergy counts the fight reads are what the party really wears and is
             var tags = new int[KeywordDef.TagCount];
             for (int h = 0; h < g.PartySlots; h++)
@@ -251,8 +246,7 @@ namespace RatRpg.Sim
         }
 
         /// <summary>
-        /// Stricter promises (each one labelled "name: detail"): the heirloom mark points at an item the party still has,
-        /// the cached hero stats are what the formulas say now, and a stage never counts more kills than it spawned.
+        /// Stricter promises (each one labelled "name: detail"): all gear carries the numbers of the run's best zone, the cached hero stats are what the formulas say now, and a stage never counts more kills than it spawned.
         /// </summary>
         public static string CheckStrict(Game g)
         {
@@ -265,7 +259,12 @@ namespace RatRpg.Sim
         {
             var l = new List<string>();
             var s = g.S;
-            if (s.HeirloomId != 0 && g.Heirloom == null) l.Add("heirloom-lost: marked item #" + s.HeirloomId + " is neither worn nor in the bag");
+            foreach (var it in s.Equipped.Concat(s.Inventory))
+            {
+                if (it == null) continue;
+                var fresh = it.Clone(); fresh.Zone = 0; ItemGen.Rescale(fresh, s.GearZone);
+                if (GearKeptTests.Print(it, true) != GearKeptTests.Print(fresh, true)) { l.Add("stale-gear: item " + GearKeptTests.Print(it, true) + " but zone " + s.GearZone + " makes it " + GearKeptTests.Print(fresh, true)); break; }
+            }
             for (int i = 0; i < g.PartySlots; i++)
             {
                 if (!g.SlotHired(i)) continue;
@@ -381,9 +380,9 @@ namespace RatRpg.Sim
                     Note("salvage#" + it.Id);
                     break;
                 }
-                case 12: { var it = AnyItem(); Note("refit" + (it == null ? "0" : "#" + it.Id) + Ok(g.Refit(it))); break; }
+                case 12: { var it = AnyItem(); if (it != null) Loc.ItemDescription(it, g.ForgeMult); Note("look"); break; }
                 case 13: { var it = AnyItem(); int i = R.Range(-1, 4); Note("reroll" + (it == null ? "0" : "#" + it.Id) + "/" + i + Ok(g.Reroll(it, i))); break; }
-                case 14: { var it = R.Chance(0.2) ? null : AnyItem(); Note("heirloom" + (it == null ? "0" : "#" + it.Id) + Ok(g.SetHeirloom(it))); break; }
+                case 14: { AutoPlayer.TidyInventory(g); Note("tidy"); break; }
                 case 15: { KeywordTag? t = R.Chance(0.3) ? (KeywordTag?)null : (KeywordTag)R.Range(0, KeywordDef.TagCount); g.SetFocusTag(t); Note("focus" + (t.HasValue ? ((int)t.Value).ToString() : "x")); break; }
                 case 16: { var m = AnyMember(); Note("assign" + (m == null ? 0 : m.Id) + Ok(g.AssignMember(m))); break; }
                 case 17: { var m = AnyMember(); Note("release" + (m == null ? 0 : m.Id) + Ok(g.ReleaseMember(m))); break; }
@@ -441,7 +440,7 @@ namespace RatRpg.Sim
                     else if (w == 1) AutoPlayer.SpendOre(g);
                     else if (w == 2) AutoPlayer.SpendAcorns(g);
                     else if (w == 3) AutoPlayer.ManageRoster(g, (AutoPlayer.RosterStrategy)R.Range(0, 4), R);
-                    else if (w == 4) AutoPlayer.KeepFavorites(g, g.MainTag());
+                    else if (w == 4) AutoPlayer.SpendOre(g, false);
                     else if (w == 5) AutoPlayer.TidyInventory(g);
                     else if (w == 6) AutoPlayer.ChooseTraditions(g, R.Range(-1, 2));
                     else AutoPlayer.UseSkillsSmart(g);

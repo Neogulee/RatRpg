@@ -301,13 +301,13 @@ namespace RatRpg.Sim
                 var g = Arena(10, 10, 10, 10, (ulong)(seed + 1));
                 Wear(g, HeroClass.Digger, Kw(ItemSlot.Charm, Keyword.StoneGuard, Keyword.StoneScales));
                 A.Eq(KeywordTag.Stone, g.MainTag().Value);
-                int before = g.TagCount(KeywordTag.Stone), bag = g.S.Inventory.Count;
+                int before = g.TagCount(KeywordTag.Stone), bag = g.S.Inventory.Count; long next = g.S.NextItemId;
                 g.Events.Clear();
                 g.GainChest(12);
                 A.Eq(1, g.S.ChestsOpened);
                 var ev = g.Events.Single(e => e.Type == GameEventType.ChestOpened);
                 A.Eq(1.0, ev.V); A.Eq(((int)KeywordTag.Stone).ToString(), ev.S, "an item of the party's main tag");
-                var got = g.S.Equipped.Concat(g.S.Inventory).Where(it => it != null && it.Zone == 12).ToList();
+                var got = g.S.Equipped.Concat(g.S.Inventory).Where(it => it != null && it.Id == next).ToList();
                 A.Eq(1, got.Count, "one item, nothing to pick from");
                 A.True(got[0].HasKeywords && got[0].Rarity >= Rarity.Rare);
                 A.True(got[0].Keywords.Count(k => KeywordDef.TagOf(k) == KeywordTag.Stone) >= Math.Min(Balance.ChestMainTagKeywords, got[0].Keywords.Count));
@@ -343,7 +343,7 @@ namespace RatRpg.Sim
             A.Eq(before, g.Rng.State);
         }
 
-        // ---------------------------------------------------------------- L3 refit / reroll / heirloom
+        // ---------------------------------------------------------------- L3 reroll (refit and heirloom: gone 12-26, see GearKeptTests)
 
         private static Item Old(int zone, Rarity r = Rarity.Epic)
         {
@@ -353,28 +353,11 @@ namespace RatRpg.Sim
             return it;
         }
 
-        [Test] public static void Refit_BringsNumbersToTheCurrentZone_KeepsKeywords()
+        [Test] public static void Rescale_ThereAndBack_LosesNothing()
         {
-            var g = Arena(10, 10, 10, 10); // zone 10
-            var it = Old(2);
-            var kws = it.Keywords.ToList();
-            double main = it.MainPct, cost = g.RefitCost(it);
-            A.True(cost >= 1);
-            g.S.Ore = cost - 1;
-            A.True(!g.Refit(it), "can't afford");
-            g.S.Ore = cost;
-            A.True(g.Refit(it));
-            A.Eq(10, it.Zone); A.Near(0, g.S.Ore, 1e-9);
-            A.True(it.MainPct > main * 2, "numbers grew: " + main + " -> " + it.MainPct);
-            A.True(it.Keywords.SequenceEqual(kws), "keywords stay");
-            A.Eq(0.0, g.RefitCost(it)); A.True(!g.CanRefit(it), "already current");
-            // a near refit is cheaper than a far one; heirlooms are cheaper still
-            var near = Old(9); var far = Old(1);
-            A.True(g.RefitCost(near) < g.RefitCost(far));
-            var hl = Old(1); hl.Heirloom = true;
-            A.Near(Math.Ceiling(g.RefitCost(far) * Balance.HeirloomRefitDiscount), g.RefitCost(hl), 1.0);
-            // rescale there and back keeps the numbers (rounding aside)
-            var r = Old(3); double m0 = r.MainPct; ItemGen.Rescale(r, 30); ItemGen.Rescale(r, 3); A.Near(m0, r.MainPct, 0.6);
+            var r = Old(3); double m0 = r.MainPct; var a0 = r.Affixes.ToList();
+            foreach (int z in new[] { 30, 1, 299, 2, 60, 3 }) ItemGen.Rescale(r, z);
+            A.Eq(m0, r.MainPct); A.True(r.Affixes.SequenceEqual(a0), "options too");
         }
 
         [Test] public static void Reroll_ChangesOneOption_CostGrows_KeywordsUntouched()
@@ -393,38 +376,6 @@ namespace RatRpg.Sim
             A.True(it.Keywords.SequenceEqual(kws));
             A.True(g.RerollCost(it) > c1, "next reroll costs more");
             A.True(!g.Reroll(it, 99), "bad index");
-        }
-
-        [Test] public static void Heirloom_SurvivesMigration_BackOnItsHero()
-        {
-            var g = Game.NewGame(31);
-            g.RecordCombatEvents = false;
-            for (double t = 0; t < 5400; t += 0.1) { g.Tick(0.1); if ((int)(t * 10) % 50 == 0) AutoPlayer.SpendGold(g); g.Events.Clear(); }
-            A.True(g.CanPrestige(), "ready to migrate");
-            var it = Old(g.S.Zone); it.Id = g.S.NextItemId++; it.Slot = ItemSlot.Armor;
-            g.Equip(HeroClass.Slinger, it);
-            A.True(g.SetHeirloom(it));
-            A.True(g.Heirloom == it);
-            A.True(!g.SetHeirloom(Old(1)), "only something you own");
-            var kws = it.Keywords.ToList();
-            A.True(g.Prestige());
-            A.True(g.Heirloom == null && g.S.HeirloomPending == it, "waits for the slinger");
-            A.Eq(1, it.Zone); A.True(it.Heirloom);
-            A.True(g.S.Equipped.All(x => x == null || x == it), "the rest melted");
-            var back = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
-            A.True(back.HeirloomPending != null && back.HeirloomPending.Heirloom && back.HeirloomHero == (int)HeroClass.Slinger);
-            g.S.Gold = 1e12;
-            A.True(g.LevelUp(HeroClass.Slinger));
-            A.True(g.S.GetEquipped(HeroClass.Slinger, ItemSlot.Armor) == it, "back on its hero at hire");
-            A.True(it.Keywords.SequenceEqual(kws));
-            A.True(g.S.HeirloomPending == null);
-            // an heirloom from the bag lands in the bag (or on someone)
-            var bag = Old(3); bag.Id = g.S.NextItemId++; g.S.Inventory.Add(bag);
-            g.SetHeirloom(bag);
-            g.S.MaxStage = Balance.PrestigeMinZone * Balance.StagesPerZone + 1; g.S.RunGoldEarned = 1e30;
-            A.True(g.Prestige());
-            A.True(g.S.Inventory.Contains(bag) || g.S.Equipped.Contains(bag));
-            A.True(SaveCodec.Deserialize(SaveCodec.Serialize(g.S)).HeirloomPending == null);
         }
 
         [Test] public static void Events_SynergyTierUp()

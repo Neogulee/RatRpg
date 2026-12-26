@@ -56,7 +56,7 @@ namespace RatRpg.Sim
             g.S.Gold = 0; g.S.Ore = 0; g.S.Acorns = 0;
             g.Events.Clear();
             A.True(!g.LevelUp(HeroClass.Digger) && g.LevelUpMany(HeroClass.Slinger, 5) == 0 && !g.BuyBuilding(BuildingType.Forge) && !g.BuyTalent(TalentType.SharpTeeth) && !g.UseSkill(7)
-                && !g.Refit(null) && !g.Reroll(null, 0) && !g.Prestige() && !g.ClickCart() && !g.ClickPup() && g.Recruit(0) == null && !g.ChooseTradition(0, 0) && !g.SetHeirloom(new Item { Id = 99 }), "everything is refused");
+                && !g.Reroll(null, 0) && !g.Prestige() && !g.ClickCart() && !g.ClickPup() && g.Recruit(0) == null && !g.ChooseTradition(0, 0), "everything is refused");
             A.Eq(0, g.Events.Count, "a refused deed says nothing: " + string.Join(" ", g.Events));
             // buildings and talents: the kind and the new level
             g.S.Ore = Game.BuildingCost(0) + Game.BuildingCost(1);
@@ -74,12 +74,9 @@ namespace RatRpg.Sim
             var awake = g.Events.FindAll(e => e.Type == GameEventType.HeroMilestone);
             A.True(awake.Count == 1 && awake[0].V == 125 && awake[0].S == "first" && awake[0].Slot == 0 && g.Events.Count == 26, "25 LevelUp and one awakening at 125");
             A.True(Enumerable.Range(0, 25).All(i => g.Events.FindAll(e => e.Type == GameEventType.LevelUp)[i].V == 101 + i), "LevelUp carries the new level");
-            // craft: refit says the new zone, reroll which option became what; a second refit has nothing to do
+            // craft: a reroll says which option became what
             var it = ItemGen.Generate(new Rng(4), g.S.NextItemId++, 3, 0, false, Rarity.Epic);
             g.S.Inventory.Add(it); g.S.Ore = 1e9;
-            g.Events.Clear();
-            A.True(g.Refit(it) && !g.Refit(it));
-            A.True(g.Events.Count == 1 && g.Events[0].Type == GameEventType.ItemRefit && g.Events[0].A == g.S.Zone && g.Events[0].S == it.Id.ToString(), "one ItemRefit to zone " + g.S.Zone);
             g.Events.Clear();
             A.True(g.Reroll(it, 1) && !g.Reroll(it, 99) && !g.Reroll(it, -1));
             A.True(g.Events.Count == 1 && g.Events[0].Type == GameEventType.ItemRerolled && g.Events[0].A == 1 && (AffixType)(int)g.Events[0].V == it.Affixes[1].Type && g.Events[0].S == it.Id.ToString(), "one ItemRerolled for option 1");

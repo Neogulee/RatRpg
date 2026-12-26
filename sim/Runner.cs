@@ -18,7 +18,6 @@ namespace RatRpg.Sim
         public bool SmartSkills;            // watching the fight: saves Rally for boss attempts
         public double[] HeroWeights;        // null = default. 0 weight = never level that hero (ablation)
         public double[] HeroWeightsAfterEnding; // switch to these once the ending is reached (post-ending ablation)
-        public bool Crafts;                 // keeps an heirloom marked and refits keyword gear that fell behind (L3)
         public AutoPlayer.RosterStrategy Roster = AutoPlayer.RosterStrategy.None; // burrow family (F4)
         public bool NeverVisitsMeta;        // never opens the village or the talent list: ore and acorns are spent only by the game itself (untended_cost)
         public bool Table = true;           // buys the expedition table (F3b)
@@ -31,8 +30,8 @@ namespace RatRpg.Sim
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
         public int FocusTag = -1;           // 12-25: the chest tag this player picks on the gear tab (-1 = leaves it on Auto)
 
-        public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8, Crafts = true, Roster = AutoPlayer.RosterStrategy.TagMatch }; } // builds on its main tag
-        public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15, Crafts = true, Roster = AutoPlayer.RosterStrategy.BestStars }; }
+        public static Persona Active() { return new Persona { Name = "active", CheckInterval = 60, CartClickProb = 0.8, Roster = AutoPlayer.RosterStrategy.TagMatch }; } // builds on its main tag
+        public static Persona Casual() { return new Persona { Name = "casual", CheckInterval = 15 * 60, CartClickProb = 0.15, Roster = AutoPlayer.RosterStrategy.BestStars }; }
         public static Persona Mini() { return new Persona { Name = "mini", CheckInterval = 2 * 3600, CartClickProb = 0.01, UsesSkills = false }; } // mini-mode strip: opens the panel every ~2h
         public static Persona Idle() { return new Persona { Name = "idle", CheckInterval = 3600, CartClickProb = 0.02 }; }
         public static Persona RandomActive() { return new Persona { Name = "random", CheckInterval = 60, CartClickProb = 0.8, RandomPlayer = true }; }
@@ -85,7 +84,6 @@ namespace RatRpg.Sim
         public double GearShare;
         public List<Reclimb> Reclimbs = new List<Reclimb>();    // the first minutes of each run, against the run before (gearshare)
         public List<(double t, double[] bySource, double ore, int levels)> OreSamples = new List<(double, double[], double, int)>(); // cumulative ore income by source, held ore, building levels
-        public List<int> SameBiomeMax = new List<int>(); // per sample and hired hero: most equipped items sharing one biome (0..3)
         public double[] HeroLevelsAtEnd;
         public Dictionary<int, int> RarityDrops = new Dictionary<int, int>();
 
@@ -316,7 +314,6 @@ namespace RatRpg.Sim
                 if (g.S.PlayTime >= nextSample)
                 {
                     nextSample += sampleEvery;
-                    for (int h = 0; h < HeroDef.Count; h++) if (g.S.IsHired((HeroClass)h)) res.SameBiomeMax.Add(SameBiomeMax(g, (HeroClass)h));
                     res.BuildingSamples.Add((g.S.PlayTime, (int[])g.S.Buildings.Clone()));
                     res.OreSamples.Add((g.S.PlayTime, (double[])g.OreTally.Clone(), g.S.Ore, g.TotalBuildingLevels()));
                     int topC = 0; for (int tg = 0; tg < KeywordDef.TagCount; tg++) topC = Math.Max(topC, g.TagCount((KeywordTag)tg));
@@ -376,22 +373,6 @@ namespace RatRpg.Sim
             if (g.S.MaxStage < lastMax) { lastMax = g.S.MaxStage; lastProgressTime = g.S.PlayTime; } // after prestige
         }
 
-        public static int SameBiomeMax(Game g, HeroClass h)
-        {
-            var counts = new Dictionary<string, int>();
-            int best = 0;
-            for (int sl = 0; sl < 3; sl++)
-            {
-                var it = g.S.GetEquipped(h, (ItemSlot)sl);
-                if (it == null) continue;
-                string k = BiomeDef.ForZone(it.Zone).Key;
-                counts.TryGetValue(k, out var c);
-                counts[k] = ++c;
-                if (c > best) best = c;
-            }
-            return best;
-        }
-
         private static void ShuffleGear(Game g, Rng rng)
         {
             var hired = new List<HeroClass>();
@@ -447,7 +428,6 @@ namespace RatRpg.Sim
                 return;
             }
             if (g.AutoMigrateUnlocked && !p.RandomPlayer) g.S.AutoMigrate = true;
-            if (p.Crafts) AutoPlayer.KeepFavorites(g, g.MainTag());
             if (p.Table && !p.NeverVisitsMeta) AutoPlayer.SpendOre(g, true); // before the roster: a new seat is filled on the same visit
             AutoPlayer.ManageRoster(g, p.Roster, rng, (b, a) => { if (b > 0) res.SwapDpsRatio.Add(a / b); });
             AutoPlayer.SpendGold(g, Weights(g, p));

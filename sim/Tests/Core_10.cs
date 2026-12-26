@@ -23,23 +23,10 @@ namespace RatRpg.Sim
             A.Eq("ok", Try(() => { var g = new Game(Reload(s)); for (int i = 0; i < 100; i++) g.Tick(0.05); }), "chestOffer item with slot 7 / rarity 9:");
         }
 
-        [Test] public static void EditedSave_HeirloomHeroOutOfRange_DoesNotCrashAMigration()
-        {
-            var s = Base(); s.HeirloomPending = new Item { Id = 5, Slot = ItemSlot.Weapon, Rarity = Rarity.Epic, Zone = 1, MainPct = 10 }; s.HeirloomHero = 99; s.RunGoldEarned = 1e14;
-            A.Eq("ok", Try(() => { var g = new Game(Reload(s)); g.Prestige(); for (int i = 0; i < 100; i++) g.Tick(0.05); }), "heirloomHero 99:");
-        }
-
         [Test] public static void EditedSave_BoardRatOfUnknownClass_CannotBreakTheBurrow()
         {
             var s = Base(); s.Board.Add(new Member { Class = (HeroClass)99, Stars = 2, NameIndex = 3 });
             A.Eq("ok", Try(() => { var g = new Game(Reload(s)); g.Recruit(0); g.Bench(); for (int i = 0; i < 100; i++) g.Tick(0.05); SaveCodec.Serialize(g.S); }), "board rat with class 99:");
-        }
-
-        [Test] public static void EditedSave_PendingHeirloomIsSanitized()
-        {
-            var s = Base(); s.HeirloomPending = new Item { Id = 5, Slot = (ItemSlot)7, Rarity = (Rarity)9, Zone = 1, MainPct = 10 }; s.HeirloomHero = 0;
-            var re = Reload(s);
-            A.True((int)re.HeirloomPending.Slot <= 2 && (int)re.HeirloomPending.Rarity <= 4, "heirloomPending kept slot " + (int)re.HeirloomPending.Slot + " rarity " + (int)re.HeirloomPending.Rarity);
         }
 
         [Test] public static void EditedSave_CannotMakeNumbersInfinite()
@@ -59,12 +46,10 @@ namespace RatRpg.Sim
             s.ChestOffer.Add(new Item { Id = 6, Slot = (ItemSlot)7, Rarity = (Rarity)9, Zone = 1, MainPct = 10 });
             s.Board.Add(new Member { Class = (HeroClass)99, Stars = 2, NameIndex = 3 });
             s.Board.Add(new Member { Class = HeroClass.Slinger, Stars = 77, NameIndex = 4, Trait = (MemberTrait)50, Look = int.MinValue });
-            s.HeirloomHero = 99;
             var re = Reload(s);
             A.True((int)re.ChestOffer[0].Slot <= 2 && (int)re.ChestOffer[0].Rarity <= 4, "card slot " + (int)re.ChestOffer[0].Slot + " rarity " + (int)re.ChestOffer[0].Rarity);
             A.True(re.Board.Count == 2 && re.Board[0].Class == HeroClass.Digger, "the rat of no known class becomes one of the first, as in the burrow");
             A.True(re.Board[1].Stars == MemberDef.MaxStars && re.Board[1].Trait == MemberTrait.None && re.Board[1].Look == 0, "the other one is in range");
-            A.Eq(-1, re.HeirloomHero);
         }
 
         [Test] public static void EditedSave_ClocksAndItemIdsStayUsable()

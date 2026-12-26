@@ -147,7 +147,7 @@ namespace RatRpg.Sim
                     if (i % 50 == 0)
                     {
                         AutoPlayer.SpendGold(g); AutoPlayer.SpendOre(g); AutoPlayer.SpendAcorns(g); AutoPlayer.ChooseTraditions(g);
-                        AutoPlayer.ManageRoster(g, AutoPlayer.RosterStrategy.TagMatch, rng); AutoPlayer.KeepFavorites(g, g.MainTag()); AutoPlayer.UseSkillsSmart(g);
+                        AutoPlayer.ManageRoster(g, AutoPlayer.RosterStrategy.TagMatch, rng); AutoPlayer.UseSkillsSmart(g);
                         g.ClickCart(); g.ClickPup();
                         if (AutoPlayer.ShouldPrestige(g, g.SecondsSinceProgress)) g.Prestige();
                         string err = Kit.Check(g);

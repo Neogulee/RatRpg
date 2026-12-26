@@ -46,8 +46,7 @@ namespace RatRpg.Core
         {
             if (it.Rarity == Rarity.Legendary) S.LegendariesFound++;
             if (TryAutoEquip(it)) return;
-            if (S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(it);
-            else Salvage(it);
+            PutAway(it, true);
         }
 
         /// <summary>Saves from before 2026-12-18 may hold chests on the shelf or cards on the table: settle them now.</summary>

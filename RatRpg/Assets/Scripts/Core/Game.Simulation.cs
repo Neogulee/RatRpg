@@ -745,7 +745,7 @@ namespace RatRpg.Core
         private void GoToStage(int stage)
         {
             KwOnStageStart(false);
-            int prevZone = S.Zone;
+            int prevZone = S.Zone, gearZone = S.GearZone;
             if (stage > WorldEndStage)
             {
                 // the deepest burrow: nothing lies beyond, keep farming the last stage
@@ -760,6 +760,7 @@ namespace RatRpg.Core
                 S.WallBestHpFrac = 1;
                 S.MaxStage = S.Stage;
                 Emit(GameEventType.NewMaxStage, S.Stage);
+                if (S.GearZone > gearZone) RefreshHeroStats(false); // everyone's gear is worth the new zone from here on
                 if (ZoneOf(S.Stage) > prevZone)
                 {
                     Emit(GameEventType.NewZone, ZoneOf(S.Stage), ZoneOf(S.Stage) > ZoneOf(S.BestStageEver) ? 1 : 0); // V=1: never been this far

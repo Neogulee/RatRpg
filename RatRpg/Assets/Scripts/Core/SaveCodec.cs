@@ -26,12 +26,11 @@ namespace RatRpg.Core
                 ["v"] = s.Version,
                 ["gold"] = s.Gold, ["ore"] = s.Ore, ["acorns"] = s.Acorns, ["relics"] = s.Relics, ["acornsTotal"] = s.TotalAcornsEarned,
                 ["runGold"] = s.RunGoldEarned, ["lifeGold"] = s.LifetimeGold,
-                ["stage"] = s.Stage, ["maxStage"] = s.MaxStage, ["best"] = s.BestStageEver,
+                ["stage"] = s.Stage, ["maxStage"] = s.MaxStage, ["best"] = s.BestStageEver, ["runFrom"] = s.RunStartStage,
                 ["farming"] = s.Farming, ["farmTimer"] = Math.Max(0, s.FarmTimer), ["failStreak"] = s.FailStreak, ["wallStage"] = s.WallStage, ["wallBest"] = s.WallBestHpFrac,
                 ["heroes"] = ToList(s.HeroLevels),
                 ["equipped"] = EquippedToList(s.Equipped),
                 ["inventory"] = ItemsToList(s.Inventory),
-                ["heirloomId"] = (double)s.HeirloomId, ["heirloomHero"] = s.HeirloomHero, ["heirloomPending"] = s.HeirloomPending == null ? null : ItemTo(s.HeirloomPending),
                 ["members"] = s.Members.ConvertAll(m => (object)MemberTo(m)),
                 ["nursery"] = s.Nursery.ConvertAll(t => (object)t), ["board"] = s.Board.ConvertAll(m => (object)MemberTo(m)), ["boardAt"] = s.BoardRefreshAt,
                 ["party"] = new List<object>(Array.ConvertAll(s.Party, id => (object)(double)id)),
@@ -95,7 +94,7 @@ namespace RatRpg.Core
             s.Gold = D(o, "gold"); s.Ore = D(o, "ore"); s.Acorns = D(o, "acorns"); s.Relics = D(o, "relics"); s.TotalAcornsEarned = D(o, "acornsTotal");
             s.RunGoldEarned = D(o, "runGold"); s.LifetimeGold = D(o, "lifeGold");
             s.Stage = Math.Max(1, I(o, "stage", 1)); s.MaxStage = Math.Max(s.Stage, I(o, "maxStage", 1));
-            s.BestStageEver = Math.Max(s.MaxStage, I(o, "best", 1));
+            s.BestStageEver = Math.Max(s.MaxStage, I(o, "best", 1)); s.RunStartStage = I(o, "runFrom", 1);
             s.Farming = B(o, "farming"); s.FarmTimer = D(o, "farmTimer"); s.FailStreak = I(o, "failStreak", 0); s.WallStage = I(o, "wallStage", 0); s.WallBestHpFrac = D(o, "wallBest", 1);
             FillInts(o, "heroes", s.HeroLevels);
             if (o.TryGetValue("equipped", out var eq) && eq is List<object> el)
@@ -106,8 +105,8 @@ namespace RatRpg.Core
                 foreach (var x in col) if (x != null && s.ChestOffer.Count < 6) s.ChestOffer.Add(ItemFrom((Dictionary<string, object>)x));
             if (o.TryGetValue("chests", out var ch) && ch is List<object> chl)
                 foreach (var x in chl) if (x is double z && s.ChestZones.Count < 3) s.ChestZones.Add(Math.Max(1, (int)z));
-            s.HeirloomId = (long)D(o, "heirloomId"); s.HeirloomHero = I(o, "heirloomHero", -1);
-            if (o.TryGetValue("heirloomPending", out var hp) && hp is Dictionary<string, object> hpd) s.HeirloomPending = ItemFrom(hpd);
+            // up to v5 an heirloom could be waiting for its hero's hire: into the bag, first in line should the bag be full
+            if (o.TryGetValue("heirloomPending", out var hp) && hp is Dictionary<string, object> hpd) s.Inventory.Insert(0, ItemFrom(hpd));
             // v3+: the burrow family. Older saves have none: EnsureFamily (in Sanitize) turns the four heroes into members.
             if (o.TryGetValue("members", out var mo) && mo is List<object> ml)
                 foreach (var x in ml)
@@ -210,16 +209,16 @@ namespace RatRpg.Core
 
         private static Dictionary<string, object> ItemTo(Item it)
         {
+            ItemGen.ReadRolls(it); // v6 writes rolls only: the numbers follow the run's zone
             var aff = new List<object>();
-            foreach (var a in it.Affixes) aff.Add(new List<object> { (int)a.Type, a.Value });
+            foreach (var a in it.Affixes) aff.Add(new List<object> { (int)a.Type, a.Roll });
             var d = new Dictionary<string, object>
             {
-                ["id"] = (double)it.Id, ["slot"] = (int)it.Slot, ["r"] = (int)it.Rarity, ["z"] = it.Zone,
-                ["m"] = it.MainPct, ["a"] = aff, ["leg"] = (int)it.Legendary, ["n"] = it.NameSeed,
+                ["id"] = (double)it.Id, ["slot"] = (int)it.Slot, ["r"] = (int)it.Rarity,
+                ["q"] = it.MainRoll, ["a"] = aff, ["leg"] = (int)it.Legendary, ["n"] = it.NameSeed,
             };
             if (it.Rerolls > 0) d["rr"] = it.Rerolls;
             if (it.Recruit != null) d["rec"] = MemberTo(it.Recruit);
-            if (it.Heirloom) d["hl"] = true;
             if (it.Pinned) d["pin"] = true;
             if (it.Keywords.Count > 0) { var kw = new List<object>(); foreach (var k in it.Keywords) kw.Add((int)k); d["kw"] = kw; }
             return d;
@@ -230,13 +229,14 @@ namespace RatRpg.Core
             var it = new Item
             {
                 Id = (long)D(o, "id"), Slot = (ItemSlot)I(o, "slot", 0), Rarity = (Rarity)I(o, "r", 0), Zone = I(o, "z", 1),
-                MainPct = D(o, "m"), Legendary = (LegendaryEffect)I(o, "leg", 0), NameSeed = I(o, "n", 0),
+                MainPct = D(o, "m"), MainRoll = D(o, "q"), Legendary = (LegendaryEffect)I(o, "leg", 0), NameSeed = I(o, "n", 0),
             };
+            bool rolls = o.ContainsKey("q"); // v6: [kind, roll]; before: [kind, value at zone z]
             if (o.TryGetValue("a", out var a) && a is List<object> al)
                 foreach (var x in al)
                     if (x is List<object> pair && pair.Count == 2)
-                        it.Affixes.Add(new Affix((AffixType)(int)(double)pair[0], (double)pair[1]));
-            it.Rerolls = Math.Max(0, I(o, "rr", 0)); it.Heirloom = B(o, "hl"); it.Pinned = B(o, "pin");
+                        it.Affixes.Add(new Affix((AffixType)(int)(double)pair[0], rolls ? 0 : (double)pair[1], rolls ? (double)pair[1] : 0));
+            it.Rerolls = Math.Max(0, I(o, "rr", 0)); it.Pinned = B(o, "pin");
             if (o.TryGetValue("rec", out var rec) && rec is Dictionary<string, object> recd) it.Recruit = MemberFrom(recd);
             // v2+: keywords. Older saves have none; unknown numbers (a newer build's keyword) are dropped, not crashed on.
             if (o.TryGetValue("kw", out var kwo) && kwo is List<object> kl)

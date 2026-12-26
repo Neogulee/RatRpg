@@ -487,6 +487,7 @@ namespace RatRpg.Sim
             int bossKills = (int)g.S.BossKills;
             A.True(g.CanPrestige(), "can prestige after 90 minutes (max zone " + g.S.MaxZone + ")");
             double pending = g.PendingAcorns();
+            var worn = g.S.Equipped.ToArray(); A.True(worn.Any(x => x != null));
             A.True(g.Prestige());
             A.Eq(pending, g.S.Acorns);
             A.Eq(0.0, g.S.Gold);
@@ -494,7 +495,7 @@ namespace RatRpg.Sim
             A.Eq(0, g.S.HeroLevels[1]);
             A.Eq(3, g.S.Buildings[0]);
             A.Eq(1, g.S.Prestiges);
-            A.True(g.S.Equipped.All(x => x == null));
+            A.True(g.S.Equipped.SequenceEqual(worn), "the gear comes along");
             A.True(g.S.BossKills == bossKills);
         }
 

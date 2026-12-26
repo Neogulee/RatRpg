@@ -173,7 +173,7 @@ namespace RatRpg.Core
             ["leg_4"] = new[] { "두 번째 숨결: 한 번 쓰러져도 일어난다", "Second Wind: survive one fatal blow" },
             ["leg_5"] = new[] { "광폭: 체력 50% 미만일 때 피해 2배", "Berserk: double damage below 50% HP" },
             ["leg_6"] = new[] { "행운: 파티 장비 획득 확률 +50%", "Fortune: party item drops +50%" },
-            ["item_zone"] = new[] { "지역 {0} 장비", "Zone {0} gear" },
+            ["item_zone"] = new[] { "지역 {0} 수준", "at zone {0}" },
             ["equip_on"] = new[] { "{0}에게 장착", "Equip on {0}" },
             ["salvage"] = new[] { "분해 (+{0} 광석)", "Salvage (+{0} ore)" },
             ["inventory"] = new[] { "보관함 {0}/{1}", "Stash {0}/{1}" },
@@ -197,7 +197,7 @@ namespace RatRpg.Core
 
             // ---------- migrate / talents
             ["migrate_title"] = new[] { "새 다락방으로 이사", "Move to a new attic" },
-            ["migrate_desc"] = new[] { "지금까지의 골드·영웅 레벨·장비를 두고 떠나면 유산 도토리를 얻어요. 장비는 광석으로 바뀌고, 마을·재능·업적은 유지돼요.", "Leave gold, hero levels and gear behind for Heirloom Acorns. Gear melts into ore; village, talents and records stay." },
+            ["migrate_desc"] = new[] { "골드와 영웅 레벨을 두고 떠나면 유산 도토리를 얻어요. 장비·보관함·마을·재능·업적은 그대로 가져가요.", "Leave gold and hero levels behind for Heirloom Acorns. Gear, stash, village, talents and records come along." },
             ["migrate_need"] = new[] { "지역 {0} 도달 시 이주 가능", "Reach zone {0} to migrate" },
             ["migrate_btn"] = new[] { "이주하기 (+{0} 도토리)", "Migrate (+{0} acorns)" },
             ["migrate_confirm"] = new[] { "정말 이주할까요? +{0} 도토리", "Really migrate? +{0} acorns" },
@@ -337,7 +337,7 @@ namespace RatRpg.Core
             ["help_2_t"] = new[] { "영웅 (2/5)", "Heroes (2/5)" },
             ["help_2"] = new[] { "지킴이는 적의 공격을 받아내고, 투석꾼·불씨술사·약초사는 각성할 때마다 파티 전체를 강하게 해요.\n모두 고르게 키우는 게 좋아요. 장비는 자동으로 가장 좋은 것을 입어요.", "The keeper soaks hits; the slinger, ember mage and herbalist buff the whole party as they awaken.\nKeep everyone growing. Gear is equipped automatically." },
             ["help_3_t"] = new[] { "이주 (3/5)", "Migration (3/5)" },
-            ["help_3"] = new[] { "막혀서 나아가지 못하면 [이주] 탭에서 새 다락방으로 이사하세요.\n레벨·골드·장비는 사라지지만 유산 도토리를 얻어 다음엔 훨씬 빨라요.\n기록보다 한참 아래 구간은 '질주'로 빠르게 지나가요.\n이주를 거듭하면 영구 선택지 '가게 전통'이 열려요.", "When you stop making progress, move to a new attic in the Migrate tab.\nLevels, gold and gear reset, but Heirloom Acorns make the next run much faster.\nStages far below your record are rushed through.\nRepeated migrations unlock permanent Shop Traditions." },
+            ["help_3"] = new[] { "막혀서 나아가지 못하면 [이주] 탭에서 새 다락방으로 이사하세요.\n레벨과 골드는 두고 가지만 장비는 챙겨 가고, 유산 도토리를 얻어 다음엔 훨씬 빨라요.\n기록보다 한참 아래 구간은 '질주'로 빠르게 지나가요.\n이주를 거듭하면 영구 선택지 '가게 전통'이 열려요.", "When you stop making progress, move to a new attic in the Migrate tab.\nLevels and gold reset, your gear comes along, and Heirloom Acorns make the next run much faster.\nStages far below your record are rushed through.\nRepeated migrations unlock permanent Shop Traditions." },
             ["help_4_t"] = new[] { "마을과 수레 (4/5)", "Village & cart (4/5)" },
             ["help_4"] = new[] { "장비를 분해하면 광석이 생겨요. 광석으로 지은 마을 건물은 이주해도 남아요.\n가끔 지나가는 치즈 수레를 클릭하면 골드·광란·장비를 얻어요.\n위쪽 기술 버튼(키 1·2)은 몇 분마다 충전돼요. 나팔은 보스 앞에서!\n게임을 꺼도 곡물 창고 한도만큼 원정은 계속돼요.", "Salvaged gear turns into ore. Village buildings bought with ore survive migrations.\nClick the cheese cart when it passes for gold, a frenzy or gear.\nSkill buttons up top (keys 1, 2) recharge every few minutes. Save Rally for bosses!\nWhile the game is closed, the expedition continues up to the Granary limit." },
             ["help_5_t"] = new[] { "바이옴 (5/5)", "Biomes (5/5)" },

@@ -112,6 +112,8 @@ namespace RatRpg.Core
         public static int[] RarityAffixCount = { 0, 1, 2, 3, 3 };
         public static double ItemMainBasePct = 15;       // weapon dmg% / armor hp% at zone 1
         public static double ItemMainPerZonePct = 6;     // + per zone
+        public static double ItemMainRollMin = 0.85, ItemMainRollMax = 1.15; // luck of the roll: main stat...
+        public static double AffixRollMin = 0.7, AffixRollMax = 1.3;         // ...and options. Kept for good; the zone part follows the run
         public static double[] SalvageOre = { 1, 2, 5, 12, 30 };
         public static int InventoryCap = 24;
 
@@ -122,6 +124,7 @@ namespace RatRpg.Core
         public static double EpicSecondKeywordChance = 0.35;
         public static double KeywordScoreBase = 10, KeywordScorePerZone = 2; // auto-equip "value" of one keyword
         public static double FocusTagScoreBonus = 1.0; // 12-25 focus tag: auto-equip values a keyword of the chosen tag this much more (x2)
+        public static int AutoEquipKeepsTiers = 1;     // CORE-05: auto-equip never swaps a synergy tier away for numbers (0 = scores only)
         // ember
         public static double BurnFraction = 1.2;     // of the hit that lit it, dealt over BurnDuration
         public static double BurnDuration = 3.0;
@@ -168,11 +171,8 @@ namespace RatRpg.Core
         public static double ChestLuck = 1.0;       // extra rarity luck for the chest item
         public static int ChestMainTagKeywords = 2;  // the chest item carries this many keywords of the party's main tag (runs are ~30 min: builds must form fast)
 
-        // ---- keeping a favorite (L3) — ore costs sized from the item's salvage value
-        public static double RefitSalvageMult = 2.0;      // a full refit costs 2 salvages of the refitted item...
-        public static double RefitFullCostZones = 10;     // ...when it is 10+ zones behind (closer = proportionally less)
+        // ---- keeping a favorite (L3): rerolling one option costs this many salvages of the item, more each time
         public static double RerollSalvageMult = 1.0, RerollCostGrowth = 1.5;
-        public static double HeirloomRefitDiscount = 0.5;
 
         // ---- burrow family (F1, notes/roster.md). 3 stars = today's heroes exactly
         public static double MemberTagSpecialist = 2.0;   // a member's own keywords of its tag work x this (matching rats to the build pays)
@@ -239,6 +239,10 @@ namespace RatRpg.Core
         public static double AcornExponent = 0.5;
         public static double AcornDmgBonus = 0.03;       // per held acorn
         public static double AcornGoldBonus = 0.0;       // per held acorn
+
+        // gear stays with the party since 12-26 (it used to melt here); the village still gets its ore: for every zone climbed
+        // this run, this many ore, worth more the deeper the run got (+15 % a zone, like salvage)
+        public static double MigrationOrePerZone = 20;
 
         // ---------- Talents (cost in acorns) ----------
         public static double TalentCostBase = 1;

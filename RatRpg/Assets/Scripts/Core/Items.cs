@@ -6,9 +6,10 @@ namespace RatRpg.Core
     public struct Affix
     {
         public AffixType Type;
-        public double Value; // percent points for Pct types, fraction-percent for crit/lifesteal (e.g. 5 = 5%)
+        public double Value; // at the item's zone: percent points for Pct types, fraction-percent for crit/lifesteal (e.g. 5 = 5%)
+        public double Roll;  // how good a roll it was (Balance.AffixRollMin..Max x the usual value); 0 = not known yet, read off Value
 
-        public Affix(AffixType t, double v) { Type = t; Value = v; }
+        public Affix(AffixType t, double v, double roll = 0) { Type = t; Value = v; Roll = roll; }
     }
 
     public sealed class Item
@@ -16,15 +17,15 @@ namespace RatRpg.Core
         public long Id;
         public ItemSlot Slot;
         public Rarity Rarity;
-        public int Zone;           // item level
+        public int Zone;           // the zone MainPct and the options' values are for. Gear in the party's hands follows GameState.GearZone
         public double MainPct;     // weapon: +dmg%, armor: +hp%, charm: 0
+        public double MainRoll;    // how good a roll MainPct was (like Affix.Roll); 0 = not known yet
         public List<Affix> Affixes = new List<Affix>();
         public LegendaryEffect Legendary;
         public int NameSeed;       // picks a flavor name
         public List<Keyword> Keywords = new List<Keyword>(); // trigger options with a tag (L1); empty on numeric gear
         public int Rerolls;        // L3: times an option was rerolled (raises the next cost)
-        public bool Heirloom;      // L3: came across a migration (cheaper refits)
-        public bool Pinned;        // put on by hand over a better-scoring one: auto-equip leaves it alone until the player changes it (or a migration)
+        public bool Pinned;        // put on by hand over a better-scoring one: auto-equip leaves it alone until the player changes it
         public Member Recruit;     // F2: a chest card that is a rat, not gear (picking it adds the rat; it is never equipped)
         public bool HasKeywords { get { return Keywords.Count > 0; } }
 
@@ -108,8 +109,11 @@ namespace RatRpg.Core
             };
             int r = (int)it.Rarity;
             double mult = Balance.RarityStatMult[r];
-            double main = (Balance.ItemMainBasePct + Balance.ItemMainPerZonePct * (it.Zone - 1)) * mult;
-            it.MainPct = it.Slot == ItemSlot.Charm ? 0 : Math.Round(main * rng.Range(0.85, 1.15), 1);
+            if (it.Slot != ItemSlot.Charm)
+            {
+                it.MainRoll = Math.Round(rng.Range(Balance.ItemMainRollMin, Balance.ItemMainRollMax), 3);
+                it.MainPct = Math.Round(MainValue(it.Zone, mult) * it.MainRoll, 1);
+            }
 
             int n = Balance.RarityAffixCount[r] + (it.Slot == ItemSlot.Charm ? 1 : 0);
             var used = new HashSet<AffixType>();
@@ -119,7 +123,7 @@ namespace RatRpg.Core
                 int guard = 0;
                 do { t = (AffixType)rng.Range(0, 6); } while (used.Contains(t) && ++guard < 20);
                 used.Add(t);
-                it.Affixes.Add(new Affix(t, Math.Round(AffixValue(t, it.Zone, mult) * rng.Range(0.7, 1.3), 1)));
+                it.Affixes.Add(RollAffix(rng, t, it.Zone, mult));
             }
             if (it.Rarity == Rarity.Legendary)
                 it.Legendary = (LegendaryEffect)rng.Range(1, 7);
@@ -146,22 +150,48 @@ namespace RatRpg.Core
             return it;
         }
 
-        /// <summary>Rescale an item's numbers to another zone (refit / heirloom). Keywords and legendary power are untouched.</summary>
+        public static Affix RollAffix(Rng rng, AffixType t, int zone, double rarityMult)
+        {
+            double roll = Math.Round(rng.Range(Balance.AffixRollMin, Balance.AffixRollMax), 3);
+            return new Affix(t, Math.Round(AffixValue(t, zone, rarityMult) * roll, 1), roll);
+        }
+
+        /// <summary>
+        /// Write the item's numbers for another zone. They are worked out from the rolls every time, never from the old numbers,
+        /// so going up and down any number of times loses nothing. Rolls not known yet are read off the numbers first.
+        /// Keywords, legendary power and option kinds are untouched.
+        /// </summary>
         public static void Rescale(Item it, int zone)
         {
             zone = Math.Max(1, zone);
             if (zone == it.Zone) return;
+            ReadRolls(it);
             double mult = Balance.RarityStatMult[(int)it.Rarity];
-            double oldMain = Balance.ItemMainBasePct + Balance.ItemMainPerZonePct * (it.Zone - 1);
-            double newMain = Balance.ItemMainBasePct + Balance.ItemMainPerZonePct * (zone - 1);
-            if (oldMain > 0) it.MainPct = Math.Round(it.MainPct * newMain / oldMain, 1);
+            if (it.Slot != ItemSlot.Charm) it.MainPct = Math.Round(MainValue(zone, mult) * it.MainRoll, 1);
             for (int i = 0; i < it.Affixes.Count; i++)
             {
                 var a = it.Affixes[i];
-                double o = AffixValue(a.Type, it.Zone, mult), n = AffixValue(a.Type, zone, mult);
-                if (o > 0) it.Affixes[i] = new Affix(a.Type, Math.Round(a.Value * n / o, 1));
+                it.Affixes[i] = new Affix(a.Type, Math.Round(AffixValue(a.Type, zone, mult) * a.Roll, 1), a.Roll);
             }
             it.Zone = zone;
+        }
+
+        /// <summary>Fill in the rolls of an item that only has numbers (saves up to v5).</summary>
+        public static void ReadRolls(Item it)
+        {
+            double mult = Balance.RarityStatMult[Math.Max(0, Math.Min(Balance.RarityStatMult.Length - 1, (int)it.Rarity))]; // may be called before a save is checked
+            int from = Math.Max(1, it.Zone);
+            if (it.MainRoll <= 0 && it.Slot != ItemSlot.Charm) it.MainRoll = it.MainPct / MainValue(from, mult);
+            for (int i = 0; i < it.Affixes.Count; i++)
+            {
+                var a = it.Affixes[i];
+                if (a.Roll <= 0) it.Affixes[i] = new Affix(a.Type, a.Value, a.Value / AffixValue(a.Type, from, mult));
+            }
+        }
+
+        public static double MainValue(int zone, double rarityMult)
+        {
+            return (Balance.ItemMainBasePct + Balance.ItemMainPerZonePct * (zone - 1)) * rarityMult;
         }
 
         public static double AffixValue(AffixType t, int zone, double rarityMult)

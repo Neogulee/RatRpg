@@ -9,7 +9,7 @@ using RatRpg.Core;
 namespace RatRpg.Sim
 {
     /// <summary>
-    /// `gearshare [seeds=8] [out.md]`: how much of the game is gear. Four tables: (1) party power with and without gear at
+    /// `gearshare [seeds=8] [out.md] [tables=1234]`: how much of the game is gear. Four tables: (1) party power with and without gear at
     /// checkpoints, split into numbers and powers (keywords, synergies, legendaries), (2) progress of bots that never get gear,
     /// (3) the first minutes after a migration, (4) ore income by source and when the village reaches its levels.
     /// </summary>
@@ -21,19 +21,20 @@ namespace RatRpg.Sim
 
         private enum Wear { All, NumbersOnly, None }
 
-        private sealed class Row { public double Dps, Hp; public double StagesAll, StagesNumbers; public int Zone, Worn, Legend, Keyworded; public double Rarity; public int TopTier; }
+        private sealed class Row { public double Dps, Hp; public double StagesAll, StagesNumbers; public int Zone, Worn, Legend, Keyworded; public double Rarity; public int TopTier; public double[] ByClass = new double[HeroDef.Count]; }
 
         public static int Run(string[] args)
         {
             int n = args.Length > 1 ? int.Parse(args[1]) : 8;
+            string only = args.Length > 3 ? args[3] : "1234"; // which tables
             var sb = new StringBuilder();
             void L(string s) { sb.AppendLine(s); Console.WriteLine(s); }
             L("명령: `gearshare " + n + "`, 시드 3000~" + (2999 + n) + ", 값은 시드 중앙값.");
             L("");
-            Power(n, L);
-            Progress(n, L);
-            AfterMigration(n, L);
-            OreFlow(n, L);
+            if (only.Contains("1")) Power(n, L);
+            if (only.Contains("2")) Progress(n, L);
+            if (only.Contains("3")) AfterMigration(n, L);
+            if (only.Contains("4")) OreFlow(n, L);
             if (args.Length > 2) File.WriteAllText(args[2], sb.ToString());
             return 0;
         }
@@ -105,8 +106,12 @@ namespace RatRpg.Sim
             var worn = new List<Item>();
             for (int i = 0; i < all.PartySlots; i++) if (all.S.IsHiredAt(i)) for (int k = 0; k < 3; k++) { var it = all.S.GetEquippedAt(i, (ItemSlot)k); if (it != null) worn.Add(it); }
             int tier = 0; for (int t = 0; t < KeywordDef.TagCount; t++) tier = Math.Max(tier, all.TagTier((KeywordTag)t));
+            var by = new double[HeroDef.Count]; // each class's share of the party's hits (sheet numbers: damage / interval x crit)
+            for (int i = 0; i < all.PartySlots; i++) if (all.S.IsHiredAt(i)) by[(int)all.SlotClass(i)] += all.SlotDmg(i) / all.SlotInterval(i) * (1 + all.SlotCrit(i) * (all.CritMult - 1));
+            double sum = by.Sum(); for (int c = 0; c < by.Length; c++) by[c] /= sum;
             return new Row
             {
+                ByClass = by,
                 Dps = all.PartyDps() / none.PartyDps(), Hp = all.PartyEhp() / none.PartyEhp(), StagesAll = wAll - wNone, StagesNumbers = wNum - wNone, Zone = all.S.MaxZone,
                 Worn = worn.Count, Legend = worn.Count(x => x.Rarity == Rarity.Legendary), Keyworded = worn.Count(x => x.HasKeywords), Rarity = worn.Count == 0 ? 0 : worn.Average(x => (int)x.Rarity), TopTier = tier,
             };
@@ -118,8 +123,8 @@ namespace RatRpg.Sim
             L("- 피해·체력 비 = 장비 숫자(기본 수치·일반 옵션)만의 몫. 벽 차이 = 훈련을 멈춘 같은 파티가 25분 안에 닿는 가장 먼 스테이지의 차이(키워드·시너지·전설 능력 포함), 배수 = 적 체력 성장^차이.");
             L("- 2h·5h·엔딩+5h는 그 시각 뒤 첫 이주 직전 1분 안의 파티.");
             L("");
-            L("| 봇 | 시점 | 지역 | 피해 비 | 체력 비 | 벽 차이(전체) | 그중 숫자 | 그중 키워드·전설 | 전체 배수 | 착용 | 전설 | 키워드 장비 | 평균 등급 | 최고 시너지 단계 |");
-            L("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+            L("| 봇 | 시점 | 지역 | 피해 비 | 체력 비 | 벽 차이(전체) | 그중 숫자 | 그중 키워드·전설 | 전체 배수 | 착용 | 전설 | 키워드 장비 | 평균 등급 | 최고 시너지 단계 | 타격 몫 지킴이/투석꾼/약초사/불씨 |");
+            L("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
             foreach (var who in Who)
             {
                 var rows = new Row[n, Points.Length];
@@ -133,7 +138,7 @@ namespace RatRpg.Sim
                     var r = Enumerable.Range(0, n).Select(i => rows[i, k]).Where(x => x != null).ToList();
                     if (r.Count == 0) continue;
                     double st = Med(r.Select(x => x.StagesAll)), num = Med(r.Select(x => x.StagesNumbers));
-                    L($"| {who} | {Points[k]} | {Med(r.Select(x => (double)x.Zone)):0} | {Med(r.Select(x => x.Dps)):0.0}x | {Med(r.Select(x => x.Hp)):0.0}x | {st:0.0} | {num:0.0} | {Med(r.Select(x => x.StagesAll - x.StagesNumbers)):0.0} | {Math.Pow(Balance.EnemyHpGrowth, st):0.0}x | {Med(r.Select(x => (double)x.Worn)):0} | {Med(r.Select(x => (double)x.Legend)):0} | {Med(r.Select(x => (double)x.Keyworded)):0} | {Med(r.Select(x => x.Rarity)):0.0} | {r.Average(x => x.TopTier):0.0} |");
+                    L($"| {who} | {Points[k]} | {Med(r.Select(x => (double)x.Zone)):0} | {Med(r.Select(x => x.Dps)):0.0}x | {Med(r.Select(x => x.Hp)):0.0}x | {st:0.0} | {num:0.0} | {Med(r.Select(x => x.StagesAll - x.StagesNumbers)):0.0} | {Math.Pow(Balance.EnemyHpGrowth, st):0.0}x | {Med(r.Select(x => (double)x.Worn)):0} | {Med(r.Select(x => (double)x.Legend)):0} | {Med(r.Select(x => (double)x.Keyworded)):0} | {Med(r.Select(x => x.Rarity)):0.0} | {r.Average(x => x.TopTier):0.0} | {string.Join("/", Enumerable.Range(0, HeroDef.Count).Select(c => (100 * r.Average(x => x.ByClass[c])).ToString("0")))}% |");
                 }
             }
             L("");

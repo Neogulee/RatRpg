@@ -140,24 +140,8 @@ namespace RatRpg.Unity
             switch (e.Type)
             {
                 // the upkeep on the gear page answers with a sound (the tile lights up in GearTab)
-                case GameEventType.ItemRefit: Sfx.Play("slot", 0.8f); break;
                 case GameEventType.ItemRerolled: Sfx.Play("card", 0.7f); break;
-                // the heirloom came through the move: worth a line whatever is on screen
-                case GameEventType.HeirloomReturned:
-                    var it = FindItem(_ui.Game, e.S);
-                    if (it == null) break;
-                    string name = UiKit.Rich(GearTab.BaseName(it), UiKit.RarityColors[(int)it.Rarity]);
-                    _ui.Toast(e.A >= 0 ? Loc.F("heirloom_back", name, Loc.HeroName((HeroClass)e.A)) : Loc.F("heirloom_back_bag", name), 5f);
-                    Sfx.Play("merge", 0.6f);
-                    break;
             }
-        }
-
-        private static Item FindItem(Game g, string id)
-        {
-            foreach (var it in g.S.Equipped) if (it != null && it.Id.ToString() == id) return it;
-            foreach (var it in g.S.Inventory) if (it.Id.ToString() == id) return it;
-            return null;
         }
 
         private void Update()

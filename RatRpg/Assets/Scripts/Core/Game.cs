@@ -17,9 +17,7 @@ namespace RatRpg.Core
         BossSlamWindup, BossSlam, SkillUsed, SkillReady,
         PupAppeared, PupRescued, PupMissed,
         EnemyBurning,          // keyword burn lit (combat-only; V = burn dps, S = enemy SpawnId)
-        ItemRefit,             // L3: item brought up to the current zone (A = new zone, S = item id)
         ItemRerolled,          // L3: an option rerolled (A = option index, V = new AffixType, S = item id)
-        HeirloomReturned,      // L3: the heirloom is back after a migration (A = hero or -1 = bag, S = item id)
         MemberJoined,          // F1: a rat joined the burrow (A = class, V = stars, S = member id)
         PupGrown,              // F2: a rescued pup grew into a member (A = class, V = stars, S = member id; MemberJoined also fires)
         BoardRefreshed,        // F2: new rats on the camp notice board (A = count)
@@ -525,6 +523,7 @@ namespace RatRpg.Core
         public void RefreshHeroStats(bool fullHeal)
         {
             SyncSlots();
+            S.ScaleGear();
             RefreshKeywords();
             for (int i = 0; i < PartySlots; i++)
             {
