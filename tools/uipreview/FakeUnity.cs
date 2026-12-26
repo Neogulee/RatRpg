@@ -62,6 +62,19 @@ namespace UnityEngine
         public Transform transform { get { return _go.transform; } }
         public T GetComponent<T>() { return _go.GetComponent<T>(); }
         public T GetComponentInChildren<T>() { return _go.GetComponentInChildren<T>(); }
+        public void GetComponentsInChildren<T>(bool includeInactive, List<T> result)
+        {
+            result.Clear();
+            var todo = new Stack<Transform>();
+            todo.Push(transform);
+            while (todo.Count > 0)
+            {
+                var t = todo.Pop();
+                if (!includeInactive && !t.gameObject.activeInHierarchy) continue;
+                foreach (var c in t.gameObject.Components) if (c is T x && !c._destroyed) result.Add(x);
+                foreach (var ch in t.Children) todo.Push(ch);
+            }
+        }
     }
 
     public class Behaviour : Component { public bool enabled { get; set; } = true; }
@@ -379,7 +392,9 @@ namespace UnityEngine
 
     public static class Screen
     {
-        public static void SetResolution(int w, int h, FullScreenMode m) { width = w; height = h; }
+        /// <summary>tools/win32fake: resize the fake window too.</summary>
+        public static Action<int, int> Resized;
+        public static void SetResolution(int w, int h, FullScreenMode m) { width = w; height = h; if (Resized != null) Resized(w, h); }
         public static Resolution currentResolution { get { return new Resolution { width = 1920, height = 1080 }; } }
         public static int width = 1600, height = 300;
     }
@@ -408,11 +423,14 @@ namespace UnityEngine
         {
             if (typeof(T) == typeof(Font) && System.IO.File.Exists(System.IO.Path.Combine("RatRpg/Assets/Resources", path + ".ttf")))
                 return new T { name = System.IO.Path.GetFileName(path) };
+            if (typeof(T) == typeof(Shader)) return new T { name = path };
             return null;
         }
     }
 
-    public class Material : Object { public Texture mainTexture { get; set; } }
+    public class Material : Object { public Material() { } public Material(Shader s) { } public Texture mainTexture { get; set; } }
+    public class Shader : Object { public bool isSupported { get { return true; } } }
+    public static class SystemInfo { public static UnityEngine.Rendering.GraphicsDeviceType graphicsDeviceType = UnityEngine.Rendering.GraphicsDeviceType.Direct3D11; }
 
     public enum TextureFormat { RGBA32 }
     public enum FilterMode { Point, Bilinear }
@@ -451,7 +469,7 @@ namespace UnityEngine
 
     public sealed class CanvasGroup : Component { public float alpha { get; set; } = 1; public bool blocksRaycasts { get; set; } = true; }
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
-    public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } public int sortingOrder { get; set; } }
+    public sealed class Canvas : Behaviour { public RenderMode renderMode { get; set; } public bool pixelPerfect { get; set; } public int sortingOrder { get; set; } public bool isRootCanvas { get { return transform.parent == null || transform.parent.GetComponent<Canvas>() == null; } } }
     public enum CameraClearFlags { Skybox, SolidColor }
     public static class RectTransformUtility
     {
@@ -518,11 +536,20 @@ namespace UnityEngine.Events
 namespace UnityEngine.EventSystems
 {
     public class UIBehaviour : MonoBehaviour { }
-    public class EventSystem : UIBehaviour { }
+    public struct RaycastResult { public GameObject gameObject; }
+    public class EventSystem : UIBehaviour
+    {
+        public static EventSystem current;
+        public void RaycastAll(PointerEventData eventData, List<RaycastResult> raycastResults)
+        {
+            var go = FakeRuntime.TopRaycast(eventData.position);
+            if (go != null) raycastResults.Add(new RaycastResult { gameObject = go });
+        }
+    }
     public class BaseInputModule : UIBehaviour { }
     public class StandaloneInputModule : BaseInputModule { }
     public class BaseEventData { public BaseEventData(EventSystem eventSystem) { } }
-    public class PointerEventData : BaseEventData { public PointerEventData(EventSystem eventSystem) : base(eventSystem) { } public Vector2 delta; public InputButton button; public enum InputButton { Left = 0, Right = 1, Middle = 2 } }
+    public class PointerEventData : BaseEventData { public PointerEventData(EventSystem eventSystem) : base(eventSystem) { } public Vector2 delta, position; public InputButton button; public enum InputButton { Left = 0, Right = 1, Middle = 2 } }
     public interface IEventSystemHandler { }
     public interface IPointerEnterHandler : IEventSystemHandler { void OnPointerEnter(PointerEventData eventData); }
     public interface IPointerExitHandler : IEventSystemHandler { void OnPointerExit(PointerEventData eventData); }
@@ -537,6 +564,10 @@ namespace UnityEngine.UI
 
     public class Graphic : UIBehaviour
     {
+        private static readonly Material Default = new Material();
+        private Material _material;
+        public Material defaultMaterial { get { return Default; } }
+        public Material material { get { return _material ?? Default; } set { _material = value; } }
         public Color color { get; set; } = Color.white;
         public bool raycastTarget { get; set; } = true;
         public RectTransform rectTransform { get { return (RectTransform)transform; } }
@@ -672,3 +703,5 @@ namespace UnityEngine
     /// <summary>The fake canvas scale, for the few calls that return screen pixels.</summary>
     internal static class PreviewScale { public static float Value = 1f; }
 }
+
+namespace UnityEngine.Rendering { public enum GraphicsDeviceType { Direct3D11 = 2, Null = 4, Direct3D12 = 18, Vulkan = 21 } }
