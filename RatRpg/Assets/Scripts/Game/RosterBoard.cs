@@ -113,7 +113,7 @@ namespace RatRpg.Unity
                 UiKit.Place(sub.rectTransform, 0, 0, 1, 1, left, hireH, 8, top + nameH + 2 + chips);
                 // short of lines: who has the job now goes first, then the quirk's description (both are in the tooltip or the cards);
                 // what hiring changes always stays
-                Func<int> need = () => { int c = 0; foreach (var l in lines) c += Math.Max(1, (int)Math.Ceiling((RosterKit.ChipWidth(l, sub.fontSize) - 12) / ((cw - left - 8) * 1.04f))); return c; };
+                Func<int> need = () => { int c = 0; foreach (var l in lines) c += RosterKit.Lines(sub, l, cw - left - 8); return c; };
                 if (need() * lineH > room + 2) { int at = lines.Count - 2; if (now != null) lines.RemoveAt(at); }
                 if (need() * lineH > room + 2) lines[lines.Count - 1] = AfterHire(g, m, true);
                 if (need() * lineH > room + 2 && lines.Count > 1) lines.RemoveAt(0);
