@@ -1269,21 +1269,39 @@ out.append('using System.Collections.Generic;\n\nnamespace RatRpg.Core\n{')
 out.append('    public sealed class PixelSprite\n    {\n        public string Name;\n        public string[] Rows;\n        public Dictionary<char, string> Palette; // hex RGB, null = transparent\n        public int Width { get { return Rows[0].Length; } }\n        public int Height { get { return Rows.Length; } }\n    }\n')
 out.append('    public static class PixelArt\n    {')
 out.append('        public static readonly Dictionary<string, PixelSprite> All = new Dictionary<string, PixelSprite>();\n')
+# 12-26: every row is written once (R) and a sprite lists row numbers. The 28 frames of a hero, her hair styles and the
+# day/night bands repeat most of their rows, so this is the same sprites in about a third of the text (3.2MB -> 1.1MB).
+# Nothing is packed or decoded: PixelSprite.Rows holds the very same strings as before. Fingerprint (sha256 over name,
+# palette and rows of every sprite, see pixelart_read.fingerprint) lets a test show that what the game holds after
+# loading is exactly what was drawn here: sim/Tests ContentTests.PixelArt_HoldsExactlyWhatArtPyDrew.
+import pixelart_read
+_final = {}
+for name, rows, pal in sprites: _final[name] = (rows, {c: pal[c] for c in sorted(set(''.join(rows)))})   # a name listed twice: the last one wins, as All[name] = ... did
+_row_no, _table = {}, []
+def _rid(r):
+    if r not in _row_no: _row_no[r] = len(_table); _table.append(r)
+    return _row_no[r]
+_listed = [(name, [_rid(r) for r in _final[name][0]]) for name in dict.fromkeys(n for n, _, _ in sprites)]
+out.append('        /// <summary>Every sprite row, once: a sprite is a list of row numbers (frames of one character share most rows).</summary>')
+out.append('        private static readonly string[] R =\n        {')
+for r in _table: out.append('"%s",' % r)
+out.append('        };\n')
+out.append('        /// <summary>How many sprites tools/art.py wrote, and the sha256 of all of them (name, palette, rows): the test')
+out.append('        /// PixelArt_HoldsExactlyWhatArtPyDrew recomputes it from <see cref="All"/>.</summary>')
+out.append('        public const int SpriteCount = %d;' % len(_listed))
+out.append('        public const string Fingerprint = "%s";\n' % pixelart_read.fingerprint_of(_final))
 out.append('        static PixelArt()\n        {')
-for name, rows, pal in sprites:
-    used = sorted(set(''.join(rows)))
-    pal_entries = ', '.join("{'%s', %s}" % (c, 'null' if pal[c] is None else '"%s"' % pal[c]) for c in used)
-    out.append('            Add("%s", new Dictionary<char, string> { %s }, new[]' % (name, pal_entries))
-    out.append('            {')
-    for r in rows: out.append('                "%s",' % r)
-    out.append('            });')
+for name, nos in _listed:
+    pal = _final[name][1]
+    pal_entries = ', '.join("{'%s', %s}" % (c, 'null' if pal[c] is None else '"%s"' % pal[c]) for c in pal)
+    out.append('            Add("%s", new Dictionary<char, string> { %s }, new[] { %s });' % (name, pal_entries, ', '.join(map(str, nos))))
 for k, cols in LAP_COLORS.items():
     out.append('            LapColors["%s"] = new[] { %s };' % (k, ', '.join('new[] { "%s", "%s", "%s" }' % c for c in cols)))
 for k, (h, a, A, H) in HD_BODY.items():   # letters a, A, z, h, H (PixelArt.LapLetters)
     cols = [(lap_tint(a, n), lap_tint(A, n), ENEMIES[k][3], lap_tint(h, n), lap_tint(H, n)) for n in (1, 2, 3, 4)]
     out.append('            LapColors["hd:%s"] = new[] { %s };' % (k, ', '.join('new[] { "%s", "%s", "%s", "%s", "%s" }' % c for c in cols)))
 out.append('        }\n')
-out.append('        private static void Add(string name, Dictionary<char, string> pal, string[] rows)\n        {\n            All[name] = new PixelSprite { Name = name, Rows = rows, Palette = pal };\n        }\n')
+out.append('        private static void Add(string name, Dictionary<char, string> pal, int[] rowNumbers)\n        {\n            var rows = new string[rowNumbers.Length];\n            for (int i = 0; i < rows.Length; i++) rows[i] = R[rowNumbers[i]];\n            All[name] = new PixelSprite { Name = name, Rows = rows, Palette = pal };\n        }\n')
 out.append('''        // enemy key -> per lap (1..4): body, body dark, detail; "hd:<key>" (the boss-sized picture) adds highlight, deep shade
         public static readonly Dictionary<string, string[][]> LapColors = new Dictionary<string, string[][]>();
         /// <summary>The palette letters a lap re-tints, in the order of a LapColors entry.</summary>

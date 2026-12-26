@@ -598,6 +598,34 @@ namespace RatRpg.Sim
             }
         }
 
+        [Test] public static void PixelArt_HoldsExactlyWhatArtPyDrew()
+        {
+            // 12-26: PixelArt.cs keeps every row once (R) and a sprite lists row numbers (3.2MB -> 1.2MB). The sprites the
+            // game holds must still be, to the byte, what tools/art.py drew: the sha256 over every sprite's name, palette
+            // and rows is written into the file by art.py (from the pictures, before they are split into the row table)
+            // and recomputed here from PixelArt.All. tools/pixelart_read.py computes the same number from a PixelArt.cs
+            // of either form, which is how the row-table file was shown to equal the old one-literal-per-row file.
+            var names = PixelArt.All.Keys.Where(n => n.IndexOf("@lap") < 0).ToList(); // lap re-tints are made on demand (PixelArt.Get)
+            names.Sort(string.CompareOrdinal);
+            A.Eq(PixelArt.SpriteCount, names.Count);
+            var sb = new System.Text.StringBuilder();
+            foreach (var n in names)
+            {
+                var sp = PixelArt.All[n];
+                A.Eq(n, sp.Name);
+                var keys = sp.Palette.Keys.ToList(); keys.Sort();
+                var used = new HashSet<char>(sp.Rows.SelectMany(r => r));
+                A.True(used.SetEquals(keys), n + ": the palette lists exactly the letters its rows use");
+                foreach (var r in sp.Rows) A.Eq(sp.Rows[0].Length, r.Length);
+                sb.Append(n).Append('\n').Append(string.Join(",", keys.Select(k => k + "=" + (sp.Palette[k] ?? "null")))).Append('\n');
+                sb.Append(string.Join("\n", sp.Rows)).Append("\n\n");
+            }
+            string hex;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                hex = string.Concat(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).Select(x => x.ToString("x2")));
+            A.Eq(PixelArt.Fingerprint, hex);
+        }
+
         [Test] public static void TraitIcons_OnePerQuirk_InBothSizes_EachItsOwnShapeAndColour()
         {
             // backlog F2 (12-26): icon_trait_<n> 12x12 and icon_trait_<n>_24 24x24, n = the MemberTrait number (the tag badges' sizes).
