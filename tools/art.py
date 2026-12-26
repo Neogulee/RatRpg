@@ -1056,6 +1056,19 @@ for k in ENEMIES:
     rows, pal = _enemy(k, 'idle'); sprites.append(('enemy_' + k, rows, pal))
 for k in ENEMIES:
     rows, pal = _enemy(k, 'atk'); sprites.append(('enemy_' + k + '_atk', rows, pal))
+# boss-sized pictures: "hd_enemy_<key>" has twice the pixels (80x72) and is drawn at half the units by the view for
+# anything boss-sized (a zone's elite, a named boss, a giant), so a boss shows pixels as fine as the party's instead
+# of a minion's picture doubled. Body tones h / a / A / H; the laps re-tint all four ("hd:<key>" in LapColors).
+HD_BODY = {}
+for k in ENEMIES:
+    if not enemies_gen.has_hd(k): continue
+    h, a, A, H = enemies_gen.hd_colours(k)
+    if k not in enemies_gen.SPECIES or enemies_gen.colours(k) is None: a, A = ENEMIES[k][1], ENEMIES[k][2]   # the hand-mapped pair keeps its species colours
+    HD_BODY[k] = (h, a, A, H)
+    for pose, suffix in (('idle', ''), ('atk', '_atk')):
+        rows, fixed = enemies_gen.hd_rows(k, pose)
+        pal = dict(fixed); pal.update({'.': None, 'h': h, 'a': a, 'A': A, 'H': H, 'z': ENEMIES[k][3]})
+        sprites.append(('hd_enemy_' + k + suffix, rows, pal))
 for k, (rows, extra) in PROPS.items():
     if k.startswith('hat_'): continue   # hats: 48px versions from tools/hats48.py below (old 9px grids kept for reference)
     p = dict(PAL_COMMON); p.update(extra); sprites.append(('prop_'+k, rows, p))
@@ -1079,7 +1092,8 @@ ICONS = {
  'gold': ['............', '....kkkk....', '..kkyyyykk..', '.kyywwyyyok.', '.kywyyyyyok.', 'kyyyyyyyyyok', 'kyyyyyyyyyok', 'kyyyyyyyyook', '.kyyyyyyyok.', '.kooyyyyook.', '..kkooookk..', '....kkkk....'],
  'ore': ['............', '.....kk.....', '....kuuk....', '...kuwuuk...', '..kuwuuuuk..', '..kuuuuuMk..', '.kmuuuuMMMk.', '.kmmuuMMMMk.', 'kmmmmMMMMMMk', 'kMMMMMMMMMMk', '.kkkkkkkkkk.', '............'],
  'acorn': ['.....kk.....', '....kGk.....', '..kkGGGkk...', '.kGgGgGgGk..', '.kGGGGGGGk..', '..kgggggk...', '..kgyggggk..', '..kgyggggk..', '...kgggk....', '....kgk.....', '.....k......', '............'],
- 'tab_party': ['.kkk....kkk.', 'keeek..keeek', 'keppekkeppek', '.kepffffpek.', '..kffffffk..', '.kfbffffbfk.', 'kkffffffffkk', '.kfffppfffk.', 'kkfffkkfffkk', '..kffffffk..', '...kkkkkk...', '............'],
+ # 12-26: the party tab is the keeper's face (chestnut bob, white headband) like the app icon; it was the old pink rat face
+ 'tab_party': ['.kkk....kkk.', 'keeek..keeek', 'keppekkeppek', '.kekwwwwkek.', '..kggggggk..', '.kggfggfggk.', '.kgbffffbgk.', '.kgbffffbgk.', '.kgpffffpgk.', '..kgffffgk..', '...kkkkkk...', '............'],
  'tab_gear': ['..........kk', '.........kwk', '........kwmk', '.......kwmk.', '......kwmk..', '..k..kwmk...', '..kkkwmk....', '...kymk.....', '..kykkk.....', '.kGk..kk....', 'kGk.........', 'kk..........'],
  'tab_village': ['.....kk.....', '....krrk....', '...krrrrk...', '..krrrrrrk..', '.krrrrrrrrk.', 'kkkkkkkkkkkk', '.kggggggggk.', '.kguukgGGgk.', '.kguukgGGgk.', '.kggggggGGk.', '.kkkkkkkkkk.', '............'],
  'tab_migrate': ['............', '......kk....', '......klk...', '......kllk..', 'kkkkkkklllk.', 'kllllllllllk', 'kLLLLLLLLLLk', 'kkkkkkkLLLk.', '......kLLk..', '......kLk...', '......kk....', '............'],
@@ -1209,11 +1223,14 @@ for k, rows in ICONS.items(): sprites.append(('icon_' + k, rows, PAL_COMMON))
 def pad(rows):
     w = len(rows[0]) + 2
     return ['.' * w] + ['.' + r + '.' for r in rows]
-sprites = [(n, outline_light(pad(r), p) if needs_outline(n) else r, p) for n, r, p in sprites]
+def pad2(rows):
+    w = len(rows[0]) + 4
+    return ['.' * w, '.' * w] + ['..' + r + '..' for r in rows]
+sprites = [(n, outline_light(pad2(r), p) if n.startswith('hd_enemy_') else outline_light(pad(r), p) if needs_outline(n) else r, p) for n, r, p in sprites]
 
 # day/night lights (style B, chosen 2026-12-18): lit_<sprite> = only the sprite's light pixels plus a 1px halo, same
 # size, drawn untinted on top of the tinted sprite (alpha = DayNight.Look.Lit) so windows, lamps and embers keep shining.
-LIT_RULES = [('hd_house_', ('ffe08a',)), ('hd_dock', ('ffe08a', 'ffcf70', 'fff2b0')), ('hero_digger', ('fff2b0',)), ('hero_embermage', ('ffd860',))]
+LIT_RULES = [('hd_house_', ('ffe08a',)), ('hd_gate_', ('ffe08a',)), ('hd_dock', ('ffe08a', 'ffcf70', 'fff2b0')), ('hero_digger', ('fff2b0',)), ('hero_embermage', ('ffd860',))]
 LIT_HALO = 'fff0b0'
 def lit(rows, pal, colours):
     h, w = len(rows), len(rows[0])
@@ -1253,14 +1270,20 @@ for name, rows, pal in sprites:
     out.append('            });')
 for k, cols in LAP_COLORS.items():
     out.append('            LapColors["%s"] = new[] { %s };' % (k, ', '.join('new[] { "%s", "%s", "%s" }' % c for c in cols)))
+for k, (h, a, A, H) in HD_BODY.items():   # letters a, A, z, h, H (PixelArt.LapLetters)
+    cols = [(lap_tint(a, n), lap_tint(A, n), ENEMIES[k][3], lap_tint(h, n), lap_tint(H, n)) for n in (1, 2, 3, 4)]
+    out.append('            LapColors["hd:%s"] = new[] { %s };' % (k, ', '.join('new[] { "%s", "%s", "%s", "%s", "%s" }' % c for c in cols)))
 out.append('        }\n')
 out.append('        private static void Add(string name, Dictionary<char, string> pal, string[] rows)\n        {\n            All[name] = new PixelSprite { Name = name, Rows = rows, Palette = pal };\n        }\n')
-out.append('''        // enemy key -> per lap (1..4): body, body dark, detail
+out.append('''        // enemy key -> per lap (1..4): body, body dark, detail; "hd:<key>" (the boss-sized picture) adds highlight, deep shade
         public static readonly Dictionary<string, string[][]> LapColors = new Dictionary<string, string[][]>();
+        /// <summary>The palette letters a lap re-tints, in the order of a LapColors entry.</summary>
+        public const string LapLetters = "aAzhH";
 
         /// <summary>
         /// A sprite by name. Enemy sprites also come re-tinted for a lap after the ending:
-        /// "enemy_beetle@lap2", "enemy_beetle_atk@lap2" (lap 0 or an unknown lap gives the plain sprite).
+        /// "enemy_beetle@lap2", "enemy_beetle_atk@lap2" (lap 0 or an unknown lap gives the plain sprite);
+        /// the boss-sized pictures too: "hd_enemy_beetle@lap2".
         /// </summary>
         public static PixelSprite Get(string name)
         {
@@ -1272,15 +1295,14 @@ out.append('''        // enemy key -> per lap (1..4): body, body dark, detail
             if (!int.TryParse(name.Substring(at + 4), out lap)) return null;
             var plain = Get(name.Substring(0, at));
             if (plain == null) return null;
-            string key = plain.Name.StartsWith("enemy_") ? plain.Name.Substring(6) : null;
+            string key = plain.Name.StartsWith("enemy_") ? plain.Name.Substring(6) : plain.Name.StartsWith("hd_enemy_") ? "hd:" + plain.Name.Substring(9) : null;
             if (key != null && key.EndsWith("_atk")) key = key.Substring(0, key.Length - 4);
             string[][] laps;
             if (key == null || lap < 1 || !LapColors.TryGetValue(key, out laps)) return plain;
             var cols = laps[System.Math.Min(lap, laps.Length) - 1];
             var pal = new Dictionary<char, string>(plain.Palette);
-            if (pal.ContainsKey('a')) pal['a'] = cols[0];
-            if (pal.ContainsKey('A')) pal['A'] = cols[1];
-            if (pal.ContainsKey('z')) pal['z'] = cols[2];
+            for (int i = 0; i < cols.Length && i < LapLetters.Length; i++)
+                if (pal.ContainsKey(LapLetters[i])) pal[LapLetters[i]] = cols[i];
             s = new PixelSprite { Name = name, Rows = plain.Rows, Palette = pal };
             All[name] = s;
             return s;

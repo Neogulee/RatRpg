@@ -225,6 +225,10 @@ def edge(biome):
 
 # ---------------------------------------------------------------- trees, bushes, gates
 def tree(biome, v):
+    if os.path.exists(os.path.join(SRC, 'tree_%s%d.png' % (biome, v))):
+        # teahouse concept 2 (2026-12-26): generated trees in place of the shape-drawn ones — apple and cherry trees,
+        # giant toadstools, a standpipe and a lamp post, potted topiaries (one clipped into a cat), starry firs
+        return _outlined(picture('tree_%s%d.png' % (biome, v), 52, 68))
     c = Canvas(52, 68)
     L1, L2, wood = P(biome, 'leaf'), P(biome, 'leaf2'), P(biome, 'wood')
     if biome == 'meadow':
@@ -260,6 +264,8 @@ def tree(biome, v):
 
 
 def bush(biome):
+    if os.path.exists(os.path.join(SRC, 'bush_%s.png' % biome)):
+        return _outlined(picture('bush_%s.png' % biome, 36, 22))    # generated: flowering shrub, mossy clumps, rose hedge, starry shrub
     c = Canvas(36, 22)
     L1, L2 = P(biome, 'leaf'), P(biome, 'leaf2')
     c.ell(12, 14, 10, 8, L1); c.ell(23, 12, 12, 10, L1); c.ell(20, 9, 6, 4, L2); c.ell(10, 11, 4, 3, L2)
@@ -273,10 +279,19 @@ def bush(biome):
 GATE_FIX = {'sewer': {(252, 209, 180): None}}                  # a pink rim the backdrop removal left around the lamp
 
 
+GATE_LIGHTS = {   # lantern boxes of the generated gates (the castle gate has none)
+    'meadow': ((28, 20, 35, 28),), 'mushroom': ((23, 34, 40, 42),), 'sewer': ((28, 13, 35, 19),),
+    'owltower': ((40, 33, 47, 39), (45, 28, 49, 32), (20, 30, 24, 34)),
+}
+
+
 def gate(biome):
     """The way on to the next area: an arch you can see through (generated pictures, teahouse concept 2026-12-25):
     rose trellis, leaning mushrooms with lanterns, mossy brick drain, cat-castle gatehouse, owl-tower doorway."""
-    return _outlined(picture('gate_%s.png' % biome, 64, 60, GATE_FIX.get(biome)))
+    c = picture('gate_%s.png' % biome, 64, 60, GATE_FIX.get(biome))
+    lit_windows(c, GATE_LIGHTS.get(biome, ()))              # lanterns shine at dusk and night (art.py LIT_RULES)
+    c.outline()
+    return c
 
 
 def _outlined(c):

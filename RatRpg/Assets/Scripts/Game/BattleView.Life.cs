@@ -225,7 +225,7 @@ namespace RatRpg.Unity
             ev.Flame.sprite = sp;
             var r = ev.Flame.rectTransform;
             r.sizeDelta = new Vector2(sp.rect.width * s, sp.rect.height * s);
-            float body = ev.Sprite != null && ev.Sprite.sprite != null ? ev.Sprite.sprite.rect.height * (ev.Boss ? BossScale : EnemyScale) : EnemyArtH * EnemyScale;
+            float body = ev.Sprite != null && ev.Sprite.sprite != null ? ev.Sprite.sprite.rect.height * (ev.Boss ? BossScale : EnemyScale) * ev.ArtRatio : EnemyArtH * EnemyScale;
             r.anchoredPosition = new Vector2((ev.Boss ? 10f : 5f) * EnemyScale, // its back, clear of the face
                  Mathf.Round(body * 0.3f / EnemyScale) * EnemyScale); // licking up its body
         }

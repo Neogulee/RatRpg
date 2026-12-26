@@ -168,13 +168,14 @@ def _grid(key):
 
 
 def _bbox(g):
+    H, W = len(g), len(g[0])
     xs = [x for y in range(H) for x in range(W) if g[y][x] is not None]
     ys = [y for y in range(H) for x in range(W) if g[y][x] is not None]
     return min(xs), min(ys), max(xs), max(ys)
 
 
 def _put(g, x, y, c, over=False):
-    if 0 <= x < W and 0 <= y < H and (over or g[y][x] is None): g[y][x] = c
+    if 0 <= x < len(g[0]) and 0 <= y < len(g) and (over or g[y][x] is None): g[y][x] = c
 
 
 def _line(g, x0, y0, x1, y1, c, over=False):
@@ -184,6 +185,7 @@ def _line(g, x0, y0, x1, y1, c, over=False):
 
 def _front(g, y0, y1):
     """Leftmost drawn pixel between two rows: where the creature's face meets the party."""
+    H, W = len(g), len(g[0])
     best = (W, (y0 + y1) // 2)
     for y in range(max(0, y0), min(H, y1 + 1)):
         for x in range(W):
@@ -195,6 +197,7 @@ def _front(g, y0, y1):
 
 def _lean(g, k):
     """Shear toward the party: the top of the body k pixels forward, the feet where they were."""
+    H, W = len(g), len(g[0])
     x0, y0, x1, y1 = _bbox(g)
     hgt = max(1, y1 - y0)
     while k > 0:                                                  # never push a pixel off the canvas
@@ -208,13 +211,15 @@ def _lean(g, k):
     return out
 
 
-def _stretch(g, n):
-    """Reach toward the party: n columns of the rear half are doubled, the face slides forward intact."""
+def _stretch(g, n, s=1):
+    """Reach toward the party: n columns of the rear half are doubled (s wide each), the face slides forward intact."""
+    H, W = len(g), len(g[0])
     x0, y0, x1, y1 = _bbox(g)
-    n = min(n, x0)
+    n = min(n, x0 // s)
     if n <= 0: return g
     wid = x1 - x0
-    dup = set(x0 + int(round(wid * (0.55 + 0.3 * i / max(1, n - 1)))) for i in range(n)) if n > 1 else {x0 + int(wid * 0.7)}
+    at = [x0 + int(round(wid * (0.55 + 0.3 * i / max(1, n - 1)))) for i in range(n)] if n > 1 else [x0 + int(wid * 0.7)]
+    dup = set(a + j for a in at for j in range(s))
     cols = []
     for x in range(x0, x1 + 1):
         cols.append(x)
@@ -230,11 +235,12 @@ def _stretch(g, n):
 RANGED = ('tongue', 'venom', 'spores', 'splash', 'gust', 'arrow', 'orb', 'embers', 'blob')   # these throw something: the body rocks back
 
 
-def _squash(g, n):
-    """Crouch into the pounce: n rows of the lower body are dropped and everything above them comes down."""
+def _squash(g, n, s=1):
+    """Crouch into the pounce: n bands of the lower body (s rows each) are dropped and everything above comes down."""
+    H, W = len(g), len(g[0])
     x0, y0, x1, y1 = _bbox(g)
     hgt = y1 - y0
-    drop = sorted(set(y0 + int(round(hgt * f)) for f in (0.72, 0.86)[:n]))
+    drop = set(y0 + int(round(hgt * f)) + j for f in (0.72, 0.86)[:n] for j in range(s))
     keep = [y for y in range(y0, y1 + 1) if y not in drop]
     out = [[None] * W for _ in range(H)]
     for i, y in enumerate(reversed(keep)):
@@ -245,6 +251,7 @@ def _squash(g, n):
 
 def _recoil(g, n):
     """Rock back to throw: the whole body n pixels away from the party (as far as the canvas allows)."""
+    W = len(g[0])
     x0, y0, x1, y1 = _bbox(g)
     n = min(n, W - 1 - x1)
     if n <= 0: return g
@@ -253,6 +260,7 @@ def _recoil(g, n):
 
 def _fx(g, kind, sp):
     """The strike itself, drawn in the free space in front of the creature (and never over it unless it says so)."""
+    W = len(g[0])
     x0, y0, x1, y1 = _bbox(g)
     mid = (y0 + y1) // 2
     fx, fy = sp.get('at') or _front(g, mid - 2, y1 - 4)
@@ -273,7 +281,7 @@ def _fx(g, kind, sp):
             if kind == 'slash': _put(g, fx - 4 - int(round(4 * (1 - (2 * t - 1) ** 2))), fy - n // 2 + i, 'e8e8f0' if i % 2 else pale)
     elif kind == 'punch':                                         # impact star
         for (dx, dy) in ((-3, 0), (-4, 0), (-5, 0), (-2, 0), (-6, 0), (-4, -1), (-4, 1), (-4, -2), (-4, 2), (-4, -3), (-4, 3), (-2, -2), (-6, -2), (-2, 2), (-6, 2)): _put(g, fx + dx, fy + dy, spark)
-        if 0 <= fx - 4 and g[fy][fx - 4] == spark: g[fy][fx - 4] = pale
+        if 0 <= fx - 4 and 0 <= fy < len(g) and g[fy][fx - 4] == spark: g[fy][fx - 4] = pale
     elif kind == 'blob':                                          # flung droplets of itself
         for (dx, dy) in ((-2, -3), (-4, -1), (-3, 3), (-6, -4), (-7, 1)):
             for (ax, ay, c) in ((0, 0, 'a'), (1, 0, 'a'), (0, 1, 'A'), (1, 1, 'A')): _put(g, fx + dx + ax, fy + dy + ay, c)
@@ -297,13 +305,144 @@ def _fx(g, kind, sp):
         _put(g, fx - 1, fy - 1, 'd9475a'); _put(g, fx - 1, fy + 1, 'd9475a'); _put(g, fx - 2, fy - 1, 'd9475a'); _put(g, fx - 2, fy + 1, 'd9475a')
     elif kind == 'orb':                                           # a bead of blue light leaves the wing
         for (dx, dy) in ((-3, 0), (-4, 0), (-3, 1), (-4, 1), (-5, 0), (-5, 1), (-4, -1), (-4, 2)): _put(g, fx + dx, fy + dy, '8ad8f0')
-        if 0 <= fx - 4 and g[fy][fx - 4] == '8ad8f0': g[fy][fx - 4] = pale
+        if 0 <= fx - 4 and 0 <= fy < len(g) and g[fy][fx - 4] == '8ad8f0': g[fy][fx - 4] = pale
         for (dx, dy) in ((-7, -2), (-8, 2), (-2, -3), (-1, 3)): _put(g, fx + dx, fy + dy, 'bfeaff')
     elif kind == 'embers':                                        # the wisp flares
         for (dx, dy) in ((-2, -4), (-4, -1), (-3, 3), (-6, -3), (-6, 1), (-8, -1)): _put(g, fx + dx, fy + dy, 'ffd860'); _put(g, fx + dx, fy + dy - 1, 'ff9a40'); _put(g, fx + dx - 1, fy + dy, 'ff9a40')
     elif kind == 'startle':                                       # the golden runaways never strike: a startled glint
         for (dx, dy) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (0, 2), (0, -2), (2, 0), (-2, 0)): _put(g, x1 - 2 + dx if x1 < W - 4 else x1 - 3 + dx, max(2, y0 - 1) + dy, pale if (dx, dy) == (0, 0) else spark)
     return g
+
+
+def _strike(out, sp, s):
+    """The attack pose from the idle grid; s = 1 for the 40x36 pictures, 2 for the boss-sized 80x72 ones."""
+    kind = sp.get('fx', 'bite')
+    if kind == 'startle':                                                          # a little jump instead of a lean
+        up = min(2 * s, _bbox(out)[1])
+        out = out[up:] + [[None] * len(out[0]) for _ in range(up)]
+    elif kind in RANGED:
+        out = _recoil(out, sp.get('recoil', 3) * s)
+    else:
+        if not sp.get('float'): out = _squash(out, sp.get('squash', 2), s)
+        out = _stretch(_lean(out, sp.get('lean', 3) * s), sp.get('reach', 2), s)
+    if s == 1: return _fx(out, kind, sp)
+    # the strike's marks are designed on the small grid: draw them there over a stand-in of the body, then enlarge
+    H, W = len(out) // s, len(out[0]) // s
+    small = [['#' if any(out[y * s + j][x * s + i] is not None for j in range(s) for i in range(s)) else None for x in range(W)] for y in range(H)]
+    small = _fx(small, kind, {k: v for k, v in sp.items() if k != 'at'})
+    for y in range(H):
+        for x in range(W):
+            c = small[y][x]
+            if c is None or c == '#': continue
+            for j in range(s):
+                for i in range(s):
+                    if out[y * s + j][x * s + i] is None: out[y * s + j][x * s + i] = c
+    return out
+
+
+# ---------------------------------------------------------------- boss-sized pictures (2x the pixels)
+# A zone's boss is a minion drawn twice as big, so its picture showed pixels twice as coarse as the party's. Each
+# fighting species therefore has a second picture, 80x72, generated with the small one as the reference image
+# (tools/enemies_src/hd/<key>.png). The view draws "hd_enemy_<key>" at half the units for anything boss-sized.
+# Its colours inherit their role from the nearest colour of the small picture, and the body gets two more tones
+# (h highlight, H deep shade) that the laps re-tint too.
+HD_SRC = os.path.join(SRC, 'hd')
+HW, HH = W * 2, H * 2
+
+
+def has_hd(key):
+    return key in SPECIES and os.path.exists(os.path.join(HD_SRC, key + '.png'))
+
+
+def _dist(c1, c2):
+    return sum((int(c1[i:i + 2], 16) - int(c2[i:i + 2], 16)) ** 2 for i in (0, 2, 4)) ** 0.5
+
+
+_HD = {}
+
+
+def _hd_roles(key):
+    """colour of the 80x72 picture -> 'h' / 'a' / 'A' / 'H' / OUT / a fixed colour, and the four body colours"""
+    if key in _HD: return _HD[key]
+    low = roles(key)                                              # the small picture's colours and what they became
+    ink = SPECIES[key].get('ink', {})
+    px = Image.open(os.path.join(HD_SRC, key + '.png')).convert('RGBA').load()
+    n = {}
+    for y in range(HH):
+        for x in range(HW):
+            r, g, b, a = px[x, y]
+            if a >= 128: c = '%02x%02x%02x' % (r, g, b); n[c] = n.get(c, 0) + 1
+    base = colours(key) or None
+    if base is None:                                              # the hand-mapped pair: body colours as the picture has them
+        la = [c for c in low if low[c] == 'a']; lA = [c for c in low if low[c] == 'A']
+        cnt = _counts(key)
+        base = (max(la, key=lambda c: cnt.get(c, 0)), max(lA, key=lambda c: cnt.get(c, 0)), None)
+    la_, lA_ = _hls(base[0])[1], _hls(base[1])[1]
+    out = {}
+    for c in n:
+        near = min(low, key=lambda c0: _dist(c, c0))
+        role = low[near]
+        r, g, b = (int(c[i:i + 2], 16) for i in (0, 2, 4))
+        if max(r, g, b) < 70 and not (near in ink and _dist(c, near) < 36): out[c] = OUT
+        elif role in ('a', 'A'):
+            l = _hls(c)[1]
+            out[c] = 'h' if l > la_ + 0.09 else 'a' if l >= (la_ + lA_) / 2 else 'A' if l >= lA_ - 0.07 else 'H'
+        elif role == 'z': out[c] = c                              # detail keeps the picture's own shading
+        elif role == OUT: out[c] = OUT
+        elif role != near and _dist(c, near) < 30: out[c] = role  # a colour the small picture snapped to the game's (cheek, white, ink)
+        else: out[c] = c
+    def tone(letter, fallback):
+        cs = [c for c in n if out[c] == letter]
+        return max(cs, key=lambda c: n[c]) if cs else fallback
+    def shift(c, d):
+        h, l, s_ = _hls(c)
+        return '%02x%02x%02x' % tuple(int(round(v * 255)) for v in colorsys.hls_to_rgb(h, max(0, min(1, l + d)), s_))
+    body = (tone('h', shift(base[0], 0.12)), base[0], base[1], tone('H', shift(base[1], -0.10)))
+    _HD[key] = (out, body)
+    return _HD[key]
+
+
+def hd_colours(key):
+    """(highlight, body, shade, deep shade) of the boss-sized picture; body and shade are the species colours."""
+    return _hd_roles(key)[1]
+
+
+def hd_rows(key, pose):
+    sp = SPECIES[key]
+    role, _ = _hd_roles(key)
+    px = Image.open(os.path.join(HD_SRC, key + '.png')).convert('RGBA').load()
+    g = [[None] * HW for _ in range(HH)]
+    for y in range(HH):
+        for x in range(HW):
+            r, gg, b, a = px[x, y]
+            if a >= 128: g[y][x] = role['%02x%02x%02x' % (r, gg, b)]
+    x0, y0, x1, y1 = _bbox(g)
+    down = (HH - 1 - y1) - sp.get('float', 0) * 2
+    out = [[None] * HW for _ in range(HH)]
+    for y in range(HH):
+        for x in range(HW):
+            if g[y][x] is not None and 0 <= y + down < HH: out[y + down][x] = g[y][x]
+    if pose == 'atk': out = _strike(out, sp, 2)
+    if key in FACES_RIGHT: out = [r[::-1] for r in out]
+    pool = 'bcdefgijlmnopqrstuvwxyBCDEFGIJKLMNOPQRSTUVWXYZ0123456789'     # no h / H: those are body tones here
+    fixed, res = {}, []
+    for y in range(HH):
+        r = ''
+        for x in range(HW):
+            c = out[y][x]
+            if c is None: r += '.'
+            elif c in ('a', 'A', 'z', 'h', 'H'): r += c
+            elif c == OUT: r += 'k'
+            else:
+                if c not in fixed:
+                    if len(fixed) >= len(pool):                   # more colours than letters: fold into the nearest kept one
+                        c = min(fixed, key=lambda c0: _dist(c, c0))
+                    else: fixed[c] = pool[len(fixed)]
+                r += fixed[c]
+        res.append(r)
+    pal = {ch: c for c, ch in fixed.items()}
+    pal['k'] = OUT
+    return res, pal
 
 
 def rows(key, pose):
@@ -323,15 +462,7 @@ def rows(key, pose):
             if c is None: continue
             nx, ny = x + dx, y + down
             if 0 <= nx < W and 0 <= ny < H: out[ny][nx] = c
-    if pose == 'atk' and 'fx' in sp:
-        if sp['fx'] == 'startle':                                                  # a little jump instead of a lean
-            up = min(2, _bbox(out)[1])
-            out = out[up:] + [[None] * W for _ in range(up)]
-        elif sp['fx'] in RANGED:
-            out = _recoil(out, sp.get('recoil', 3))
-        else:
-            out = _stretch(_lean(_squash(out, sp.get('squash', 2)) if not sp.get('float') else out, sp.get('lean', 3)), sp.get('reach', 2))
-        out = _fx(out, sp['fx'], sp)
+    if pose == 'atk' and 'fx' in sp: out = _strike(out, sp, 1)
     if key in FACES_RIGHT: out = [r[::-1] for r in out]
     pool = 'bcdefghijlmnopqrstuvwxyBCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
     fixed, res = {}, []

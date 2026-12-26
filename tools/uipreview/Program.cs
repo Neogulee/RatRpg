@@ -325,8 +325,9 @@ public static partial class PreviewProgram
             {
                 var view = dict[live.SpawnId];
                 var img = (UnityEngine.UI.Image)view.GetType().GetField("Sprite").GetValue(view);
-                var want = SpriteFactory.Get("enemy_" + live.SpriteKey + "@lap" + lapNow);
-                var atk = SpriteFactory.Get("enemy_" + live.SpriteKey + "_atk@lap" + lapNow);
+                string art = (img.sprite != null && img.sprite.name.StartsWith("hd_") ? "hd_enemy_" : "enemy_") + live.SpriteKey; // a boss wears C's double-density picture [cross:C]
+                var want = SpriteFactory.Get(art + "@lap" + lapNow);
+                var atk = SpriteFactory.Get(art + "_atk@lap" + lapNow);
                 if (img.sprite != want && img.sprite != atk) throw new Exception("enemy on lap " + lapNow + " is not using its lap-colored sprite");
                 if (img.color.r < 0.99f && img.color.g < 0.99f) throw new Exception("lap-colored enemy is still tinted");
             }
