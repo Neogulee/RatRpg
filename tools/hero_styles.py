@@ -133,8 +133,10 @@ def _read_mask(path):
     return _head_part({(x, y) for y in range(N) for x in range(N) if px[x, y][3] >= 128})
 
 
-# per (key, style): skin = how far from the founder's face skin may show (3; less when the picture tints hair like skin)
-OPTS = {('herbalist', 2): dict(skin=1)}
+# per (key, style): skin = how far from the founder's face skin may show (3; less when the picture tints hair like skin);
+#   ink='edges' = outline only where the hair meets something else (black hair is as dark as the outline, so the picture's
+#   dark patches inside the hair would otherwise come out as scribbles once the hair is recoloured)
+OPTS = {('herbalist', 2): dict(skin=1), ('embermage', 1): dict(ink='edges'), ('embermage', 2): dict(ink='edges')}
 # by-hand touch-ups after the snap, per (key, style): (x, y, colour) in the 52x52 frame; 'h' / 'H' = her hair tone / shade, None = empty
 FIX = {
     ('slinger', 1): [(19, 13, 'h'), (19, 14, 'h'), (26, 14, 'H'), (27, 14, 'H'), (28, 14, 'H'), (45, 27, None)],   # red specks in the fringe (only the bow is red), a stray outline cell
@@ -198,10 +200,8 @@ def snap(key, picture, maskfile, style=None):
             if g[y][x] in f[:2] + f[2:] and g[y][x] != ht.CHEEK:
                 near = [g[y + dy][x + dx] for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)) if 0 <= x + dx < N and 0 <= y + dy < N]
                 if not any(c in f for c in near) and any(c in hair for c in near): g[y][x] = next(c for c in near if c in hair)
-    edge = [(x, y) for (x, y) in m if g[y][x] in hair and any(
-        not (0 <= x + dx < N and 0 <= y + dy < N) or g[y + dy][x + dx] is None for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
-    for (x, y) in edge: g[y][x] = ht.OUT                     # hair cut off by the mask's edge (or left bare) gets its outline
-    # islands: repainted cells that hang on to nothing of hers; holes: empty cells shut in by her hair
+    # islands: repainted cells that hang on to nothing of hers; holes: empty cells shut in by her hair (a white glint the
+    # picture put on glossy hair reads as backdrop). Both before the outline is closed, or a glint leaves a ring of outline.
     figure, todo = set(), [(x, y) for y in range(N) for x in range(N) if g[y][x] is not None and (x, y) not in m]
     while todo:
         x, y = todo.pop()
@@ -218,6 +218,14 @@ def snap(key, picture, maskfile, style=None):
         if g[y][x] is None and (x, y) not in outside and (x, y) not in base_empty:
             near = [g[y + dy][x + dx] for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1)) if 0 <= x + dx < N and 0 <= y + dy < N and g[y + dy][x + dx] in hair]
             g[y][x] = near[0] if near else h1
+    if OPTS.get((key, style), {}).get('ink') == 'edges':
+        for (x, y) in sorted(m):
+            if g[y][x] != ht.OUT: continue
+            near = [g[y + dy][x + dx] if 0 <= x + dx < N and 0 <= y + dy < N else None for dx, dy in ((0, -1), (-1, 0), (1, 0), (0, 1))]
+            if all(c in hair or c == ht.OUT for c in near): g[y][x] = h2
+    edge = [(x, y) for (x, y) in m if g[y][x] in hair and any(
+        not (0 <= x + dx < N and 0 <= y + dy < N) or g[y + dy][x + dx] is None for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))]
+    for (x, y) in edge: g[y][x] = ht.OUT                     # hair cut off by the mask's edge (or left bare) gets its outline
     for (x, y, c) in FIX.get((key, style), ()): g[y][x] = h1 if c == 'h' else h2 if c == 'H' else c
     return g
 

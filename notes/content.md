@@ -36,34 +36,36 @@
 - **Ropuka(떠 있는 섬)** → 땅 단면(R2): 섬 밑동처럼 흙 단면이 보이는 두툼한 땅, 위는 풀이 덮고 가장자리가 둥글게 마감.
 
 ### 파밍·빌드 "보따리" (근거: notes/loot.md) — 후보 먼저 보여주기 규칙 적용
+(12-26 확인: L1·L2·L3 전부 완료 — C23·C24, `icon_tag_*`·`frame_item*`·`chest_*`·`kw_*` 문구)
 L1. 태그 아이콘 6종(12px·24px, 밝은·어두운 바탕), 키워드 장비 테두리/광택 표시.
 L2. 보스 상자 그림(닫힘·열림·등급색 3단계, 캠프 옆 땅 위에 놓일 크기).
 L3. A가 만든 키워드·시너지 이름과 문구 다듬기(한 ≤12자 이름, 설명 한 줄, 쥐 부족 세계관 말투).
 
 ### 굴 식구 모으기 (근거: notes/roster.md) — 후보 먼저 보여주기
+(12-26 확인: F1 완료 — 기록 "찻집 그림 3". F2는 이름 60개 완료, 별 등급은 B3가 글자(★)로 그림, **성격 아이콘 8개는 아직 없음**(화면은 성격을 글자로 보여 줌) → 열림)
 F1. 식구 외형 조합: 48px 몸 공통 + 머리 모양 3~4종 × 머리색·옷 색 팔레트 + 직업 모자. 초상화도 같은 조합.
 F2. 별 등급 표시, 성격 아이콘(첫 묶음 8개), 이름 목록 한/영 각 40개 이상(쥐 부족 느낌).
 
 ## 요청 (다른 스트림 → C)
-- [B1→C] `hd_dock`·`hd_dock_open`·`lit_hd_dock`을 156×88로: 돈 표지판을 8px 올려 뚜껑 손잡이가 보이게(`tools/world_hd.py` `DOCK_H = 88`, `MONEY = _area(38, 31, 34, 9)`, `TEAPOT_AT`의 y +8, 줄은 그대로). 지금은 B1이 실행 때 고쳐 그림(`WorldArt.LiftSign`) — 88줄 그림이 오면 저절로 꺼짐 (2026-12-25)
-- [컨셉→C] **찻집 조각이 main에 있다**(#180): 영웅 4명 `tools/heroes_tea.py`, 들판 적 2종 `tools/enemies_gen.py`, 찻주전자 본부·찻잔 집 `tools/world_hd.py`, 프롬프트 `tools/PROMPTS.md`. 배경과 방침은 `notes/concept.md`(5절 그림 방침, 9절 넣은 방식). 아래는 그 다음 일. 눈에 띄는 그림은 지금처럼 전후 샷을 사용자에게 보여 줄 것. (2026-12-25)
-- [컨셉→C] **[사용자 결정 대기: 시점]** 영웅을 정면으로 둘지 반측면으로 돌릴지. 지킴이 실험이 `tools/experiments/hero_turn.py`, 비교 그림 `docs/art/turn_keeper_frames.png`·`turn_keeper_scene.png`. 반측면이면 `turned()`·`SPEC`을 `heroes_tea.py`의 영웅별 항목으로 옮겨 네 명 각각 좌표를 잡는다. (2026-12-25)
+- **열림**(12-26 확인: `world_hd.DOCK_H`는 80 그대로이고 B1의 `WorldArt.LiftSign`이 실행 때 표지판을 올려 그린다 — 화면은 이미 맞다. 그림을 88줄로 내면 그 코드가 꺼지는데, B1 화면 코드와 같이 봐야 해서 2회차에서는 넣지 않음) [B1→C] `hd_dock`·`hd_dock_open`·`lit_hd_dock`을 156×88로: 돈 표지판을 8px 올려 뚜껑 손잡이가 보이게(`tools/world_hd.py` `DOCK_H = 88`, `MONEY = _area(38, 31, 34, 9)`, `TEAPOT_AT`의 y +8, 줄은 그대로). 지금은 B1이 실행 때 고쳐 그림(`WorldArt.LiftSign`) — 88줄 그림이 오면 저절로 꺼짐 (2026-12-25)
+- (안내 — 할 일 아님) [컨셉→C] **찻집 조각이 main에 있다**(#180): 영웅 4명 `tools/heroes_tea.py`, 들판 적 2종 `tools/enemies_gen.py`, 찻주전자 본부·찻잔 집 `tools/world_hd.py`, 프롬프트 `tools/PROMPTS.md`. 배경과 방침은 `notes/concept.md`(5절 그림 방침, 9절 넣은 방식). 아래는 그 다음 일. 눈에 띄는 그림은 지금처럼 전후 샷을 사용자에게 보여 줄 것. (2026-12-25)
+- **열림 · 사용자 결정 대기** [컨셉→C] **[사용자 결정 대기: 시점]** 영웅을 정면으로 둘지 반측면으로 돌릴지. 지킴이 실험이 `tools/experiments/hero_turn.py`, 비교 그림 `docs/art/turn_keeper_frames.png`·`turn_keeper_scene.png`. 반측면이면 `turned()`·`SPEC`을 `heroes_tea.py`의 영웅별 항목으로 옮겨 네 명 각각 좌표를 잡는다. (2026-12-25)
 - → 완료(기록 "넓히기 2", #209로 main; 남은 것은 `_bare` 실기 확인뿐) [컨셉→C] 영웅 다듬기: 공격 프레임이 약함(1px 기울임), 등불·새총이 왼손 쪽(적은 오른쪽), 새총이 손으로 그린 9픽셀이라 작음, 지킴이 `_windup`에서 꼬리 옆 외곽선 조각, 꾸미기 모자가 약간 깊음(`Hats.SpriteHeadRow` 14 → 12~13 검토), `_bare` 변형 실기 확인. (2026-12-25)
 - → 완료(기록 "넓히기 1·4"·"2-1", #209로 main: 30종 전부 생성 그림 + 보스 크기 25종) [컨셉→C] 적 넓히기: 들판 나머지(딱정벌레·메뚜기·두꺼비 대장·황금 딱정벌레)부터 바이옴 순서로. 40×36으로 뽑아 `tools/enemies_src/<키>.png`, `enemies_gen.SPECIES`에 몸 색 세 묶음과 공격 변화. 보스는 `NamedBosses_HaveTheirOwnAttackPose` 주의. 그림 생성 비용은 통합 진행 규칙(notes/README.md)대로 보고. (2026-12-25)
 - → 완료(기록 "넓히기 1·3", #209로 main: 입구 5·찻잔 집 12·아기 쥐·앱 아이콘; 아이콘을 후보 B로 바꿀지는 사용자 결정 대기) [컨셉→C] 세계: 다음 지역 입구 `hd_gate_*`가 아직 굴 모양, 찻잔 집은 도형으로 그린 임시, 길 잃은 아기 쥐 `pup`과 앱 아이콘이 옛 화풍. (2026-12-25)
 - → 완료(기록 "C 문구", #209로 main: `Loc.cs` 0줄·`Loc.Content.cs` 개굴 2·굴러다니기 1만 남음, 테스트 예외 0개; 제목·광석은 사용자 결정 대기) [컨셉→C] 문구: `Loc.cs` 11줄·`Loc.Content.cs` 10줄에 "굴"이 남음(새 굴로 이주, 굴 전통, 가장 깊은 굴, 혼잣말 등). `notes/concept.md` 3절 이름 바꾸기 표대로. README 소개 문단·DESIGN 본문·업적 이름도. **[사용자 결정 대기: 제목(임시 "다락방 원정대"), 광석 이름]** (2026-12-25) → 문구는 완료(기록 "C 문구: 찻집 이름 정리", 브랜치 `stream/content-visual-text`, 사용자 확인 대기). 제목·광석은 그대로 대기
-- [컨셉→C] 식구 외형: 지금은 같은 직업이면 머리·털·눈 색만 다름(`MemberLook`). 머리 모양 조합은 없음. (2026-12-25)
+- → 완료(기록 "찻집 그림 3": 머리 모양 직업당 2개 + 옷 색 4가지, `MemberLook`) [컨셉→C] 식구 외형: 지금은 같은 직업이면 머리·털·눈 색만 다름(`MemberLook`). 머리 모양 조합은 없음. (2026-12-25)
 - → 완료(기록 "넓히기 2": `_sit`·`_cheer` + `_bare`; B1이 `BattleView.Life.cs`에서 쓰고 있음) [B1→C] 대기 동작 프레임(사용자 실기 12-17 #6 "앉기 등"): 영웅마다 `hero_<k>_sit`(앉아 쉬기, 같은 48px 칸, 발 위치 그대로)·`hero_<k>_cheer`(G3 엔딩 만세, 두 팔 위) + `_bare`. B1이 대기 동작(두리번·깡충·기쁨)에 이미 섞어 쓸 자리 있음(`BattleView.Life.cs` AnimateHero, 프레임 있으면 자동) (2026-12-18)
 - → 완료(기록 "넓히기 2" `tools/fx_art.py`: ①~⑤ 전부 있음; B1이 `BattleView.Life.cs`에서 쓰고 있음) [G→C] 게임다움 재검토 (2026-12-18, notes/game-feel.md): G2·G3용 소재 — ① 처치 연기 `fx_poof_0..2`(16x16, 지금은 반짝이로 대신) ② 화상 불꽃 `fx_burn_0/1`(적 머리 위, 8x10) ③ 레벨업 `fx_levelup`(작은 위 화살표+반짝, 8x8) ④ 영웅 4명 만세 프레임 `hero_<key>_cheer`(48px, 엔딩·보스 처치·바이옴 첫 돌파용) ⑤ 동전 `fx_coin_0..3`(돌아가는 동전 4프레임, 지금은 `icon_gold` 정지 그림이 날아감). 우선순위 ④ > ① > ⑤ > ② > ③.
 - ~~[B→C] 장비 아이콘(R4b)~~ → 완료(C24)(2026-12-17): 무기·방어구·부적 부위별 12px(24px 표시) 아이콘 몇 종 + 등급 테두리 — 장비 탭 슬롯 버튼과 보관함 줄이 지금 글자뿐. loot.md의 키워드 장비 테두리와 같이 오면 좋음. hd_dock 고마워요, 배치 그대로 맞았어요.
 - ~~[B→C] 독 건물 그림 `hd_dock`~~ → 완료(C21)(R4, 2026-12-17): 지금은 B의 임시 그림(`WorldArt.Dock`, 78×40 그림px, 1텍셀=1px). 배치 고정: 왼쪽 게시판 판자 (1,13) 28×21 — 여기 위에 탭 아이콘 6개가 3×2로 얹힘(눌리는 칸 28×28), 기둥 둘 / 오른쪽 본부 굴집, 둥근 문 (49,0) 12×14 = 메뉴 열기 버튼 / 굴집 앞 매달린 돈 간판 (38,27) 34×9 — 밝은 바탕에 금화 아이콘+숫자(어두운 글자)가 얹힘. hd는 2배(156×80)로 같은 칸 배치면 B 코드 변경 없이 바뀜(`WorldArt.Cached`가 hd_ 먼저). 바이옴 무관 한 장이면 충분. 눌림 상태(문 열림)는 나중에.
 - ~~[B→C] 길 잃은 아기 쥐(A의 새 이벤트) 스프라이트 `pup`~~ → 완료(C13): 지금은 굴착병 스프라이트를 1.5배로 줄여 대신 씀(`BattleView` — `SpriteFactory.Get("pup") ?? hero_digger`). 영웅보다 작은 아기 쥐(예: 14x14 전후, 아래 중앙 피벗, 1px 외곽선·위/옆 여백은 다른 캐릭터와 같게), 가능하면 걷기 2프레임 `pup_walk0/1`. 이름만 맞추면 B 코드는 자동으로 씀(걷기 프레임은 들어오면 B가 붙임) (2026-12-17)
-- [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
+- (안내 — 할 일 아님, 지금도 맞음) [E→all] CI logic 잡에 `tools/unitycheck/check_project.py` 추가: Assets 아래 새 파일엔 `.meta`가 함께 있어야 초록. 만들기: `printf 'fileFormatVersion: 2\nguid: %s\n' $(python3 -c "import uuid;print(uuid.uuid4().hex)") > X.cs.meta` (2026-12-17)
 - (비어 있음)
 - ~~[A→C] 길 잃은 아기 쥐 스프라이트~~ → 완료(C13)(작은 쥐, 걷기 2~4프레임, 보따리나 도토리 하나 들고 두리번) — B가 `Game.PupVisible` 동안 전장에 걷게 표시 예정 (2026-12-17)
-- [A→C] R2 보이는 진행 데이터(Core/Goals.cs): `Goals.BuildingStage(S, BuildingType)` → -1 안 지음 / 0·1·2 그림 단계(레벨 1/5/15, `Balance.CampStageLevels`), `Goals.CampStages`=3. 진행 깃발 `Goals.Flags(game)` → `Total`(지역당 10, 마지막=보스), `Cleared`(이번 런에 꽂은 깃발 — 밀려나도 유지), `Current`(지금 위치 0-based), `AtBoss`, `Fraction`. 캐주얼 기준 단계 1은 약 2시간, 단계 2는 약 8시간에 생김 (2026-12-17) — 건물 4종(대장간·훈련장·곡물창고·보물창고) × 3단계 그림 기준
+- → 완료(C17 → "넓히기 1": `hd_house_<건물>_<단계>` 12장이 `Goals.BuildingStage`대로 놓임) [A→C] R2 보이는 진행 데이터(Core/Goals.cs): `Goals.BuildingStage(S, BuildingType)` → -1 안 지음 / 0·1·2 그림 단계(레벨 1/5/15, `Balance.CampStageLevels`), `Goals.CampStages`=3. 진행 깃발 `Goals.Flags(game)` → `Total`(지역당 10, 마지막=보스), `Cleared`(이번 런에 꽂은 깃발 — 밀려나도 유지), `Current`(지금 위치 0-based), `AtBoss`, `Fraction`. 캐주얼 기준 단계 1은 약 2시간, 단계 2는 약 8시간에 생김 (2026-12-17) — 건물 4종(대장간·훈련장·곡물창고·보물창고) × 3단계 그림 기준
 - ~~[A→C] L1 키워드 문구 다듬기~~ → 완료(C24): 키워드 18개·태그 6개·단계 설명 18줄 문구 초안을 `Loc.Gameplay.cs`(`kw_N`, `kwd_N`, `tag_T`, `tag_T_1..3`)에 넣었습니다. 다듬기 환영(키 유지) (2026-12-17)
-- [A→C] F1: 성격 8종 문구 초안 `trait_N`/`traitd_N`, 직업 이름 `class_N`, 쥐 이름 `rat_name_0..15`(16개, C가 40개 이상으로 늘려 주세요 — 키만 이어 붙이면 `MemberDef.NameCount`가 알아서 셈), 표시 형식 `member_name_fmt`("{0} {1}"/"{1} the {0}"). 외형 조합 씨앗은 `Member.Look`(0~99999) (2026-12-18)
+- → 완료(이름 60개 `rat_name_0..59`, 문구는 "C 문구"에서 다듬음; 외형 조합은 "찻집 그림 3") [A→C] F1: 성격 8종 문구 초안 `trait_N`/`traitd_N`, 직업 이름 `class_N`, 쥐 이름 `rat_name_0..15`(16개, C가 40개 이상으로 늘려 주세요 — 키만 이어 붙이면 `MemberDef.NameCount`가 알아서 셈), 표시 형식 `member_name_fmt`("{0} {1}"/"{1} the {0}"). 외형 조합 씨앗은 `Member.Look`(0~99999) (2026-12-18)
 
 ## 기록
 
