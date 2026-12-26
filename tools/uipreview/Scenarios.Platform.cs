@@ -15,6 +15,7 @@ public static partial class PreviewProgram
         RestoreFrameRate();
         ReapplyWaitsForTheRestore();
         NewerSaveNotice();
+        SaveTroubleNotice();
         AudioSettings.Simulate(true); // a headset unplugged: only a log line, but it must not throw
     }
 
@@ -33,6 +34,40 @@ public static partial class PreviewProgram
         if (Screen.width == 777) throw new Exception("re-apply: forgotten after the restore");
         Screen.width = w0; Screen.height = h0;
         FakeRuntime.Run(0.4f);
+    }
+
+    /// <summary>A disk that refuses the save (PLAT-15): nothing for a failure or two, one popup at the third, no second one while
+    /// it goes on, and a line when it works again.</summary>
+    private static void SaveTroubleNotice()
+    {
+        string temp = System.IO.Path.Combine(FakeRuntime.DataPath, "save.json.tmp");
+        if (System.IO.File.Exists(temp)) System.IO.File.Delete(temp);
+        System.IO.Directory.CreateDirectory(temp); // the file every save starts with cannot be written
+        Func<string, int> onScreen = key => FakeRuntime.All<UnityEngine.UI.Text>().Count(t => t.gameObject.activeInHierarchy && t.text.Contains(Loc.Get(key)));
+        Action save = () => { SaveSystem.Save(G, true); FakeRuntime.Run(1.2f); };
+        string lang0 = Loc.Lang;
+        try
+        {
+            foreach (var lang in new[] { "ko", "en" })
+            {
+                Loc.Lang = lang;
+                save(); save();
+                if (SaveSystem.FailuresInARow != 2) throw new Exception("save trouble: expected 2 failures, got " + SaveSystem.FailuresInARow);
+                if (onScreen("save_failing_title") != 0) throw new Exception("save trouble: told after two failures");
+                save(); save(); save();
+                if (onScreen("save_failing_title") != 1) throw new Exception("save trouble: " + onScreen("save_failing_title") + " popups after five failures");
+                Shot("21f_save_failing_" + lang);
+                FakeRuntime.Click(Loc.Get("ok"));
+                save();
+                if (onScreen("save_failing_title") != 0) throw new Exception("save trouble: told again while it goes on");
+                System.IO.Directory.Delete(temp);
+                save();
+                if (onScreen("save_failing_over") != 1) throw new Exception("save trouble: no word that saving works again");
+                if (lang == "ko") System.IO.Directory.CreateDirectory(temp);
+            }
+        }
+        finally { if (System.IO.Directory.Exists(temp)) System.IO.Directory.Delete(temp); Loc.Lang = lang0; }
+        FakeRuntime.Run(9f); // the toast is gone before the next scenario looks
     }
 
     /// <summary>An old exe finds a newer build's save (PLAT-23): the popup fits in both languages, and is shown once.</summary>

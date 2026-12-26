@@ -526,6 +526,27 @@ namespace RatRpg.Unity
 
         private float _lastSave = -100f;
 
+        // ---- saves that keep failing (PLAT-15): it was only in the log, so hours of play could be lost without a word
+        private const int TellAfterFailures = 3; // about a minute of autosaves; one that fails now and then is made up for by the next
+        private bool _saveTroubleTold;
+
+        private void TickSaveTrouble()
+        {
+            int failed = SaveSystem.FailuresInARow;
+            if (!_saveTroubleTold && failed >= TellAfterFailures)
+            {
+                _saveTroubleTold = true;
+                Debug.LogWarning("[save] " + Clock() + " " + failed + " saves failed in a row: telling the player");
+                _ui.ShowPopup(Loc.Get("save_failing_title"), Loc.Get("save_failing_body"), Loc.Get("ok"), null, null, null); // stays until read
+            }
+            else if (_saveTroubleTold && failed == 0)
+            {
+                _saveTroubleTold = false;
+                Debug.Log("[save] " + Clock() + " saving works again");
+                _ui.Toast(Loc.Get("save_failing_over"), 8f);
+            }
+        }
+
         /// <summary>
         /// What the player should know about how loading went. save.json was missing or broken and a backup was loaded: say so,
         /// and from how long ago. Or a newer build's save is here (an old exe was started): why the progress is not there,
@@ -657,7 +678,7 @@ namespace RatRpg.Unity
                 Watchdog.Phase = "window: once-a-second policy";
                 Watchdog.Context = (_focused ? "focused" : "unfocused") + (Yielding ? ", yielding" : "") + (_wasMinimized ? ", minimized" : "") + ", zone " + Game.S.Zone + ", heap " + ManagedMb();
                 _heapLow = Math.Min(_heapLow, GC.GetTotalMemory(false));
-                float since = _policyTimer; _policyTimer = 0; ApplyFramePolicy(since);
+                float since = _policyTimer; _policyTimer = 0; ApplyFramePolicy(since); TickSaveTrouble();
             }
             Watchdog.Phase = "window: click-through";
             if (_windowPlaced) WindowTools.TickClickThrough(HitsGame);

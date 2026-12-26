@@ -146,7 +146,6 @@ namespace RatRpg.Unity
                 Clips[k + "~1"] = Norm(Repitch(Clips[k], 0.89f), HitPeak, HitRms);
                 Clips[k + "~2"] = Norm(Repitch(Clips[k], 1.09f), HitPeak, HitRms);
             }
-            Raw.Clear(); // every clip is final now: 2 MB of samples that would sit in the managed heap for good (PLAT-10) [cross:D]
         }
 
         /// <summary>The same sound a little lower or higher (linear resampling).</summary>

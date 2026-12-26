@@ -56,6 +56,9 @@ namespace RatRpg.Unity
             }
         }
 
+        /// <summary>Saves that failed since the last good one (0 = the disk is fine, or nothing was saved yet).</summary>
+        public static int FailuresInARow { get { return _writer == null ? 0 : _writer.FailuresInARow; } }
+
         /// <summary>Save as a single copy-pasteable line (backup or moving to another PC).</summary>
         public static string Export(Game g)
         {
