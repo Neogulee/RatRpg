@@ -310,8 +310,8 @@ namespace RatRpg.Unity
         {
             var row = UiKit.Row("Synergy", _list, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
             var tags = new List<KeywordTag>();
-            for (int t = 0; t < KeywordDef.TagCount; t++) if (g.TagCount((KeywordTag)t) > 0) tags.Add((KeywordTag)t);
-            tags.Sort((a, b) => g.TagCount(b).CompareTo(g.TagCount(a)));
+            for (int t = 0; t < KeywordDef.TagCount; t++) if (g.BuildTagCount((KeywordTag)t) > 0) tags.Add((KeywordTag)t);
+            tags.Sort((a, b) => g.BuildTagCount(b).CompareTo(g.BuildTagCount(a)));
             if (tags.Count == 0)
             {
                 var none = UiKit.Text("None", row, Loc.Get("gear_synergy_none"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
@@ -322,7 +322,9 @@ namespace RatRpg.Unity
             foreach (var tag in tags)
             {
                 var tg = tag;
-                int n = g.TagCount(tag), tier = g.TagTier(tag);
+                // the build as it stands, waiting gear included; what of it does not fight yet is faint (QA2-01)
+                int n = g.BuildTagCount(tag), tier = g.TagTier(tag), built = g.BuildTagTier(tag);
+                bool waits = g.TagCount(tag) < n;
                 var chip = UiKit.Image("TagChip", row, tier > 0 ? UiKit.WithAlpha(UiKit.Good, 0.18f) : UiKit.WithAlpha(UiKit.Bg, 0.5f));
                 float w = 24 + 4 + LootArt.Width(Loc.Get(KeywordDef.TagLocKey(tag)) + " " + n, 11) + 6 + 3 * 7 + 6;
                 UiKit.PlaceAt(chip.rectTransform, 0, 0.5f, x, 0, w, 22, 0, 0.5f);
@@ -331,11 +333,11 @@ namespace RatRpg.Unity
                 icon.raycastTarget = false;
                 float ip = 12 * LootArt.Snap(icon.transform, 1.4f);
                 UiKit.PlaceAt(icon.rectTransform, 0, 0.5f, 12, 0, ip, ip);
-                var lt = UiKit.Text("Count", chip.transform, Loc.Get(KeywordDef.TagLocKey(tag)) + " " + UiKit.Rich(n.ToString(), UiKit.Accent), 11, TextAnchor.MiddleLeft);
+                var lt = UiKit.Text("Count", chip.transform, Loc.Get(KeywordDef.TagLocKey(tag)) + " " + UiKit.Rich(n.ToString(), waits ? UiKit.TextDim : UiKit.Accent), 11, TextAnchor.MiddleLeft, waits && tier == 0 ? UiKit.TextDim : UiKit.TextColor);
                 UiKit.Place(lt.rectTransform, 0, 0, 1, 1, 25, 0, 3 * 7 + 6, 0);
                 for (int p = 0; p < 3; p++)
                 {
-                    var pip = UiKit.Image("Pip", chip.transform, p < tier ? UiKit.Good : UiKit.WithAlpha(UiKit.TextDim, 0.45f));
+                    var pip = UiKit.Image(p >= tier && p < built ? "PipWaits" : "Pip", chip.transform, p < tier ? UiKit.Good : p < built ? UiKit.WithAlpha(UiKit.Good, 0.45f) : UiKit.WithAlpha(UiKit.TextDim, 0.45f));
                     pip.raycastTarget = false;
                     UiKit.PlaceAt(pip.rectTransform, 1, 0.5f, -(6 + (2 - p) * 7), 0, 5, 5, 1, 0.5f);
                 }
@@ -351,7 +353,7 @@ namespace RatRpg.Unity
         private void FocusRow(Game g)
         {
             bool any = g.S.ChestsOpened > 0 || g.S.FocusTag >= 0;
-            for (int t = 0; t < KeywordDef.TagCount && !any; t++) any = g.TagCount((KeywordTag)t) > 0;
+            for (int t = 0; t < KeywordDef.TagCount && !any; t++) any = g.BuildTagCount((KeywordTag)t) > 0;
             if (!any) return;
             var row = UiKit.Row("Focus", _list, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
             string label = Loc.Get("gear_focus");
@@ -388,7 +390,7 @@ namespace RatRpg.Unity
             var sb = new StringBuilder();
             for (int t = 0; t < KeywordDef.TagCount; t++)
             {
-                if (g.TagCount((KeywordTag)t) == 0) continue;
+                if (g.BuildTagCount((KeywordTag)t) == 0) continue;
                 if (sb.Length > 0) sb.Append("\n\n");
                 sb.Append(SynergyTip(g, (KeywordTag)t));
             }
@@ -398,13 +400,14 @@ namespace RatRpg.Unity
         /// <summary>"Ember 3 — ★ 2: Burns x1.5 / 4: … (1 more) / 6: …"</summary>
         public static string SynergyTip(Game g, KeywordTag tag)
         {
-            int n = g.TagCount(tag);
+            int n = g.BuildTagCount(tag), live = g.TagCount(tag);
             var sb = new StringBuilder(UiKit.Rich(Loc.Get(KeywordDef.TagLocKey(tag)) + " " + n, UiKit.Accent));
+            if (live < n) sb.Append("  ").Append(UiKit.Rich(Loc.F("gear_synergy_waits", n - live), UiKit.TextDim)); // right after a migration
             for (int tier = 1; tier <= 3; tier++)
             {
                 int need = Balance.SynergyThresholds[tier - 1];
                 string line = KeywordDef.TierText(tag, tier);
-                sb.Append('\n').Append(n >= need ? UiKit.Rich("★ " + line, UiKit.Good) : UiKit.Rich("☆ " + line + "  " + Loc.F("gear_synergy_more", need - n), UiKit.TextDim));
+                sb.Append('\n').Append(live >= need ? UiKit.Rich("★ " + line, UiKit.Good) : n >= need ? UiKit.Rich("★ " + line + "  " + Loc.Get("gear_synergy_soon"), UiKit.TextDim) : UiKit.Rich("☆ " + line + "  " + Loc.F("gear_synergy_more", need - n), UiKit.TextDim));
             }
             return sb.ToString();
         }

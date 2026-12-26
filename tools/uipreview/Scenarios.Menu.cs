@@ -723,8 +723,16 @@ public static partial class PreviewProgram
             }
 
             // just migrated: one hero back, the others' gear waits, faint; the free seats came along
+            var stone = KeywordDef.OfTag(KeywordTag.Stone).Take(2).ToList();
+            foreach (int i in new[] { 1, 2 }) { var k = s.GetEquippedAt(i, ItemSlot.Armor).Keywords; k.Clear(); k.AddRange(stone); }
             s.HeroLevels[0] = 1; for (int i = 1; i < HeroDef.Count; i++) s.HeroLevels[i] = 0;
             g.RefreshHeroStats(true);
+            // the build stays on the synergy strip, its waiting tiers faint; the fight has none of them yet (QA2-01)
+            if (g.BuildTagTier(KeywordTag.Stone) < 2 || g.TagTier(KeywordTag.Stone) != 0) throw new Exception("the check wants a stone build that waits: " + g.BuildTagCount(KeywordTag.Stone) + " / " + g.TagCount(KeywordTag.Stone));
+            OpenTab(1);
+            if (FakeRuntime.All<Image>().Count(i => i.gameObject.name == "PipWaits") < 2) throw new Exception("waiting tiers are not on the synergy strip");
+            ExpectText(Loc.Get(KeywordDef.TagLocKey(KeywordTag.Stone)) + " ", "the waiting build's chip");
+            if (!GearTab.SynergyTip(g, KeywordTag.Stone).Contains(Loc.Get("gear_synergy_soon"))) throw new Exception("the tip does not say the tier waits");
             foreach (var lang in new[] { "ko", "en" })
             {
                 if (Loc.Lang != lang) Runner.SetLanguage(lang);

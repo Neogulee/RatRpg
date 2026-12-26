@@ -72,6 +72,8 @@ namespace RatRpg.Core
             Add("gear_equip_tip", "{0}에게 끼우기. 화살표는 전투력 변화예요", "Put it on {0}. The arrow is the change in power");
             Add("gear_in_bag", "보관함", "in the stash");
             Add("gear_follows_zone", "수치는 이번 살림의 최고 지역({0})을 따라가요", "Numbers follow this run's best zone ({0})");
+            Add("gear_synergy_waits", "(영웅을 기다리는 것 {0})", "({0} waiting for a hero)");
+            Add("gear_synergy_soon", "(영웅이 오면 켜짐)", "(on once its hero is back)");
             Add("gear_waits_for", "{0} 대기 중", "waits for {0}");
             Add("gear_waiting", "기다리는 장비 — 영웅이 다시 오면 바로 입어요", "Waiting gear — worn as soon as its hero is back");
             Add("gear_pinned", "손으로 고정: 자동으로 안 바뀜", "Pinned by hand: stays on");
