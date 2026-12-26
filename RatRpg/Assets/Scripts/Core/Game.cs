@@ -40,6 +40,7 @@ namespace RatRpg.Core
         OrderDone,             // ...and was filled and paid by itself (A = slot, V = stamps so far, S = Order.EventText: "kind:species:need:reward")
         RegularTierUp,         // a full stamp card (A = tier, V = 1 if a regular moved in)
         SlotUnlocked,          // F3b: the expedition table grew and a party slot opened (A = Slot = the new slot, V = table level)
+        GearUpgraded,          // auto-equip made the party clearly stronger (A = class, Slot, V = party damage or hp after / before, the larger; S = "item id:stars:d|h", d = damage rose more)
     }
 
     public struct GameEvent

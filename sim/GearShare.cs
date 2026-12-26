@@ -9,24 +9,26 @@ using RatRpg.Core;
 namespace RatRpg.Sim
 {
     /// <summary>
-    /// `gearshare [seeds=8] [out.md] [tables=1234]`: how much of the game is gear. Four tables: (1) party power with and without gear at
+    /// `gearshare [seeds=8] [out.md] [tables=1234567]`: how much of the game is gear. Tables: (1) party power with and without gear at
     /// checkpoints, split into numbers and powers (keywords, synergies, legendaries), (2) progress of bots that never get gear,
-    /// (3) the first minutes after a migration, (4) ore income by source and when the village reaches its levels.
+    /// (3) the first minutes after a migration, (4) ore income by source and when the village reaches its levels,
+    /// (5) upgrade moments an hour, (6) when gear fills up and the longest droughts, (7) room left and the build; on request (8) forced
+    /// builds, (9) bots that pick a build tag (GearFeel.cs).
     /// </summary>
     public static class GearShareTool
     {
         private static readonly string[] Who = { "active", "casual", "idle" };
-        private static Persona P(string w) { return w == "casual" ? Persona.Casual() : w == "idle" ? Persona.Idle() : Persona.Active(); }
+        internal static Persona P(string w) { return w == "casual" ? Persona.Casual() : w == "idle" ? Persona.Idle() : Persona.Active(); }
         private static readonly string[] Points = { "30분", "2h", "5h", "5h 이주 5분 뒤", "엔딩", "엔딩+5h" };
 
-        private enum Wear { All, NumbersOnly, None }
+        internal enum Wear { All, NumbersOnly, None }
 
         private sealed class Row { public double Dps, Hp; public double StagesAll, StagesNumbers; public int Zone, Worn, Legend, Keyworded; public double Rarity; public int TopTier; public double[] ByClass = new double[HeroDef.Count]; }
 
         public static int Run(string[] args)
         {
             int n = args.Length > 1 ? int.Parse(args[1]) : 8;
-            string only = args.Length > 3 ? args[3] : "1234"; // which tables
+            string only = args.Length > 3 ? args[3] : "1234567"; // which tables (8, 9: ask for them)
             var sb = new StringBuilder();
             void L(string s) { sb.AppendLine(s); Console.WriteLine(s); }
             L("명령: `gearshare " + n + "`, 시드 3000~" + (2999 + n) + ", 값은 시드 중앙값.");
@@ -35,11 +37,14 @@ namespace RatRpg.Sim
             if (only.Contains("2")) Progress(n, L);
             if (only.Contains("3")) AfterMigration(n, L);
             if (only.Contains("4")) OreFlow(n, L);
+            if (only.IndexOfAny("567".ToCharArray()) >= 0) GearFeel.Moments(n, only, L);
+            if (only.Contains("8")) GearFeel.ForcedBuilds(n, L);
+            if (only.Contains("9")) GearFeel.TagBots(n, L);
             if (args.Length > 2) File.WriteAllText(args[2], sb.ToString());
             return 0;
         }
 
-        private static double Med(IEnumerable<double> xs)
+        internal static double Med(IEnumerable<double> xs)
         {
             var l = xs.Where(x => !double.IsNaN(x)).OrderBy(x => x).ToList();
             return l.Count == 0 ? double.NaN : l.Count % 2 == 1 ? l[l.Count / 2] : (l[l.Count / 2 - 1] + l[l.Count / 2]) / 2;
@@ -48,7 +53,7 @@ namespace RatRpg.Sim
         // ------------------------------------------------------------------ 1. power
 
         /// <summary>Saves of the party at each checkpoint: at the end of the run going on then (last minute before the migration), where power is what stops it.</summary>
-        private static string[] Checkpoints(string who, ulong seed)
+        internal static string[] Checkpoints(string who, ulong seed)
         {
             var got = new string[Points.Length];
             double[] from = { 1800, 2 * 3600, 5 * 3600 };
@@ -72,7 +77,7 @@ namespace RatRpg.Sim
             return got;
         }
 
-        private static Game Load(string save, Wear wear)
+        internal static Game Load(string save, Wear wear, Action<GameState> change = null)
         {
             var s = SaveCodec.Deserialize(save);
             s.AutoLevel = s.AutoMigrate = s.AutoBuild = s.AutoTalents = false; s.AutoPush = true; s.FrenzyTimer = 0; s.Farming = false; s.FailStreak = 0;
@@ -84,18 +89,21 @@ namespace RatRpg.Sim
                 if (wear == Wear.None) s.Equipped[i] = null;
                 else if (wear == Wear.NumbersOnly) { s.Equipped[i].Keywords.Clear(); s.Equipped[i].Legendary = LegendaryEffect.None; }
             }
+            if (change != null) change(s);
             var g = new Game(s, 77) { LootEnabled = false, OrdersEnabled = false, RecordCombatEvents = false };
             return g;
         }
 
         /// <summary>Furthest stage the frozen party (no training, no new gear) reaches in 25 minutes, starting 60 stages back.</summary>
-        private static double Wall(string save, Wear wear)
+        internal static double Wall(string save, Wear wear, Action<GameState> change = null)
         {
-            var g = Load(save, wear);
+            var g = Load(save, wear, change);
             g.S.Stage = Math.Max(1, g.S.MaxStage - 60); // MaxStage stays: gear follows the run's best zone
             g.ResetCombat();
             int best = g.S.Stage;
             for (int i = 0; i < 25 * 60 * 5; i++) { g.Tick(0.2); g.Events.Clear(); best = Math.Max(best, g.S.Stage); }
+            // boss walls come ten stages apart: count how much of the last one it got through, as stages of enemy hp
+            if (g.S.WallStage == best) return best + Math.Max(-10, Math.Log(Math.Max(1e-3, 1 - g.S.WallBestHpFrac)) / Math.Log(Balance.EnemyHpGrowth));
             return best;
         }
 

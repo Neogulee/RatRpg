@@ -63,6 +63,23 @@ namespace RatRpg.Core
         /// </summary>
         public bool TryAutoEquip(Item it)
         {
+            // one find can move several pieces (the replaced one goes to whoever it suits): the whole chain is one upgrade
+            if (_equipDepth > 0) return EquipBest(it);
+            double dps = PartyDps(), ehp = PartyEhp();
+            _equipDepth++;
+            bool worn = EquipBest(it);
+            _equipDepth--;
+            if (!worn) return false;
+            double d = dps > 0 ? PartyDps() / dps : 1, h = ehp > 0 ? PartyEhp() / ehp : 1;
+            if (Math.Max(d, h) >= Balance.GearUpgradeNotice)
+                for (int i = 0; i < PartySlots; i++)
+                    if (S.GetEquippedAt(i, it.Slot) == it) { EmitHero(GameEventType.GearUpgraded, i, Math.Max(d, h), it.Id + ":0:" + (d >= h ? "d" : "h")); break; }
+            return true;
+        }
+        private int _equipDepth;
+
+        private bool EquipBest(Item it)
+        {
             int best = -1; double bestGain = 0;
             ItemGen.Rescale(it, S.GearZone); // found further back while farming: worth as much as anything else the party has
             for (int i = 0; i < PartySlots; i++)

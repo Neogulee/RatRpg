@@ -26,6 +26,7 @@ namespace RatRpg.Sim
         public bool NoGearKeepOre;          // ...but salvage them, so only the fighting value of gear is gone (gearshare)
         public bool NoLoot;                 // ablation: drops and chests bring no gear at all, nor its ore (gearshare)
         public bool ShuffleGear;            // ablation: at each check, deal the equipped items of each slot to random heroes (choice of wearer ignored)
+        public bool LogDrops;               // keep every find's time (gearshare table 5)
         public bool NoOrders;               // ablation: the regulars' board stays shut (bots never swap an order by hand)
         public int TraditionPolicy = -1;    // -1 alternate, 0 all A, 1 all B
         public int FocusTag = -1;           // 12-25: the chest tag this player picks on the gear tab (-1 = leaves it on Auto)
@@ -82,6 +83,9 @@ namespace RatRpg.Sim
         public int OrderStamps;
         public int BossFails, Wipes, WipesAtBoss, CartsSeen, CartsClicked, Legendaries;
         public double GearShare;
+        public List<(double t, double x, int cls)> GearUpgrades = new List<(double, double, int)>(); // GearUpgraded: when, how much, who
+        public List<(double t, int rarity, bool worn)> Drops;   // every find (only when the persona logs them)
+        public int RoomSlotsPost = -1;      // slots that could still wear something clearly better, five hours after the ending
         public List<Reclimb> Reclimbs = new List<Reclimb>();    // the first minutes of each run, against the run before (gearshare)
         public List<(double t, double[] bySource, double ore, int levels)> OreSamples = new List<(double, double[], double, int)>(); // cumulative ore income by source, held ore, building levels
         public double[] HeroLevelsAtEnd;
@@ -238,6 +242,7 @@ namespace RatRpg.Sim
             g.LootEnabled = !p.NoLoot;
             var rng = new Rng(seed * 7919 + 13);
             var res = new RunResult { Name = p.Name, Hours = hours };
+            if (p.LogDrops) res.Drops = new List<(double, int, bool)>();
             double end = hours * 3600;
             double nextCheck = 0, nextSample = 0;
             double lastProgressTime = 0;
@@ -318,6 +323,7 @@ namespace RatRpg.Sim
                 if (g.S.PlayTime >= nextSample)
                 {
                     nextSample += sampleEvery;
+                    if (res.RoomSlotsPost < 0 && g.S.EndingReached && g.S.PlayTime >= g.S.EndingPlayTime + 5 * 3600) res.RoomSlotsPost = GearFeel.Look(g).Room;
                     res.BuildingSamples.Add((g.S.PlayTime, (int[])g.S.Buildings.Clone()));
                     res.OreSamples.Add((g.S.PlayTime, (double[])g.OreTally.Clone(), g.S.Ore, g.TotalBuildingLevels()));
                     int topC = 0; for (int tg = 0; tg < KeywordDef.TagCount; tg++) topC = Math.Max(topC, g.TagCount((KeywordTag)tg));
@@ -371,6 +377,8 @@ namespace RatRpg.Sim
                 if (e.Type == GameEventType.BossKilled) res.BossKillTimes.Add((e.Time, e.A, e.V == 1));
                 if (e.Type == GameEventType.OrderDone) res.OrderTimes.Add((e.Time, e.S[0] - '0'));
                 { var nk = NoveltyKey(e); if (nk != null && res.NoveltySeen.Add(nk)) res.NoveltyTimes.Add((e.Time, nk)); }
+                if (e.Type == GameEventType.GearUpgraded) res.GearUpgrades.Add((e.Time, e.V, e.A));
+                if (res.Drops != null && e.Type == GameEventType.ItemDropped) res.Drops.Add((e.Time, e.A, e.V >= 1));
                 switch (e.Type)
                 {
                     case GameEventType.SlotUnlocked: res.SlotTimes.Add(e.Time); break;

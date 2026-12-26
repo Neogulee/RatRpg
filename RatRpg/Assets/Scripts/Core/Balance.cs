@@ -125,6 +125,7 @@ namespace RatRpg.Core
         public static double EpicSecondKeywordChance = 0.35;
         public static double KeywordScoreBase = 10, KeywordScorePerZone = 2; // auto-equip "value" of one keyword
         public static double FocusTagScoreBonus = 1.0; // 12-25 focus tag: auto-equip values a keyword of the chosen tag this much more (x2)
+        public static double GearUpgradeNotice = 1.10; // an auto-equip that lifts the party's damage or hp (sheet) this much is news (GearUpgraded)
         public static int AutoEquipKeepsTiers = 1;     // CORE-05: auto-equip never swaps a synergy tier away for numbers (0 = scores only)
         // ember
         public static double BurnFraction = 1.2;     // of the hit that lit it, dealt over BurnDuration
