@@ -3,20 +3,17 @@
 python3 tools/experiments/compare_art.py <old PixelArt.cs> <new PixelArt.cs> <out.png> <title> name [name ...] [--scale 6] [--cols 4]
 Each cell: old on the left, new on the right, on a light and on a dark backdrop. A name missing on one side is left empty.
 """
-import re
+import os
 import sys
 from PIL import Image, ImageDraw
 
-ADD = re.compile(r'Add\("([^"]+)", new Dictionary<char, string> \{ (.*?) \}, new\[\]\s*\{(.*?)\}\);', re.S)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
+import pixelart_read
 
 
 def load(path):
-    out = {}
-    for name, pal, rows in ADD.findall(open(path, encoding='utf-8').read()):
-        p = {}
-        for ch, v in re.findall(r"\{'(.)', (null|\"[0-9a-f]{6}\")\}", pal): p[ch] = None if v == 'null' else v.strip('"')
-        out[name] = (re.findall(r'"([^"]*)"', rows), p)
-    return out
+    """{name: (rows, palette)} from a PixelArt.cs of either form (one literal per row, or the row table since 12-26)."""
+    return pixelart_read.load(path)
 
 
 def paint(img, ox, oy, sprite, s):

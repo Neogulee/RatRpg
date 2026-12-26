@@ -598,6 +598,75 @@ namespace RatRpg.Sim
             }
         }
 
+        [Test] public static void PixelArt_HoldsExactlyWhatArtPyDrew()
+        {
+            // 12-26: PixelArt.cs keeps every row once (R) and a sprite lists row numbers (3.2MB -> 1.2MB). The sprites the
+            // game holds must still be, to the byte, what tools/art.py drew: the sha256 over every sprite's name, palette
+            // and rows is written into the file by art.py (from the pictures, before they are split into the row table)
+            // and recomputed here from PixelArt.All. tools/pixelart_read.py computes the same number from a PixelArt.cs
+            // of either form, which is how the row-table file was shown to equal the old one-literal-per-row file.
+            var names = PixelArt.All.Keys.Where(n => n.IndexOf("@lap") < 0).ToList(); // lap re-tints are made on demand (PixelArt.Get)
+            names.Sort(string.CompareOrdinal);
+            A.Eq(PixelArt.SpriteCount, names.Count);
+            var sb = new System.Text.StringBuilder();
+            foreach (var n in names)
+            {
+                var sp = PixelArt.All[n];
+                A.Eq(n, sp.Name);
+                var keys = sp.Palette.Keys.ToList(); keys.Sort();
+                var used = new HashSet<char>(sp.Rows.SelectMany(r => r));
+                A.True(used.SetEquals(keys), n + ": the palette lists exactly the letters its rows use");
+                foreach (var r in sp.Rows) A.Eq(sp.Rows[0].Length, r.Length);
+                sb.Append(n).Append('\n').Append(string.Join(",", keys.Select(k => k + "=" + (sp.Palette[k] ?? "null")))).Append('\n');
+                sb.Append(string.Join("\n", sp.Rows)).Append("\n\n");
+            }
+            string hex;
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                hex = string.Concat(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).Select(x => x.ToString("x2")));
+            A.Eq(PixelArt.Fingerprint, hex);
+        }
+
+        [Test] public static void TraitIcons_OnePerQuirk_InBothSizes_EachItsOwnShapeAndColour()
+        {
+            // backlog F2 (12-26): icon_trait_<n> 12x12 and icon_trait_<n>_24 24x24, n = the MemberTrait number (the tag badges' sizes).
+            // A quirk must not be taken for another one: every drawing differs, and so does the colour it is mostly made of.
+            var shapes = new HashSet<string>(); var mains = new Dictionary<string, MemberTrait>();
+            foreach (MemberTrait t in Enum.GetValues(typeof(MemberTrait)))
+            {
+                var small = PixelArt.Get("icon_trait_" + (int)t); var big = PixelArt.Get("icon_trait_" + (int)t + "_24");
+                if (t == MemberTrait.None) { A.True(small == null && big == null, "no quirk, no icon"); continue; }
+                A.True(small != null && big != null, "icon for " + t);
+                A.Eq(12, small.Width); A.Eq(12, small.Height); A.Eq(24, big.Width); A.Eq(24, big.Height);
+                A.True(Loc.Has(MemberDef.TraitLocKey(t)), "a name to go with it");
+                foreach (var sp in new[] { small, big })
+                {
+                    var count = new Dictionary<string, int>(); int ink = 0, filled = 0;
+                    foreach (var row in sp.Rows)
+                        foreach (char ch in row)
+                        {
+                            string c = sp.Palette[ch];
+                            if (c == null) continue;
+                            filled++;
+                            if (c == "3a2420") { ink++; continue; }
+                            int had; count.TryGetValue(c, out had); count[c] = had + 1;
+                        }
+                    A.True(ink >= sp.Width && filled >= sp.Width * sp.Height / 4, sp.Name + " is outlined and fills its cell (" + filled + " px)");
+                    for (int x = 0; x < sp.Width; x++) A.True(sp.Palette[sp.Rows[0][x]] == null || sp.Palette[sp.Rows[0][x]] == "3a2420", sp.Name + ": nothing but outline on the top edge");
+                    if (sp == small)
+                    {
+                        string main = count.OrderByDescending(kv => kv.Value).First().Key;
+                        A.True(!mains.ContainsKey(main), t + " is mostly the same colour as " + (mains.ContainsKey(main) ? mains[main].ToString() : "") + " (" + main + ")");
+                        mains[main] = t;
+                        A.True(shapes.Add(string.Join("|", sp.Rows.Select(r => new string(r.Select(ch => sp.Palette[ch] == null ? '.' : '#').ToArray())))), t + " has another quirk's silhouette");
+                    }
+                }
+            }
+            A.Eq(MemberDef.TraitCount - 1, shapes.Count);
+            // the tag badges they sit next to are the same two sizes
+            var tag = PixelArt.Get("icon_tag_cheese"); var tag24 = PixelArt.Get("icon_tag_cheese_24");
+            A.True(tag != null && tag24 != null && tag.Width == 12 && tag24.Width == 24, "tag badge sizes");
+        }
+
         // ---- 12-26 hair styles and outfit colours for the teahouse rats (backlog F1; tools/hero_styles.py, Core/MemberLook)
 
         private static Member Rat(HeroClass c, int look) { return new Member { Id = 7, Class = c, NameIndex = 3, Look = look }; }

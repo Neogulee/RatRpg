@@ -1,13 +1,11 @@
 # Day/night style B as shipped: renders the generated sprites (PixelArt.cs) the way Core/DayNight.cs tells the view to.
 # python3 docs/art/daynight_in_game.py RatRpg/Assets/Scripts/Core/PixelArt.cs /tmp/daynight_in_game.png
-import re, sys, random
+import os, re, sys, random
 from PIL import Image
 
-src = open(sys.argv[1], encoding='utf-8').read()
-SPR = {}
-for m in re.finditer(r'Add\("([^"]+)", new Dictionary<char, string> \{(.*?)\}, new\[\]\s*\{(.*?)\}\);', src, re.S):
-    pal = {a: (None if b == 'null' else b.strip('"')) for a, b in re.findall(r"\{'(.)', (null|\"[0-9a-f]{6}\")\}", m.group(2))}
-    SPR[m.group(1)] = (re.findall(r'"([^"]*)"', m.group(3)), pal)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools'))
+import pixelart_read
+SPR = pixelart_read.load(sys.argv[1])                        # {name: (rows, palette)}, either form of PixelArt.cs
 
 def hx(h): return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 def img(n, tint='ffffff', alpha=1.0):
