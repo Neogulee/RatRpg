@@ -10,7 +10,7 @@ namespace RatRpg.Unity
     /// <summary>
     /// The gear page as pictures (G4): a card per hero with a face and three item tiles, the bag as a grid of tiles, and on
     /// the right the picked item's card — numbers, keywords, what each hero would gain — with the upkeep a player comes
-    /// here to do (L3): refit, reroll one option, mark the heirloom. Nothing here waits for the player.
+    /// here to do (L3): reroll one option. Nothing here waits for the player.
     /// </summary>
     public sealed class GearTab : ITab
     {
@@ -58,7 +58,8 @@ namespace RatRpg.Unity
             return Mathf.Max(1, (int)(Mathf.Min(2f, room / artPx) * k + 0.01f)) / k;
         }
 
-        private static string Mark(Item it) { return it == null ? "0" : it.Id + ":" + it.Zone + ":" + it.Rerolls; }
+        /// <summary>What a tile shows of an item. Not its zone: that moves for all gear at once (the detail card watches it).</summary>
+        private static string Mark(Item it) { return it == null ? "0" : it.Id + ":" + it.Rerolls; }
 
         private string Signature()
         {
@@ -67,7 +68,7 @@ namespace RatRpg.Unity
             foreach (var it in s.Equipped) sb.Append(Mark(it)).Append(',');
             sb.Append('|');
             foreach (var it in s.Inventory) sb.Append(Mark(it)).Append(',');
-            sb.Append('f').Append(s.FocusTag).Append(s.ChestsOpened > 0 ? 'c' : '-').Append('h').Append(s.HeirloomId).Append('s').Append(_selected == null ? 0 : _selected.Id);
+            sb.Append('f').Append(s.FocusTag).Append(s.ChestsOpened > 0 ? 'c' : '-').Append('s').Append(_selected == null ? 0 : _selected.Id);
             sb.Append('k').Append(s.KeepMinRarity);
             for (int i = 0; i < HeroDef.Count; i++) sb.Append(s.IsHired((HeroClass)i) ? 'h' : '-');
             return sb.ToString();
@@ -78,7 +79,7 @@ namespace RatRpg.Unity
         {
             var g = _ui.Game;
             if (_selected == null) return list;
-            return list + '|' + g.S.Zone + g.CanRefit(_selected) + (g.S.Ore >= g.RerollCost(_selected)) + g.ForgeMult + HeirloomKnown(g);
+            return list + '|' + g.S.GearZone + (g.S.Ore >= g.RerollCost(_selected)) + g.ForgeMult;
         }
 
         public void Refresh()
@@ -101,7 +102,6 @@ namespace RatRpg.Unity
         }
 
         private static string ShortName(HeroClass h) { var w = Loc.HeroName(h).Split(' '); return w[w.Length - 1]; }
-        private static bool HeirloomKnown(Game g) { return g.S.Prestiges > 0 || g.S.MaxZone >= Balance.PrestigeMinZone; }
 
         // ------------------------------------------------------------------ left: heroes and bag
 
@@ -168,18 +168,12 @@ namespace RatRpg.Unity
             if (picked) UiKit.Place(UiKit.Image("PickedInside", b.transform, UiKit.Panel).rectTransform, 0, 0, 1, 1, 2 * px, 2 * px, 2 * px, 2 * px);
             Tile(b.transform, it, slot, px);
             if (it == null) { UiKit.Tooltip(b, () => Loc.F("gear_slot_empty", Loc.Get("slot_" + (int)slot))); return; }
-            if (it.Id == g.S.HeirloomId)
-            {
-                var mark = LootArt.Pic("HeirloomMark", b.transform, "icon_tab_migrate", LootArt.Snap(b.transform, 1)); // travels with the party
-                UiKit.PlaceAt(mark.rectTransform, 0, 0, px, px, mark.rectTransform.sizeDelta.x, mark.rectTransform.sizeDelta.y, 0, 0);
-                mark.raycastTarget = false;
-            }
             if (inBag && Gain(g, it, BestFor(g, it)) > 0)
             {
                 var up = UiKit.Image("Up", b.transform, UiKit.Bg); // a dark corner: the arrow reads on any picture
                 UiKit.PlaceAt(up.rectTransform, 1, 0, -px, px, 14, 14, 1, 0);
                 var ut = UiKit.Text("T", up.transform, "▲", 11, TextAnchor.MiddleCenter, UiKit.Good);
-                UiKit.Place(ut.rectTransform, 0, 0, 1, 1, -2, 0, -2, 0);
+                UiKit.Place(ut.rectTransform, 0, 0, 1, 1, -1, -1, -1, -1);
             }
             if (it.Id == _flashId) TileFlash.On(b.transform);
             UiKit.Tooltip(b, () => Describe(it, _ui.Game.ForgeMult));
@@ -373,9 +367,10 @@ namespace RatRpg.Unity
             Tile(pic.transform, it, it.Slot, px);
             if (it.Id == _flashId && _flashAffix < 0) TileFlash.On(pic.transform);
             var title = UiKit.Text("Name", head, UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]) + "\n" +
-                UiKit.Rich(Loc.F("item_zone", it.Zone) + (owner >= 0 ? " · " + Loc.F("gear_worn_by", ShortName((HeroClass)owner)) : ""), UiKit.TextDim), 12, TextAnchor.MiddleLeft);
+                UiKit.Rich(owner >= 0 ? Loc.F("gear_worn_by", ShortName((HeroClass)owner)) : Loc.Get("gear_in_bag"), UiKit.TextDim), 12, TextAnchor.MiddleLeft);
             UiKit.Place(title.rectTransform, 0, 0, 1, 1, tile + 14, 0, 4, 0);
 
+            Words(Loc.F("gear_follows_zone", g.S.GearZone), 6, UiKit.TextDim);
             // numbers, each option with its reroll
             if (it.Slot != ItemSlot.Charm) Words(Loc.F("item_main_" + (int)it.Slot, Math.Round(it.MainPct * g.ForgeMult)));
             double rc = g.RerollCost(it);
@@ -422,19 +417,6 @@ namespace RatRpg.Unity
                 }
             }
 
-            // upkeep
-            if (it.Zone < g.S.Zone)
-                OreLabel(Wide("Refit", Loc.F("gear_refit", g.S.Zone, NumberFormat.Short(g.RefitCost(it))), () => _ui.Runner.Act(() => g.Refit(it)), UiKit.Hex("4e6a8f"),
-                    () => Loc.F("gear_refit_tip", it.Zone, _ui.Game.S.Zone) + (it.Heirloom ? "\n" + Loc.Get("gear_refit_heirloom") : ""), g.CanRefit(it)));
-            if (HeirloomKnown(g))
-            {
-                bool on = g.S.HeirloomId == it.Id;
-                Wide("Heirloom", Loc.Get(on ? "gear_heirloom_on" : "gear_heirloom_set"), () => { g.SetHeirloom(on ? null : it); Refresh(); }, on ? UiKit.Hex("5f8a43") : UiKit.BtnColor, () =>
-                {
-                    var now = _ui.Game.Heirloom;
-                    return Loc.Get("gear_heirloom_tip") + (now != null && now != it ? "\n" + Loc.F("gear_heirloom_now", BaseName(now)) : "");
-                });
-            }
             if (owner < 0) Wide("Salvage", Loc.F("salvage", NumberFormat.Short(ItemGen.SalvageValue(it))), () => _ui.Runner.Act(() => g.SalvageFromInventory(it)), UiKit.Hex("7a4a4a"), null);
         }
 
@@ -511,15 +493,13 @@ namespace RatRpg.Unity
 
         // ------------------------------------------------------------------ events
 
-        /// <summary>The thing that just changed lights up: a new piece on a hero, a refitted item, a rerolled option, the heirloom back.</summary>
+        /// <summary>The thing that just changed lights up: a new piece on a hero, a rerolled option.</summary>
         public void OnGameEvent(GameEvent e)
         {
             switch (e.Type)
             {
                 case GameEventType.ItemEquipped:
-                case GameEventType.ItemRefit:
                 case GameEventType.ItemRerolled:
-                case GameEventType.HeirloomReturned:
                     long id;
                     if (!_area.gameObject.activeInHierarchy) return; // the menu is closed
                     if (!long.TryParse(e.S, out id)) return;

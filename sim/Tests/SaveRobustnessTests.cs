@@ -67,7 +67,7 @@ namespace RatRpg.Sim
             throw new AssertFailed("save has no key " + key);
         }
 
-        /// <summary>A save with something in every corner: gear, a bag, a waiting heirloom, a family with jobs, a board, a pup.</summary>
+        /// <summary>A save with something in every corner: gear, a bag, a family with jobs, a board, a pup.</summary>
         internal static Game RichGame()
         {
             var g = Kit.Mighty(5, 95, 200, 500);
@@ -81,11 +81,6 @@ namespace RatRpg.Sim
             g.AssignJob(bench[1], CampJob.Cook);
             for (int t = 0; t < 300; t++) g.Tick(0.1);
             g.PupVisibleTimer = 5; g.ClickPup();
-            // an heirloom worn by someone other than the keeper: it waits for that hero's hire after the migration
-            Item keep = null;
-            for (int h = 1; h < HeroDef.Count && keep == null; h++)
-                for (int sl = 0; sl < 3 && keep == null; sl++) keep = g.S.GetEquipped((HeroClass)h, (ItemSlot)sl);
-            if (keep != null) g.SetHeirloom(keep);
             g.S.RunGoldEarned = 1e13;
             g.Prestige();
             for (int i = 0; i < 8; i++) g.GainChest(1);
@@ -110,13 +105,12 @@ namespace RatRpg.Sim
             foreach (var m in g.Bench()) g.AssignJob(m, CampJob.Cook);
             var items = new List<Item>(g.S.Inventory);
             foreach (var it in g.S.Equipped) if (it != null) items.Add(it);
-            foreach (var it in items) { Loc.ItemName(it); Loc.ItemDescription(it, g.ForgeMult); g.RefitCost(it); g.RerollCost(it); g.Reroll(it, 0); }
-            if (items.Count > 0) g.SetHeirloom(items[0]);
+            foreach (var it in items) { Loc.ItemName(it); Loc.ItemDescription(it, g.ForgeMult); g.RerollCost(it); g.Reroll(it, 0); }
             g.GainChest(g.S.Zone);
             for (int t = 0; t < 120; t++) g.Tick(0.1);
             g.SimulateOffline(30);
             Goals.Describe(g); Goals.Flags(g);
-            // a migration, and the first hires of the new run (where a waiting heirloom is put back on)
+            // a migration, and the first hires of the new run (whose gear has been waiting on their places)
             g.S.MaxStage = Math.Max(g.S.MaxStage, Balance.PrestigeMinZone * Balance.StagesPerZone);
             g.S.BestStageEver = Math.Max(g.S.BestStageEver, g.S.MaxStage);
             g.S.RunGoldEarned = Math.Max(g.S.RunGoldEarned, 1e14);
@@ -143,7 +137,7 @@ namespace RatRpg.Sim
             // the text is the same after a load (already tested) — here: so is what the game reads out of it
             var g = RichGame();
             var s = g.S;
-            A.True(s.HeirloomPending != null && s.HeirloomHero >= 1, "the rich save has a waiting heirloom");
+            A.True(s.Equipped.Skip(3).Any(x => x != null) && !s.IsHired(HeroClass.Slinger), "the rich save has gear waiting for heroes to be hired");
             A.True(s.Board.Count > 0 && s.Nursery.Count == 1 && s.Members.Count > HeroDef.Count, "board, pup and family present");
             string json = Kit.Save(g);
             var b = SaveCodec.Deserialize(json);
@@ -155,7 +149,8 @@ namespace RatRpg.Sim
                 A.True(m.Id == n.Id && m.Class == n.Class && m.Stars == n.Stars && m.Trait == n.Trait && m.Tag == n.Tag && m.Job == n.Job && m.NameIndex == n.NameIndex && m.Look == n.Look && m.Level == n.Level, "member " + m.Id);
             }
             for (int i = 0; i < HeroDef.Count; i++) { A.Eq(s.Party[i], b.Party[i]); A.Eq(s.BackRow[i], b.BackRow[i]); }
-            A.Eq(s.HeirloomPending.Id, b.HeirloomPending.Id); A.Eq(s.HeirloomHero, b.HeirloomHero); A.True(b.HeirloomPending.Heirloom);
+            var had = s.Equipped.Concat(s.Inventory).ToList(); var got = b.Equipped.Concat(b.Inventory).ToList();
+            for (int i = 0; i < had.Count; i++) A.True(GearKeptTests.Print(had[i], true) == GearKeptTests.Print(got[i], true), "item " + i + ": " + GearKeptTests.Print(had[i], true) + " -> " + GearKeptTests.Print(got[i], true));
             A.Eq(s.Nursery[0], b.Nursery[0]); A.Eq(s.BoardRefreshAt, b.BoardRefreshAt);
             A.Eq(s.RngState, b.RngState); A.Eq(s.NextItemId, b.NextItemId); A.Eq(s.NextMemberId, b.NextMemberId);
             // and the loaded game is as strong as the saved one

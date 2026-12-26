@@ -197,8 +197,8 @@ namespace RatRpg.Sim
             // a broken save: one rat in two seats, a closed seat with someone in it
             var st = SaveCodec.Deserialize(SaveCodec.Serialize(g.S)); st.Party[4] = s.Id; st.Party[5] = s.Id; st.ExpeditionTable = 1; st.Sanitize();
             A.True(st.Party[4] == s.Id && st.Party[5] == 0 && st.HeroLevels[5] == 0);
-            // the heirloom of an emptied seat goes to the bag / another hero instead of waiting for ever
-            var charm = new Item { Id = 902, Slot = ItemSlot.Charm, Rarity = Rarity.Rare, Zone = 3 }; g.EquipSlot(5, charm); g.SetHeirloom(charm);
+            // gear stays with its seat through a migration
+            var charm = new Item { Id = 902, Slot = ItemSlot.Charm, Rarity = Rarity.Rare, Zone = 3 }; g.EquipSlot(5, charm);
             g.S.MaxStage = Balance.PrestigeMinZone * Balance.StagesPerZone + 1; g.S.RunGoldEarned = 1e30;
             A.True(g.Prestige());
             A.Eq(6, g.PartySlots); A.True(g.SlotMember(5) == s && g.SlotLevel(5) == 1 && g.Heroes[5].Alive, "sets out at once, like the first digger");

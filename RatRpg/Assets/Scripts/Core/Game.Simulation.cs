@@ -543,7 +543,7 @@ namespace RatRpg.Core
             KwOnKill(e, killer, ref g);
             AddGold(g);
             EmitCombat(GameEventType.EnemyKilled, e.IsBoss ? 1 : 0, g, e.Key);
-            if (Rng.Chance(Balance.OreChancePerKill * (1 + 0.1 * LeadLevel(HeroClass.Digger) / 25.0))) S.Ore += Math.Max(1, Math.Floor(S.Zone / 3.0));
+            if (Rng.Chance(Balance.OreChancePerKill * (1 + 0.1 * LeadLevel(HeroClass.Digger) / 25.0))) GainOre(Math.Max(1, Math.Floor(S.Zone / 3.0)), OreSource.Kills);
 
             double drop = e.IsBoss ? Balance.BossItemDropChance : Balance.ItemDropChance;
             if (PartyHasLegendary(LegendaryEffect.Fortune)) drop *= 1.5;
@@ -628,7 +628,7 @@ namespace RatRpg.Core
                 if (e.Cooldown > 0) continue;
                 e.Cooldown += e.Interval * EliteIntervalMult(e);
                 var target = e.Has(EnemyTrait.BackRow) ? MostWoundedHero() : RowTarget();
-                if (target == null) return;
+                if (target == null) break; // nobody left to hit: settle the wipe below in this same tick (CORE-19)
                 double dmg = e.Atk * (e.WeakenTimer > 0 ? 1 - Balance.SingeReduction : 1) * (e.Enraged ? Balance.EnrageAtkMult : 1);
                 if (e.Has(EnemyTrait.BackRow) && S.HasTradition(1, 1)) dmg *= Balance.TradAntidoteBackRow;
                 if (e.Has(EnemyTrait.BackRow)) dmg *= TrophyBackRowMult;
@@ -745,7 +745,7 @@ namespace RatRpg.Core
         private void GoToStage(int stage)
         {
             KwOnStageStart(false);
-            int prevZone = S.Zone;
+            int prevZone = S.Zone, gearZone = S.GearZone;
             if (stage > WorldEndStage)
             {
                 // the deepest burrow: nothing lies beyond, keep farming the last stage
@@ -760,6 +760,7 @@ namespace RatRpg.Core
                 S.WallBestHpFrac = 1;
                 S.MaxStage = S.Stage;
                 Emit(GameEventType.NewMaxStage, S.Stage);
+                if (S.GearZone > gearZone) RefreshHeroStats(false); // everyone's gear is worth the new zone from here on
                 if (ZoneOf(S.Stage) > prevZone)
                 {
                     Emit(GameEventType.NewZone, ZoneOf(S.Stage), ZoneOf(S.Stage) > ZoneOf(S.BestStageEver) ? 1 : 0); // V=1: never been this far

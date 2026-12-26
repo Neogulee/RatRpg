@@ -139,11 +139,13 @@ public static partial class PreviewProgram
             var worn = FakeRuntime.All<UnityEngine.UI.Button>().FirstOrDefault(b => b.gameObject.name == "Slot" && b.gameObject.Components.OfType<RatRpg.Unity.TooltipSource>().Any());
             if (worn != null)
             {
+                Runner.enabled = false; // a find in these moments would redraw the list under the pointer (seed 24576)
                 worn.gameObject.Components.OfType<RatRpg.Unity.TooltipSource>().First().OnPointerEnter(null);
                 FakeRuntime.Run(0.3f);
                 ExpectText("  (" + Prefix("item_zone"), "equipped slot tooltip");
                 Shot("08d_tooltip_slot");
                 FakeRuntime.Unhover();
+                Runner.enabled = true;
                 FakeRuntime.Run(0.2f);
             }
         }
@@ -286,6 +288,7 @@ public static partial class PreviewProgram
         FakeRuntime.Click(Loc.Get("ok")); // the ending popup from the shot above
         g.S.Stage = 5 * zpb * Balance.StagesPerZone;
         for (int i = 0; i < HeroDef.Count; i++) g.S.HeroLevels[i] = 25 * 5 * zpb; // weak enough that the boss stands
+        var wornAtBoss = (Item[])g.S.Equipped.Clone(); Array.Clear(g.S.Equipped, 0, g.S.Equipped.Length); // and without their gear, which is worth this zone now (12-26)
         g.RefreshHeroStats(true);
         g.ResetCombat();
         for (int i = 0; i < 10 && g.Enemies.Count == 0; i++) g.Tick(0.05);
@@ -347,6 +350,7 @@ public static partial class PreviewProgram
         var named = g.Enemies.First(u => u.Named);
         if (!Loc.Get("bossline_" + named.SpriteKey).Split('|').Any(l => FakeRuntime.DrawList().Contains(l))) throw new Exception("boss greeting not shown: " + named.Key);
         Shot("18d_boss_greeting");
+        Array.Copy(wornAtBoss, g.S.Equipped, wornAtBoss.Length); g.RefreshHeroStats(false);
 
         // offline popup on next launch
         // soak: 20 minutes of real-time frames; live UI objects must stay bounded

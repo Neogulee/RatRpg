@@ -32,7 +32,7 @@ namespace RatRpg.Core
         // Hunt: big targets
         HuntBoss = 13,         // more damage to bosses
         HuntElite = 14,        // more damage to elites and minions
-        HuntExecute = 15,      // more damage to enemies below a third of their health
+        HuntExecute = 15,      // more damage to enemies below 40% of their health (Balance.HuntExecuteAt)
         // Treasure: riches
         TreasureCharge = 16,   // picking up gold from a kill powers up the next attack
         TreasureGold = 17,     // kills by this hero give more gold

@@ -153,15 +153,6 @@ namespace RatRpg.Core
             foreach (var it in copy) g.TryAutoEquip(it);
         }
 
-        // ---------------------------------------------------------------- keyword gear upkeep (bots; chests need no picking since 12-18)
-
-        private static int TagHits(Item it, KeywordTag t)
-        {
-            int n = 0;
-            if (it != null) foreach (var k in it.Keywords) if (KeywordDef.TagOf(k) == t) n++;
-            return n;
-        }
-
         // ---------------------------------------------------------------- roster (F4 bots)
 
         public enum RosterStrategy { None, BestStars, TagMatch, Random }
@@ -288,20 +279,6 @@ namespace RatRpg.Core
             }
             if (a.Stars != b.Stars) return a.Stars > b.Stars;
             return a.Level > b.Level;
-        }
-
-        /// <summary>Mark the best keyword piece as heirloom and refit keyword gear that fell behind, if cheap.</summary>
-        public static void KeepFavorites(Game g, KeywordTag? tag)
-        {
-            Item fav = null; double favVal = -1;
-            foreach (var it in g.S.Equipped)
-            {
-                if (it == null || !it.HasKeywords) continue;
-                double v = (tag.HasValue ? TagHits(it, tag.Value) * 1000 : 0) + it.Keywords.Count * 100 + (int)it.Rarity;
-                if (v > favVal) { favVal = v; fav = it; }
-                if (it.Zone < g.S.Zone - 2 && g.RefitCost(it) <= g.S.Ore * 0.3) g.Refit(it);
-            }
-            if (fav != null) g.SetHeirloom(fav);
         }
 
         /// <summary>An attentive player: gold skill whenever it is up, Rally saved for boss attempts.</summary>

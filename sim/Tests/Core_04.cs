@@ -1,4 +1,4 @@
-// CORE-04: the legendary codex records a power however the hero came to wear it (hand, chest, heirloom), not only drops.
+// CORE-04: the legendary codex records a power however the hero came to wear it (hand, chest, handed on), not only drops.
 // Failed before the fix (codex 0 after a hand equip and after 60 chests).
 using System.Collections.Generic;
 using RatRpg.Core;
@@ -33,7 +33,7 @@ namespace RatRpg.Sim
             A.True(g.S.LegendaryCodexCount() >= worn.Count, "codex " + g.S.LegendaryCodexCount() + " < powers worn right now " + worn.Count);
         }
 
-        [Test] public static void LegendaryCodex_CountsTheHeirloomAndOldSaves()
+        [Test] public static void LegendaryCodex_CountsOldSaves_AndSurvivesAMigration()
         {
             var g = SlotTests.Mid();
             g.S.RunGoldEarned = 1e14; g.S.HeroLevels[0] = 60;
@@ -41,10 +41,10 @@ namespace RatRpg.Sim
             g.S.SetEquipped(HeroClass.Digger, ItemSlot.Charm, it); // worn without the codex knowing: a save from before the fix
             A.Eq(0, g.S.LegendaryCodexCount());
             A.Eq(1, SaveCodec.Deserialize(SaveCodec.Serialize(g.S)).LegendaryCodexCount(), "after loading that save:");
-            g.SetHeirloom(it);
+            g = new Game(SaveCodec.Deserialize(SaveCodec.Serialize(g.S)));
             A.True(g.Prestige());
-            A.True(g.S.GetEquipped(HeroClass.Digger, ItemSlot.Charm) == it, "the heirloom came back to the digger");
-            A.Eq(1, g.S.LegendaryCodexCount(), "after the heirloom came back:");
+            A.True(g.S.GetEquipped(HeroClass.Digger, ItemSlot.Charm).Legendary == LegendaryEffect.Midas, "still on the digger after the move");
+            A.Eq(1, g.S.LegendaryCodexCount(), "after the move:");
         }
 
         [Test] public static void LegendaryDrop_IsNewsOnlyTheFirstTime()
@@ -53,7 +53,7 @@ namespace RatRpg.Sim
             for (int i = 0; i < 2; i++)
             {
                 g.Events.Clear();
-                g.ReceiveItem(new Item { Id = g.S.NextItemId++, Slot = ItemSlot.Charm, Rarity = Rarity.Legendary, Zone = 3 + i, Legendary = LegendaryEffect.Midas });
+                g.ReceiveItem(new Item { Id = g.S.NextItemId++, Slot = ItemSlot.Charm, Rarity = Rarity.Legendary, Zone = 1, Legendary = LegendaryEffect.Midas, Affixes = { new Affix(AffixType.DmgPct, 5 + i) } }); // the second a better one
                 A.Eq(i == 0 ? 2.0 : 1.0, g.Events.Find(e => e.Type == GameEventType.ItemDropped).V, "drop " + i + ":");
             }
         }

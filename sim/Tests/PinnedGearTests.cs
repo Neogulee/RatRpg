@@ -6,8 +6,8 @@ using RatRpg.Core;
 namespace RatRpg.Sim
 {
     /// <summary>
-    /// A piece the player put on over a better-scoring one is pinned (CORE-03, Item.Pinned): only the player's own hand or
-    /// a migration takes it off again. Followed here through everything else that moves gear or people.
+    /// A piece the player put on over a better-scoring one is pinned (CORE-03, Item.Pinned): only the player's own hand
+    /// takes it off again (not even a migration, since gear comes along: 12-26). Followed here through everything else that moves gear or people.
     /// </summary>
     public static class PinnedGearTests
     {
@@ -49,7 +49,7 @@ namespace RatRpg.Sim
             for (int i = 0; i < 40; i++) g.GainChest(g.S.Zone + 3);
             stillOn(g, "after 80 drops and 40 chests");
             foreach (var tag in new KeywordTag?[] { KeywordTag.Hunt, KeywordTag.Ember, null }) g.SetFocusTag(tag);
-            AutoPlayer.TidyInventory(g); AutoPlayer.KeepFavorites(g, g.MainTag());
+            AutoPlayer.TidyInventory(g);
             stillOn(g, "after focus changes and the bots' tidying");
             for (int i = 0; i < 600; i++) { g.Tick(0.1); if (i % 100 == 0) { g.CartVisibleTimer = 5; g.ClickCart(); } g.Events.Clear(); }
             stillOn(g, "after a minute of fights and carts");
@@ -74,14 +74,14 @@ namespace RatRpg.Sim
             // work on the piece itself does not unpin it
             var mine = g.S.GetEquippedAt(0, ItemSlot.Weapon);
             g.S.Ore = 1e12;
-            g.S.Stage = g.S.MaxStage = g.S.BestStageEver = g.S.Stage + 60; // six zones on: the pick is behind now
-            A.True(g.Refit(mine), "refit");
-            stillOn(g, "after a refit");
+            double before6 = mine.MainPct;
+            g.S.Stage = g.S.MaxStage = g.S.BestStageEver = g.S.Stage + 60; // six zones on: its numbers come along
+            g.RefreshHeroStats(false);
+            A.True(mine.MainPct > before6 && mine.Zone == g.S.GearZone, "the pick is worth the new zone");
+            stillOn(g, "after climbing six zones");
             mine.Affixes.Add(new Affix(AffixType.GoldPct, 3));
             A.True(g.Reroll(mine, 0), "reroll");
             stillOn(g, "after a reroll");
-            A.True(g.SetHeirloom(mine) && g.SetHeirloom(null));
-            stillOn(g, "after marking and unmarking it");
             // the player's own hand: an upgrade over it. The pick goes to the bag unpinned; an upgrade is not a pin
             var better = Weapon(g, 5000);
             IntoBag(g, better);
@@ -96,41 +96,30 @@ namespace RatRpg.Sim
             A.Eq(null, Kit.Check(g));
         }
 
-        [Test] public static void PinnedHeirloom_CrossesAMigration_AndComesBackFreeToBeOutgrown()
+        [Test] public static void PinnedPiece_CrossesAMigration_StillPinned()
         {
             var g = Kit.Mighty(6, 95, 120);
             g.EquipSlot(1, Weapon(g, 500));
             var pick = Weapon(g, 5, Keyword.HuntBoss);
             IntoBag(g, pick);
             g.EquipSlot(1, pick);
-            A.True(pick.Pinned && g.SetHeirloom(pick));
+            A.True(pick.Pinned);
             g.S.RunGoldEarned = 1e13;
-            g.Events.Clear();
             A.True(g.Prestige());
-            // it waits for the slinger's hire, unpinned; nothing else of the old run is left, pinned or not
-            A.True(g.S.HeirloomPending == pick && g.S.HeirloomHero == 1 && !pick.Pinned && pick.Heirloom && pick.Zone == 1, "the pick waits for its hero, scaled back and unpinned");
-            A.True(g.S.Equipped.All(x => x == null) && g.S.Inventory.Count == 0, "the rest was melted");
-            A.Eq(0, Kit.Count(g, GameEventType.HeirloomReturned));
+            A.True(g.S.GetEquippedAt(1, ItemSlot.Weapon) == pick && pick.Pinned && pick.Zone == 1, "the pick stays on the slinger's place, still the player's, worth zone 1 again");
             A.Eq(null, Kit.Check(g));
             g.S.Gold = 1e6;
             A.True(g.LevelUp(HeroClass.Slinger));
-            var back = g.Events.FindAll(e => e.Type == GameEventType.HeirloomReturned);
-            A.True(back.Count == 1 && back[0].Slot == 1 && back[0].A == (int)HeroClass.Slinger && back[0].S == pick.Id.ToString(), "HeirloomReturned once, for the slinger's slot");
-            A.True(g.S.GetEquippedAt(1, ItemSlot.Weapon) == pick && g.S.HeirloomPending == null && !pick.Pinned, "back on its hero, not pinned");
-            // the new run outgrows it like any other piece (it has a keyword, so it is kept in the bag)
             var better = Weapon(g, 800);
             g.ReceiveItem(better);
-            A.True(g.S.GetEquippedAt(1, ItemSlot.Weapon) == better || g.S.GetEquippedAt(0, ItemSlot.Weapon) == better, "a better drop is worn");
-            A.True(g.S.Equipped.Contains(pick) || g.S.Inventory.Contains(pick), "and the old heirloom is still the party's");
-            for (int h = 0; h < 2; h++) g.LevelUp((HeroClass)h);
-            A.Eq(1, g.Events.Count(e => e.Type == GameEventType.HeirloomReturned), "later level-ups do not return it again");
+            A.True(g.S.GetEquippedAt(1, ItemSlot.Weapon) == pick && pick.Pinned, "hiring her and better drops leave it alone");
             A.Eq(null, Kit.Check(g));
         }
 
-        [Test] public static void Fuzz_PinnedGear_ChangesOnlyByThePlayersHandOrAMigration()
+        [Test] public static void Fuzz_PinnedGear_ChangesOnlyByThePlayersHand()
         {
-            // random play with gear handed out; whenever a worn piece is pinned, the next step either was a hand-equip or a
-            // migration, or the very same piece is still on that slot and still pinned (also across a save and load)
+            // random play with gear handed out; whenever a worn piece is pinned, the next step either was a hand-equip,
+            // or the very same piece is still on that slot and still pinned (also across a save and load)
             int pinnedSteps = 0, pins = 0;
             foreach (var seed in new ulong[] { 2, 5, 13, 21 })
                 for (int variant = 1; variant < 3; variant++)
@@ -143,7 +132,6 @@ namespace RatRpg.Sim
                         var s = f.G.S;
                         var was = new Dictionary<int, long>();
                         for (int k = 0; k < s.Equipped.Length; k++) if (s.Equipped[k] != null && s.Equipped[k].Pinned) was[k] = s.Equipped[k].Id;
-                        int prestiges = s.Prestiges;
                         f.StepOnce();
                         f.G.Events.Clear();
                         s = f.G.S;
@@ -151,7 +139,6 @@ namespace RatRpg.Sim
                         A.True(err == null, "seed " + seed + " start " + variant + " step " + f.Step + ": " + err + "\n  " + f.Tail());
                         if (was.Count == 0) continue;
                         pinnedSteps++;
-                        if (s.Prestiges != prestiges) continue;         // a migration melts the old run's gear
                         bool byHand = act.StartsWith("equip") && !act.EndsWith("-");
                         foreach (var kv in was)
                         {

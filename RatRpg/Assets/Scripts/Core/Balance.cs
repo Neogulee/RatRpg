@@ -25,7 +25,7 @@ namespace RatRpg.Core
 
         // ---------- Enemies ----------
         public static double EnemyHpBase = 9;
-        public static double EnemyHpGrowth = 1.223;      // per stage
+        public static double EnemyHpGrowth = 1.227;      // per stage. 12-26: 1.223 -> 1.227 with gear kept through migrations (casual ending 6.2 -> 8.8 h, `endings casual 48`)
         public static double EnemyAtkBase = 1.0;
         public static double EnemyAtkGrowth = 1.125;     // per stage
         public static double EnemyAtkInterval = 1.6;
@@ -37,7 +37,7 @@ namespace RatRpg.Core
         // F3b: zone 72+ 300 -> 420. Two more seats made late bosses fall inside their clock again (boss share of failures 0.37 -> 0.15; now 0.38)
         public static double[] BossHpAtZone = { 9, 40, 40, 420 };
         public static double BossAtkMult = 5.0;
-        public static double ZoneBossExtraPerTenZones = 1.5; // zone 10/20/.. bosses are tougher
+        public static double ZoneBossExtraPerTenZones = 1.5; // the named boss at the end of each biome (every 12 zones) is tougher
 
         // ---------- Biome traits & boss patterns ----------
         public static double PoisonFraction = 0.4;        // of the hit dealt again over PoisonDuration
@@ -112,7 +112,10 @@ namespace RatRpg.Core
         public static int[] RarityAffixCount = { 0, 1, 2, 3, 3 };
         public static double ItemMainBasePct = 15;       // weapon dmg% / armor hp% at zone 1
         public static double ItemMainPerZonePct = 6;     // + per zone
+        public static double ItemMainRollMin = 0.85, ItemMainRollMax = 1.15; // luck of the roll: main stat...
+        public static double AffixRollMin = 0.7, AffixRollMax = 1.3;         // ...and options. Kept for good; the zone part follows the run
         public static double[] SalvageOre = { 1, 2, 5, 12, 30 };
+        public static double SalvageOrePerZone = 0.10; // 12-26: was 0.15. Gear that stays is replaced by its betters all run long, so more of it melts (`gearshare` table 4)
         public static int InventoryCap = 24;
 
         // ---------- Village (ore) ----------
@@ -122,6 +125,7 @@ namespace RatRpg.Core
         public static double EpicSecondKeywordChance = 0.35;
         public static double KeywordScoreBase = 10, KeywordScorePerZone = 2; // auto-equip "value" of one keyword
         public static double FocusTagScoreBonus = 1.0; // 12-25 focus tag: auto-equip values a keyword of the chosen tag this much more (x2)
+        public static int AutoEquipKeepsTiers = 1;     // CORE-05: auto-equip never swaps a synergy tier away for numbers (0 = scores only)
         // ember
         public static double BurnFraction = 1.2;     // of the hit that lit it, dealt over BurnDuration
         public static double BurnDuration = 3.0;
@@ -131,12 +135,12 @@ namespace RatRpg.Core
         public static double CheeseKillHealPct = 0.04;    // of the wounded ally's max HP
         public static double CheeseClearHealPct = 0.08;   // party, on stage clear
         public static double CheeseStashAt = 0.3, CheeseStashHealPct = 0.35;
-        public static double CheeseTierHealMult = 0.5;    // tier 1+: every heal (herbs too) +30% per tier above 0
+        public static double CheeseTierHealMult = 0.5;    // tier 1+: every heal (herbs too) +50% per tier
         public static double CheeseFeastPct = 0.04;
         public static double[] CheeseWellFedDmg = { 0, 0.1, 0.25, 0.5 };  // by cheese tier: party damage while the hitter is above WellFedAt HP
-        public static double CheeseWellFedAt = 0.7;       // tier 3: every kill heals the party
+        public static double CheeseWellFedAt = 0.7;       // "well fed" = the hitter has at least this share of its HP
         // stone
-        public static double StoneScalePct = 0.06;        // damage taken -4% per scale
+        public static double StoneScalePct = 0.06;        // damage taken -6% per scale
         public static int StoneScaleMax = 8;
         public static double StoneFistPct = 0.1;     // each stone scale also adds this much damage to its hero (stone fist)
         public static double StoneSpikesPct = 1.0;        // counter-strike: x max(damage taken, the hero's hit)
@@ -144,7 +148,7 @@ namespace RatRpg.Core
         public static double StoneMirrorPct = 1.0;        // tier 3: every hero reflects this share
         // swarm
         public static double SwarmFollowChance = 0.2, SwarmFollowDmg = 0.5;
-        public static double SwarmPackPct = 0.06;         // +8% damage per other standing ally
+        public static double SwarmPackPct = 0.06;         // +6% damage per other standing ally
         public static double SwarmRallyCut = 0.3;         // of this hero's attack interval, on an ally's kill
         public static double SwarmFollowBonusTier2 = 0.15;
         public static double SwarmHasteTier3 = 0.2;      // whole party attack speed
@@ -168,11 +172,8 @@ namespace RatRpg.Core
         public static double ChestLuck = 1.0;       // extra rarity luck for the chest item
         public static int ChestMainTagKeywords = 2;  // the chest item carries this many keywords of the party's main tag (runs are ~30 min: builds must form fast)
 
-        // ---- keeping a favorite (L3) — ore costs sized from the item's salvage value
-        public static double RefitSalvageMult = 2.0;      // a full refit costs 2 salvages of the refitted item...
-        public static double RefitFullCostZones = 10;     // ...when it is 10+ zones behind (closer = proportionally less)
+        // ---- keeping a favorite (L3): rerolling one option costs this many salvages of the item, more each time
         public static double RerollSalvageMult = 1.0, RerollCostGrowth = 1.5;
-        public static double HeirloomRefitDiscount = 0.5;
 
         // ---- burrow family (F1, notes/roster.md). 3 stars = today's heroes exactly
         public static double MemberTagSpecialist = 2.0;   // a member's own keywords of its tag work x this (matching rats to the build pays)
@@ -211,7 +212,7 @@ namespace RatRpg.Core
         public static double TraitTimidBackCut = 0.25;  // timid in the back row: 25% less instead of 10%
         public static double TraitDiligentJob = 0.5;
         public static int CampJobMax = 2;               // workers per job
-        public static double CampOrePerHour = 6;        // per 3-star miner at zone 1 (x1.15/zone like salvage)
+        public static double CampOrePerHour = 6;        // per 3-star miner at zone 1 (+15% of that per zone: x (1 + 0.15 (zone - 1)))
         public static double CampCookHpPct = 0.04, CampCookHpCap = 0.2;
         public static double CampScoutLuck = 0.25;
 
@@ -240,6 +241,10 @@ namespace RatRpg.Core
         public static double AcornDmgBonus = 0.03;       // per held acorn
         public static double AcornGoldBonus = 0.0;       // per held acorn
 
+        // gear stays with the party since 12-26 (it used to melt here); the village still gets its ore: for every zone climbed
+        // this run, this many ore, worth more the deeper the run got (+15 % a zone)
+        public static double MigrationOrePerZone = 2;
+
         // ---------- Talents (cost in acorns) ----------
         public static double TalentCostBase = 1;
         public static double TalentCostGrowth = 1.45;
@@ -258,7 +263,7 @@ namespace RatRpg.Core
 
         // ---------- Automation ----------
         // "housekeeping" (12-25, DES-01): the teahouse spends ore and acorns by itself, by the same rules as AutoPlayer
-        public static int AutoSpendUnlockPrestiges = 2;   // switched on when unlocked, like auto-migrate. At 3 the wait itself cost 17 % (untended_cost), at 2: 7 %
+        public static int AutoSpendUnlockPrestiges = 2;   // switched on when unlocked, like auto-migrate. At 3 the wait itself cost 17 % (untended_cost), at 2: 5.5 % (12-26)
         public static double AutoTalentFraction = 0.1;     // right after a migration: a talent may cost up to this share of the held acorns (0.3 slowed the idle ending 11.8 -> 15.2 h)
         public static double AutoTalentIdleFraction = 0.1; // during a run: hold on to more of the acorn bonus
         public static int AutoMigrateUnlockPrestiges = 5; // was 10; switched on by default when unlocked (A11: hands-off players, notes/gameplay.md)

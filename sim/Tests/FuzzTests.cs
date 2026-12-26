@@ -14,7 +14,6 @@ namespace RatRpg.Sim
             for (int i = 0; i < 20000; i++) { g.Tick(0.1); if (i % 50 == 0) AutoPlayer.SpendGold(g); g.Events.Clear(); }
             // lists a young game leaves empty: a mutation can only hit what is there
             g.S.Board.Add(new Member { Class = HeroClass.Slinger, Stars = 2, NameIndex = 3, Trait = MemberTrait.Lucky, Tag = KeywordTag.Hunt });
-            g.S.HeirloomPending = ItemGen.Generate(new Rng(5), g.S.NextItemId++, 1, 0, false); g.S.HeirloomHero = 1;
             g.S.ChestOffer.Add(ItemGen.Generate(new Rng(6), g.S.NextItemId++, 1, 0, false));
             g.S.Nursery.Add(g.S.PlayTime);
             g.SyncRngToState();

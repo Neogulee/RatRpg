@@ -279,12 +279,12 @@ namespace RatRpg.Sim
             // epic charms with nothing on them: worth keeping by rarity, never an upgrade for anyone
             for (int i = 0; i < Balance.InventoryCap + 10; i++) g.ReceiveItem(new Item { Id = g.S.NextItemId++, Slot = ItemSlot.Charm, Rarity = Rarity.Epic, Zone = 1 });
             A.Eq(Balance.InventoryCap, g.S.Inventory.Count);
-            A.Near(oreBefore + 10 * Balance.SalvageOre[(int)Rarity.Epic], g.S.Ore, 1e-9, "the ten that did not fit were salvaged");
+            A.Near(oreBefore + 10 * Math.Round(Balance.SalvageOre[(int)Rarity.Epic] * (1 + Balance.SalvageOrePerZone * 5)), g.S.Ore, 1e-9, "the ten that did not fit were salvaged");
             // chests into a full bag: worn or salvaged, the bag never grows past its cap
             for (int i = 0; i < 40; i++) { g.GainChest(g.S.Zone); A.True(g.S.Inventory.Count <= Balance.InventoryCap, "bag at " + g.S.Inventory.Count); }
             // wearing something from a full bag: whatever is displaced is worn elsewhere, kept or salvaged — the bag never overflows
             // (whether the piece asked for stays on is TEST-02 in reports/an-test.md: a better-scored old piece takes its place back)
-            var charm = g.S.Inventory.First(x => x.Slot == ItemSlot.Charm && !x.HasKeywords);
+            var charm = g.S.Inventory[0];
             g.Equip(HeroClass.Digger, charm);
             A.True(g.S.Inventory.Count <= Balance.InventoryCap, "bag at " + g.S.Inventory.Count + " after a swap");
             A.True(g.S.Inventory.Contains(charm) || g.S.Equipped.Contains(charm), "the piece is still ours");
@@ -413,7 +413,7 @@ namespace RatRpg.Sim
             A.Eq(1.0, g.S.Acorns); A.Eq(1.0, g.S.TotalAcornsEarned); A.Eq(1, g.S.Prestiges);
             A.Eq(0.0, g.S.Gold); A.Eq(0.0, g.S.RunGoldEarned); A.Eq(0.0, g.S.RunTime); A.Eq(1, g.S.Stage); A.Eq(1, g.S.MaxStage);
             A.Eq(55.0, g.S.FastestMigration);
-            A.True(g.S.HeroLevels[0] == 1 && g.S.HeroLevels.Skip(1).All(l => l == 0) && g.S.Equipped.All(x => x == null) && g.S.Inventory.Count == 0, "a fresh run");
+            A.True(g.S.HeroLevels[0] == 1 && g.S.HeroLevels.Skip(1).All(l => l == 0), "a fresh run");
             A.True(!g.CanPrestige() && !g.Prestige(), "not twice in a row");
             A.Eq(null, Kit.Check(g));
         }
@@ -478,23 +478,14 @@ namespace RatRpg.Sim
             A.Eq(null, Kit.Check(g));
         }
 
-        [Test] public static void Craft_RefitRerollHeirloom_Edges()
+        [Test] public static void Craft_Reroll_Edges()
         {
             var g = Kit.Mighty(2, 205, 100);
             var it = ItemGen.Generate(new Rng(4), g.S.NextItemId++, 3, 0, false, Rarity.Epic);
             g.S.Inventory.Add(it);
-            double cost = g.RefitCost(it);
-            A.True(cost >= 1 && cost == Math.Ceiling(cost), "refit cost is a whole number of ore: " + cost);
-            g.S.Ore = cost - 0.5;
-            A.True(!g.CanRefit(it) && !g.Refit(it), "half an ore short");
-            g.S.Ore = cost;
-            A.True(g.Refit(it));
-            A.Eq(0.0, g.S.Ore); A.Eq(g.S.Zone, it.Zone);
-            A.Eq(0.0, g.RefitCost(it), "already at the zone");
+            g.RefreshHeroStats(false);
             g.S.Ore = 1e9;
-            A.True(!g.CanRefit(it) && !g.Refit(it), "nothing to refit");
-            A.Eq(1e9, g.S.Ore);
-            A.True(!g.Refit(null) && !g.Reroll(null, 0) && g.RefitCost(null) == 0 && g.RerollCost(null) == 0, "no item, no deal");
+            A.True(!g.Reroll(null, 0) && g.RerollCost(null) == 0, "no item, no deal");
             A.True(!g.Reroll(it, -1) && !g.Reroll(it, it.Affixes.Count) && !g.Reroll(it, int.MaxValue), "no such option");
             A.Eq(1e9, g.S.Ore);
             double rc = g.RerollCost(it);
@@ -513,12 +504,6 @@ namespace RatRpg.Sim
             g.S.Ore = 1e12;
             A.True(g.Reroll(full, 2));
             A.Eq(AffixType.GoldPct, full.Affixes[2].Type);
-            // heirloom: only something the party has; one at a time; clearing is always fine
-            A.True(!g.SetHeirloom(new Item { Id = 424242 }), "not ours");
-            A.True(g.Heirloom == null);
-            A.True(g.SetHeirloom(it) && g.Heirloom == it);
-            A.True(g.SetHeirloom(full) && g.Heirloom == full, "the mark moves");
-            A.True(g.SetHeirloom(null) && g.Heirloom == null && g.S.HeirloomId == 0);
             A.Eq(null, Kit.Check(g));
         }
 

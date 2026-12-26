@@ -37,7 +37,7 @@ namespace RatRpg.Core
             var tag = main ?? (KeywordTag)_kwRng.Range(0, KeywordDef.TagCount);
             var it = ItemGen.GenerateKeyworded(_kwRng, _kwRng, S.NextItemId++, Math.Max(Math.Max(1, zone), S.Zone),
                 Luck + Balance.ChestLuck + CampScoutLuck, null, tag, main.HasValue ? Balance.ChestMainTagKeywords : 0);
-            Take(it);
+            if (LootEnabled) Take(it);
             Emit(GameEventType.ChestOpened, 0, 1, it.Keywords.Count > 0 ? ((int)KeywordDef.TagOf(it.Keywords[0])).ToString() : "-1");
         }
 
@@ -46,8 +46,7 @@ namespace RatRpg.Core
         {
             if (it.Rarity == Rarity.Legendary) S.LegendariesFound++;
             if (TryAutoEquip(it)) return;
-            if (S.Inventory.Count < Balance.InventoryCap) S.Inventory.Add(it);
-            else Salvage(it);
+            PutAway(it, true);
         }
 
         /// <summary>Saves from before 2026-12-18 may hold chests on the shelf or cards on the table: settle them now.</summary>

@@ -32,7 +32,6 @@ namespace RatRpg.Core
                 var u = Heroes[i];
                 u.MaxHp = SlotMaxHp(i); u.Hp = RespawnTimer > 0 ? 0 : u.MaxHp; u.Cooldown = 0.5; u.Interval = SlotInterval(i);
                 AutoEquipFromInventory();
-                PlaceHeirloom();
             }
             else EmitHeroCombat(GameEventType.LevelUp, i, L);
             bool bestEver = L > S.BestHeroLevels[i];
@@ -186,6 +185,16 @@ namespace RatRpg.Core
             return Math.Max(1, st + 1);
         }
 
+        /// <summary>
+        /// Ore for the village that a migration now would bring: by the zones climbed this run, so moving again right after a
+        /// move (possible once the shortcut lands deep) brings none.
+        /// </summary>
+        public double MigrationOre()
+        {
+            int climbed = Math.Max(0, S.MaxZone - ZoneOf(S.RunStartStage));
+            return Math.Floor(Balance.MigrationOrePerZone * climbed * (1 + 0.15 * (S.MaxZone - 1)));
+        }
+
         public bool Prestige()
         {
             if (!CanPrestige()) return false;
@@ -197,13 +206,8 @@ namespace RatRpg.Core
             S.Acorns += gain;
             S.TotalAcornsEarned += gain;
             S.Prestiges++;
-            // the heirloom (L3) steps aside; the rest of the gear is melted into ore for the village
-            TakeHeirloomAcross();
-            double ore = 0;
-            for (int i = 0; i < S.Equipped.Length; i++) if (S.Equipped[i] != null) { ore += ItemGen.SalvageValue(S.Equipped[i]); S.Equipped[i] = null; }
-            foreach (var it in S.Inventory) ore += ItemGen.SalvageValue(it);
-            S.Inventory.Clear();
-            S.Ore += ore;
+            // gear, worn and in the bag, comes along (12-26); its numbers go back to where the new run sets off (ScaleGear below)
+            GainOre(MigrationOre(), OreSource.Migration);
             S.Gold = 0;
             S.RunGoldEarned = 0;
             S.RunTime = 0;
@@ -214,6 +218,8 @@ namespace RatRpg.Core
             S.EnsureFamily();
             S.Stage = HeadStartStage();
             S.MaxStage = S.Stage;
+            S.RunStartStage = S.Stage;
+            S.ScaleGear();
             // skipping ahead comes with supplies, so the party can be trained for where it lands
             if (S.Stage > 1)
             {
@@ -232,7 +238,6 @@ namespace RatRpg.Core
             RefreshHeroStats(true);
             Emit(GameEventType.Prestige, S.Prestiges, gain, prevMax.ToString());
             if (_off != null) { _off.Migrations++; _off.Acorns += gain; } // for the welcome-back report
-            PlaceHeirloom();
             if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) { S.AutoMigrate = true; Emit(GameEventType.AutoMigrateUnlocked); } // on by default: hands-off players shouldn't need to find the toggle
             if (S.Prestiges == Balance.AutoSkillUnlockPrestiges) Emit(GameEventType.SkillReady, -1, 2); // V=2: skills now auto-cast
             if (S.Prestiges == Balance.AutoSpendUnlockPrestiges) { S.AutoBuild = S.AutoTalents = true; S.AutoSpendOffer = false; Emit(GameEventType.AutoSpendUnlocked); } // on by default, same reason

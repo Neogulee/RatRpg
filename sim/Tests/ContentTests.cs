@@ -164,7 +164,8 @@ namespace RatRpg.Sim
             A.True(e1.S.StartsWith("0:"), "names the hero who got it: " + e1.S);
             // a better legendary with the same power in the same slot: upgrade, but no fanfare
             var b = ItemGen.Generate(rng, 9002, 50, 0, false, Rarity.Legendary);
-            b.Slot = a.Slot; b.Legendary = a.Legendary;
+            b.Slot = a.Slot; b.Legendary = a.Legendary; b.Affixes.Clear(); b.Affixes.AddRange(a.Affixes); b.Affixes.Add(new Affix(AffixType.DmgPct, 0, 1.3)); // same zone, same numbers: better by an option
+            b.MainRoll = a.MainRoll; b.Zone = 0;
             g.Events.Clear();
             g.ReceiveItem(b);
             A.Eq(1.0, g.Events.Single(e => e.Type == GameEventType.ItemDropped).V);

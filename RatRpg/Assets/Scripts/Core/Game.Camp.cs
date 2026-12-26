@@ -95,7 +95,7 @@ namespace RatRpg.Core
         private void TickCamp(double dt)
         {
             double ore = CampOrePerHour;
-            if (ore > 0) { S.Ore += ore * dt / 3600; S.CampOreDug += ore * dt / 3600; }
+            if (ore > 0) { GainOre(ore * dt / 3600, OreSource.Camp); S.CampOreDug += ore * dt / 3600; }
         }
 
         // ------------------------------------------------------------------ merging

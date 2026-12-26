@@ -213,7 +213,7 @@ namespace RatRpg.Sim
                 {
                     foreach (int pol in new[] { 0, 1, -2 })
                     {
-                        var r = Runner.Run(new Persona { Name = "t", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, TraditionPolicy = pol }, 6, 42);
+                        var r = Runner.Run(new Persona { Name = "t", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = pol }, 6, 42);
                         Console.WriteLine($"policy {pol}: stage@3h {r.BestStageAt(3)} @6h {r.BestStageAt(6)} prestiges {r.Prestiges} firstP {r.FirstPrestigeTime / 60:0}m P-times {string.Join(",", r.PrestigeTimes.Take(10).Select(t => (t / 60).ToString("0")))}");
                     }
                     return 0;
@@ -241,7 +241,7 @@ namespace RatRpg.Sim
                         var extra = new System.Collections.Generic.List<double>(); var wipes = new System.Collections.Generic.List<double>(); var bf = new System.Collections.Generic.List<double>();
                         System.Threading.Tasks.Parallel.For(0, n, i =>
                         {
-                            var p = new Persona { Name = "t", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, TraditionPolicy = pol };
+                            var p = new Persona { Name = "t", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = pol };
                             var r = Runner.Run(p, 6, (ulong)(500 + i));
                             lock (zs) { zs.Add(r.BestStageAt(6) / (double)Balance.StagesPerZone); extra.Add(r.Prestiges); wipes.Add(r.Wipes); bf.Add(r.BossFails); }
                         });
@@ -254,7 +254,7 @@ namespace RatRpg.Sim
                 case "runs":
                 {
                     // per-migration log for one seed: when, how deep, how many acorns
-                    var p = new Persona { Name = "t", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, TraditionPolicy = args.Length > 1 ? int.Parse(args[1]) : -1 };
+                    var p = new Persona { Name = "t", CheckInterval = 60, CartClickProb = 0.8, TraditionPolicy = args.Length > 1 ? int.Parse(args[1]) : -1 };
                     var r = Runner.Run(p, 6, args.Length > 2 ? ulong.Parse(args[2]) : 500);
                     Console.WriteLine(string.Join(" | ", r.RunLog));
                     return 0;
@@ -410,28 +410,25 @@ namespace RatRpg.Sim
                 }
                 case "gearcheck":
                 {
-                    // does choosing gear matter? (a) progress when the wearer of each item is random,
-                    // (b) how often a hero already wears 2-3 items from one biome (would a biome set bonus be a choice or a freebie?)
+                    // does choosing gear matter? progress when the wearer of each item is random
                     int n = args.Length > 1 ? int.Parse(args[1]) : 6;
                     double hours = args.Length > 2 ? double.Parse(args[2]) : 6;
                     foreach (var mode in new[] { "normal", "shuffle", "nogear" })
                     {
                         var zs = new System.Collections.Generic.List<double>();
-                        var same = new int[4];
                         System.Threading.Tasks.Parallel.For(0, n, i =>
                         {
                             var p = Persona.Active();
                             p.ShuffleGear = mode == "shuffle"; p.NoGear = mode == "nogear";
                             var r = Runner.Run(p, hours, (ulong)(700 + i));
-                            lock (zs) { zs.Add(r.BestStageAt(hours) / (double)Balance.StagesPerZone); foreach (var c in r.SameBiomeMax) same[c]++; }
+                            lock (zs) { zs.Add(r.BestStageAt(hours) / (double)Balance.StagesPerZone); }
                         });
                         zs.Sort();
-                        int tot = same[0] + same[1] + same[2] + same[3];
-                        Console.WriteLine($"{mode,-8} zone@{hours}h median {zs[n / 2]:0.0}  (min {zs[0]:0.0} max {zs[n - 1]:0.0})" +
-                            (mode == "nogear" ? "" : $"  same-biome items per hero: 3={100.0 * same[3] / tot:0}% 2={100.0 * same[2] / tot:0}% 1={100.0 * same[1] / tot:0}% 0={100.0 * same[0] / tot:0}%"));
+                        Console.WriteLine($"{mode,-8} zone@{hours}h median {zs[n / 2]:0.0}  (min {zs[0]:0.0} max {zs[n - 1]:0.0})");
                     }
                     return 0;
                 }
+                case "gearshare": return GearShareTool.Run(args);
                 case "skillvalue":
                 {
                     // progress gain from active skills (3~6h average best stage, like the report's skill_value) for how they are cast
