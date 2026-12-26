@@ -492,7 +492,7 @@ namespace RatRpg.Unity
                 bool forged = a.Type == AffixType.DmgPct || a.Type == AffixType.HpPct || a.Type == AffixType.GoldPct;
                 var row = UiKit.Row("Affix", _detail, 24, UiKit.WithAlpha(UiKit.Bg, 0.3f));
                 string says = Loc.F("affix_" + (int)a.Type, Math.Round(forged ? a.Value * g.ForgeMult : a.Value, 1));
-                var t = UiKit.Text("T", row, says, LootArt.Width(says, 12) > DetailW - 104 ? 10 : 12);
+                var t = UiKit.Text("T", row, says, LootArt.Width(says, 12) > DetailW - 108 ? 9 : 12);
                 UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 6, 96, 0);
                 RollBar(row, RollOf(a.Roll, false), 6, 100, 2, 3);
                 var b = UiKit.Button("Reroll", row, Loc.F("gear_reroll", NumberFormat.Short(rc)), () => _ui.Runner.Act(() => g.Reroll(it, ix)), 11);
@@ -524,7 +524,7 @@ namespace RatRpg.Unity
                     double gain = Math.Round(Gain(g, it, i));
                     string by = gain > 0 ? UiKit.Rich("▲" + NumberFormat.Short(gain), UiKit.Good) : gain < 0 ? UiKit.Rich("▼" + NumberFormat.Short(-gain), UiKit.BadText) : UiKit.Rich("=", UiKit.TextDim);
                     string label = ShortName(g, i) + " " + by;
-                    var b = UiKit.Button("Equip", row, label, () => { _ui.Runner.Act(() => g.EquipSlot(slot, it)); Refresh(); }, LootArt.Width(label, 12) > DetailW / 2 - 12 ? 10 : 12);
+                    var b = UiKit.Button("Equip", row, label, () => { _ui.Runner.Act(() => g.EquipSlot(slot, it)); Refresh(); }, LootArt.Width(label, 12) > DetailW / 2 - 24 ? 9 : 12);
                     UiKit.Place((RectTransform)b.transform, n % 2 * 0.5f, 0, n % 2 * 0.5f + 0.5f, 1, n % 2 == 0 ? 4 : 1.5f, 0, n % 2 == 0 ? 1.5f : 4, 0);
                     UiKit.Tooltip(b, () => Loc.F("gear_equip_tip", ShortName(_ui.Game, slot)) + "\n" + CompareLine(_ui.Game, it, slot));
                     n++;
