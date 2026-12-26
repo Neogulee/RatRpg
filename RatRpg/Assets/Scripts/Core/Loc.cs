@@ -194,7 +194,7 @@ namespace RatRpg.Core
             ["blddesc_2"] = new[] { "오프라인 보상 최대 {0}시간", "Offline progress up to {0}h" },
             ["blddesc_3"] = new[] { "골드 +{0}%", "Gold +{0}%" },
             ["upgrade_cost"] = new[] { "강화 ({0} 광석)", "Upgrade ({0} ore)" },
-            ["village_hint"] = new[] { "광석은 장비 분해와 전투에서 얻어요. 마을은 이주해도 유지돼요.", "Ore comes from salvaging and from battle. The village survives migrations." },
+            ["village_hint"] = new[] { "광석은 장비 분해와 전투에서 얻어요. 마을은 이주해도 유지돼요.", "Ore: from salvage and battle. The village stays." },
 
             // ---------- migrate / talents
             ["migrate_title"] = new[] { "새 다락방으로 이사", "Move to a new attic" },
