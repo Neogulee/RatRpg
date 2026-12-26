@@ -18,6 +18,7 @@ public static partial class PreviewProgram
         SettingsRows();
         GearUpkeep();
         GearStays();
+        GearStars();
         TextSizeLive();
         EmptyPlots();
         TabDots();
@@ -663,6 +664,7 @@ public static partial class PreviewProgram
             while (full.Slot != ItemSlot.Weapon) full = ItemGen.GenerateKeyworded(rng, rng, s.NextItemId++, s.GearZone, 0, Rarity.Legendary, KeywordTag.Stone, 2);
             var wordy = KeywordDef.All.OrderByDescending(k => Loc.Get(KeywordDef.DescLocKey(k)).Length).Take(2).ToList();
             full.Keywords.Clear(); full.Keywords.AddRange(wordy);
+            full.Stars = 4;
             full.MainRoll = Balance.ItemMainRollMax;
             for (int i = 0; i < full.Affixes.Count; i++)
                 full.Affixes[i] = new Affix(full.Affixes[i].Type, full.Affixes[i].Value, Balance.AffixRollMin + (Balance.AffixRollMax - Balance.AffixRollMin) * new[] { 0.95, 0.65, 0.3, 0.02 }[i % 4]);
@@ -775,6 +777,122 @@ public static partial class PreviewProgram
             s.ExpeditionTable = table0; s.FocusTag = focus0; s.MaxStage = max0; s.RunGoldEarned = run0; s.Acorns = acorns0;
         });
         g.RefreshHeroStats(true);
+        g.Events.Clear();
+    }
+
+    private static Item Starred(Item it, int stars)
+    {
+        int zone = it.Zone;
+        it.Stars = stars; it.Zone = 0;
+        ItemGen.Rescale(it, zone);
+        return it;
+    }
+
+    /// <summary>
+    /// Stars of gear (gear-share-plan 4-6): on the tiles, on the picked piece's card (with the longest words and figures), over
+    /// the cards, in the notice of an upgrade (one a minute, the best one; only big ones with "important only"), and the line
+    /// for keyword gear a full bag melted.
+    /// </summary>
+    private static void GearStars()
+    {
+        var g = G; var s = g.S;
+        int stage0 = s.Stage, max0 = s.MaxStage; double end0 = s.EndingPlayTime; bool ended0 = s.EndingReached;
+        OnDesk(() =>
+        {
+            var rng = new Rng(77);
+            s.MaxStage = Math.Max(s.MaxStage, 59 * Balance.StagesPerZone); s.Stage = 58 * Balance.StagesPerZone + 1; s.EndingReached = false;
+            g.RefreshHeroStats(false);
+            int cap = ItemGen.StarCap(s.Zone), lo = ItemGen.StarFloor(s.Zone);
+            if (cap != 5 || lo != 2) throw new Exception("the check wants the last land before the ending: stars " + lo + ".." + cap);
+            var hired = Enumerable.Range(0, HeroDef.Count).Where(i => g.SlotHired(i)).ToList();
+            for (int i = 0; i < hired.Count; i++)
+                for (int k = 0; k < 3; k++)
+                {
+                    var it = ItemGen.Generate(rng, s.NextItemId++, s.GearZone, 0, false, (Rarity)(2 + (i + k) % 3));
+                    if ((int)it.Slot != k) { k--; continue; }
+                    s.SetEquippedAt(hired[i], (ItemSlot)k, Starred(it, new[] { 0, 2, 5 }[(i + k) % 3]));
+                }
+            s.Inventory.Clear();
+            var pieces = new List<Item>();
+            foreach (int n in new[] { 5, 14, 0 }) // a row of stars, more than a row takes, none
+            {
+                Item it;
+                do it = ItemGen.GenerateKeyworded(rng, rng, s.NextItemId++, s.GearZone, 0, Rarity.Legendary, KeywordTag.Stone, 2); while (it.Slot != ItemSlot.Weapon);
+                pieces.Add(Starred(it, n)); s.Inventory.Add(it);
+            }
+            g.RefreshHeroStats(true); g.Events.Clear();
+            foreach (var lang in new[] { "ko", "en" })
+            {
+                if (Loc.Lang != lang) Runner.SetLanguage(lang);
+                for (int size = 0; size < UiRoot.TextScales.Length; size++)
+                {
+                    MenuUi.TextSizeIndex = size;
+                    FakeRuntime.Run(0.3f);
+                    OpenTab(1);
+                    int worn = 0; foreach (var it in s.Equipped) if (it != null && it.Stars > 0) worn++;
+                    int chips = FakeRuntime.All<Image>().Count(i => i.gameObject.name == "Stars");
+                    if (chips != worn + 2) throw new Exception("star chips: " + chips + " for " + (worn + 2) + " pieces with stars");
+                    ExpectOnScreen(Loc.F("gear_stars_zone", lo, cap), "the stars found here");
+                    if (size < 3) ExpectText(Loc.F("gear_stars_after", cap + 1), "where the next star is");
+                    Named("Item", size == 1 ? 0 : 1).onClick.Invoke();
+                    FakeRuntime.Run(0.3f);
+                    ExpectOnScreen(Loc.F("gear_stars_here", lo, cap), "the range on the card");
+                    if (size == 1) ExpectOnScreen("★★★★★", "a star each");
+                    WholePixels("gear stars " + lang + " " + size);
+                    Shot("desk_clear_1920_gear_stars_" + lang + "_" + size);
+                }
+            }
+            s.EndingReached = true;
+            MenuUi.TextSizeIndex = 1; FakeRuntime.Run(0.3f); OpenTab(1);
+            ExpectText(Loc.F("gear_stars_next", 61, cap + 1), "after the ending the zone is named");
+            MenuUi.SetPanelOpen(false, -1);
+
+            // the notices, the longest name on the longest rat's seat
+            FakeRuntime.Run(200f, 4); // any held line of the tour is old by now
+            var best = pieces[1];
+            foreach (var lang in new[] { "en", "ko" })
+            {
+                Runner.SetLanguage(lang);
+                best.NameSeed = Enumerable.Range(0, Loc.Get("wname_0").Split('|').Length).OrderByDescending(n => Loc.Get("wname_0").Split('|')[n].Length).First();
+                int seat = hired.OrderByDescending(i => GearTab.ShortName(g, i).Length).First();
+                var worn = s.GetEquippedAt(seat, ItemSlot.Weapon);
+                s.SetEquippedAt(seat, ItemSlot.Weapon, best);
+                Func<Item, double, GameEvent> up = (it, v) => new GameEvent { Type = GameEventType.GearUpgraded, A = (int)g.SlotClass(seat), Slot = seat, V = v, S = it.Id + ":" + it.Stars + ":d" };
+                FakeRuntime.Run(200f, 4);
+                RunnerEvent(up(best, 13.34));
+                RunnerEvent(new GameEvent { Type = GameEventType.BagOverflow, A = 4, V = 12345, S = best.Id + ":0:" + best.NameSeed });
+                FakeRuntime.Run(0.4f);
+                ExpectOnScreen(Loc.F("gear_upgrade_gain", Loc.Get("gear_upgrade_dmg"), NumberFormat.Short(1234)).Split(' ').Last(), "upgrade notice");
+                ExpectOnScreen(Loc.F("bag_overflow", "", "").Split(':')[0], "overflow notice");
+                Shot("desk_clear_1920_gear_news_" + lang);
+                // within the minute: held, then only the best of them; the bag's sums up
+                RunnerEvent(up(best, 1.2)); RunnerEvent(up(best, 1.77)); RunnerEvent(up(best, 1.3));
+                RunnerEvent(new GameEvent { Type = GameEventType.BagOverflow, A = 2, V = 10, S = "1:1:3" });
+                RunnerEvent(new GameEvent { Type = GameEventType.BagOverflow, A = 2, V = 15, S = "2:2:3" });
+                FakeRuntime.Run(20f, 10);
+                ExpectNoText("+77%", "a second upgrade notice within the minute");
+                bool told = false, other = false, sum = false;
+                for (int i = 0; i < 400; i++)
+                {
+                    FakeRuntime.Run(0.5f, 10);
+                    foreach (var t in FakeRuntime.All<Text>()) { told |= t.text.Contains("+77%"); other |= t.text.Contains("+20%") || t.text.Contains("+30%"); sum |= t.text.Contains(Loc.F("bag_overflow_n", 2, 25)); }
+                }
+                if (!told || other || !sum) throw new Exception("held news: best " + told + ", lesser ones " + other + ", bag's sum " + sum);
+                s.SetEquippedAt(seat, ItemSlot.Weapon, worn);
+            }
+            bool quiet0 = UiRoot.QuietToasts;
+            UiRoot.QuietToasts = true;
+            FakeRuntime.Run(70f, 4);
+            s.SetEquippedAt(hired[0], ItemSlot.Weapon, best);
+            RunnerEvent(new GameEvent { Type = GameEventType.GearUpgraded, Slot = hired[0], V = 1.4, S = best.Id + ":5:h" });
+            FakeRuntime.Run(0.4f);
+            ExpectNoText("+40%", "a small upgrade with important only");
+            RunnerEvent(new GameEvent { Type = GameEventType.GearUpgraded, Slot = hired[0], V = 1.6, S = best.Id + ":5:h" });
+            FakeRuntime.Run(0.4f);
+            ExpectOnScreen("+60%", "a big upgrade with important only");
+            UiRoot.QuietToasts = quiet0;
+            s.Stage = stage0; s.MaxStage = max0; s.EndingReached = ended0; s.EndingPlayTime = end0;
+        });
         g.Events.Clear();
     }
 

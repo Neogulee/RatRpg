@@ -15,7 +15,7 @@ namespace RatRpg.Core
             // 12-25 focus tag: the player's own build choice on the gear tab
             Add("gear_focus", "상자 태그", "Chest tag");
             Add("gear_focus_auto", "자동", "Auto");
-            Add("gear_focus_tip", "{0}: 보스 상자가 이 태그의 장비를 주고, 자동 장착도 이 태그 키워드를 더 쳐줘요.", "{0}: boss chests bring gear of this tag, and auto-equip values its keywords more.");
+            Add("gear_focus_tip", "{0}: 보스 상자가 이 태그의 장비를 주고, 이 태그의 단계를 지켜요.", "{0}: boss chests bring gear of this tag, and auto-equip keeps its tiers.");
             Add("gear_focus_auto_tip", "자동: 지금 원정대에 가장 많은 태그를 따라가요.", "Auto: follows the tag your party has most of.");
             Add("chest_title", "보스 상자", "Boss Chest");
             Add("chest_bag", "가방", "Bag");
@@ -69,7 +69,7 @@ namespace RatRpg.Core
             Add("gear_worn_by", "{0} 착용", "worn by {0}");
             Add("gear_reroll", "바꾸기 {0}", "Reroll {0}");
             Add("gear_reroll_tip", "이 옵션을 다른 종류로 바꿔요. 할수록 비싸져요. 광석 {0} (보유 {1})", "Swaps this option for a different kind. Costs more each time. {0} ore (you have {1})");
-            Add("gear_equip_tip", "{0}에게 끼우기. 화살표는 전투력 변화예요", "Put it on {0}. The arrow is the change in power");
+            Add("gear_equip_tip", "{0}에게 끼우기. 화살표는 자동 장착이 보는 이득이에요", "Put it on {0}. The arrow is the gain auto-equip sees");
             Add("gear_in_bag", "보관함", "in the stash");
             Add("gear_follows_zone", "수치는 이번 다락방에서 가장 멀리 간 지역({0})을 따라가요", "Numbers follow the farthest zone reached in this attic ({0})");
             Add("gear_synergy_waits", "(영웅을 기다리는 것 {0})", "({0} waiting for a hero)");
@@ -79,6 +79,21 @@ namespace RatRpg.Core
             Add("gear_pinned", "손으로 고정: 자동으로 안 바뀜", "Pinned by hand: stays on");
             Add("gear_unpin", "자동으로 되돌리기", "Back to automatic");
             Add("gear_unpin_tip", "고정을 풀어요. 다음에 더 좋은 장비를 얻으면 알아서 갈아입어요", "Takes the pin off. The next better find goes on by itself");
+            // stars of gear (gear-share-plan 4-6)
+            Add("gear_stars", "별 {0}개 · 수치 ×{1}", "{0} stars · numbers ×{1}");
+            Add("gear_stars_mult", "수치 ×{0}", "numbers ×{0}");
+            Add("gear_stars_here", "지금 지역에서 나오는 별: ★{0}~★{1}", "Stars found here: ★{0}–★{1}");
+            Add("gear_stars_zone", "이 지역 별 ★{0}~★{1}", "Stars here ★{0}–★{1}");
+            Add("gear_stars_next", "지역 {0}부터 ★{1}", "★{1} from zone {0}");
+            Add("gear_stars_after", "엔딩 뒤 ★{0}", "★{0} after the ending");
+            Add("gear_stars_tip", "별은 깊은 지역에서 주운 장비일수록 많이 붙어요. 이사해도 그대로예요.", "Gear found deeper carries more stars. They stay when you move.");
+            Add("gear_upgrade_toast", "새 장비! {0} → {1} · 원정대 {2} +{3}%", "New gear! {0} → {1} · party {2} +{3}%");
+            Add("gear_upgrade_gain", "원정대 {0} +{1}%", "party {0} +{1}%");
+            Add("gear_upgrade_dmg", "피해", "damage");
+            Add("gear_upgrade_hp", "체력", "health");
+            Add("gear_auto_rule", "주력 태그 조각은 두 배로 쳐요. 좋은 무기는 주로 때리는 영웅에게 가요.", "A piece of the build tag counts double. Good weapons go to whoever does the hitting.");
+            Add("bag_overflow", "보관함 가득: {0} 녹음 · 광석 +{1}", "Stash full: {0} melted · +{1} ore");
+            Add("bag_overflow_n", "보관함 가득: 키워드 장비 {0}개 녹음 · 광석 +{1}", "Stash full: {0} keyword pieces melted · +{1} ore");
             Add("roll", "굴림", "Roll");
             Add("roll_0", "아쉬움", "poor");
             Add("roll_1", "조금 아쉬움", "so-so");
@@ -87,7 +102,7 @@ namespace RatRpg.Core
             Add("roll_4", "아주 잘 뜸", "superb");
             Add("roll_tip", "막대가 길수록 잘 뜬 수치예요. 굴림은 장비를 얻을 때 정해지고 그대로 남아요", "The longer the bar, the better the roll. Rolls are set when gear is found and stay for good");
             Add("stash_full", "가득: 낮은 것부터 녹아요", "Full: the lowest melts first");
-            Add("stash_tip", "{0} 이상과 키워드 장비만 여기 남고, 나머지는 광석이 돼요\n가득 차면 값어치가 가장 낮은 것이 자리를 내주고 광석이 돼요\n값어치: 등급이 높을수록, 키워드가 있으면 높아요. 옵션을 바꾼 장비는 끝까지 남아요", "Only {0} and up, and keyword gear, stay here; the rest becomes ore\nIn a full stash the least worthy piece makes room and becomes ore\nWorth: higher rarity and keywords. Gear with rerolled options goes last");
+            Add("stash_tip", "{0} 이상과 키워드 장비만 여기 남고, 나머지는 광석이 돼요\n가득 차면 값어치가 가장 낮은 것이 자리를 내주고 광석이 돼요\n값어치: 등급과 별이 높을수록, 키워드가 있으면 높아요. 옵션을 바꾼 장비와 주력 태그 조각은 끝까지 남아요", "Only {0} and up, and keyword gear, stay here; the rest becomes ore\nIn a full stash the least worthy piece makes room and becomes ore\nWorth: rarity, stars and keywords. Rerolled gear and pieces of the build tag go last");
             Add("migrate_along", "함께 가요", "You keep");
             Add("migrate_stash", "보관함 {0}", "Stash {0}");
             Add("migrate_leave", "골드와 영웅 레벨만 두고 가요. 마을·재능·업적은 그대로예요.", "Only gold and hero levels stay behind. Village, talents and records are yours.");

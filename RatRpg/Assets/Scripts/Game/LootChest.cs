@@ -58,6 +58,7 @@ namespace RatRpg.Unity
 
         private void Update()
         {
+            if (_ui != null && _ui.Game != null) News();
             if (_ui == null || _battle == null || _shown <= 0) return;
             if (Mathf.Abs(K - _laidK) > 0.001f) Layout();
             _shown -= Time.unscaledDeltaTime;
@@ -78,6 +79,8 @@ namespace RatRpg.Unity
                     _rt.gameObject.SetActive(true);
                     _ui.Toast(Opened(e), 6f);
                     break;
+                case GameEventType.GearUpgraded: Upgraded(e); break;
+                case GameEventType.BagOverflow: Overflowed(e); break;
                 case GameEventType.SynergyTierUp:
                     {
                         var tag = (KeywordTag)Mathf.Clamp(e.A, 0, KeywordDef.TagCount - 1);
@@ -108,8 +111,60 @@ namespace RatRpg.Unity
             if (it == null) foreach (var x in G.S.Inventory) if (x.Id == id) it = x;
             if (it == null) return UiKit.Rich(Loc.Get("chest_title"), UiKit.Accent); // salvaged on a full bag: just say it happened
             string who = on.HasValue ? ShortName(on.Value) : Loc.Get("chest_bag");
+            string gain = "";
+            if (_up != null && _up.Id == id) { gain = "  ·  " + UiKit.Rich(_up.Gain, UiKit.Good); _up = null; _upAt = Time.unscaledTime; } // one line says both
             return UiKit.Rich(Loc.Get("chest_title"), UiKit.Accent) + "  " +
-                   Loc.F("chest_toast_picked", UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]), who);
+                   Loc.F("chest_toast_picked", UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]) + Star(it), who) + gain;
+        }
+
+        // ------------------------------------------------------------------ gear news (gear-share-plan 4-6): an upgrade the party
+        // feels, and keyword gear a full bag melted. Both can come in bursts: one line a minute (three for the bag), the rest held
+
+        private sealed class Upgrade { public long Id; public double V; public string Text, Gain; }
+        public const float UpgradeEvery = 60f, OverflowEvery = 180f;
+        public const double QuietFrom = 1.5; // "important only": the big ones
+        private Upgrade _up;                 // the best one not told yet
+        private float _upAt = -999f, _bagAt = -999f;
+        private int _melted; private double _meltedOre; private string _meltedName;
+
+        private static string Star(Item it) { return it.Stars > 0 ? " " + GearTab.StarMark(it.Stars) : ""; }
+
+        private void Upgraded(GameEvent e)
+        {
+            if (UiRoot.QuietToasts && e.V < QuietFrom || _up != null && _up.V >= e.V) return;
+            var p = (e.S ?? "").Split(':');
+            long id;
+            if (p.Length < 3 || !long.TryParse(p[0], out id)) return;
+            Item it = null;
+            foreach (var x in G.S.Equipped) if (x != null && x.Id == id) it = x;
+            if (it == null) foreach (var x in G.S.Inventory) if (x.Id == id) it = x;
+            if (it == null || e.Slot < 0 || e.Slot >= G.PartySlots) return;
+            string what = Loc.Get(p[2] == "h" ? "gear_upgrade_hp" : "gear_upgrade_dmg"), pct = NumberFormat.Short(System.Math.Round((e.V - 1) * 100));
+            _up = new Upgrade
+            {
+                Id = id, V = e.V, Gain = Loc.F("gear_upgrade_gain", what, pct),
+                Text = Loc.F("gear_upgrade_toast", UiKit.Rich(GearTab.BaseName(it), UiKit.RarityColors[(int)it.Rarity]) + Star(it), GearTab.ShortName(G, e.Slot), what, pct),
+            };
+        }
+
+        private void Overflowed(GameEvent e)
+        {
+            var p = (e.S ?? "").Split(':');
+            int part, seed;
+            if (UiRoot.QuietToasts || p.Length < 3 || !int.TryParse(p[1], out part) || !int.TryParse(p[2], out seed)) return;
+            _melted++; _meltedOre += e.V;
+            _meltedName = UiKit.Rich(GearTab.BaseName(new Item { Slot = (ItemSlot)part, NameSeed = seed }), UiKit.RarityColors[Mathf.Clamp(e.A, 0, 4)]);
+        }
+
+        /// <summary>Says what is held once its time has come (a frame after the event: a chest's own line may have said it).</summary>
+        private void News()
+        {
+            if (_up != null && Time.unscaledTime - _upAt >= UpgradeEvery) { _ui.Toast(_up.Text, 6f); _up = null; _upAt = Time.unscaledTime; }
+            if (_melted > 0 && Time.unscaledTime - _bagAt >= OverflowEvery)
+            {
+                _ui.Toast(_melted == 1 ? Loc.F("bag_overflow", _meltedName, NumberFormat.Short(_meltedOre)) : Loc.F("bag_overflow_n", _melted, NumberFormat.Short(_meltedOre)), 6f);
+                _melted = 0; _meltedOre = 0; _bagAt = Time.unscaledTime;
+            }
         }
 
         private static string ShortName(HeroClass h)

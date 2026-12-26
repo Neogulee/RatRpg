@@ -18,8 +18,6 @@ game_dir = os.path.join(proj, "Assets", "Scripts", "Game")
 
 # event -> why it has no reaction yet (backlog item). Shrink this list; do not grow it without a reason.
 KNOWN = {
-    "BagOverflow": "its line comes with the gear page work (gear-share-plan chunk 5, this branch)",
-    "GearUpgraded": "the toast comes with the stars on the gear page (gear-share-plan chunk 5, this branch)",
     "ItemSalvaged": "quiet by design (auto salvage is constant)",
     "CartMissed": "quiet by design",
     "EnemyShielded": "drawn from state (shield bar), event unused",

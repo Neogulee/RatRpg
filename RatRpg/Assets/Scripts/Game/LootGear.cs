@@ -69,7 +69,7 @@ namespace RatRpg.Unity
             sb.Append('|');
             foreach (var it in s.Inventory) sb.Append(Mark(it)).Append(',');
             sb.Append('f').Append(s.FocusTag).Append(s.ChestsOpened > 0 ? 'c' : '-').Append('s').Append(_selected == null ? 0 : _selected.Id);
-            sb.Append('k').Append(s.KeepMinRarity);
+            sb.Append('k').Append(s.KeepMinRarity).Append('z').Append(ItemGen.StarCap(s.Zone)).Append(s.EndingReached ? 'e' : '-');
             for (int i = 0; i < s.PartySlots; i++) sb.Append(s.IsHiredAt(i) ? 'h' : '-').Append(s.Party[i]);
             return sb.ToString();
         }
@@ -123,6 +123,7 @@ namespace RatRpg.Unity
             var g = _ui.Game;
             SynergyStrip(g);
             FocusRow(g);
+            StarsHere(g);
             HeroCards(g);
             // a full bag says what happens next: the rule would otherwise only show as pieces that vanish (12-26)
             bool full = g.S.Inventory.Count >= Balance.InventoryCap;
@@ -252,6 +253,7 @@ namespace RatRpg.Unity
             var frame = UiKit.Image("Tile", parent, it == null ? new Color(1, 1, 1, 0.35f) : Color.white);
             frame.sprite = SpriteFactory.Get("frame_item_" + (it == null ? 0 : (int)it.Rarity));
             UiKit.PlaceAt(frame.rectTransform, 0.5f, 0.5f, 0, 0, size, size);
+            if (it != null) StarChip(parent, it.Stars, px);
             if (it == null || !it.HasKeywords) return;
             var sheen = UiKit.Image("Keyword", parent, Color.white);
             sheen.sprite = SpriteFactory.Get("frame_item_keyword");
@@ -291,10 +293,70 @@ namespace RatRpg.Unity
             UiKit.Place(fill.rectTransform, 0, 0, Mathf.Max(0.04f, q), 1);
         }
 
+        // ---- stars of gear (12-27): how deep it was found. A rat's stars are a row of gold ones, one to five; a piece's are one
+        // pale blue star with its number, in the tile's bottom right corner, so the two are never read as the same thing
+        public static readonly Color StarColor = UiKit.Hex("a6ecff");
+        /// <summary>"★3" in the gear stars' colour; nothing for a piece without.</summary>
+        public static string StarMark(int stars) { return stars > 0 ? UiKit.Rich("★" + stars, StarColor) : ""; }
+
+        private static void StarChip(Transform tile, int stars, float px)
+        {
+            if (stars <= 0) return;
+            bool small = 24 * px < 24; // a tile this small has room for the number only
+            var chip = UiKit.Image("Stars", tile, UiKit.Bg);
+            var t = UiKit.Text("StarsN", chip.transform, small ? stars.ToString() : "★" + stars, RosterKit.CanvasScale(tile) < 1.4f ? 10 : 7, TextAnchor.MiddleCenter, StarColor); // about 10 screen px, sharp
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            UiKit.Place(t.rectTransform, 0, 0, 1, 1);
+            UiKit.PlaceAt(chip.rectTransform, 1, 0, -px, px, RosterKit.TextWidth(t.text, t.font, t.fontSize) + 3, t.fontSize + 2, 1, 0);
+        }
+
+        /// <summary>
+        /// The picked piece's stars at a glance: one lit star each, dim ones up to the most found where the party is now, and
+        /// what they multiply; the words under it say the range. Too many for the row: the number.
+        /// </summary>
+        private void StarRows(Item it)
+        {
+            var g = _ui.Game;
+            int lo = ItemGen.StarFloor(g.S.Zone), cap = ItemGen.StarCap(g.S.Zone), all = Math.Max(cap, it.Stars);
+            string mult = Loc.F("gear_stars_mult", ItemGen.StarsMult(it.Stars).ToString(it.Stars > 9 ? "0" : "0.#", System.Globalization.CultureInfo.InvariantCulture));
+            string row = UiKit.Rich(new string('★', it.Stars), StarColor) + UiKit.Rich(new string('☆', all - it.Stars), UiKit.TextDim);
+            string few = UiKit.Rich("★ " + it.Stars, StarColor) + UiKit.Rich(" / " + all, UiKit.TextDim);
+            var r = UiKit.Row("StarRow", _detail, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
+            r.GetComponent<Image>().raycastTarget = true;
+            UiKit.Tooltip(r, () => UiKit.Rich(Loc.F("gear_stars", it.Stars, mult.Substring(mult.LastIndexOf('×') + 1)), StarColor) + "\n" + Loc.Get("gear_stars_tip"));
+            var m = UiKit.Text("Mult", r, mult, 12, TextAnchor.MiddleRight, it.Stars > 0 ? UiKit.TextColor : UiKit.TextDim);
+            float mw = RosterKit.TextWidth(mult, m.font, m.fontSize) + 4;
+            UiKit.Place(m.rectTransform, 1, 0, 1, 1, -(mw + 6), 0, 6, 0);
+            var t = UiKit.Text("T", r, "", 12);
+            float w = DetailW - 6 - mw - 12;
+            UiKit.PlaceAt(t.rectTransform, 0, 0.5f, 6, 0, w, 20, 0, 0.5f);
+            OneLine(t, w, 12, row, few);
+            var here = UiKit.Row("StarsFound", _detail, 16, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var ht = UiKit.Text("T", here, "", 11, TextAnchor.MiddleLeft, UiKit.TextDim);
+            UiKit.Place(ht.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
+            OneLine(ht, DetailW - 12, 11, Loc.F("gear_stars_here", lo, cap));
+        }
+
+        /// <summary>Over the cards: the stars found where the party is, and how deep the next one is — why to push on.</summary>
+        private void StarsHere(Game g)
+        {
+            int zone = g.S.Zone, cap = ItemGen.StarCap(zone), next = (cap + 1 - Balance.StarCapBase) * Balance.StarZonesPerCap + 1;
+            string here = Loc.F("gear_stars_zone", ItemGen.StarFloor(zone), cap);
+            string then = next > Balance.WorldEndZone ? "" : !g.S.EndingReached && next > Balance.FinalZone ? Loc.F("gear_stars_after", cap + 1) : Loc.F("gear_stars_next", next, cap + 1);
+            var row = UiKit.Row("StarsHere", _list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var t = UiKit.Text("T", row, "", 11, TextAnchor.MiddleLeft, UiKit.TextDim);
+            UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 0, 4, 0);
+            string full = UiKit.Rich(here, StarColor) + (then.Length > 0 ? "  ·  " + then : "");
+            OneLine(t, ListW - 10, 11, full, UiKit.Rich(here, StarColor));
+            t.raycastTarget = true;
+            UiKit.Tooltip(t, () => Loc.Get("gear_stars_tip"));
+        }
+
         /// <summary>The whole item in words, keywords included (the hover text).</summary>
         public static string Describe(Item it, double forgeMult)
         {
             var sb = new StringBuilder(Loc.ItemDescription(it, forgeMult));
+            if (it.Stars > 0) sb.Append('\n').Append(UiKit.Rich(Loc.F("gear_stars", it.Stars, ItemGen.StarsMult(it.Stars).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)), StarColor));
             int q = Grade(Quality(it));
             sb.Append('\n').Append(Loc.Get("roll")).Append(' ').Append(UiKit.Rich(Loc.Get("roll_" + q), RollColors[q]));
             foreach (var k in it.Keywords)
@@ -366,7 +428,7 @@ namespace RatRpg.Unity
             bool isAuto = !g.FocusTag.HasValue;
             var ab = UiKit.Button("FocusAuto", row, auto, () => { _ui.Game.SetFocusTag(null); _signature = null; }, 11, isAuto ? UiKit.WithAlpha(UiKit.Good, 0.45f) : UiKit.WithAlpha(UiKit.Bg, 0.5f));
             UiKit.PlaceAt((RectTransform)ab.transform, 0, 0.5f, x, 0, aw, 22, 0, 0.5f);
-            UiKit.Tooltip(ab.targetGraphic, () => Loc.Get("gear_focus_auto_tip"));
+            UiKit.Tooltip(ab.targetGraphic, () => Loc.Get("gear_focus_auto_tip") + "\n" + Loc.Get("gear_auto_rule"));
             x += aw + 4;
             for (int t = 0; t < KeywordDef.TagCount; t++)
             {
@@ -379,7 +441,7 @@ namespace RatRpg.Unity
                 icon.raycastTarget = false;
                 float ip = 12 * LootArt.Snap(icon.transform, 1.4f);
                 UiKit.PlaceAt(icon.rectTransform, 0.5f, 0.5f, 0, 0, ip, ip);
-                UiKit.Tooltip(b.targetGraphic, () => Loc.F("gear_focus_tip", Loc.Get(KeywordDef.TagLocKey(tag))) + "\n\n" + SynergyTip(_ui.Game, tag));
+                UiKit.Tooltip(b.targetGraphic, () => Loc.F("gear_focus_tip", Loc.Get(KeywordDef.TagLocKey(tag))) + "\n" + Loc.Get("gear_auto_rule") + "\n\n" + SynergyTip(_ui.Game, tag));
                 x += 24 + 3;
             }
         }
@@ -476,6 +538,7 @@ namespace RatRpg.Unity
             RollBar(qr, all, 6 + qw, 6, 7, 6);
             qr.GetComponent<Image>().raycastTarget = true;
             UiKit.Tooltip(qr, () => Loc.Get("roll_tip") + "\n" + Loc.F("gear_follows_zone", _ui.Game.S.GearZone));
+            StarRows(it);
             // numbers, each with how far its roll went, each option with its reroll
             if (it.Slot != ItemSlot.Charm)
             {
@@ -529,12 +592,12 @@ namespace RatRpg.Unity
                     var b = UiKit.Button("Equip", row, label, () => { _ui.Runner.Act(() => g.EquipSlot(slot, it)); Refresh(); }, 12);
                     OneLine(UiKit.Label(b), DetailW / 2 - 5.5f - 4, 12, label);
                     UiKit.Place((RectTransform)b.transform, n % 2 * 0.5f, 0, n % 2 * 0.5f + 0.5f, 1, n % 2 == 0 ? 4 : 1.5f, 0, n % 2 == 0 ? 1.5f : 4, 0);
-                    UiKit.Tooltip(b, () => Loc.F("gear_equip_tip", ShortName(_ui.Game, slot)) + "\n" + CompareLine(_ui.Game, it, slot));
+                    UiKit.Tooltip(b, () => Loc.F("gear_equip_tip", ShortName(_ui.Game, slot)) + "\n" + Loc.Get("gear_auto_rule") + "\n" + CompareLine(_ui.Game, it, slot));
                     n++;
                 }
             }
 
-            if (owner < 0) Wide("Salvage", Loc.F("salvage", NumberFormat.Short(ItemGen.SalvageValue(it))), () => _ui.Runner.Act(() => g.SalvageFromInventory(it)), UiKit.Hex("7a4a4a"), null);
+            if (owner < 0) Wide("Salvage", Loc.F("salvage", NumberFormat.Short(g.SalvageValue(it))), () => _ui.Runner.Act(() => g.SalvageFromInventory(it)), UiKit.Hex("7a4a4a"), null);
         }
 
         /// <summary>
@@ -578,10 +641,7 @@ namespace RatRpg.Unity
         /// <summary>Power (the auto-equip's own score, about "% stronger") the rat in party slot <paramref name="slot"/> would gain by wearing the item.</summary>
         public static double Gain(Game g, Item it, int slot)
         {
-            if (slot < 0) return 0;
-            var h = g.SlotClass(slot);
-            var cur = g.SlotEquipped(slot, it.Slot);
-            return g.EquipScore(it, h) - (cur == null ? 0 : g.EquipScore(cur, h));
+            return slot < 0 ? 0 : g.SlotGain(slot, it);
         }
 
         /// <summary>The party slot this item helps most (as auto-equip sees it), or -1 if nobody is hired.</summary>
