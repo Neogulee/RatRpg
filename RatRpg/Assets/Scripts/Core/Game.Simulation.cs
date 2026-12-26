@@ -41,6 +41,7 @@ namespace RatRpg.Core
 
         public void BeginOffline(double seconds, double dt = 0.25)
         {
+            if (_off != null) { StepOffline(int.MaxValue); EndOffline(); } // one at a time: the absence under way is finished first
             if (!(seconds > 0)) seconds = 0; // NaN too
             double cap = OfflineCapSeconds;
             _off = new OfflineReport
