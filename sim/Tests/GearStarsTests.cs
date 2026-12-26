@@ -22,7 +22,7 @@ namespace RatRpg.Sim
         {
             var g = Kit.Mighty(3, stage, 300, 500);
             g.S.AutoLevel = false;
-            for (int i = 0; i < levels.Length; i++) g.S.HeroLevels[i] = levels[i];
+            for (int i = 0; i < levels.Length; i++) g.S.HeroLevels[i] = g.S.BestHeroLevels[i] = levels[i];
             g.S.EnsureFamily(); g.RefreshHeroStats(true);
             return g;
         }
@@ -160,6 +160,29 @@ namespace RatRpg.Sim
             A.True(g.S.Inventory.Contains(bright) && !g.S.Inventory.Contains(dull), "an epic of four stars takes a starless legendary's place");
         }
 
+        [Test] public static void NextToMelt_IsWhatTheNextOverflowMelts()
+        {
+            var g = Party(495);
+            for (int s = 0; s < 4; s++) foreach (ItemSlot k in Enum.GetValues(typeof(ItemSlot))) { var x = Piece(g, Rarity.Legendary, k, 9); g.EquipSlot(s, x); x.Pinned = true; }
+            var rng = new Rng(21); var stars = new Rng(22); int melted = 0;
+            A.True(g.NextToMelt() == null, "room left: nothing");
+            for (int i = 0; i < 400; i++)
+            {
+                var next = g.NextToMelt(); var bag = new HashSet<Item>(g.S.Inventory);
+                A.True((next == null) == (bag.Count < Balance.InventoryCap));
+                // no keyword: it cannot outrank another piece of its tag, only push out the least worthy (or be it)
+                var find = ItemGen.Generate(rng, g.S.NextItemId++, g.S.Zone, 30, true, (Rarity)rng.Range(3, 5), stars);
+                if (rng.Chance(0.1)) find.Rerolls = 1;
+                if (next == null && rng.Chance(0.5)) find.Keywords.Add((Keyword)rng.Range(1, 19));
+                g.ReceiveItem(find);
+                var gone = bag.Where(x => !g.S.Inventory.Contains(x)).ToList();
+                if (gone.Count == 0) continue;
+                A.True(gone.Count == 1 && gone[0] == next, "find " + i + ": pointed at #" + (next == null ? 0 : next.Id) + ", melted #" + gone[0].Id);
+                melted++;
+            }
+            A.True(melted > 15, "overflows: " + melted);
+        }
+
         // ------------------------------------------------------------------ auto-equip
 
         [Test] public static void AutoEquip_BestWeaponGoesToTheMainDamageDealer_AndIsHandedDown()
@@ -200,11 +223,24 @@ namespace RatRpg.Sim
         {
             var g = Party(255, 400, 300, 300, 300);
             g.S.ExpeditionTable = 1;
-            var second = g.AddMember(HeroClass.Digger, 3, MemberTrait.None, null); g.PlaceMember(second, 4); g.S.HeroLevels[4] = 200; g.RefreshHeroStats(true);
+            var second = g.AddMember(HeroClass.Digger, 3, MemberTrait.None, null); g.PlaceMember(second, 4); g.S.HeroLevels[4] = g.S.BestHeroLevels[4] = 200; g.RefreshHeroStats(true);
             for (int s = 0; s < 5; s++) g.EquipSlot(s, Piece(g, Rarity.Epic, ItemSlot.Weapon, s == 4 ? 0 : 1));
             var best = Piece(g, Rarity.Epic, ItemSlot.Weapon, 3);
             g.ReceiveItem(best);
             A.True(g.S.GetEquippedAt(0, ItemSlot.Weapon) == best, "a keeper of half the level does not take the first keeper's weapon, however poor her own");
+        }
+
+        [Test] public static void AutoEquip_AfterAMove_NothingIsPassedAround()
+        {
+            // the gear was settled before the migration; hiring everyone back (all at level 1, the shares of a moment upside down) moves none of it
+            var g = Party(495, 400, 330, 350, 300);
+            var rng = new Rng(12); var stars = new Rng(13);
+            for (int i = 0; i < 400; i++) g.ReceiveItem(ItemGen.Generate(rng, g.S.NextItemId++, g.S.Zone, 8, true, null, stars));
+            for (int i = 0; i < 6; i++) AutoPlayer.TidyInventory(g);
+            var worn = g.S.Equipped.ToArray();
+            g.S.RunGoldEarned = 1e15; A.True(g.Prestige()); g.S.Gold = 1e30;
+            for (int s = 1; s < 4; s++) A.True(g.LevelUpSlot(s));
+            A.True(worn.SequenceEqual(g.S.Equipped), "everyone wears what they wore");
         }
 
         [Test] public static void AutoEquip_BuildTagPiece_CountsDouble_AndOnlyItsTierIsGuarded()

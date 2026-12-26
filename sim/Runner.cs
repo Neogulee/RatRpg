@@ -85,6 +85,7 @@ namespace RatRpg.Sim
         public double GearShare;
         public List<(double t, double x, int cls)> GearUpgrades = new List<(double, double, int)>(); // GearUpgraded: when, how much, who
         public List<(double t, int rarity, bool worn)> Drops;   // every find (only when the persona logs them)
+        public Action<GameEvent> OnEvent;   // every event, for one-off tools
         public int RoomSlotsPost = -1;      // slots that could still wear something clearly better, five hours after the ending
         public List<Reclimb> Reclimbs = new List<Reclimb>();    // the first minutes of each run, against the run before (gearshare)
         public List<(double t, double[] bySource, double ore, int levels)> OreSamples = new List<(double, double[], double, int)>(); // cumulative ore income by source, held ore, building levels
@@ -231,7 +232,7 @@ namespace RatRpg.Sim
         }
 
         // 0.2 plays the same game as the real tick (CORE-12). To run the real one pass (double)0.05f, what GameRunner ticks with: 0.05 is not the same number.
-        public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300, Action<Game> watch = null)
+        public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300, Action<Game> watch = null, Action<GameEvent> onEvent = null)
         {
             int bossStage = 0; double bossLeft = 0;
             double buildAt = 0; var build = new int[2];
@@ -243,7 +244,7 @@ namespace RatRpg.Sim
             g.OrdersEnabled = !p.NoOrders;
             g.LootEnabled = !p.NoLoot;
             var rng = new Rng(seed * 7919 + 13);
-            var res = new RunResult { Name = p.Name, Hours = hours };
+            var res = new RunResult { Name = p.Name, Hours = hours, OnEvent = onEvent };
             if (p.LogDrops) res.Drops = new List<(double, int, bool)>();
             double end = hours * 3600;
             double nextCheck = 0, nextSample = 0;
@@ -379,6 +380,7 @@ namespace RatRpg.Sim
                 if (e.Type == GameEventType.BossKilled) res.BossKillTimes.Add((e.Time, e.A, e.V == 1));
                 if (e.Type == GameEventType.OrderDone) res.OrderTimes.Add((e.Time, e.S[0] - '0'));
                 { var nk = NoveltyKey(e); if (nk != null && res.NoveltySeen.Add(nk)) res.NoveltyTimes.Add((e.Time, nk)); }
+                if (res.OnEvent != null) res.OnEvent(e);
                 if (e.Type == GameEventType.GearUpgraded) res.GearUpgrades.Add((e.Time, e.V, e.A));
                 if (res.Drops != null && e.Type == GameEventType.ItemDropped) res.Drops.Add((e.Time, e.A, e.V >= 1));
                 switch (e.Type)

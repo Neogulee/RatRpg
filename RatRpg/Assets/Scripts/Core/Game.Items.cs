@@ -39,7 +39,7 @@ namespace RatRpg.Core
             // V: 0 = kept/salvaged, 1 = equipped as an upgrade, 2 = gave a hero a legendary power they lacked.
             // The UI only celebrates 2 — legendaries are common enough later that "found one" alone is noise.
             var had = it.Legendary != LegendaryEffect.None ? (int[])S.LegendaryPowers.Clone() : null;
-            bool upgrade = TryAutoEquip(it);
+            bool upgrade = EquipFind(it);
             int heroGot = -1; // slot
             if (upgrade)
                 for (int i = 0; i < PartySlots && heroGot < 0; i++)
@@ -62,16 +62,24 @@ namespace RatRpg.Core
         }
 
         /// <summary>
-        /// Equip on the hero that benefits most (keyword gear included: each keyword counts as score, Keywords.cs). Returns true if equipped.
+        /// Equip on the hero that benefits most (keyword gear included: each keyword counts as score, Keywords.cs), what it replaces
+        /// is handed on to whoever it suits. Returns true if equipped.
         /// </summary>
         public bool TryAutoEquip(Item it)
         {
-            // one find can move several pieces (the replaced one goes to whoever it suits): the whole chain is one upgrade
             if (_equipDepth > 0) return _equipDepth <= 40 && EquipBest(it); // (every step raises the sum of scores, so chains end long before)
             PrepareScores();
+            return EquipBest(it);
+        }
+
+        /// <summary>
+        /// The same for a new find, told when it makes a real difference (GearUpgraded). One find can move several pieces: one piece
+        /// of news for the whole chain. Pieces going back on from the bag (a hire, a new focus tag) are no find and no news.
+        /// </summary>
+        private bool EquipFind(Item it)
+        {
             double dps = PartyDps(), ehp = PartyEhp();
-            bool worn = EquipBest(it);
-            if (!worn) return false;
+            if (!TryAutoEquip(it)) return false;
             double d = dps > 0 ? PartyDps() / dps : 1, h = ehp > 0 ? PartyEhp() / ehp : 1;
             if (Math.Max(d, h) >= Balance.GearUpgradeNotice)
                 for (int i = 0; i < PartySlots; i++)
@@ -107,21 +115,25 @@ namespace RatRpg.Core
         private void PrepareScores()
         {
             _buildTag = ChestTag();
+            // who does the hitting, at the highest level each seat ever had: today's levels start over at every migration, and going
+            // by them would pass the good pieces around at every move
             double top = 0;
             for (int i = 0; i < PartySlots; i++)
             {
-                var c = SlotClass(i);
-                _dmgWeight[i] = !S.IsHiredAt(i) ? -1 : BaseHeroDmg(c, S.HeroLevels[i]) * StarMult(i) / HeroDef.Get(c).AttackInterval * (c == HeroClass.EmberMage ? 1.8 : c == HeroClass.Herbalist ? 0.5 : 1); // as PartyDps weighs them
+                var c = SlotClass(i); int L = S.BestHeroLevels[i];
+                _dmgWeight[i] = L <= 0 || SlotEmpty(i) ? -1 : BaseHeroDmg(c, L) * StarMult(i) / HeroDef.Get(c).AttackInterval * (c == HeroClass.EmberMage ? 1.8 : c == HeroClass.Herbalist ? 0.5 : 1); // as PartyDps weighs them
                 top = Math.Max(top, _dmgWeight[i]);
             }
             for (int i = 0; i < PartySlots; i++)
-                _dmgWeight[i] = _dmgWeight[i] < 0 || top <= 0 ? (IsHomeSlot(i) ? Balance.ScoreDmgWeight[i] : Balance.ScoreShareFloor) : Math.Max(Balance.ScoreShareFloor, _dmgWeight[i] / top);
+                _dmgWeight[i] = _dmgWeight[i] < 0 ? (IsHomeSlot(i) ? Balance.ScoreDmgWeight[i] : Balance.ScoreShareFloor) : Math.Max(Balance.ScoreShareFloor, _dmgWeight[i] / top);
         }
 
         private double SlotScore(int slot, Item it)
         {
             if (it == null) return 0;
-            double s = it.Score(SlotClass(slot), _dmgWeight[slot]);
+            // judged at the furthest zone ever: at zone 1 of a new run a little crit outweighs any main stat, and by zone 40 it is the
+            // other way round, so going by the zone of the moment swapped the same two pieces twice in every run
+            double s = it.Score(SlotClass(slot), _dmgWeight[slot], S.PriceZone);
             return _buildTag.HasValue && TagsOn(it, _buildTag.Value) > 0 ? s * (1 + Balance.BuildTagScoreMult) : s;
         }
 
@@ -206,17 +218,31 @@ namespace RatRpg.Core
             ItemGen.Rescale(it, S.GearZone);
             S.Inventory.Add(it);
             if (S.Inventory.Count <= Balance.InventoryCap) return;
-            var tag = ChestTag();
-            Item least = it; int rank = BagRank(it, tag);
-            foreach (var x in S.Inventory)
-            {
-                if (x == it) continue;
-                int r = BagRank(x, tag);
-                if (r < rank) { least = x; rank = r; } // ties: what is there stays
-            }
+            var least = LeastWorthy(it);
             S.Inventory.Remove(least);
             if (least != it && least.HasKeywords) Emit(GameEventType.BagOverflow, (int)least.Rarity, SalvageValue(least), least.Id + ":" + (int)least.Slot + ":" + least.NameSeed);
             Salvage(least);
+        }
+
+        /// <summary>
+        /// The piece a full bag would melt for the next find that deserves a place more (null while there is room): what screens
+        /// point at. The rule itself (<see cref="PutAway"/>) asks the same function; a find can still turn out the least worthy
+        /// itself, or change the ranks by being a better piece of some tag.
+        /// </summary>
+        public Item NextToMelt() { return S.Inventory.Count < Balance.InventoryCap ? null : LeastWorthy(null); }
+
+        /// <summary>The least worthy piece in the bag. Equal ranks: the newcomer first, then the one that has lain there longest.</summary>
+        private Item LeastWorthy(Item newcomer)
+        {
+            var tag = ChestTag();
+            Item least = newcomer; int rank = newcomer == null ? int.MaxValue : BagRank(newcomer, tag);
+            foreach (var x in S.Inventory)
+            {
+                if (x == newcomer) continue;
+                int r = BagRank(x, tag);
+                if (r < rank) { least = x; rank = r; }
+            }
+            return least;
         }
 
         /// <summary>

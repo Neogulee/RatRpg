@@ -42,28 +42,36 @@ namespace RatRpg.Core
         /// </summary>
         public double Score(HeroClass forClass) { return Score(forClass, Balance.ScoreDmgWeight[(int)forClass]); }
 
-        /// <summary><paramref name="dmgW"/>: how much damage numbers are worth on the wearer (its share of the party's hits).</summary>
-        public double Score(HeroClass forClass, double dmgW)
+        /// <summary>
+        /// <paramref name="dmgW"/>: how much damage numbers are worth on the wearer (its share of the party's hits).
+        /// <paramref name="zone"/>: judge the piece by its numbers there (0 = the zone they are for now).
+        /// </summary>
+        public double Score(HeroClass forClass, double dmgW, int zone = 0)
         {
+            if (Recruit != null) return 0; // rat cards are judged by people, not by gear score
+            if (zone <= 0) zone = Zone;
+            bool there = zone != Zone; // its numbers are written for another zone: work them out
+            if (there) ItemGen.ReadRolls(this);
             double hpW = Balance.ScoreHpWeight[(int)forClass];
-            double s = 0;
-            if (Slot == ItemSlot.Weapon) s += MainPct * dmgW;
-            if (Slot == ItemSlot.Armor) s += MainPct * hpW;
-            foreach (var a in Affixes)
+            double s = 0, main = Slot == ItemSlot.Charm ? 0 : there ? ItemGen.UsualMain(this, zone) * MainRoll : MainPct;
+            if (Slot == ItemSlot.Weapon) s += main * dmgW;
+            if (Slot == ItemSlot.Armor) s += main * hpW;
+            for (int i = 0; i < Affixes.Count; i++)
             {
+                var a = Affixes[i];
+                double v = there ? ItemGen.UsualAffix(this, a.Type, zone) * a.Roll : a.Value;
                 switch (a.Type)
                 {
-                    case AffixType.DmgPct: s += a.Value * dmgW; break;
-                    case AffixType.HpPct: s += a.Value * hpW; break;
-                    case AffixType.GoldPct: s += a.Value * 0.7; break;
-                    case AffixType.CritChance: s += a.Value * 2.0 * dmgW; break;
-                    case AffixType.AtkSpeedPct: s += a.Value * 1.2 * dmgW; break;
-                    case AffixType.LifeSteal: s += a.Value * 2.0 * hpW; break;
+                    case AffixType.DmgPct: s += v * dmgW; break;
+                    case AffixType.HpPct: s += v * hpW; break;
+                    case AffixType.GoldPct: s += v * 0.7; break;
+                    case AffixType.CritChance: s += v * 2.0 * dmgW; break;
+                    case AffixType.AtkSpeedPct: s += v * 1.2 * dmgW; break;
+                    case AffixType.LifeSteal: s += v * 2.0 * hpW; break;
                 }
             }
-            if (Legendary != LegendaryEffect.None) s += 40 + 8 * Zone;
-            foreach (var k in Keywords) s += KeywordDef.ScoreOf(k, Zone);
-            if (Recruit != null) return 0; // rat cards are judged by people, not by gear score
+            if (Legendary != LegendaryEffect.None) s += 40 + 8 * zone;
+            foreach (var k in Keywords) s += KeywordDef.ScoreOf(k, zone);
             return s;
         }
 
@@ -114,8 +122,8 @@ namespace RatRpg.Core
 
         private static double RarityMult(Item it) { return Balance.RarityStatMult[Math.Max(0, Math.Min(Balance.RarityStatMult.Length - 1, (int)it.Rarity))]; } // may be asked before a save is checked
         /// <summary>The middling main stat / option value of a piece like this at a zone (x its roll = its number).</summary>
-        private static double UsualMain(Item it, int zone) { return MainValue(zone, RarityMult(it) * StarsMult(it.Stars)); }
-        private static double UsualAffix(Item it, AffixType t, int zone)
+        internal static double UsualMain(Item it, int zone) { return MainValue(zone, RarityMult(it) * StarsMult(it.Stars)); }
+        internal static double UsualAffix(Item it, AffixType t, int zone)
         {
             double v = AffixValue(t, zone, RarityMult(it));
             return t == AffixType.DmgPct || t == AffixType.HpPct || t == AffixType.GoldPct ? v * StarsMult(it.Stars) : v;
