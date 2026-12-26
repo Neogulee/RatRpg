@@ -30,6 +30,9 @@ namespace RatRpg.Unity
             public Image[] Pips;
         }
 
+        /// <summary>For the preview: draw the rows only Windows has, so the page is as long as on the player's screen.</summary>
+        public static bool ShowWindowsRows;
+
         private UiRoot _ui;
         private MenuColumns _page;
         private readonly List<Setting> _rows = new List<Setting>();
@@ -39,7 +42,7 @@ namespace RatRpg.Unity
         public void Build(UiRoot ui, RectTransform area)
         {
             _ui = ui;
-            _page = new MenuColumns(area);
+            _page = new MenuColumns(area) { Squeeze = 0.72f }; // all of it at once in a full-height menu, at every text size
             var run = _ui.Runner;
 
             // ---- left: what is used most — sound and notices, then how things look
@@ -84,8 +87,8 @@ namespace RatRpg.Unity
             Switch(1, () => { run.Borderless = !run.Borderless; _ui.RefreshWindowChrome(); }, () => !run.Borderless, "settings_window_frame",
                 () => run.FullCanvas ? Loc.Get("set_frame_clear") : Loc.Get("settings_window_frame_hint")).Faint = () => run.FullCanvas;
             Switch(1, () => run.FlashTaskbar = !run.FlashTaskbar, () => run.FlashTaskbar, "settings_flash", "settings_flash_hint");
-            if (WindowTools.SupportsAutoStart) Switch(1, () => WindowTools.AutoStart = !WindowTools.AutoStart, () => WindowTools.AutoStart, "settings_autostart", "settings_autostart_hint");
-            if (WindowTools.SupportsCaptureHide) Switch(1, () => run.HideFromCapture = !run.HideFromCapture, () => run.HideFromCapture, "settings_hide_capture", "settings_hide_capture_hint");
+            if (WindowTools.SupportsAutoStart || ShowWindowsRows) Switch(1, () => WindowTools.AutoStart = !WindowTools.AutoStart, () => WindowTools.AutoStart, "settings_autostart", "settings_autostart_hint");
+            if (WindowTools.SupportsCaptureHide || ShowWindowsRows) Switch(1, () => run.HideFromCapture = !run.HideFromCapture, () => run.HideFromCapture, "settings_hide_capture", "settings_hide_capture_hint");
             Do(1, "settings_next_monitor", "settings_next_monitor_hint", () => { if (!run.NextMonitor()) _ui.Toast(Loc.Get("settings_one_monitor")); });
 
             _page.Head(Loc.Get("set_sec_game"), 1);
@@ -97,13 +100,18 @@ namespace RatRpg.Unity
             }, () => Loc.F("set_keep", Loc.Get("rarity_" + _ui.Game.S.KeepMinRarity)), "set_keep_hint");
             Do(1, "set_help", "set_help_hint", () => ShowHelp(1));
 
-            _page.Head(Loc.Get("set_sec_data"), 1);
-            Do(1, "set_export", "set_export_hint", () =>
+            // which build this is, for bug reports (E): at the end of the last heading
+            var head = _page.Head(Loc.Get("set_sec_data"), 1);
+            var vt = UiKit.Text("Version", head.transform.parent, Loc.F("set_version", Application.version), 10, TextAnchor.LowerRight, UiKit.TextDim);
+            UiKit.Place(vt.rectTransform, 0, 0, 1, 1, 60, 1, 6, 0);
+            // out and in are a pair: side by side (what goes where is in their help)
+            var pair = DoRow();
+            DoButton(pair, 0, 0.5f, "set_export", Loc.Get("set_export_short"), "set_export_hint", () =>
             {
                 GUIUtility.systemCopyBuffer = SaveSystem.Export(_ui.Game);
                 _ui.Toast(Loc.Get("save_exported"));
             });
-            Do(1, "set_import", "set_import_hint", () =>
+            DoButton(pair, 0.5f, 1, "set_import", Loc.Get("set_import_short"), "set_import_hint", () =>
             {
                 var st = SaveSystem.Import(GUIUtility.systemCopyBuffer);
                 if (st == null) { _ui.Toast(UiKit.Rich(Loc.Get("save_import_bad"), UiKit.BadText)); return; }
@@ -111,10 +119,6 @@ namespace RatRpg.Unity
                     Loc.Get("ok"), () => run.LoadState(st), Loc.Get("cancel"), null);
             });
             Do(1, "set_reset", "set_reset_hint", () => _ui.ShowPopup(Loc.Get("set_reset"), Loc.Get("set_reset_confirm"), Loc.Get("ok"), () => run.ResetSave(), Loc.Get("cancel"), null), true);
-            // which build this is, for bug reports (E)
-            var ver = _page.Row("Version", 18, 1, UiKit.WithAlpha(UiKit.Bg, 0f));
-            var vt = UiKit.Text("T", ver, Loc.F("set_version", Application.version), 10, TextAnchor.MiddleRight, UiKit.TextDim);
-            UiKit.Place(vt.rectTransform, 0, 0, 1, 1, 6, 0, 6, 0);
         }
 
         // ------------------------------------------------------------------ row kinds
@@ -190,7 +194,7 @@ namespace RatRpg.Unity
         private RectTransform Control(Setting s, Action less, Action more, float controlW = ControlW)
         {
             var box = UiKit.Rect("Control", s.Row.transform);
-            UiKit.Place(box, 1, 0, 1, 1, -controlW, 3, 4, 3);
+            UiKit.Place(box, 1, 0, 1, 1, -controlW, 2, 4, 2);
             var well = UiKit.Image("Well", box, Well);
             UiKit.Place(well.rectTransform, 0, 0, 1, 1, ArrowW + 1, 0, ArrowW + 1, 0);
             s.Less = UiKit.Button("Less", box, "◀", () => { less(); Refresh(); }, 11);
@@ -203,9 +207,15 @@ namespace RatRpg.Unity
         /// <summary>Something that happens when pressed: a wooden button, unlike any setting.</summary>
         private void Do(int col, string key, string hintKey, Action act, bool danger = false)
         {
-            var row = _page.Row("Do", RowH + 2, col, UiKit.WithAlpha(UiKit.Bg, 0f));
-            var b = UiKit.Button("Do_" + key, row, Loc.Get(key), act, 12);
-            UiKit.Place((RectTransform)b.transform, 0, 0, 1, 1, 0, 1, 0, 1);
+            DoButton(DoRow(col), 0, 1, key, Loc.Get(key), hintKey, act, danger);
+        }
+
+        private RectTransform DoRow(int col = 1) { return _page.Row("Do", RowH + 2, col, UiKit.WithAlpha(UiKit.Bg, 0f)); }
+
+        private static void DoButton(RectTransform row, float x0, float x1, string key, string label, string hintKey, Action act, bool danger = false)
+        {
+            var b = UiKit.Button("Do_" + key, row, label, act, 12);
+            UiKit.Place((RectTransform)b.transform, x0, 0, x1, 1, x0 > 0 ? 2 : 0, 1, x1 < 1 ? 2 : 0, 1);
             var face = b.GetComponent<Image>();
             UiKit.SetFrame(face, "ui_button", LootArt.Snap(face.transform, 1), UiKit.Hex("8a5a34"));
             if (danger) face.color = UiKit.Hex("ffcfc8");

@@ -10,13 +10,20 @@ namespace RatRpg.Unity
     /// </summary>
     public sealed class MenuColumns
     {
-        private struct Block { public RectTransform Rt; public float H; public int Col; }
+        private struct Block { public RectTransform Rt; public float H; public int Col; public bool Firm; }
 
         public const float TwoColumnsFrom = 560f, ColumnGap = 8f, RowGap = 2f, ThumbRoom = 6f;
         private readonly RectTransform _area, _body;
         private readonly LayoutElement _size;
         private readonly List<Block> _blocks = new List<Block>();
         private bool _two, _laid;
+        private float _laidH = -1;
+
+        /// <summary>
+        /// How far (0..1) the rows may be lowered so that the whole page shows at once; 1 = never. A page a little longer than
+        /// the window otherwise ends in half a row (user 12-26: the last button of the settings). Longer than that: it scrolls.
+        /// </summary>
+        public float Squeeze = 1f;
 
         public MenuColumns(RectTransform area)
         {
@@ -42,9 +49,12 @@ namespace RatRpg.Unity
         /// <summary>A small gold heading over a group of rows.</summary>
         public Text Head(string text, int column)
         {
-            var row = Row("Section", 20, column, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var row = Row("Section", 18, column, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var b = _blocks[_blocks.Count - 1];
+            b.Firm = true; // as low as its words allow already
+            _blocks[_blocks.Count - 1] = b;
             var t = UiKit.Text("T", row, text, 11, TextAnchor.LowerLeft, UiKit.Accent);
-            UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 2, 4, 0);
+            UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 1, 4, 0);
             return t;
         }
 
@@ -59,19 +69,44 @@ namespace RatRpg.Unity
         public void Layout()
         {
             bool two = _area.rect.width >= TwoColumnsFrom;
-            if (_laid && two == _two) return;
-            _two = two; _laid = true;
+            float room = _area.rect.height - 4; // the viewport's edge and the list's padding
+            if (_laid && two == _two && (Squeeze >= 1 || Mathf.Abs(room - _laidH) < 0.5f)) return;
+            _two = two; _laid = true; _laidH = room;
+            _k = Fitting(two, room);
+            _px = UiKit.CanvasScaleOf != null ? Mathf.Max(0.01f, UiKit.CanvasScaleOf(_area)) : 1f;
             float left = 0, right = 0;
             foreach (var b in _blocks) if (b.Col == 0) left = Put(b, left, 0f, two ? 0.5f : 1f, 0, two ? ColumnGap / 2 : ThumbRoom);
             if (!two) right = left;
             foreach (var b in _blocks) if (b.Col != 0) right = Put(b, right, two ? 0.5f : 0f, 1f, two ? ColumnGap / 2 : 0, ThumbRoom);
-            _size.minHeight = _size.preferredHeight = Mathf.Max(left, right);
+            _size.minHeight = _size.preferredHeight = Mathf.Max(left, right) - RowGap;
         }
 
-        private static float Put(Block b, float y, float x0, float x1, float padL, float padR)
+        private float _k = 1, _px = 1;
+
+        /// <summary>The factor on every row's height at which the longer column just fits, or 1 when it fits as it is or would get too low.</summary>
+        private float Fitting(bool two, float room)
         {
-            UiKit.Place(b.Rt, x0, 1, x1, 1, padL, -(y + b.H), padR, y);
-            return y + b.H + RowGap;
+            if (Squeeze >= 1) return 1;
+            float k = 1;
+            for (int col = 0; col < (two ? 2 : 1); col++)
+            {
+                float rows = 0, rest = -RowGap; // rest: what stays as it is, gaps and headings
+                foreach (var b in _blocks)
+                {
+                    if (two && (b.Col != 0 ? 1 : 0) != col) continue;
+                    rest += RowGap;
+                    if (b.Firm) rest += b.H; else rows += b.H;
+                }
+                if (rows > 0) k = Mathf.Min(k, (room - rest) / rows);
+            }
+            return k < Squeeze ? 1 : k;
+        }
+
+        private float Put(Block b, float y, float x0, float x1, float padL, float padR)
+        {
+            float h = _k < 1 && !b.Firm ? Mathf.Floor(b.H * _k * _px) / _px : b.H; // whole screen pixels
+            UiKit.Place(b.Rt, x0, 1, x1, 1, padL, -(y + h), padR, y);
+            return y + h + RowGap;
         }
     }
 
