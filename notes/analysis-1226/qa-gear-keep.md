@@ -1,7 +1,8 @@
 # 독립 검증: 장비를 이주해도 유지 (PR #224) — 2026-12-26
 
 검증한 것: main `911d10a`(#224 머지 직후, #218·#220~#223 포함). 만든 쪽(gear 에이전트)의 보고를 믿지 않고 코드·테스트·sim으로 직접 확인했다.
-이 보고서는 찾는 대로 채운다(끊겨도 여기까지는 남는다). 게임 코드·수치는 고치지 않았다 — 고칠 스트림을 적었다.
+게임 코드·수치는 고치지 않았다 — 고칠 스트림을 적었다. 측정은 따로 적지 않으면 `911d10a` 기준이다.
+검증 도중 main이 움직였다: `67e182d`(#225 띠·셸) → `ce84061`(#226 메뉴, **#227 = 아래 QA2-01 수정**). 마지막 검사(한 사이클)와 "QA2-01 수정 확인"은 `ce84061`에서 다시 했다.
 
 실제 Unity·Windows에서는 아무것도 확인하지 못했다(이 환경에 Unity 없음). 화면은 가짜 런타임 미리보기(`tools/uipreview`)로만 봤다.
 
@@ -9,7 +10,7 @@
 
 | 번호 | 심각도 | 한 줄 | 상태 | 고칠 곳 |
 |---|---|---|---|---|
-| QA2-01 | 높음 | 자동 장착의 시너지 보호(CORE-05)가 이주할 때마다 풀린다: 태그 수를 "지금 고용된 칸"만 세어, 이주 직후 드랍·재고용 순간에 보관함의 숫자 전설이 키워드 장비를 밀어냄(불씨 4→3·2) | 확인됨(실패 테스트) | A · `Game.Items.cs` `BreaksSynergy`, `Game.Actions.cs` `LevelUpSlot` |
+| QA2-01 | 높음 | 자동 장착의 시너지 보호(CORE-05)가 이주할 때마다 풀린다: 태그 수를 "지금 고용된 칸"만 세어, 이주 직후 드랍·재고용 순간에 보관함의 숫자 전설이 키워드 장비를 밀어냄(불씨 4→3·2) | 확인됨(실패 테스트) → **#227로 고쳐짐, 다시 확인함**(아래) | A · `Game.Items.cs` `BreaksSynergy` |
 | QA2-02 | 중간 | 다시 굴리기 값이 굴리는 순간의 기준 지역을 따라가서 이주 직후가 3.5~8.1배 싸다(지역 26~72). 굴린 결과는 지역이 오르면 같이 커짐 → "이주 직후 몰아 굴리기"가 정답 | 확인됨(계산) | A · `Game.Craft.cs` `RerollCost` |
 | QA2-03 | 중간 | 보관함이 가득일 때 사람이 모아 둔 키워드 장비가 더 값진 드랍에 밀려 소리 없이 녹는다(알림·기록 없음, 잠금 수단 없음) | 확인됨(테스트) | A `Game.Items.cs` `PutAway` + B2 알림 |
 | QA2-04 | 낮음 | 분해 값도 기준 지역을 따라가 이주 직전에 보관함 24칸을 털면 장부상 이주 직후의 3.5~8.1배지만, 실제로 재면 광석 +3.8%·건물 레벨 차이 0(다음 판에 보관함이 다시 차는 동안 분해가 줄어서) | 확인됨(측정) | A · `Items.cs` `SalvageValue` (QA2-02와 같은 기준으로 맞추면 같이 사라짐) |
@@ -21,6 +22,8 @@
 | QA2-10 | 낮음 | 자동 장착 점수에서 키워드·전설 능력의 비중이 지역이 오르면 절반 아래로 준다(키워드 10+2z, 전설 40+8z 대 기본 수치 (15+6z)×등급). 이주 직후에는 키워드 장비가, 깊은 곳에서는 숫자 장비가 이김 | 확인됨(계산) — 2단계 기획 재료 | A `Balance.KeywordScorePerZone`, `Items.cs` `Score` |
 | QA2-11 | 낮음 | `MigrationOre`의 깊이 계수 0.15가 코드에 박혀 있다(`Balance`에 없음 → `Name=value` 덮어쓰기·sensitivity 불가, `SalvageOrePerZone` 0.10과 다른 값) | 확인됨(코드) | A · `Game.Actions.cs` |
 | QA2-12 | 중간 | 다시 굴리기 값이 1000을 넘으면(전설을 4~5번 굴린 뒤, 깊은 지역에서는 1번 뒤) 단추 글자 "바꾸기 6.34K"·"Reroll 6.34K"가 두 줄로 꺾여 옵션 줄 밖으로 넘친다 — 한국어·영어, 글자 크기 4단계 전부. 영어 아주 큰 글자에서는 옵션 글·입히기 단추도 넘침 | 확인됨(미리보기 strict 35건) | B2 · `LootGear.cs` `ShowDetail`(단추 폭 94 고정) |
+| QA2-13 | 중간 | 이주 직후 장비 탭이 지킴이 카드만 그려 나머지 9칸이 사라진 것처럼 보이고, 시너지 줄도 "돌 4"가 "돌 1"로 내려가 보인다(다시 고용하면 돌아옴). "장비를 가져간다"는 약속과 화면이 어긋남 | 확인됨(미리보기 샷) | B2 · `LootGear.cs` `HeroCards`·`SynergyStrip`(`BuildTagCount` 쓰기) — [A→B2] 요청 ④와 같은 일 |
+| QA2-14 | 낮음 | 같은 빌드인데 이주할 때마다 영웅을 다시 고용하는 순간 "시너지 N단계" 알림(`SynergyTierUp`)이 또 뜬다(불씨 8이면 판마다 2번) | 확인됨(테스트) — QA2-01과 같은 뿌리, #227 뒤에도 남음 | A · `Game.Keywords.cs` `RefreshKeywords`(빌드 단계가 실제로 오를 때만) |
 | (측정 항목은 아래 "수치 다시 재기"에) | | | | |
 
 ## 항목별 근거
@@ -47,6 +50,17 @@ A.Eq(4, g.TagCount(KeywordTag.Ember));                                          
 ```
 - 고칠 방향(후보): `BreaksSynergy`가 보는 태그 수를 전투용 `_tagCount`와 따로 "집 칸 4개(고용 여부 무관) + 앉아 있는 자유 칸이 입은 것"으로 세거나, 고용 안 된 집 칸이 남아 있는 동안에는 키워드 장비를 숫자 장비로 자동 교체하지 않는다. `LevelUpSlot`에서 `AutoEquipFromInventory` 앞에 `RefreshKeywords`가 없는 것도 같이 고친다.
 - 실제 플레이(봇)에서 깎이는 양: 아래 "수치 다시 재기"의 빌드 유지 표(재는 중).
+
+#### QA2-01 수정 확인 (#227, main `ce84061`)
+- 고친 방식: 자동 장착의 단계 보호와 주력 태그(`MainTag` → 다음 상자의 태그)가 전투용 수(`TagCount`, 고용된 칸) 대신 **빌드용 수**(`BuildTagCount`: 집 칸 4개는 고용 여부와 무관 + 앉아 있는 자유 칸 + 그 식구들의 태그)를 본다. 위에 적은 후보 그대로다.
+- 내 실패 테스트 2개는 `sim/Tests/QA2_01_SynergyKeptAcrossMigration.cs`로 들어가 통과한다(만든 쪽이 상자 태그·봇 5시간 테스트 2개를 더함). 전체 343 통과.
+- 봇 플레이에서 다시 쟀다(`QaProbe4.P6b`, 적극 6시드×12h): 장비 교체만으로 단계 합이 줄어든 일 **5건 → 0건**.
+- 같은 뿌리("전투용 태그 수는 고용된 칸만 센다")로 **아직 남은 것**:
+  1. **QA2-14** — 알림. `RefreshKeywords`가 전투용 단계가 오를 때마다 `SynergyTierUp`을 낸다. 이주로 단계가 내려갔다가 재고용으로 다시 오르므로, 불씨 8짜리 빌드는 이주할 때마다 "2단계"·"3단계" 알림을 다시 받는다(`QaProbe7.P16`: 이주 3번 모두 2건씩). 전에는 이주 때 장비가 녹아 정말 새로 맞춘 것이었지만 이제는 같은 빌드다.
+  2. **QA2-13** — 화면. 장비 탭의 시너지 줄과 "키워드 없음" 안내가 `TagCount`를 읽고, 영웅 카드는 고용된 집 칸만 그린다. 이주 직후 몇 초~몇 분 동안 화면은 "돌 1, 장비 3개"다(그림 `/home/claude/out/qa/shots/qa_gear_after_migration_ko_1.png`). `BuildTagCount`·`BuildTagTier`가 공개돼 있으니 B2가 쓰면 된다.
+  3. **QA2-05** — 그대로 열려 있다(`QA2_05_FocusTagTierTradedAway` 여전히 실패). 뿌리는 다르다(단계 "합"만 봄).
+- 훑었고 문제없던 곳: 드랍은 여전히 고용 안 된 칸으로 가지 않는다(만든 쪽 기록과 같음). `TagCountIf`/`TagCountIfSlot`(전투용 수 기준 미리보기)은 화면·도구 어디서도 쓰지 않는다.
+- 밸런스: 만든 쪽 기록으로 게이트 적극형 엔딩이 5.2 → 5.8h(값은 안 바꿈). 새로 얇아진 것은 가장 오래 걸린 바이옴 2.85(상한 3.0)와 단골 주문 7.64(상한 8). 내가 다시 잰 값은 아래 "한 사이클 검사".
 
 ### QA2-02 (중간) 다시 굴리기는 이주 직후가 가장 싸다
 - `RerollCost = ceil(SalvageValue(it) × 1.5^Rerolls)`, `SalvageValue = SalvageOre[등급] × (1 + 0.10 × (it.Zone − 1))`, `it.Zone` = 기준 지역(`GearZone`).
@@ -115,6 +129,17 @@ A.Eq(4, g.TagCount(KeywordTag.Ember));                                          
 - 같은 장면에서 영어 아주 큰 글자(크기 3): 옵션 글 `Attack speed +21.2%`가 두 줄(75>55px), 입히기 단추 `Herbalist ▲1.17K`가 넘침(75>65px).
 - 장면은 레포에 넣지 않았다(`tools/uipreview`는 B1·B2 소유): `/home/claude/out/qa/pvtree/tools/uipreview/Scenarios.Qa.cs`. B2가 `Scenarios.Menu.cs`의 `GearUpkeep`에 "값이 네 자리일 때" 한 장을 더하면 CI가 지킨다.
 - 고칠 방향(후보): 단추 글자를 값만("6.34K")으로 줄이고 "바꾸기"는 툴팁·머리글로, 또는 단추 폭을 글자 폭에 맞추기.
+
+### QA2-13 (중간) 이주 직후 장비 탭: 장비 9개와 시너지가 사라진 것처럼 보임
+- 이주하면 집 칸 1~3은 다시 고용할 때까지 레벨 0이다. 장비 탭의 `HeroCards`는 고용된 집 칸만 그리고, `SynergyStrip`은 전투용 `TagCount`를 읽는다.
+- 그래서 돌 4(단계 2)를 맞춰 둔 파티가 이주한 직후의 장비 탭은 **지킴이 카드 하나, 시너지 "돌 1 ☆ 2: … (1개 더)"** 다. 보관함 24칸은 그대로 보인다. 다시 고용하면 돌아오지만, 그 사이에 탭을 연 사람에게는 "가져간다더니 없어졌다"로 읽힌다.
+- 얼마나 오래: 지름길과 자동 훈련이 있으면 몇 초, 첫 이주 무렵은 1~2분(`story 3`: 이주 2분 뒤에도 넷째는 레벨 0).
+- 그림: `/home/claude/out/qa/shots/qa_gear_after_migration_ko_1.png`.
+- `notes/ui-menu.md` 요청 칸의 [A→B2] ④("고용 안 된 영웅의 장비가 장비 탭에 안 보임")와 같은 일이다. 유지가 이번 변경의 약속이라 심각도를 중간으로 올려 적는다. 고칠 방향: 고용 전 영웅도 카드를 흐리게 그리고("곧 합류"), 시너지 줄은 `BuildTagCount`로.
+
+### QA2-14 (낮음) 이주할 때마다 같은 시너지 알림
+- 위 "QA2-01 수정 확인" 1번. 재현: `/home/claude/out/qa/probes/QaProbe.cs`의 `QaProbe7.P16_SynergyToast_AfterEveryMigration`.
+- 고칠 방향(후보): `_tierWas`를 전투용이 아니라 빌드용 단계로 기억하거나, 이주 뒤 "예전 단계까지 되돌아오는" 동안에는 알림을 내지 않는다.
 
 ### QA2-11 (낮음) 코드에 박힌 수치
 - `Game.Actions.cs` `MigrationOre`: `(1 + 0.15 * (S.MaxZone - 1))` — `Balance.MigrationOrePerZone`만 `Balance`에 있고 깊이 계수는 없다. `CLAUDE.md` "밸런스 수치는 `Balance.cs` 한 곳"에 어긋나고, `sensitivity`·`Name=value`로 못 건드린다. 분해 쪽 계수(`SalvageOrePerZone` 0.10)와 값도 다르다(의도인지 주석 없음; `Balance.cs` 주석은 "+15 % a zone").
@@ -222,8 +247,9 @@ sim은 결정적이라 같은 커밋·같은 시드면 같은 값이 나와야 �
 
 - **장비 탭·이주 탭, 한국어·영어 × 글자 크기 4단계**(`PREVIEW_ONLY=menu PREVIEW_MENU_SWEEP=1`, 시드 77, 16장 + 장비 카드·이주 탭 장면): 넘침 0건(strict 0). 직접 열어 본 것 — 아주 큰 글자에서도 영웅 카드·보관함 칸·이주 글 두 줄이 틀 안. 그림 `/home/claude/out/qa/shots/gear_ko_01.png` 등, 원본 `/home/claude/out/qa/pv_gear/`.
 - **장비 상세·이주 확인 창, 같은 8가지**(레포에 없는 장면을 미리보기 사본에 더해 찍음 — 가장 긴 카드: 전설 부적·옵션 4·전설 능력·키워드 2, 보관함 24/24, 돌 시너지):
-  - 이주 확인 창: 한국어 4단계 전부 틀 안(가장 큰 글자에서 다섯 줄, 단추와 안 겹침). 영어는 (재는 중 — 아래 "보탠 확인"에 채움).
-  - 장비 상세: **QA2-12**(다시 굴리기 값이 네 자리면 단추 글자가 넘침). 그 밖에 "수치는 이번 살림의 최고 지역(46)을 따라가요"는 두 줄로 잘 접힌다. 카드가 길면 굴려야 입히기·분해 단추가 보인다(전부터 그랬음).
+  - 이주 확인 창: 한국어·영어 4단계 전부 틀 안(가장 큰 글자에서 다섯 줄, 단추와 안 겹침, strict 0건). 그림 `/home/claude/out/qa/shots/qa_migrate_popup_ko_3.png`, `…_en_3.png`.
+  - 장비 상세: **QA2-12**(다시 굴리기 값이 네 자리면 단추 글자가 넘침).
+  - 이주 직후의 장비 탭: **QA2-13**. 그 밖에 "수치는 이번 살림의 최고 지역(46)을 따라가요"는 두 줄로 잘 접힌다. 카드가 길면 굴려야 입히기·분해 단추가 보인다(전부터 그랬음).
 - **만든 쪽 전후 샷**(`out/gear/before_*`·`after_*`): 가보 줄·맞춤 단추가 사라지고 그 자리에 글 두 줄과 "올라온 만큼 광석 +N"이 들어간 것을 확인. 틀린 말은 없다.
 - **말**: 이주 확인 창은 "장비·보관함·마을·재능·업적은 그대로 가져가요"라고만 한다. 수치가 새 판의 지역(지름길이 없으면 지역 1) 수준으로 **내려간다**는 말은 이주 탭의 "수치는 새 지역을 따라가요" 한 줄뿐이고 뜻이 흐리다. +3405%이던 부적이 이주 뒤 +36%가 되면 "그대로"가 아니라고 느낄 수 있다 → QA2-09에 더함(예: "장비 수치는 새 다락방에서 다시 올라가요").
 - **빈자리**: 가보 줄이 있던 자리(높이 40)에 글 두 줄이 꼭 맞게 들어가 어색한 빈칸은 없다. 이주가 아직 안 되는 때(지역 9 전)에도 "올라온 만큼 광석 +22"가 같이 보인다 — 틀린 말은 아니다.
@@ -249,10 +275,38 @@ sim은 결정적이라 같은 커밋·같은 시드면 같은 값이 나와야 �
 
 실제 Unity 6 컴파일(CI `unity-api-check`)과 Windows 빌드·실행은 이 환경에서 못 한다.
 
-## 보탠 테스트
+## sensitivity
+`sensitivity`를 `911d10a`에서 한 번 돌렸다 → `/home/claude/out/qa/sensitivity.md`(커밋하지 않음, `reports/*`는 A 몫. 레포의 `reports/sensitivity.md`는 12-18 것).
+- 이 도구는 `balance --quick`(시드 42 하나)을 쓴다. **quick 기준선이 이미 35/36**이다 — 단골 주문 완료/시간 8.55(상한 8.0, 5시드 전체는 7.35로 통과). 표의 `order_rate_h=8.x`는 원래 넘던 것이라 빼고 읽어야 한다.
+- 장비 쪽: `ItemMainPerZonePct` -10% → `roster_tag_vs_stars` 0.69(하한 0.8), +10% → OK. `ItemDropChance` -10% → OK, +10% → `roster_tag_vs_stars` 0.78. 장비 수치·드랍을 10% 움직여도 엔딩·첫 이주 게이트는 안 건드린다(quick 한 시드 기준) — 2단계(장비 몫 키우기)가 쓸 여유가 있다는 뜻이지만, 식구 편성 지표(`태그 맞추기 / 최고 별`)가 먼저 걸린다.
+- 큰 손잡이는 전과 같다: `EnemyHpGrowth`·`GoldGrowth`·`HeroCostGrowth`·`MilestoneDmgMult`·`AcornExponent` ±10%는 엔딩이 3h 아래로 가거나 끝나지 않는다.
+- 12-26에 생긴 값(`SalvageOrePerZone`, `MigrationOrePerZone`, 굴림 범위, `AutoEquipKeepsTiers`)과 `KeywordScorePerZone`는 도구의 목록에 없다 → A가 `sim/Program.cs`의 `names`에 넣을 것.
 
-(채우는 중)
+## 보탠 테스트
+`sim/Tests/GearKeptQaTests.cs` 9개(전부 통과; main `ce84061`에서 334 → 343).
+
+| 테스트 | 지키는 것 |
+|---|---|
+| `Fuzz_GearLeavesOnlyByMelting_AndAMigrationMovesNothing` | 무작위 조작 5시드×3시작×1400걸음: 장비는 분해될 때만 사라지고(분해 광석이 그만큼 늘어남), 이주·불러오기는 장비를 하나도 안 옮기며(같은 자리·같은 굴림), 이주 직후 전부 새 기준 지역, id는 다시 안 쓰임 |
+| `SameSeed_SameGear_ThroughMigrations_AlsoWithALoadOnTheWay` | 같은 시드 = 2시간·이주 여러 번 뒤 장비가 마지막 자리까지 같음(중간에 불러오기를 끼워도 두 번이 같음) |
+| `InARun_EveryoneHired_AutoEquipNeverLowersTheSumOfTiers` | 모두 고용된 판 안에서 드랍·상자·정리 700번 × 6시드: 단계 합이 한 번도 안 줄어듦 |
+| `Reroll_TouchesOneOptionOnly_StaysInRange_AndFollowsTheZoneLikeTheRest` | 다시 굴리기: 값 공식, 고른 옵션만 바뀜, 없던 종류, 굴림 범위, 그 자리 기준 지역 수치, 거절 시 광석 그대로, 이주·저장 뒤 횟수와 다음 값 유지 |
+| `FullBag_AStreamOfFinds_OnlyEverImprovesIt` | 가득 찬 보관함에 500번 × 4시드: 칸 수 안 넘음, 사라진 것은 전부 분해, 다시 굴린 장비는 안 밀림, 가장 값어치 낮은 것이 더 나빠지지 않음 |
+| `EmptiedFreeSeat_KeepsItsGear_CountsForNothing_AndDressesTheNextRat` | 내린 자유 칸의 장비: 칸에 남고, 안 세어지고, 드랍이 안 건드리고, 이주·불러오기를 넘어 남고, 다음 식구가 바로 입음 |
+| `MigrationOre_IsForZonesClimbedThisRun_Only` | 이주 광석 공식, 단조, 한 번만 지급, 지름길(0·3·최대)로 내린 자리에서는 0, 파밍으로 물러나도·불러와도 같음, 손상된 `runFrom` 보정 |
+| `OldSave_V5_GearOfEveryZoneAndRarity_BecomesTheSamePieceAtTheRunsZone` | v5 장비 36개 × 기준 지역 4곳: 같은 물건, 그 지역 수치(0.5% / 옵션 2% 안), 굴림 범위, 손 고정 유지, v6로 안정 |
+| `OldSave_V5_WaitingHeirloom_GetsAPlaceEvenInAFullBag` | 가득 찬 보관함 + 기다리던 가보: 가보는 들어오고 칸 수는 24, id 겹침 없음 |
+
+커밋하지 않은 것(`/home/claude/out/qa/`):
+- `failing/QA2_05_FocusTagTierTradedAway.cs` — **지금 실패한다**(QA2-05). 고친 뒤 `sim/Tests/`에 넣을 것.
+- `failing/QA2_01_SynergyLostAfterMigration.cs` — #227로 통과, 같은 내용이 `QA2_01_SynergyKeptAcrossMigration.cs`로 main에 있음.
+- `failing/Scenarios.Qa.cs.txt` — 장비 상세·이주 확인 창을 두 언어×글자 크기 4단계로 찍는 미리보기 장면(QA2-12·13 재현). B2가 `Scenarios.Menu.cs`에 옮기면 된다.
+- `probes/QaProbe.cs` — 이 보고서의 측정에 쓴 탐침(P1~P16). `sim/Tests/`에 넣고 `RATRPG_TEST=QaProbe…`로 돌린다(오래 걸리는 것이 있어 레포에는 넣지 않았다).
 
 ## 확인하지 못한 것
-
-- 실제 Unity·Windows 실행(전부).
+- **실제 Unity·Windows 실행 전부.** 화면은 가짜 런타임 미리보기, 창 동작은 `win32fake`, 컴파일은 스텁까지만 봤다.
+- 다시 굴리기를 실제로 쓰는 사람의 진행 이득(봇이 안 씀) — QA2-02의 크기는 값 계산으로만 말했다.
+- CORE-05가 약한 키워드 장비를 붙잡아 두는 손해(#227 뒤): 재지 않았다.
+- 엔딩 뒤 '갈라지는' 보스 실패율(63/100, n=17): 표본이 작다.
+- `sensitivity`는 #227 전(`911d10a`)에서 돌린 것이고 quick 한 시드다.
+- 틱 길이·오프라인은 만든 쪽 테스트가 통과하는 것만 봤다(새로 재지 않음).
