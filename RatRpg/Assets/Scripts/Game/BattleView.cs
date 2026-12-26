@@ -20,7 +20,7 @@ namespace RatRpg.Unity
             public RectTransform Root;
             public Image Sprite;
             public Image Hp;
-            public RectTransform HpBox;
+            public RectTransform HpBox, HpBack; // the bar's light rim, and the dark trough inside it
             public Text Level;
             public float BaseX;
             public float Lunge;
@@ -39,6 +39,7 @@ namespace RatRpg.Unity
             public RectTransform Root;
             public Image Sprite;
             public Image Hp;
+            public RectTransform HpBox, HpBack;
             public float Hurt;
             public float Dying;
             public float X;
@@ -262,16 +263,34 @@ namespace RatRpg.Unity
             srt.pivot = new Vector2(0.5f, 0);
             srt.anchoredPosition = new Vector2(0, 0);
             v.Hat = PartyTab.HatOverlay(v.Sprite, HeroScale);
-            var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
-            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, HpBarW, 6);
-            v.HpBox = hpBg.rectTransform;
-            v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Good);
+            v.HpBox = HpBar(v.Root, HpBarW, out v.HpBack);
+            v.Hp = UiKit.Image("Hp", v.HpBack, UiKit.Good);
             UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
             v.Level = UiKit.Text("Lv", v.Root, "", 11, TextAnchor.UpperCenter, UiKit.TextColor);
             UiKit.PlaceAt(v.Level.rectTransform, 0.5f, 0, 0, -16, 80, 16, 0.5f, 1);
             UiKit.SetOutline(v.Level, new Color(0, 0, 0, 0.75f));
             KeepLabelSize(v);
             return v;
+        }
+
+        /// <summary>
+        /// An hp bar under someone's feet: a light rim one screen pixel wide around a dark trough. The empty part was plain
+        /// see-through black and vanished against dark flagstones (UI-10).
+        /// </summary>
+        private RectTransform HpBar(RectTransform root, float w, out RectTransform back)
+        {
+            var box = UiKit.PlaceAt(UiKit.Image("HpBg", root, new Color(0.93f, 0.87f, 0.74f, 0.6f)).rectTransform, 0.5f, 0, 0, -10, w, 6);
+            back = UiKit.Image("HpBack", box, new Color(0.08f, 0.06f, 0.08f, 1f)).rectTransform;
+            RimHp(box, back);
+            return box;
+        }
+
+        /// <summary>The rim is one screen pixel at every zoom.</summary>
+        private void RimHp(RectTransform box, RectTransform back)
+        {
+            float px = 1f / Zoom;
+            box.sizeDelta = new Vector2(box.sizeDelta.x, 6f + 2f * px);
+            UiKit.Place(back, 0, 0, 1, 1, px, px, px, px);
         }
 
         /// <summary>First screen slot not used by a living enemy view (slots beyond 2 squeeze in between).</summary>
@@ -375,24 +394,23 @@ namespace RatRpg.Unity
                 crown.rectTransform.pivot = new Vector2(0.5f, 0);
                 crown.rectTransform.anchoredPosition = new Vector2(0, EnemyArtH * scale - 6);
             }
-            var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
-            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, u.IsBoss ? 90 : 44, 6);
-            v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Bad);
+            var hpBg = v.HpBox = HpBar(v.Root, u.IsBoss ? 90 : 44, out v.HpBack);
+            v.Hp = UiKit.Image("Hp", v.HpBack, UiKit.Bad);
             UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
-            v.Shield = UiKit.Image("Shield", hpBg.transform, UiKit.Hex("6fb6ff"));
+            v.Shield = UiKit.Image("Shield", v.HpBack, UiKit.Hex("6fb6ff"));
             UiKit.Place(v.Shield.rectTransform, 0, 0.5f, 0, 1);
             int slot = 0;
             foreach (var t in new[] { EnemyTrait.Armored, EnemyTrait.Poison })
             {
                 if (!u.Has(t) && u.LapEcho != t) continue; // the final lap's echo trick shows like any other
-                var ic = UiKit.Icon("Trait", hpBg.transform, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", HeroScale, false); // whole pixels at even zooms (2 was 2.67 at 4x)
+                var ic = UiKit.Icon("Trait", hpBg, t == EnemyTrait.Armored ? "prop_armor" : "prop_poison", HeroScale, false); // whole pixels at even zooms (2 was 2.67 at 4x)
                 UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, -8 - slot * 13, 0, ic.sprite != null ? ic.sprite.rect.width * HeroScale : 12, ic.sprite != null ? ic.sprite.rect.height * HeroScale : 12);
                 slot++;
             }
             if (u.Affix != EliteAffix.None)
             {
                 // the temperament's badge at the right end of the hp bar (traits sit at the left)
-                var badge = UiKit.Icon("Elite", hpBg.transform, EliteDef.IconKey(u.Affix), BossScale, false); // 7 px art at 3 units: readable at a glance
+                var badge = UiKit.Icon("Elite", hpBg, EliteDef.IconKey(u.Affix), BossScale, false); // 7 px art at 3 units: readable at a glance
                 UiKit.PlaceAt(badge.rectTransform, 1, 0.5f, 14, 0, badge.sprite != null ? badge.sprite.rect.width * BossScale : 21, badge.sprite != null ? badge.sprite.rect.height * BossScale : 21);
             }
             return v;
@@ -523,7 +541,8 @@ namespace RatRpg.Unity
             Zoom = _zoomInUse / 3f;
             var v = new Vector3(Zoom, Zoom, 1);
             _actors.localScale = v; _fx.localScale = v; _groundTiles.localScale = v;
-            foreach (var hv in _heroes) if (hv != null) KeepLabelSize(hv);
+            foreach (var hv in _heroes) if (hv != null) { KeepLabelSize(hv); RimHp(hv.HpBox, hv.HpBack); }
+            foreach (var ev in _enemies.Values) RimHp(ev.HpBox, ev.HpBack);
             ZoomWorld(v);
             _tilesFor = -1;
             SceneOffset = -1; // re-centre next frame

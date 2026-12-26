@@ -325,6 +325,19 @@ def render_one(d, path, issues, img, check):
         # layer's corner on the canvas; coordinates are shifted by whole pixels only, so the result is the same bytes
         layer, lx, ly = None, 0, 0
         col = rgba(op["c"])
+        if op["t"] == "img" and op["name"] == "HpBg" and op["c"][3] > 0.05 and cw > 0 and ch > 0:
+            # an hp bar's empty part must stand out from the ground under it, by itself or by its rim (UI-10)
+            bx0, by0, bx1, by1 = max(0, int(x)), max(0, int(y)), min(W, int(x + w)), min(H, int(y + h))
+            trough = d["ops"][idx + 1] if idx + 1 < len(d["ops"]) and d["ops"][idx + 1]["name"] == "HpBack" else op
+            if bx1 > bx0 and by1 > by0:
+                under = img.crop((bx0, by0, bx1, by1)).convert("RGB").resize((1, 1), Image.BILINEAR).getpixel((0, 0))
+                over = lambda c, b: tuple(int(b[i] + (c[i] - b[i]) * c[3] / 255) for i in range(3))
+                rim = over(col, under)
+                dark = over(rgba(trough["c"]), rim) if trough is not op else rim
+                best = max(contrast(dark, under), contrast(rim, under))
+                if best < 1.5: issues.append(f"{os.path.basename(path)}: an empty hp bar sinks into the ground ({best:.2f}:1) at {round(x)},{round(y)}")
+        if op["t"] == "txt" and op["s"].strip() and op.get("ol", 0) > 1:
+            issues.append(f"{os.path.basename(path)}: {op['ol']} outlines on one label at {op['name']}: {op['s'][:30]!r}")
         if op["t"] == "img":
             if "s" in op and op["s"] in sprites:
                 if "nine" in op: sp = nine_slice(sprites[op["s"]], op["nine"], op["k"], int(round(w)), int(round(h)), op.get("tile"))

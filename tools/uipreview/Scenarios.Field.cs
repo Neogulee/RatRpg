@@ -33,6 +33,8 @@ public static partial class PreviewProgram
                 {
                     Screen.width = w;
                     BattleView.WorldZoom = zoom;
+                    FakeRuntime.Run(0.2f);
+                    CheckDockCells(w + " px, zoom " + zoom, wrong);
                     foreach (string scene in new[] { "wave", "boss", "giant" })
                     {
                         int zone = scene == "wave" ? 3 : scene == "boss" ? BiomeDef.ZonesPerBiome : Enumerable.Range(1, 200).First(z => EliteDef.ForZone(z) == EliteAffix.Giant);
@@ -62,6 +64,7 @@ public static partial class PreviewProgram
         }
         finally
         {
+            RimsFollow(wrong); // the last picture's fighters
             g.Enemies.Clear();
             Runner.enabled = true;
             BattleView.WorldZoom = zoomBefore;
@@ -109,4 +112,47 @@ public static partial class PreviewProgram
         if (first < front + 2) wrong.Add(when + ": the party's and the enemies' hp bars run together (" + front + ", " + first + ")");
         if (battle.SignRect == null || ScreenRect(battle.SignRect).x < strip.x - 0.5f) wrong.Add(when + ": the signpost leaves the strip");
     }
+
+    /// <summary>The board's six buttons: big enough to hit, bigger with the building, apart, and pictures in whole steps.</summary>
+    private static void CheckDockCells(string when, List<string> wrong)
+    {
+        float k = FakeRuntime.All<BattleView>().First().ZoomInUse;
+        var cells = Enumerable.Range(0, PanelView.TabCount).Select(i => ScreenRect(Shown("DockTab" + i).First())).ToList();
+        foreach (var c in cells) if (c.width < Math.Max(24, 8 * k) || c.height < Math.Max(24, 8 * k)) wrong.Add(when + ": a dock button of " + c.width + "x" + c.height + " on a building drawn at " + k);
+        for (int i = 0; i < cells.Count; i++)
+        {
+            for (int j = i + 1; j < cells.Count; j++) if (Cross(cells[i], cells[j], 0)) wrong.Add(when + ": dock buttons " + i + " and " + j + " overlap");
+            var icon = Shown("Icon").First(r => r.parent.gameObject.name == "DockTab" + i);
+            float step = ScreenRect(icon).width / icon.GetComponent<UnityEngine.UI.Image>().sprite.rect.width;
+            if (step < 1 || Math.Abs(step - Math.Round(step)) > 0.01f) wrong.Add(when + ": dock picture " + i + " drawn " + step + "x");
+        }
+    }
+
+    /// <summary>The see-through mode's light rims sit where their fighters are, and are not laid again while nothing changes (UI-31).</summary>
+    private static void RimsFollow(List<string> wrong)
+    {
+        var f = BindingFlags.NonPublic | BindingFlags.Instance;
+        var halos = FakeRuntime.All<SpriteHalo>().Where(h => h.gameObject.activeInHierarchy).ToList();
+        if (halos.Count < 4) wrong.Add("only " + halos.Count + " rims on the strip");
+        int laid = SpriteHalo.Laid, frames = 60;
+        for (int k = 0; k < frames; k++)
+        {
+            FakeRuntime.Run(1f / 30f);
+            foreach (var h in halos)
+            {
+                if (h == null || !h.gameObject.activeInHierarchy) continue;
+                var src = (UnityEngine.UI.Image)typeof(SpriteHalo).GetField("_src", f).GetValue(h);
+                var right = ((UnityEngine.UI.Image[])typeof(SpriteHalo).GetField("_rim", f).GetValue(h))[0];
+                SpriteNow(h); // the order of updates within a frame is not ours: compare after its own turn
+                if (right.sprite != src.sprite || Math.Abs(right.color.a - 0.3f * src.color.a) > 0.001f || right.rectTransform.localScale.x != src.rectTransform.localScale.x
+                    || Math.Abs(right.rectTransform.anchoredPosition.y - src.rectTransform.anchoredPosition.y) > 0.001f || right.rectTransform.localEulerAngles.z != src.rectTransform.localEulerAngles.z)
+                { wrong.Add("a rim does not follow " + (src.sprite != null ? src.sprite.name : "?")); return; }
+            }
+        }
+        int each = SpriteHalo.Laid - laid;
+        Console.WriteLine("[preview] rims laid: " + each + " in " + frames + " frames with " + halos.Count + " of them on the strip");
+        if (each > halos.Count * frames / 4) wrong.Add("rims are laid again nearly every frame: " + each);
+    }
+
+    private static void SpriteNow(SpriteHalo h) { typeof(SpriteHalo).GetMethod("Sync", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(h, null); }
 }

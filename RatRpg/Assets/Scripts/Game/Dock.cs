@@ -18,7 +18,7 @@ namespace RatRpg.Unity
         private Image _art;
         private Text _gold;
         private RectTransform _goldRt, _coinRt, _doorRt, _winRt, _goldTipRt;
-        private RectTransform[] _tabRts;
+        private RectTransform[] _tabRts, _tabIcons;
         private readonly RectTransform[] _winBtns = new RectTransform[3];
         private Image[] _badges;
         private RectTransform _migrateIcon;
@@ -62,6 +62,7 @@ namespace RatRpg.Unity
             int n = PanelView.TabCount;
             _tabRts = new RectTransform[n];
             _badges = new Image[n];
+            _tabIcons = new RectTransform[n];
             for (int i = 0; i < n; i++)
             {
                 int idx = i;
@@ -70,6 +71,7 @@ namespace RatRpg.Unity
                 _tabRts[i] = b.GetComponent<RectTransform>();
                 var ic = UiKit.Icon("Icon", b.transform, "icon_" + key, 2);
                 if (i == MigrateTab) _migrateIcon = ic.rectTransform;
+                if (ic.sprite != null) _tabIcons[i] = ic.rectTransform;
                 if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0.5f, 0.5f, 0, 0, 24, 24);
                 else UiKit.Label(b).text = Loc.Get(key).Substring(0, 1);
                 UiKit.Tooltip(b, () => PanelView.TabTip(_ui.Game, idx)); // the name, and why the dot is there
@@ -138,8 +140,18 @@ namespace RatRpg.Unity
             At(_doorRt, door.x * k, door.y * k, door.width * k, door.height * k);
             var board = WorldArt.DockBoard;
             float cw = board.width * k / 3f, ch = board.height * k / 2f;
+            // a tab's button fills its cell of the board, its picture grows in whole steps (28x28 and 24x24 at any zoom before)
+            float cell = Mathf.Floor(Mathf.Min(cw, ch)) - 2f;
+            int step = Mathf.Max(1, (int)((cell - 2f) / 12f)); // 12 px art
             for (int i = 0; i < _tabRts.Length; i++)
-                At(_tabRts[i], board.x * k + (i % 3) * cw + (cw - 28) / 2, board.y * k + (1 - i / 3) * ch + (ch - 28) / 2, 28, 28);
+            {
+                At(_tabRts[i], Mathf.Round(board.x * k + (i % 3) * cw + (cw - cell) / 2), Mathf.Round(board.y * k + (1 - i / 3) * ch + (ch - cell) / 2), cell, cell);
+                if (_tabIcons[i] != null) _tabIcons[i].sizeDelta = new Vector2(12 * step, 12 * step);
+                int dot = Mathf.Max(1, step / 2);
+                _badges[i].rectTransform.sizeDelta = new Vector2(9 * dot, 8 * dot);
+                float corner = Mathf.Floor(Mathf.Max(0f, (cell - 12 * step) / 2f - 3f)); // by the picture's corner, not the cell's
+                _badges[i].rectTransform.anchoredPosition = new Vector2(-corner, -corner);
+            }
             _winRt.gameObject.SetActive(win);
             // window buttons grow with the building (they were 18x16 px at any zoom: easy to hit "close" for "minimize")
             float gap = Mathf.Round(k), bw = Mathf.Min(Mathf.Max(22f, 6f * k), Mathf.Floor((board.width * k - 2 * gap) / 3f)), bh = Mathf.Max(20f, 5f * k);
