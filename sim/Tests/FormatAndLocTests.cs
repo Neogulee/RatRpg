@@ -58,10 +58,6 @@ namespace RatRpg.Sim
             for (double e = 0; e <= 300; e += 0.37, n++)
             {
                 double v = Math.Pow(10, e);
-                // not the sliver just under a round step (9.995.., 99.95.., 999.5..): there one digit too many is printed
-                // today ("10.00K", "1000K") — reports/an-test.md TEST-08; when that is fixed this skip can go
-                double scaled = v < 1000 ? 0 : v / Math.Pow(1000, Math.Floor(Math.Log10(v) / 3));
-                if ((scaled >= 9.99 && scaled < 10) || (scaled >= 99.9 && scaled < 100) || scaled >= 999) continue;
                 string s = NumberFormat.Short(v);
                 var m = shape.Match(s);
                 A.True(m.Success && s.Length <= 6, v.ToString("R") + " prints as <" + s + ">");
@@ -90,6 +86,58 @@ namespace RatRpg.Sim
             // the clocks of the game itself: every skill cooldown and retry delay reads as a sane clock
             for (int i = 0; i < GameState.SkillCount; i++) A.True(Regex.IsMatch(NumberFormat.Clock(Balance.SkillCooldown[i]), @"^\d{1,2}:\d\d$"));
             A.True(Regex.IsMatch(NumberFormat.Duration(Balance.FarmRetryMaxSeconds), @"^\d+m \d\ds$"));
+        }
+
+        private static double Reading(string s)
+        {
+            var m = Regex.Match(s, @"^(-?)(\d{1,3}(?:\.\d{1,2})?)([A-Za-z]{0,2})$");
+            if (!m.Success) throw new AssertFailed("not a short number: <" + s + ">");
+            int tier = 0;
+            while (Suffix(tier) != m.Groups[3].Value) { tier++; if (tier > 110) throw new AssertFailed("unknown suffix in <" + s + ">"); }
+            double v = double.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture) * Math.Pow(1000, tier);
+            return m.Groups[1].Value == "-" ? -v : v;
+        }
+
+        [Test] public static void NumberFormat_Short_AtEveryRoundStep_ThreeDigits_AndNeverBackwards()
+        {
+            // CORE-08 fixed "1000K" / "100.0K" / "10.00K". Its neighbours: a hair below and above every step of every unit,
+            // on both sides of zero — always three significant digits, and a bigger number never reads smaller.
+            var shape = new Regex(@"^-?(\d\.\d\d|\d\d\.\d|\d\d\d)[A-Za-z]{1,2}$");
+            int looked = 0;
+            for (int tier = 1; tier <= 100; tier += tier < 8 ? 1 : 7)
+                foreach (double step in new[] { 1.0, 10.0, 100.0, 1000.0 })
+                {
+                    double edge = step * Math.Pow(1000, tier), last = 0;
+                    var around = new List<double>();
+                    for (int k = 2; k <= 15; k++) around.Add(edge * (1 - Math.Pow(10, -k)));
+                    around.Add(edge);
+                    for (int k = 15; k >= 2; k--) around.Add(edge * (1 + Math.Pow(10, -k)));
+                    foreach (double v in new[] { 0.9994, 0.9995, 0.99949, 0.99951, 0.5, 0.05 }) around.Add(edge * v);
+                    around.Sort();
+                    foreach (double v in around)
+                    {
+                        string s = NumberFormat.Short(v);
+                        A.True(v < 1000 ? Regex.IsMatch(s, @"^\d{1,3}$") : shape.IsMatch(s), v.ToString("R") + " prints as <" + s + ">");
+                        double read = Reading(s);
+                        A.True(Math.Abs(read - v) <= v * 0.0051, v.ToString("R") + " prints as <" + s + ">: off by more than half a percent");
+                        A.True(read >= last, v.ToString("R") + " prints as <" + s + ">, smaller than the number before it (" + last.ToString("R") + ")");
+                        last = read;
+                        A.Eq("-" + s, NumberFormat.Short(-v));
+                        looked++;
+                    }
+                }
+            A.True(looked > 2000);
+            // across the whole range in small steps: the reading never goes backwards
+            double prev = 0;
+            for (double e = 0; e < 300; e += 0.0137)
+            {
+                double v = Math.Pow(10, e), read = Reading(NumberFormat.Short(v));
+                A.True(read >= prev, v.ToString("R") + " reads " + read.ToString("R") + " after " + prev.ToString("R"));
+                prev = read;
+            }
+            // under a thousand the number is cut (999.9 is "999"), and nothing ever prints as minus zero
+            foreach (double tiny in new[] { -0.04, -0.049, -1e-9, -double.Epsilon, -0.0 }) A.Eq("0", NumberFormat.Short(tiny));
+            A.Eq("-0.1", NumberFormat.Short(-0.05001)); A.Eq("-0.5", NumberFormat.Short(-0.5)); A.Eq("-999", NumberFormat.Short(-999.99)); A.Eq("-1.00K", NumberFormat.Short(-1000));
         }
 
         // ------------------------------------------------------------------ text tables
@@ -230,6 +278,169 @@ namespace RatRpg.Sim
                 }
             }
             finally { Loc.Lang = keep; }
+        }
+
+        [Test] public static void Loc_EnglishIsEnglish_KoreanIsKorean_LineBreaksAgree()
+        {
+            var hangul = new Regex("[\uAC00-\uD7A3]");
+            var bad = new List<string>();
+            int same = 0;
+            foreach (var kv in Loc.Entries)
+            {
+                string ko = kv.Value[0], en = kv.Value[1];
+                if (hangul.IsMatch(en)) bad.Add(kv.Key + ": the English text has Korean in it: " + en);
+                // a Korean text without a single Korean letter is fine only when it is the same sign in both ("x10", "Lv.{0}")
+                if (!hangul.IsMatch(ko) && ko != en && Regex.IsMatch(ko, "[A-Za-z]{3,}")) bad.Add(kv.Key + ": the Korean text is not Korean: " + ko);
+                if (ko == en) same++;
+                if (ko.Split('\n').Length != en.Split('\n').Length) bad.Add(kv.Key + ": " + (ko.Split('\n').Length - 1) + " line breaks in Korean, " + (en.Split('\n').Length - 1) + " in English");
+                if (ko.Contains("\r") || en.Contains("\r") || ko.Contains("\t") || en.Contains("\t")) bad.Add(kv.Key + ": a tab or carriage return");
+            }
+            A.True(bad.Count == 0, string.Join("\n    ", bad));
+            A.True(same < 25, "texts that are the same in both languages (signs, not words): " + same);
+        }
+
+        [Test] public static void Loc_KoreanParticles_AreResolved_ForEveryTextThatHasOne()
+        {
+            // "{0}을(를)" picks 을 or 를 from the name before it. With Korean names in every hole no neutral form may be left,
+            // and a particle after a plain Latin word would stay neutral on screen for good
+            string keep = Loc.Lang;
+            try
+            {
+                Loc.Lang = "ko";
+                string[] neutral = { "이(가)", "을(를)", "은(는)", "과(와)", "아(야)" };
+                var closed = new object[] { "체린", "도톨", "밤톨", "호둑", "콩알", "찍찍", "솔방울", "버섯", "약초꾼", "불씨" };   // all end on a consonant
+                var open = new object[] { "도토", "체리", "모모", "루루", "보리", "수수", "꼬리", "치치", "호두", "누룽지" };          // all end on a vowel
+                int with = 0;
+                foreach (var kv in Loc.Entries)
+                {
+                    string raw = kv.Value[0];
+                    if (!neutral.Any(n => raw.Contains(n))) continue;
+                    with++;
+                    foreach (var args in new[] { closed, open })
+                    {
+                        string text = Loc.F(kv.Key, args);
+                        foreach (var n in neutral) A.True(!text.Contains(n), kv.Key + " still shows " + n + ": " + text);
+                    }
+                }
+                A.True(with >= 3, "texts with a particle to pick: " + with);
+            }
+            finally { Loc.Lang = keep; }
+        }
+
+        /// <summary>How many arguments a call passes after the key: commas at the call's own depth, strings and nested calls skipped.</summary>
+        private static int ArgsAfterKey(string src, int from)
+        {
+            int depth = 1, args = 0; char quote = '\0';
+            for (int i = from; i < src.Length && depth > 0; i++)
+            {
+                char c = src[i];
+                if (quote != '\0') { if (c == '\\') i++; else if (c == quote) quote = '\0'; }
+                else if (c == '"' || c == '\'') quote = c;
+                else if (c == '(' || c == '[' || c == '{') depth++;
+                else if (c == ')' || c == ']' || c == '}') depth--;
+                else if (c == ',' && depth == 1) args++;
+            }
+            return args;
+        }
+
+        [Test] public static void Loc_F_CallSites_PassWhatTheTextTakes()
+        {
+            // Loc.F("key", a, b) with a text that has {2} shows the raw text, braces and all (string.Format throws, F falls
+            // back). Every call with a literal key is counted against the text in both languages.
+            string root = Kit.RepoRoot();
+            A.True(root != null, "repo root");
+            var table = new Dictionary<string, string[]>();
+            foreach (var kv in Loc.Entries) table[kv.Key] = kv.Value;
+            var call = new Regex(@"Loc\.F\(\s*""([a-z0-9_]+)""");
+            var bad = new List<string>();
+            int calls = 0;
+            foreach (var f in System.IO.Directory.GetFiles(System.IO.Path.Combine(root, "RatRpg", "Assets", "Scripts"), "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                if (System.IO.Path.GetFileName(f) == "PixelArt.cs") continue;
+                string src = System.IO.File.ReadAllText(f);
+                foreach (Match m in call.Matches(src))
+                {
+                    string[] text;
+                    if (!table.TryGetValue(m.Groups[1].Value, out text)) continue; // a missing key is Loc_KeysWrittenInCode_Exist's business
+                    calls++;
+                    int passed = ArgsAfterKey(src, m.Index + m.Length), need = 0;
+                    foreach (var t in text) foreach (int h in Holes(t)) need = Math.Max(need, h + 1);
+                    int line = 1;
+                    for (int i = 0; i < m.Index; i++) if (src[i] == '\n') line++;
+                    if (passed < need) bad.Add(System.IO.Path.GetFileName(f) + ":" + line + " Loc.F(\"" + m.Groups[1].Value + "\") passes " + passed + " of the " + need + " arguments its text takes");
+                    else if (passed > need) bad.Add(System.IO.Path.GetFileName(f) + ":" + line + " Loc.F(\"" + m.Groups[1].Value + "\") passes " + passed + " arguments, the text only takes " + need);
+                }
+            }
+            A.True(calls > 120, "call sites looked at: " + calls);
+            A.True(bad.Count == 0, bad.Count + " calls do not match their text:\n    " + string.Join("\n    ", bad.Take(30)));
+            // the counter itself
+            A.Eq(0, ArgsAfterKey("\"k\")", 3)); A.Eq(2, ArgsAfterKey("\"k\", a(1, 2), \"x,y\")", 3)); A.Eq(1, ArgsAfterKey("\"k\", new[] { 1, 2 }[0]) + f(3, 4)", 3));
+        }
+
+        /// <summary>The text of a call's first argument, starting right after its opening parenthesis.</summary>
+        private static string FirstArg(string src, int from)
+        {
+            int depth = 1; char quote = '\0';
+            for (int i = from; i < src.Length; i++)
+            {
+                char c = src[i];
+                if (quote != '\0') { if (c == '\\') i++; else if (c == quote) quote = '\0'; continue; }
+                if (c == '"' || c == '\'') quote = c;
+                else if (c == '(' || c == '[' || c == '{') depth++;
+                else if (c == ')' || c == ']' || c == '}') { depth--; if (depth == 0) return src.Substring(from, i - from); }
+                else if (c == ',' && depth == 1) return src.Substring(from, i - from);
+            }
+            return src.Substring(from);
+        }
+
+        [Test] public static void Loc_KeysChosenByAConditionOrFromATable_Exist()
+        {
+            // Loc.Get(on ? "a" : "b"), Loc.Get("x_" + n), Loc.Get(Table[i]): the keys a plain-literal scan does not see.
+            // Every literal inside the first argument is a key (or, before a "+", the start of one); a table's entries are keys.
+            string root = Kit.RepoRoot();
+            A.True(root != null, "repo root");
+            var keys = new List<string>();
+            foreach (var kv in Loc.Entries) keys.Add(kv.Key);
+            var call = new Regex(@"Loc\.(?:Get|F)\(");
+            var literal = new Regex(@"""([^""\\]*)""");
+            var missing = new List<string>();
+            int sites = 0, tables = 0;
+            foreach (var f in System.IO.Directory.GetFiles(System.IO.Path.Combine(root, "RatRpg", "Assets", "Scripts"), "*.cs", System.IO.SearchOption.AllDirectories))
+            {
+                string name = System.IO.Path.GetFileName(f);
+                if (name == "PixelArt.cs") continue;
+                string src = System.IO.File.ReadAllText(f);
+                foreach (Match m in call.Matches(src))
+                {
+                    string arg = FirstArg(src, m.Index + m.Length);
+                    if (Regex.IsMatch(arg, @"^\s*""[^""\\]*""\s*$")) continue;       // a plain literal: Loc_KeysWrittenInCode_Exist
+                    int line = 1;
+                    for (int i = 0; i < m.Index; i++) if (src[i] == '\n') line++;
+                    var table = Regex.Match(arg, @"^\s*([A-Za-z_]\w*)\s*\[");
+                    if (table.Success)
+                    {
+                        var init = Regex.Match(src, @"\b" + table.Groups[1].Value + @"\s*=\s*(?:new\s*(?:string\s*)?\[\s*\]\s*)?\{([^}]*)\}");
+                        if (!init.Success) continue;
+                        tables++;
+                        foreach (Match lit in literal.Matches(init.Groups[1].Value))
+                            if (!Loc.Has(lit.Groups[1].Value)) missing.Add(name + ":" + line + " table " + table.Groups[1].Value + " names \"" + lit.Groups[1].Value + "\"");
+                        continue;
+                    }
+                    bool any = false;
+                    foreach (Match lit in literal.Matches(arg))
+                    {
+                        string before = arg.Substring(0, lit.Index).TrimEnd(), after = arg.Substring(lit.Index + lit.Length).TrimStart();
+                        if (before.EndsWith("+")) continue;                               // the middle or end of a built key
+                        any = true;
+                        string key = lit.Groups[1].Value;
+                        bool ok = after.StartsWith("+") ? keys.Exists(k => k.StartsWith(key, StringComparison.Ordinal)) : Loc.Has(key);
+                        if (!ok) missing.Add(name + ":" + line + " " + (after.StartsWith("+") ? "prefix " : "") + "\"" + key + "\" in Loc." + (src[m.Index + 4] == 'G' ? "Get" : "F") + "(" + arg.Trim() + ")");
+                    }
+                    if (any) sites++;
+                }
+            }
+            A.True(sites >= 10 && tables >= 2, "the scan saw " + sites + " built or chosen keys and " + tables + " tables");
+            A.True(missing.Count == 0, missing.Count + " text keys that code can ask for do not exist:\n    " + string.Join("\n    ", missing));
         }
     }
 }
