@@ -99,7 +99,8 @@ def _spec_raw(key):
                      ((0, 0, 51, 16), {'f8a6ab': EAR_IN, 'c898a0': EAR_S}),
                      ((36, 35, 42, 45), {'f8a6ab': TAIL, 'c898a0': TAIL_S}),
                      ((19, 45, 32, 45), {'f8a6ab': SKIN_S}),
-                     ((6, 36, 16, 43), {'fbfbfa': 'ffd860', 'fddec9': 'fff2c0', '444547': '46424c', '27282a': '34303a'}),   # lantern
+                     ((6, 36, 13, 43), {'fbfbfa': 'ffd860', 'fddec9': 'fff2c0', '444547': '48444e', '27282a': '36323c'}),   # lantern: its own two greys, so a recoloured dress (MemberLook.Outfit) leaves the iron dark
+                     ((14, 36, 16, 43), {'fbfbfa': 'ffd860', 'fddec9': 'fff2c0'}),
                      ((14, 31, 38, 49), {'444547': '46424c', '27282a': '34303a', '1b1b1b': '34303a'})],   # dress, boots
             eyes=((18, 22, 'L'), (29, 33, 'R')), eye_y=20,
             eye_clear=((17, 21, 22, 24), (18, 20, 22, 20), (29, 21, 34, 24), (29, 20, 33, 20)),

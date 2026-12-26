@@ -735,6 +735,15 @@ namespace RatRpg.Sim
                 var got = MemberLook.Apply(herb, m);
                 A.True(got.Palette.Values.Contains("88ae7a") && !got.Palette.Values.Contains("86ac78"), "look " + look + ": sprout green kept, dress green gone");
             }
+            // and the hearth keeper's lantern stays dark iron whatever her dress (its greys are its own)
+            var ember = PixelArt.Get("hero_embermage");
+            for (int look = 0; look < 200; look++)
+            {
+                var m = Rat(HeroClass.EmberMage, look);
+                if (MemberLook.OutfitOf(m) == 0) continue;
+                var got = MemberLook.Apply(ember, m);
+                A.True(got.Palette.Values.Contains("48444e") && !got.Palette.Values.Contains("46424c"), "look " + look + ": lantern grey kept, dress grey gone");
+            }
         }
     }
 }
