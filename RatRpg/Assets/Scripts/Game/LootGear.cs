@@ -14,7 +14,7 @@ namespace RatRpg.Unity
     /// </summary>
     public sealed class GearTab : ITab
     {
-        private const float SideWide = 244f, SideNarrow = 212f, TileGap = 4f;
+        private const float SideWide = 244f, SideNarrow = 224f, TileGap = 4f;
 
         private UiRoot _ui;
         private RectTransform _area, _list, _scroll, _side, _detail;
@@ -59,7 +59,7 @@ namespace RatRpg.Unity
         }
 
         /// <summary>What a tile shows of an item. Not its zone: that moves for all gear at once (the detail card watches it).</summary>
-        private static string Mark(Item it) { return it == null ? "0" : it.Id + ":" + it.Rerolls; }
+        private static string Mark(Item it) { return it == null ? "0" : it.Id + ":" + it.Rerolls + (it.Pinned ? "p" : ""); }
 
         private string Signature()
         {
@@ -70,7 +70,7 @@ namespace RatRpg.Unity
             foreach (var it in s.Inventory) sb.Append(Mark(it)).Append(',');
             sb.Append('f').Append(s.FocusTag).Append(s.ChestsOpened > 0 ? 'c' : '-').Append('s').Append(_selected == null ? 0 : _selected.Id);
             sb.Append('k').Append(s.KeepMinRarity);
-            for (int i = 0; i < HeroDef.Count; i++) sb.Append(s.IsHired((HeroClass)i) ? 'h' : '-');
+            for (int i = 0; i < s.PartySlots; i++) sb.Append(s.IsHiredAt(i) ? 'h' : '-').Append(s.Party[i]);
             return sb.ToString();
         }
 
@@ -94,14 +94,26 @@ namespace RatRpg.Unity
             _flashAffix = -1;
         }
 
-        /// <summary>The hero wearing an item, -1 = in the bag, -2 = gone.</summary>
+        /// <summary>The party slot an item is worn in, -1 = in the bag, -2 = gone.</summary>
         private static int Owner(Game g, Item it)
         {
             for (int i = 0; i < g.S.Equipped.Length; i++) if (g.S.Equipped[i] == it) return i / 3;
             return g.S.Inventory.Contains(it) ? -1 : -2;
         }
 
-        private static string ShortName(HeroClass h) { var w = Loc.HeroName(h).Split(' '); return w[w.Length - 1]; }
+        /// <summary>Who stands in a party slot ("지킴이 도토"), or the seat's own line when nobody does.</summary>
+        public static string SlotName(Game g, int slot)
+        {
+            var m = g.SlotMember(slot);
+            return m != null ? MemberDef.NameOf(m) : Game.IsHomeSlot(slot) ? Loc.HeroName((HeroClass)slot) : Loc.F("seat_empty", slot + 1);
+        }
+
+        /// <summary>The rat's own name ("도토", "Doto"): two of a class can be in the party.</summary>
+        public static string ShortName(Game g, int slot)
+        {
+            var w = SlotName(g, slot).Split(' ');
+            return Loc.Lang == "ko" ? w[w.Length - 1] : w[0];
+        }
 
         // ------------------------------------------------------------------ left: heroes and bag
 
@@ -112,35 +124,71 @@ namespace RatRpg.Unity
             SynergyStrip(g);
             FocusRow(g);
             HeroCards(g);
+            // a full bag says what happens next: the rule would otherwise only show as pieces that vanish (12-26)
+            bool full = g.S.Inventory.Count >= Balance.InventoryCap;
             var head = UiKit.Row("StashHead", _list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
-            var ht = UiKit.Text("T", head, Loc.F("inventory", g.S.Inventory.Count, Balance.InventoryCap) + "   " +
-                UiKit.Rich(Loc.F("keep_rarity", Loc.Get("rarity_" + g.S.KeepMinRarity)), UiKit.TextDim), 11);
+            var ht = UiKit.Text("T", head, UiKit.Rich(Loc.F("inventory", g.S.Inventory.Count, Balance.InventoryCap), full ? UiKit.Accent : UiKit.TextColor) + "   " +
+                UiKit.Rich(full ? Loc.Get("stash_full") : Loc.F("keep_rarity", Loc.Get("rarity_" + g.S.KeepMinRarity)), UiKit.TextDim), 11);
             UiKit.Place(ht.rectTransform, 0, 0, 1, 1, 6, 0, 0, 0);
+            ht.raycastTarget = true;
+            UiKit.Tooltip(ht, () => Loc.F("stash_tip", Loc.Get("rarity_" + _ui.Game.S.KeepMinRarity)));
             Bag(g);
         }
 
-        /// <summary>Two cards to a row: the hero's face and name, and the three slots as tiles.</summary>
+        /// <summary>
+        /// Two cards to a row: a rat's face and name, and the three slots as tiles — everyone on the expedition, free seats
+        /// too. Gear nobody wears yet (right after a migration: the heroes come back one by one) follows, faint, under a line
+        /// saying it waits; it used to look lost.
+        /// </summary>
         private void HeroCards(Game g)
         {
-            var hired = new List<HeroClass>();
-            for (int i = 0; i < HeroDef.Count; i++) if (g.S.IsHired((HeroClass)i)) hired.Add((HeroClass)i);
+            var here = new List<int>();
+            var waits = new List<int>();
+            for (int i = 0; i < g.PartySlots; i++)
+                if (g.SlotHired(i)) here.Add(i);
+                else if (g.SlotEquipped(i, ItemSlot.Weapon) != null || g.SlotEquipped(i, ItemSlot.Armor) != null || g.SlotEquipped(i, ItemSlot.Charm) != null) waits.Add(i);
+            Cards(g, here, false);
+            if (waits.Count == 0) return;
+            var line = UiKit.Row("WaitHead", _list, 18, UiKit.WithAlpha(UiKit.Bg, 0f));
+            var t = UiKit.Text("T", line, Loc.Get("gear_waiting"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
+            UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 0, 0, 0);
+            Cards(g, waits, true);
+        }
+
+        private const int FaceW = 26, FaceH = 26; // the head cut out of the hero sprite
+
+        private void Cards(Game g, List<int> slots, bool waiting)
+        {
             float cardW = (ListW - TileGap) / 2;
-            const int faceW = 26, faceH = 26;
-            float px = Fit(_list, faceW + 3 * 24, cardW - 16), tile = 24 * px, cardH = 18 + tile + 6;
+            float px = Fit(_list, FaceW + 3 * 24, cardW - 16), tile = 24 * px, cardH = 18 + tile + 6;
             RectTransform row = null;
-            for (int n = 0; n < hired.Count; n++)
+            for (int n = 0; n < slots.Count; n++)
             {
-                var h = hired[n];
+                int slot = slots[n];
                 if (n % 2 == 0) row = UiKit.Row("Heroes", _list, cardH, UiKit.WithAlpha(UiKit.Bg, 0f));
-                var card = UiKit.Image("Hero", row, UiKit.PanelLight).rectTransform;
+                var card = UiKit.Image(waiting ? "Waiting" : "Hero", row, waiting ? UiKit.WithAlpha(UiKit.PanelLight, 0.45f) : UiKit.PanelLight).rectTransform;
                 UiKit.Place(card, n % 2 * 0.5f, 0, n % 2 * 0.5f + 0.5f, 1, n % 2 == 0 ? 0 : TileGap / 2, 0, n % 2 == 0 ? TileGap / 2 : 0, 0);
-                var name = UiKit.Text("Name", card, Loc.HeroName(h), 11);
+                var name = UiKit.Text("Name", card, SlotName(g, slot), 11, TextAnchor.MiddleLeft, waiting ? UiKit.TextDim : UiKit.TextColor);
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, 6, -18, 4, 0);
-                var face = LootArt.Pic("Face", card, LootArt.Crop("hero_" + HeroDef.Get(h).Key, 8, 4, faceW, faceH), px);
-                UiKit.PlaceAt(face.rectTransform, 0, 0, 3, 3, faceW * px, faceH * px, 0, 0);
+                var body = UiKit.Rect("Body", card);
+                UiKit.Place(body, 0, 0, 1, 1);
+                if (waiting) body.gameObject.AddComponent<CanvasGroup>().alpha = 0.7f;
+                if (!g.SlotEmpty(slot)) Face(body, g.SlotClass(slot), g.SlotMember(slot), px, 3, 3);
                 for (int s = 0; s < 3; s++)
-                    TileButton("Slot", card, g.S.GetEquipped(h, (ItemSlot)s), (ItemSlot)s, px, faceW * px + 6 + s * (tile + 3), 3, false);
+                    TileButton(waiting ? "WaitSlot" : "Slot", body, g.SlotEquipped(slot, (ItemSlot)s), (ItemSlot)s, px, FaceW * px + 6 + s * (tile + 3), 3, false);
             }
+        }
+
+        /// <summary>A rat's head in its own colours, cut out of its sprite by a mask (a cut sprite would lose its hair style).</summary>
+        private static void Face(Transform parent, HeroClass h, Member m, float px, float x, float y)
+        {
+            var hole = UiKit.Rect("Face", parent);
+            UiKit.PlaceAt(hole, 0, 0, x, y, FaceW * px, FaceH * px, 0, 0);
+            hole.gameObject.AddComponent<RectMask2D>();
+            var img = UiKit.Image("Pic", hole, Color.white);
+            img.sprite = m != null ? PartyTab.MemberFace(m) : SpriteFactory.Get("hero_" + HeroDef.Get(h).Key);
+            if (img.sprite == null) { img.enabled = false; return; }
+            UiKit.PlaceAt(img.rectTransform, 0, 1, -8 * px, 4 * px, img.sprite.rect.width * px, img.sprite.rect.height * px, 0, 1);
         }
 
         /// <summary>The bag: every place it has, filled ones as tiles; ▲ = someone would gain by wearing it.</summary>
@@ -170,13 +218,20 @@ namespace RatRpg.Unity
             if (it == null) { UiKit.Tooltip(b, () => Loc.F("gear_slot_empty", Loc.Get("slot_" + (int)slot))); return; }
             if (inBag && Gain(g, it, BestFor(g, it)) > 0)
             {
-                var up = UiKit.Image("Up", b.transform, UiKit.Bg); // a dark corner: the arrow reads on any picture
-                UiKit.PlaceAt(up.rectTransform, 1, 0, -px, px, 14, 14, 1, 0);
+                var up = UiKit.Image("Up", b.transform, UiKit.Bg); // a dark corner: the arrow reads on any picture (a pin's corner; the bag has no pins)
+                UiKit.PlaceAt(up.rectTransform, 0, 0, px, px, 14, 14, 0, 0);
                 var ut = UiKit.Text("T", up.transform, "▲", 11, TextAnchor.MiddleCenter, UiKit.Good);
                 UiKit.Place(ut.rectTransform, 0, 0, 1, 1, -1, -1, -1, -1);
             }
+            if (it.Pinned)
+            {
+                var pin = UiKit.Image("Pinned", b.transform, UiKit.Bg); // same dark corner: put on by hand, stays
+                var art = LootArt.Pic("Pin", pin.transform, "icon_pin", LootArt.Snap(pin.transform, 1));
+                UiKit.PlaceAt(pin.rectTransform, 0, 0, px, px, art.rectTransform.sizeDelta.x + 2, art.rectTransform.sizeDelta.y + 2, 0, 0);
+                UiKit.PlaceAt(art.rectTransform, 0.5f, 0.5f, 0, 0, art.rectTransform.sizeDelta.x, art.rectTransform.sizeDelta.y);
+            }
             if (it.Id == _flashId) TileFlash.On(b.transform);
-            UiKit.Tooltip(b, () => Describe(it, _ui.Game.ForgeMult));
+            UiKit.Tooltip(b, () => Describe(it, _ui.Game.ForgeMult) + (it.Pinned ? "\n" + UiKit.Rich(Loc.Get("gear_pinned"), UiKit.Accent) : ""));
         }
 
         /// <summary>The item's name without its rarity word ("약초 지팡이"): the tile's frame colour already says the rarity.</summary>
@@ -205,10 +260,43 @@ namespace RatRpg.Unity
             UiKit.PlaceAt(badge.rectTransform, 1, 1, 1, 1, badge.rectTransform.sizeDelta.x, badge.rectTransform.sizeDelta.y, 1, 1);
         }
 
+        // ---- how well a piece rolled: with gear kept for good this is all that sets two pieces of a rarity apart (12-26)
+
+        /// <summary>A roll's place between the worst (0) and the best (1) there is.</summary>
+        public static float RollOf(double roll, bool main)
+        {
+            double lo = main ? Balance.ItemMainRollMin : Balance.AffixRollMin, hi = main ? Balance.ItemMainRollMax : Balance.AffixRollMax;
+            return hi <= lo ? 1 : Mathf.Clamp01((float)((roll - lo) / (hi - lo)));
+        }
+
+        /// <summary>The whole piece: its main number and its options, averaged.</summary>
+        public static float Quality(Item it)
+        {
+            float sum = 0; int n = 0;
+            if (it.Slot != ItemSlot.Charm) { sum += RollOf(it.MainRoll, true); n++; }
+            foreach (var a in it.Affixes) { sum += RollOf(a.Roll, false); n++; }
+            return n == 0 ? 0 : sum / n;
+        }
+
+        /// <summary>0..4 for a word and a colour: poor, so-so, fair, good, superb.</summary>
+        public static int Grade(float q) { return Mathf.Clamp((int)(q * 5), 0, 4); }
+        public static readonly Color[] RollColors = { UiKit.Hex("a398a8"), UiKit.TextDim, UiKit.TextColor, UiKit.Good, UiKit.Accent };
+
+        /// <summary>A thin bar filled as far as the roll went, in the roll's colour.</summary>
+        private static void RollBar(Transform parent, float q, float left, float right, float y, float h)
+        {
+            var track = UiKit.Image("Roll", parent, UiKit.WithAlpha(UiKit.Bg, 0.9f));
+            UiKit.Place(track.rectTransform, 0, 0, 1, 0, left, y, right, -(y + h));
+            var fill = UiKit.Image("RollFill", track.transform, RollColors[Grade(q)]);
+            UiKit.Place(fill.rectTransform, 0, 0, Mathf.Max(0.04f, q), 1);
+        }
+
         /// <summary>The whole item in words, keywords included (the hover text).</summary>
         public static string Describe(Item it, double forgeMult)
         {
             var sb = new StringBuilder(Loc.ItemDescription(it, forgeMult));
+            int q = Grade(Quality(it));
+            sb.Append('\n').Append(Loc.Get("roll")).Append(' ').Append(UiKit.Rich(Loc.Get("roll_" + q), RollColors[q]));
             foreach (var k in it.Keywords)
                 sb.Append('\n').Append(UiKit.Rich(Loc.Get(KeywordDef.LocKey(k)) + " [" + Loc.Get(KeywordDef.TagLocKey(KeywordDef.TagOf(k))) + "]", UiKit.Accent)).Append(" — ").Append(Loc.Get(KeywordDef.DescLocKey(k)));
             return sb.ToString();
@@ -222,8 +310,8 @@ namespace RatRpg.Unity
         {
             var row = UiKit.Row("Synergy", _list, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
             var tags = new List<KeywordTag>();
-            for (int t = 0; t < KeywordDef.TagCount; t++) if (g.TagCount((KeywordTag)t) > 0) tags.Add((KeywordTag)t);
-            tags.Sort((a, b) => g.TagCount(b).CompareTo(g.TagCount(a)));
+            for (int t = 0; t < KeywordDef.TagCount; t++) if (g.BuildTagCount((KeywordTag)t) > 0) tags.Add((KeywordTag)t);
+            tags.Sort((a, b) => g.BuildTagCount(b).CompareTo(g.BuildTagCount(a)));
             if (tags.Count == 0)
             {
                 var none = UiKit.Text("None", row, Loc.Get("gear_synergy_none"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
@@ -234,7 +322,9 @@ namespace RatRpg.Unity
             foreach (var tag in tags)
             {
                 var tg = tag;
-                int n = g.TagCount(tag), tier = g.TagTier(tag);
+                // the build as it stands, waiting gear included; what of it does not fight yet is faint (QA2-01)
+                int n = g.BuildTagCount(tag), tier = g.TagTier(tag), built = g.BuildTagTier(tag);
+                bool waits = g.TagCount(tag) < n;
                 var chip = UiKit.Image("TagChip", row, tier > 0 ? UiKit.WithAlpha(UiKit.Good, 0.18f) : UiKit.WithAlpha(UiKit.Bg, 0.5f));
                 float w = 24 + 4 + LootArt.Width(Loc.Get(KeywordDef.TagLocKey(tag)) + " " + n, 11) + 6 + 3 * 7 + 6;
                 UiKit.PlaceAt(chip.rectTransform, 0, 0.5f, x, 0, w, 22, 0, 0.5f);
@@ -243,11 +333,11 @@ namespace RatRpg.Unity
                 icon.raycastTarget = false;
                 float ip = 12 * LootArt.Snap(icon.transform, 1.4f);
                 UiKit.PlaceAt(icon.rectTransform, 0, 0.5f, 12, 0, ip, ip);
-                var lt = UiKit.Text("Count", chip.transform, Loc.Get(KeywordDef.TagLocKey(tag)) + " " + UiKit.Rich(n.ToString(), UiKit.Accent), 11, TextAnchor.MiddleLeft);
+                var lt = UiKit.Text("Count", chip.transform, Loc.Get(KeywordDef.TagLocKey(tag)) + " " + UiKit.Rich(n.ToString(), waits ? UiKit.TextDim : UiKit.Accent), 11, TextAnchor.MiddleLeft, waits && tier == 0 ? UiKit.TextDim : UiKit.TextColor);
                 UiKit.Place(lt.rectTransform, 0, 0, 1, 1, 25, 0, 3 * 7 + 6, 0);
                 for (int p = 0; p < 3; p++)
                 {
-                    var pip = UiKit.Image("Pip", chip.transform, p < tier ? UiKit.Good : UiKit.WithAlpha(UiKit.TextDim, 0.45f));
+                    var pip = UiKit.Image(p >= tier && p < built ? "PipWaits" : "Pip", chip.transform, p < tier ? UiKit.Good : p < built ? UiKit.WithAlpha(UiKit.Good, 0.45f) : UiKit.WithAlpha(UiKit.TextDim, 0.45f));
                     pip.raycastTarget = false;
                     UiKit.PlaceAt(pip.rectTransform, 1, 0.5f, -(6 + (2 - p) * 7), 0, 5, 5, 1, 0.5f);
                 }
@@ -263,7 +353,7 @@ namespace RatRpg.Unity
         private void FocusRow(Game g)
         {
             bool any = g.S.ChestsOpened > 0 || g.S.FocusTag >= 0;
-            for (int t = 0; t < KeywordDef.TagCount && !any; t++) any = g.TagCount((KeywordTag)t) > 0;
+            for (int t = 0; t < KeywordDef.TagCount && !any; t++) any = g.BuildTagCount((KeywordTag)t) > 0;
             if (!any) return;
             var row = UiKit.Row("Focus", _list, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
             string label = Loc.Get("gear_focus");
@@ -300,7 +390,7 @@ namespace RatRpg.Unity
             var sb = new StringBuilder();
             for (int t = 0; t < KeywordDef.TagCount; t++)
             {
-                if (g.TagCount((KeywordTag)t) == 0) continue;
+                if (g.BuildTagCount((KeywordTag)t) == 0) continue;
                 if (sb.Length > 0) sb.Append("\n\n");
                 sb.Append(SynergyTip(g, (KeywordTag)t));
             }
@@ -310,13 +400,14 @@ namespace RatRpg.Unity
         /// <summary>"Ember 3 — ★ 2: Burns x1.5 / 4: … (1 more) / 6: …"</summary>
         public static string SynergyTip(Game g, KeywordTag tag)
         {
-            int n = g.TagCount(tag);
+            int n = g.BuildTagCount(tag), live = g.TagCount(tag);
             var sb = new StringBuilder(UiKit.Rich(Loc.Get(KeywordDef.TagLocKey(tag)) + " " + n, UiKit.Accent));
+            if (live < n) sb.Append("  ").Append(UiKit.Rich(Loc.F("gear_synergy_waits", n - live), UiKit.TextDim)); // right after a migration
             for (int tier = 1; tier <= 3; tier++)
             {
                 int need = Balance.SynergyThresholds[tier - 1];
                 string line = KeywordDef.TierText(tag, tier);
-                sb.Append('\n').Append(n >= need ? UiKit.Rich("★ " + line, UiKit.Good) : UiKit.Rich("☆ " + line + "  " + Loc.F("gear_synergy_more", need - n), UiKit.TextDim));
+                sb.Append('\n').Append(live >= need ? UiKit.Rich("★ " + line, UiKit.Good) : n >= need ? UiKit.Rich("★ " + line + "  " + Loc.Get("gear_synergy_soon"), UiKit.TextDim) : UiKit.Rich("☆ " + line + "  " + Loc.F("gear_synergy_more", need - n), UiKit.TextDim));
             }
             return sb.ToString();
         }
@@ -367,24 +458,48 @@ namespace RatRpg.Unity
             Tile(pic.transform, it, it.Slot, px);
             if (it.Id == _flashId && _flashAffix < 0) TileFlash.On(pic.transform);
             var title = UiKit.Text("Name", head, UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]) + "\n" +
-                UiKit.Rich(owner >= 0 ? Loc.F("gear_worn_by", ShortName((HeroClass)owner)) : Loc.Get("gear_in_bag"), UiKit.TextDim), 12, TextAnchor.MiddleLeft);
+                UiKit.Rich(owner < 0 ? Loc.Get("gear_in_bag") : Loc.F(g.SlotHired(owner) ? "gear_worn_by" : "gear_waits_for", g.SlotEmpty(owner) ? SlotName(g, owner) : ShortName(g, owner)), UiKit.TextDim), 12, TextAnchor.MiddleLeft);
             UiKit.Place(title.rectTransform, 0, 0, 1, 1, tile + 14, 0, 4, 0);
 
-            Words(Loc.F("gear_follows_zone", g.S.GearZone), 6, UiKit.TextDim);
-            // numbers, each option with its reroll
-            if (it.Slot != ItemSlot.Charm) Words(Loc.F("item_main_" + (int)it.Slot, Math.Round(it.MainPct * g.ForgeMult)));
+            if (it.Pinned)
+            {
+                Words(Loc.Get("gear_pinned"), 6, UiKit.Accent);
+                Wide("Unpin", Loc.Get("gear_unpin"), () => { it.Pinned = false; Sfx.Play("card", 0.7f); Refresh(); }, UiKit.BtnColor, () => Loc.Get("gear_unpin_tip"));
+            }
+            // how well it rolled as a whole, in a word and a bar; what the numbers follow is on hover
+            float all = Quality(it);
+            var qr = UiKit.Row("Quality", _detail, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
+            string word = Loc.Get("roll_" + Grade(all));
+            var qt = UiKit.Text("T", qr, Loc.Get("roll") + " " + UiKit.Rich(word, RollColors[Grade(all)]), 12);
+            float qw = LootArt.Width(Loc.Get("roll") + " " + word, 12) + 10;
+            UiKit.PlaceAt(qt.rectTransform, 0, 0.5f, 6, 0, qw, 18, 0, 0.5f);
+            RollBar(qr, all, 6 + qw, 6, 7, 6);
+            qr.GetComponent<Image>().raycastTarget = true;
+            UiKit.Tooltip(qr, () => Loc.Get("roll_tip") + "\n" + Loc.F("gear_follows_zone", _ui.Game.S.GearZone));
+            // numbers, each with how far its roll went, each option with its reroll
+            if (it.Slot != ItemSlot.Charm)
+            {
+                var mr = UiKit.Row("Main", _detail, 24, UiKit.WithAlpha(UiKit.Bg, 0.3f));
+                var mt = UiKit.Text("T", mr, Loc.F("item_main_" + (int)it.Slot, Math.Round(it.MainPct * g.ForgeMult)), 12);
+                UiKit.Place(mt.rectTransform, 0, 0, 1, 1, 6, 6, 6, 0);
+                RollBar(mr, RollOf(it.MainRoll, true), 6, 100, 2, 3);
+            }
             double rc = g.RerollCost(it);
             for (int i = 0; i < it.Affixes.Count; i++)
             {
                 int ix = i;
                 var a = it.Affixes[i];
                 bool forged = a.Type == AffixType.DmgPct || a.Type == AffixType.HpPct || a.Type == AffixType.GoldPct;
-                var row = UiKit.Row("Affix", _detail, 22, UiKit.WithAlpha(UiKit.Bg, 0.3f));
-                var t = UiKit.Text("T", row, Loc.F("affix_" + (int)a.Type, Math.Round(forged ? a.Value * g.ForgeMult : a.Value, 1)), 12);
-                UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 0, 96, 0);
+                var row = UiKit.Row("Affix", _detail, 24, UiKit.WithAlpha(UiKit.Bg, 0.3f));
+                string says = Loc.F("affix_" + (int)a.Type, Math.Round(forged ? a.Value * g.ForgeMult : a.Value, 1));
+                var t = UiKit.Text("T", row, says, 12);
+                OneLine(t, DetailW - 104, 12, says);
+                UiKit.Place(t.rectTransform, 0, 0, 1, 1, 6, 6, 96, 0);
+                RollBar(row, RollOf(a.Roll, false), 6, 100, 2, 3);
                 var b = UiKit.Button("Reroll", row, Loc.F("gear_reroll", NumberFormat.Short(rc)), () => _ui.Runner.Act(() => g.Reroll(it, ix)), 11);
                 UiKit.Place((RectTransform)b.transform, 1, 0, 1, 1, -94, 1, 4, 1);
                 OreLabel(b);
+                OneLine(UiKit.Label(b), 94 - 4 - 20, 11, UiKit.Label(b).text, NumberFormat.Short(rc)); // from 1000 on the word has no room: the ore and the price stay (QA2-12)
                 b.interactable = g.CanReroll(it, i);
                 UiKit.Tooltip(b, () => Loc.F("gear_reroll_tip", NumberFormat.Short(_ui.Game.RerollCost(it)), NumberFormat.Short(_ui.Game.S.Ore)));
                 if (it.Id == _flashId && _flashAffix == i) TileFlash.On(row);
@@ -403,21 +518,38 @@ namespace RatRpg.Unity
                 Words(CompareLine(g, it));
                 RectTransform row = null;
                 int n = 0;
-                for (int i = 0; i < HeroDef.Count; i++)
+                for (int i = 0; i < g.PartySlots; i++)
                 {
-                    var h = (HeroClass)i;
-                    if (!g.S.IsHired(h)) continue;
+                    int slot = i;
+                    if (!g.SlotHired(i)) continue;
                     if (n % 2 == 0) row = UiKit.Row("EquipRow", _detail, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
                     double gain = Math.Round(Gain(g, it, i));
                     string by = gain > 0 ? UiKit.Rich("▲" + NumberFormat.Short(gain), UiKit.Good) : gain < 0 ? UiKit.Rich("▼" + NumberFormat.Short(-gain), UiKit.BadText) : UiKit.Rich("=", UiKit.TextDim);
-                    var b = UiKit.Button("Equip", row, ShortName(h) + " " + by, () => { _ui.Runner.Act(() => g.Equip(h, it)); Refresh(); }, 12);
+                    string label = ShortName(g, i) + " " + by;
+                    var b = UiKit.Button("Equip", row, label, () => { _ui.Runner.Act(() => g.EquipSlot(slot, it)); Refresh(); }, 12);
+                    OneLine(UiKit.Label(b), DetailW / 2 - 5.5f - 4, 12, label);
                     UiKit.Place((RectTransform)b.transform, n % 2 * 0.5f, 0, n % 2 * 0.5f + 0.5f, 1, n % 2 == 0 ? 4 : 1.5f, 0, n % 2 == 0 ? 1.5f : 4, 0);
-                    UiKit.Tooltip(b, () => Loc.F("gear_equip_tip", ShortName(h)) + "\n" + CompareLine(_ui.Game, it, (int)h));
+                    UiKit.Tooltip(b, () => Loc.F("gear_equip_tip", ShortName(_ui.Game, slot)) + "\n" + CompareLine(_ui.Game, it, slot));
                     n++;
                 }
             }
 
             if (owner < 0) Wide("Salvage", Loc.F("salvage", NumberFormat.Short(ItemGen.SalvageValue(it))), () => _ui.Runner.Act(() => g.SalvageFromInventory(it)), UiKit.Hex("7a4a4a"), null);
+        }
+
+        /// <summary>
+        /// Keeps a label on one line: its size, else a smaller one, else the next wording the same way (measured with the
+        /// face it really gets, <see cref="RosterKit.TextWidth"/>).
+        /// </summary>
+        public static void OneLine(Text t, float width, int size, params string[] wordings)
+        {
+            foreach (var says in wordings)
+                foreach (int s in new[] { size, 9 })
+                {
+                    UiKit.SetFontSize(t, s);
+                    UiKit.SetText(t, says);
+                    if (RosterKit.Fits(t, says, width)) return;
+                }
         }
 
         /// <summary>An ore lump before a price at the right end of a button.</summary>
@@ -443,22 +575,22 @@ namespace RatRpg.Unity
             return v;
         }
 
-        /// <summary>Power (the auto-equip's own score, about "% stronger") hero <paramref name="hero"/> would gain by wearing the item.</summary>
-        public static double Gain(Game g, Item it, int hero)
+        /// <summary>Power (the auto-equip's own score, about "% stronger") the rat in party slot <paramref name="slot"/> would gain by wearing the item.</summary>
+        public static double Gain(Game g, Item it, int slot)
         {
-            if (hero < 0) return 0;
-            var h = (HeroClass)hero;
-            var cur = g.S.GetEquipped(h, it.Slot);
+            if (slot < 0) return 0;
+            var h = g.SlotClass(slot);
+            var cur = g.SlotEquipped(slot, it.Slot);
             return g.EquipScore(it, h) - (cur == null ? 0 : g.EquipScore(cur, h));
         }
 
-        /// <summary>The hero this item helps most (as auto-equip sees it), or -1 if nobody is hired.</summary>
+        /// <summary>The party slot this item helps most (as auto-equip sees it), or -1 if nobody is hired.</summary>
         public static int BestFor(Game g, Item it)
         {
             int best = -1; double most = double.NegativeInfinity;
-            for (int i = 0; i < HeroDef.Count; i++)
+            for (int i = 0; i < g.PartySlots; i++)
             {
-                if (!g.S.IsHired((HeroClass)i)) continue;
+                if (!g.SlotHired(i)) continue;
                 double d = Gain(g, it, i);
                 if (d > most) { most = d; best = i; }
             }
@@ -467,12 +599,11 @@ namespace RatRpg.Unity
 
         public static string CompareLine(Game g, Item it) { return CompareLine(g, it, BestFor(g, it)); }
 
-        /// <summary>"vs Pip's Sling: Damage ▲12%  Crit ▼2%" — what changes if that hero swaps this in.</summary>
-        public static string CompareLine(Game g, Item it, int hero)
+        /// <summary>"vs Pip's Sling: Damage ▲12%  Crit ▼2%" — what changes if the rat in that slot swaps this in.</summary>
+        public static string CompareLine(Game g, Item it, int slot)
         {
-            if (hero < 0) return "";
-            var h = (HeroClass)hero;
-            var cur = g.S.GetEquipped(h, it.Slot);
+            if (slot < 0) return "";
+            var cur = g.SlotEquipped(slot, it.Slot);
             var a = Stats(it, g.ForgeMult);
             var b = Stats(cur, g.ForgeMult);
             var parts = new List<string>();
@@ -486,7 +617,7 @@ namespace RatRpg.Unity
             if (cur != null && cur.Legendary != LegendaryEffect.None && it.Legendary != cur.Legendary)
                 parts.Add(UiKit.Rich(Loc.Get("cmp_lose_legend"), UiKit.BadText));
             if (parts.Count == 0) parts.Add(UiKit.Rich(Loc.Get("cmp_same"), UiKit.TextDim));
-            string heroName = ShortName(h);
+            string heroName = ShortName(g, slot);
             string vs = cur == null ? Loc.F("cmp_vs_empty", heroName) : Loc.F("cmp_vs", heroName);
             return UiKit.Rich(vs, UiKit.TextDim) + " " + string.Join("  ", parts);
         }

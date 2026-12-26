@@ -212,22 +212,26 @@ namespace RatRpg.Unity
 
         private RectTransform DoRow(int col = 1) { return _page.Row("Do", RowH + 2, col, UiKit.WithAlpha(UiKit.Bg, 0f)); }
 
-        private static void DoButton(RectTransform row, float x0, float x1, string key, string label, string hintKey, Action act, bool danger = false)
+        private void DoButton(RectTransform row, float x0, float x1, string key, string label, string hintKey, Action act, bool danger = false)
         {
             var b = UiKit.Button("Do_" + key, row, label, act, 12);
             UiKit.Place((RectTransform)b.transform, x0, 0, x1, 1, x0 > 0 ? 2 : 0, 1, x1 < 1 ? 2 : 0, 1);
             var face = b.GetComponent<Image>();
             UiKit.SetFrame(face, "ui_button", LootArt.Snap(face.transform, 1), UiKit.Hex("8a5a34"));
             if (danger) face.color = UiKit.Hex("ffcfc8");
+            _wood.Add(face);
             UiKit.Label(b).color = LootArt.Ink; // the wood is light
             UiKit.Tooltip(b, () => Loc.Get(hintKey));
         }
 
         // ------------------------------------------------------------------ state
 
+        private readonly List<Image> _wood = new List<Image>();
+
         public void Refresh()
         {
             _page.Layout();
+            foreach (var w in _wood) w.pixelsPerUnitMultiplier = 1f / LootArt.Snap(w.transform, 1); // the text size may have changed right here
             foreach (var s in _rows)
             {
                 string full = s.Label();
