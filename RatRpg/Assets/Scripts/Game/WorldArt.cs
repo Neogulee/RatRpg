@@ -234,6 +234,32 @@ namespace RatRpg.Unity
             return C(fallback);
         }
 
+        /// <summary>
+        /// The ground's broken end (C's "ground_&lt;biome&gt;_end", drawn for the right; the left is its mirror image). The tiles
+        /// slide under a marching party and rarely stop at a whole tile, so wherever the piece only repeats the tile it takes
+        /// the tile's pixels from where the pattern is now (<paramref name="shift"/>: the tile column at the piece's left edge):
+        /// no seam, and the stones run on to the break. The break, its lip and its rubble stay put.
+        /// </summary>
+        public static Sprite GroundEnd(string biome, int shift, bool left)
+        {
+            return Cached("ground_end_" + biome + "_" + shift + (left ? "l" : "r"), () =>
+            {
+                PixelSprite tile = PixelArt.Get("ground_" + biome), end = PixelArt.Get("ground_" + biome + "_end");
+                int w = end.Width, h = end.Height;
+                var c = new Px(w, h);
+                for (int row = 0; row < h; row++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        string px = end.Palette[end.Rows[row][x]];
+                        if (px == null) continue;
+                        int at = left ? w - 1 - x : x;
+                        if (px == tile.Palette[tile.Rows[row][x]]) px = tile.Palette[tile.Rows[row][(at + shift) % w]] ?? px;
+                        c.Set(at, h - 1 - row, C(px));
+                    }
+                return c;
+            });
+        }
+
         /// <summary>A tree for the biome (round leafy tree, giant mushroom, pipe stub, topiary, pine).</summary>
         public static Sprite Tree(string biome, int variant)
         {
