@@ -270,7 +270,7 @@ sim은 결정적이라 같은 커밋·같은 시드면 같은 값이 나와야 �
 | 단위 테스트 | 339 통과, 0 실패(main 330 + 9) | **343 통과, 0 실패**(main 334 + 9) |
 | `balance` 전체 | 36/36(`911d10a`에서 잼 — 그 뒤 Core는 문자열 5줄만 바뀜), 448.5초 | **36/36**, 엔딩 적극 5.8h · 캐주얼 8.9h · 방치 12.8h, 첫 이주 35.1분, 주문 7.64(상한 8), 가장 오래 걸린 바이옴 2.85(상한 3.0) |
 | `tools/unitycheck` 빌드(Unity API 스텁) | 오류 0, 경고 2 | 오류 0, 경고 2 |
-| `tools/uipreview` 실행 + `render.py --strict`, 시드 8041·24576·77 | 각 239장면, 예외 0, strict 0건 | PREVIEW_RESULT_2 |
+| `tools/uipreview` 실행 + `render.py --strict`, 시드 8041·24576·77 | 각 239장면, 예외 0, strict 0건 | 각 249장면, 예외 0, strict 0건 |
 | `bash tools/win32fake/run.sh` | all passed(ok 22) | all passed(ok 22) |
 
 - `ce84061`의 `balance`는 만든 쪽 기록(#227)과 같은 값이다. 얇아진 두 줄(주문 7.64, 바이옴 2.85)은 다음 밸런스 변경 때 먼저 볼 것.
