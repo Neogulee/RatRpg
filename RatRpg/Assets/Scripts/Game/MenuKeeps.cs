@@ -82,6 +82,7 @@ namespace RatRpg.Unity
         {
             var t = UiKit.Text("Line" + n, _box, text, 11, TextAnchor.MiddleLeft, color);
             UiKit.PlaceAt(t.rectTransform, 0, 1, 6 + indent, -(4 + n * 18), LabelW - 4 - indent, 18, 0, 1);
+            GearTab.OneLine(t, LabelW - 5 - indent, 11, text);
             if (n != 2) return;
             t.raycastTarget = true;
             UiKit.Tooltip(t, () => Loc.Get("migrate_ore_tip"));
