@@ -202,7 +202,10 @@ public static partial class PreviewProgram
         g.CartVisibleTimer = 0; g.CartTimer = Balance.CartIntervalMax; g.RareTimer = 600; // nothing passes through by chance (the cart rolls in front of everything)
         ClearNotices();
         FakeRuntime.Run(3f); // an earlier remark goes away
-        ClearNotices();
+        // the fight stands still from here: only the notices staged below may come (CI seed 24576: the party's 1000th kill,
+        // an achievement line, fell into this half second). Whatever still waits its turn goes first.
+        Runner.enabled = false;
+        for (int calm = 0, k = 0; calm < 3 && k < 60; k++) { calm = Shown("Toast").Count == 0 ? calm + 1 : 0; ClearNotices(); FakeRuntime.Run(0.1f); }
         // the late-game look of the screenshot
         g.S.SkillActive[0] = Balance.SkillDuration[0];
         Fire(new GameEvent { Type = GameEventType.SkillUsed, A = 0, V = Balance.SkillDuration[0] });
@@ -228,6 +231,7 @@ public static partial class PreviewProgram
         g.FrenzyTimer = 0; g.S.SkillActive[1] = 0;
         ClearNotices();
         FakeRuntime.Run(3f);
+        Runner.enabled = true;
         Want(Shown("SkillBubble").Count == 0, "the skill bubble stays");
     }
 
