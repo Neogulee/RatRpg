@@ -1,0 +1,6 @@
+#!/bin/bash
+# dbuild <dotnet build args...>: dotnet build를 한 번에 하나씩(메모리·CPU 보호). 예: dbuild -c Release
+# 잠금 fd를 자식에게 넘기지 않고({fd}>&-), 상주 컴파일 서버(VBCSCompiler)를 쓰지 않는다 — 서버가 잠금을 물고 남던 문제(11:16) 수정.
+exec {fd}>/tmp/ratrpg-build.lock
+flock "$fd"
+MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 dotnet build -nodeReuse:false -p:UseSharedCompilation=false "$@" {fd}>&-

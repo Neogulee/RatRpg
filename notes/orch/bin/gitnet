@@ -1,0 +1,7 @@
+#!/bin/bash
+# gitnet <git args...>: 네트워크를 타는 git(fetch/push/ls-remote)을 한 번에 하나씩(프록시가 레포당 동시 2개로 제한, 넘으면 429).
+exec {fd}>/tmp/ratrpg-gitnet.lock
+flock "$fd"
+git "$@"; rc=$?
+if [ $rc -ne 0 ]; then sleep 6; git "$@"; rc=$?; fi
+exit $rc
