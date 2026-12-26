@@ -42,6 +42,7 @@ public static partial class PreviewProgram
         var fresh = new GameState { RngState = seed };
         File.WriteAllText(Path.Combine(FakeRuntime.DataPath, "save.json"), SaveCodec.Serialize(fresh));
 
+        PlayerPrefs.SetInt("panel_open", 1); // the menu was open when the game was last closed: it must not come back by itself (UI-34)
         // what Unity does at startup
         typeof(Bootstrap).GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
         FakeRuntime.Run(3);
@@ -50,6 +51,7 @@ public static partial class PreviewProgram
         FakeRuntime.All<RatRpg.Unity.UiRoot>().First().SetPanelOpen(true, 0); // the rest of the tour works in the open panel
         FakeRuntime.Run(0.3f);
 
+        ShellStart();
         // self-test of the blocked-button checker: cover a tab button and expect a report
         var tab = FakeRuntime.All<UnityEngine.UI.Button>().First(b => b.gameObject.name == "Tab2");
         var cover = UiKit.Image("TestCover", tab.transform.parent, new Color(0, 0, 0, 0), true);
@@ -80,6 +82,7 @@ public static partial class PreviewProgram
         if (Environment.GetEnvironmentVariable("PREVIEW_ONLY") == "strip")
         {
             Liveliness(); StripMoments(); FieldOnShortStrips(); EndingScene(); HitMaskCheck();
+            ShellScenarios();
             Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions (strip only)");
             return FakeRuntime.Exceptions.Count == 0 ? 0 : 1;
         }

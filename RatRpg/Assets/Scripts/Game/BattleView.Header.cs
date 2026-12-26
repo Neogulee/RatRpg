@@ -22,8 +22,14 @@ namespace RatRpg.Unity
             var glyph = UiKit.Image("Icon", b.transform, Color.white);
             glyph.sprite = WorldArt.ActionIcon(skill < 0 ? "push_on" : "skill" + skill);
             UiKit.PlaceAt(glyph.rectTransform, 0.5f, 0.5f, 0, 0, 24, 24);
-            var shade = UiKit.Image("Cooldown", b.transform, new Color(0, 0, 0, 0.55f));
+            // while it recharges only the ground behind the picture darkens; a waiting button used to turn see-through and its
+            // picture black, so over a dark thing nobody could tell which skill it was (screenshot 12-26)
+            var shade = UiKit.Image("Cooldown", b.transform, new Color(0, 0, 0, 0.5f));
             shade.rectTransform.pivot = new Vector2(0.5f, 0);
+            glyph.transform.SetAsLastSibling();
+            var tones = b.colors;
+            tones.disabledColor = Color.white;
+            b.colors = tones;
             _shade[b] = shade;
             _glyph[b] = glyph;
             if (skill >= 0) UiKit.Tooltip(b, () => SkillTip(skill));
@@ -128,6 +134,7 @@ namespace RatRpg.Unity
         {
             var sh = _shade[b];
             sh.enabled = frac > 0;
+            _glyph[b].color = frac > 0 ? new Color(0.86f, 0.86f, 0.88f) : Color.white;
             UiKit.Place(sh.rectTransform, 0, 1f - frac, 1, 1);
         }
     }

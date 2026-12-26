@@ -863,6 +863,7 @@ public static partial class PreviewProgram
         EliteTemperaments();
         StripMoments();
         FieldOnShortStrips();
+        ShellScenarios();
         EndingScene();
         GuideAndBubbles();
         DayAndNight();

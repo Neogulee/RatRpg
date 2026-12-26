@@ -253,7 +253,7 @@ namespace RatRpg.Unity
             bool last = page >= 5;
             _ui.ShowPopup(Loc.Get("help_" + page + "_t"), Loc.Get("help_" + page),
                 last ? Loc.Get("ok") : Loc.Get("help_next"), last ? (Action)null : () => ShowHelp(page + 1),
-                last ? null : Loc.Get("close"), null);
+                last ? null : Loc.Get("close"), null, true); // Enter turns the page
         }
 
         /// <summary>◀▶ on the window row: the preset, or see-through the next shorter/longer of a few strip lengths (centred; drag it to move).</summary>

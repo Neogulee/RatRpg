@@ -397,6 +397,7 @@ namespace UnityEngine
         public static void SetResolution(int w, int h, FullScreenMode m) { width = w; height = h; if (Resized != null) Resized(w, h); }
         public static Resolution currentResolution { get { return new Resolution { width = 1920, height = 1080 }; } }
         public static int width = 1600, height = 300;
+        public static float dpi { get { return 96; } }
     }
 
     public static class Debug
@@ -540,6 +541,7 @@ namespace UnityEngine.EventSystems
     public class EventSystem : UIBehaviour
     {
         public static EventSystem current;
+        public void SetSelectedGameObject(GameObject selected) { }
         public void RaycastAll(PointerEventData eventData, List<RaycastResult> raycastResults)
         {
             var go = FakeRuntime.TopRaycast(eventData.position);
@@ -644,7 +646,7 @@ namespace UnityEngine.UI
         public FitMode verticalFit { get; set; } public FitMode horizontalFit { get; set; }
     }
 
-    public class LayoutElement : UIBehaviour { public float minHeight { get; set; } = -1; public float preferredHeight { get; set; } = -1; }
+    public class LayoutElement : UIBehaviour { public float minHeight { get; set; } = -1; public float preferredHeight { get; set; } = -1; public float preferredWidth { get; set; } = -1; }
 
     public class CanvasScaler : UIBehaviour
     {
@@ -690,6 +692,8 @@ namespace UnityEngine.InputSystem
         public KeyControl downArrowKey { get; } = new KeyControl { Name = "down" };
         public KeyControl equalsKey { get; } = new KeyControl { Name = "equals" };
         public KeyControl minusKey { get; } = new KeyControl { Name = "minus" };
+        public KeyControl enterKey { get; } = new KeyControl { Name = "enter" };
+        public KeyControl numpadEnterKey { get; } = new KeyControl { Name = "numpadEnter" };
         public KeyControl escapeKey { get; } = new KeyControl { Name = "escape" };
     }
 }

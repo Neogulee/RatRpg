@@ -401,7 +401,7 @@ def render_one(d, path, issues, img, check):
                 else: tx = x + w - lw
                 for s, c in line:
                     if op.get("ol"):
-                        dr.text((tx - lx, ty + i * lh - ly), s, font=f, fill=c, stroke_width=1, stroke_fill=(0, 0, 0, int(c[3] * 0.8)))
+                        dr.text((tx - lx, ty + i * lh - ly), s, font=f, fill=c, stroke_width=1, stroke_fill=(0, 0, 0, int(255 * (1 - (1 - op.get("oa", 0.8)) ** 2))))  # uGUI draws the outline as copies over each other
                     else:
                         dr.text((tx - lx, ty + i * lh - ly), s, font=f, fill=c)
                     tx += f.getlength(s)

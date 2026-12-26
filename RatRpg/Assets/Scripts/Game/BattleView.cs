@@ -85,7 +85,10 @@ namespace RatRpg.Unity
             public double Sum;            // the damage it stands for: hits close together add up into one number
             public float Born;
             public bool Big;
+            public bool Solid;            // its outline is at full strength
         }
+
+        private const float FloatTime = 0.7f, FloatOutline = 0.8f;
 
         private UiRoot _ui;
         private Game G { get { return _ui.Game; } }
@@ -719,8 +722,11 @@ namespace RatRpg.Unity
             {
                 var f = _floaters[i];
                 f.T += dt;
-                var c = f.Text.color; c.a = Mathf.Clamp01(1.4f - f.T * 2f); f.Text.color = c;
-                if (f.T > 0.7f)
+                // readable for its whole time, then gone quickly. The outline is four copies drawn over each other: at half
+                // strength they stay darker than the letter, a black smear on a light desktop, so it leaves first
+                var c = f.Text.color; c.a = Mathf.Clamp01((FloatTime - f.T) / 0.15f); f.Text.color = c;
+                if (c.a < 1f || !f.Solid) { f.Solid = c.a >= 1f; UiKit.SetOutline(f.Text, new Color(0, 0, 0, FloatOutline * c.a * c.a)); }
+                if (f.T > FloatTime)
                 {
                     f.Text.gameObject.SetActive(false);
                     _floaterPool.Push(f.Text);

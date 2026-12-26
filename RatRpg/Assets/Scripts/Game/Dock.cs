@@ -172,6 +172,7 @@ namespace RatRpg.Unity
             // time to migrate: the migrate icon itself hops (a loose arrow over it sat under the party's icon and read as "level up")
             bool up = _ui.GlowReason == EdgeGlow.Reason.Migrate;
             if (_migrateIcon != null) _migrateIcon.anchoredPosition = new Vector2(0, up && Mathf.Repeat(Time.unscaledTime, 0.7f) < 0.35f ? 3f : 0f);
+            if (_ui.Game != null) UiKit.SetText(_gold, _ui.GoldShown);
             if ((_refresh -= Time.unscaledDeltaTime) > 0) return;
             _refresh = 0.25f;
             Refresh();
@@ -181,7 +182,6 @@ namespace RatRpg.Unity
         {
             var g = _ui.Game;
             if (g == null) return;
-            UiKit.SetText(_gold, NumberFormat.Short(g.S.Gold));
             var on = PanelView.BadgeStates(g);
             for (int i = 0; i < _badges.Length; i++) if (_badges[i].enabled != on[i]) _badges[i].enabled = on[i];
         }

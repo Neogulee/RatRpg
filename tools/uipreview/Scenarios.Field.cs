@@ -119,6 +119,7 @@ public static partial class PreviewProgram
         float k = FakeRuntime.All<BattleView>().First().ZoomInUse;
         var cells = Enumerable.Range(0, PanelView.TabCount).Select(i => ScreenRect(Shown("DockTab" + i).First())).ToList();
         foreach (var c in cells) if (c.width < Math.Max(24, 8 * k) || c.height < Math.Max(24, 8 * k)) wrong.Add(when + ": a dock button of " + c.width + "x" + c.height + " on a building drawn at " + k);
+        foreach (var b in Shown("Win0", "Win1", "Win2", "Skill0", "Skill1", "Push")) { var r = ScreenRect(b); if (r.width < 22 || r.height < 20) wrong.Add(when + ": " + b.gameObject.name + " is only " + R(r)); }
         for (int i = 0; i < cells.Count; i++)
         {
             for (int j = i + 1; j < cells.Count; j++) if (Cross(cells[i], cells[j], 0)) wrong.Add(when + ": dock buttons " + i + " and " + j + " overlap");

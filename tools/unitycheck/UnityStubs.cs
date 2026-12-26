@@ -165,6 +165,7 @@ namespace UnityEngine
         public static void SetResolution(int w, int h, FullScreenMode m) { }
         public static Resolution currentResolution { get { return new Resolution(); } }
         public static int width, height;
+        public static float dpi { get { return 96; } }
     }
     public static class Debug
     {
@@ -248,7 +249,7 @@ namespace UnityEngine.EventSystems
 {
     public class UIBehaviour : MonoBehaviour { }
     public struct RaycastResult { public GameObject gameObject { get { return null; } } }
-    public class EventSystem : UIBehaviour { public static EventSystem current { get; set; } public void RaycastAll(PointerEventData eventData, System.Collections.Generic.List<RaycastResult> raycastResults) { } }
+    public class EventSystem : UIBehaviour { public static EventSystem current { get; set; } public void SetSelectedGameObject(GameObject selected) { } public void RaycastAll(PointerEventData eventData, System.Collections.Generic.List<RaycastResult> raycastResults) { } }
     public class BaseInputModule : UIBehaviour { }
     public class StandaloneInputModule : BaseInputModule { }
     public class BaseEventData { public BaseEventData(EventSystem eventSystem) { } }
@@ -326,7 +327,7 @@ namespace UnityEngine.UI
         public enum FitMode { Unconstrained, MinSize, PreferredSize }
         public FitMode verticalFit { get; set; } public FitMode horizontalFit { get; set; }
     }
-    public class LayoutElement : UIBehaviour { public float minHeight { get; set; } public float preferredHeight { get; set; } }
+    public class LayoutElement : UIBehaviour { public float minHeight { get; set; } public float preferredHeight { get; set; } public float preferredWidth { get; set; } }
     public class CanvasScaler : UIBehaviour
     {
         public enum ScaleMode { ConstantPixelSize, ScaleWithScreenSize, ConstantPhysicalSize }
@@ -447,6 +448,8 @@ namespace UnityEngine.InputSystem
         public KeyControl downArrowKey { get { return null; } }
         public KeyControl equalsKey { get { return null; } }
         public KeyControl minusKey { get { return null; } }
+        public KeyControl enterKey { get { return null; } }
+        public KeyControl numpadEnterKey { get { return null; } }
         public KeyControl escapeKey { get { return null; } }
     }
 }

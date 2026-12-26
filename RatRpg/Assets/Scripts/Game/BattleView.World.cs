@@ -152,7 +152,7 @@ namespace RatRpg.Unity
             Color far, mid;
             BiomeTints(out far, out mid);
             var farSp = PhaseBand(WorldArt.Far(_biomeKey), "far"); var midSp = PhaseBand(WorldArt.Mid(_biomeKey), "mid"); // dawn/dusk/night bands (C)
-            if (WorldArt.Coloured(farSp)) far = new Color(1f, 1f, 1f, 0.5f); // already painted in the biome's pastels [cross:C]
+            if (WorldArt.Coloured(farSp)) far = new Color(1f, 1f, 1f, _biomeKey == "sewer" ? 0.32f : 0.5f); // already painted in the biome's pastels [cross:C]; the sewer's is one wall with a straight top, a pane of glass on the desktop unless fainter
             if (WorldArt.Coloured(midSp)) mid = new Color(1f, 1f, 1f, 0.5f);
             FillLayer(_far, _farImgs, farSp, "Far", GroundY - 2 * U, far, wUnits);
             FillLayer(_mid, _midImgs, midSp, "Mid", GroundY - 2 * U, mid, wUnits);
