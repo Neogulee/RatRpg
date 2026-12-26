@@ -33,7 +33,7 @@ namespace RatRpg.Unity
             public int Mood;                   // 0 normal, 1 happy, 2 hurt
             // F1: who is in the slot
             public Text Stars, Trait, Tag, RowTag;
-            public Image TraitBox, TagBox, RowBox;
+            public Image TraitBox, TagBox, RowBox, TraitIcon;
             public Button Swap, RowBtn;           // F3: front/back toggle under the portrait (tall cards)
             public float FlashUntil = -1f;
             public float BadgeX, BadgeY, StatsTop, CardW, CardH;
@@ -134,6 +134,7 @@ namespace RatRpg.Unity
                 r.Stars.raycastTarget = true;
                 UiKit.Tooltip(r.Stars, () => { var m = _ui.Game.SlotMember(slot); return m == null ? "" : RosterKit.StarsTip(m.Stars); });
                 r.Trait = RosterKit.Chip("Trait", card, out r.TraitBox, () => TraitTip(slot));
+                r.TraitIcon = UiKit.Icon("Quirk", r.TraitBox.transform, "icon_trait_1", 1, false);
                 r.Tag = RosterKit.Chip("Tag", card, out r.TagBox, () => { var m = _ui.Game.SlotMember(slot); return m != null && m.Tag.HasValue ? RosterKit.TagTip(m.Tag.Value) : ""; });
                 r.RowTag = RosterKit.Chip("Row", card, out r.RowBox, null);
                 r.Swap = UiKit.Button("Swap", card, Loc.Get("roster_swap"), () => OpenPicker(slot), 11);
@@ -612,7 +613,7 @@ namespace RatRpg.Unity
             r.ChipsBeside = r.Tall ? r.CardW - 8 - r.After : 0;
             r.ChipsNeed = 0;
             if (Slim || !unlocked || m == null) return;
-            if (m.Trait != MemberTrait.None) r.ChipsNeed += RosterKit.ChipWidth(Loc.Get(MemberDef.TraitLocKey(m.Trait)), 11);
+            if (m.Trait != MemberTrait.None) r.ChipsNeed += RosterKit.QuirkW(_area) + 5; // its icon alone will do
             if (m.Tag.HasValue) r.ChipsNeed += RosterKit.ChipWidth(RosterKit.TagName(m.Tag.Value), 11) + (r.ChipsNeed > 0 ? 4 : 0);
         }
 
@@ -634,9 +635,11 @@ namespace RatRpg.Unity
             else if (r.Tall) { x = r.After; y = r.StripY; }
             else { trait = tag = null; x = y = 0; } // no room: the name's tooltip has it all
             float sw = starLine && show ? RosterKit.ChipWidth("★★★★★", r.NameSize) - 6 : 0;
-            // both chips or neither cut: the keyword's name goes first
-            if (tag != null && x + sw + (trait != null ? RosterKit.ChipWidth(trait, 11) + 4 : 0) + RosterKit.ChipWidth(tag, 11) > maxX) tag = RosterKit.TagName(m.Tag.Value);
-            string sig = _shown + "|" + _compact + "|" + own + "|" + (int)r.CardW + "|" + (int)x + "|" + (int)y + "|" + (int)r.StatsTop + "|" + (show ? m.Stars : 0) + "|" + trait + "|" + tag + "|" + row;
+            // both chips or neither cut: the keyword's name goes first, then the quirk's (its icon stays)
+            float quirkW = trait != null ? RosterKit.QuirkW(_area) + RosterKit.ChipWidth(trait, 11) + 4 : 0;
+            if (tag != null && x + sw + quirkW + RosterKit.ChipWidth(tag, 11) > maxX) tag = RosterKit.TagName(m.Tag.Value);
+            if (trait != null && x + sw + quirkW + (tag != null ? RosterKit.ChipWidth(tag, 11) : -4) > maxX) trait = "";
+            string sig = _shown + "|" + _compact + "|" + own + "|" + (int)r.CardW + "|" + (int)x + "|" + (int)y + "|" + (int)r.StatsTop + "|" + (show ? m.Stars + "" + (int)m.Trait : "") + "|" + trait + "|" + tag + "|" + row;
             if (sig == r.BadgeSig) return;
             r.BadgeSig = sig;
             r.Stars.gameObject.SetActive(show && starLine); // the others have the stars in the name text (level line)
@@ -645,7 +648,8 @@ namespace RatRpg.Unity
             UiKit.Place(r.Stats.rectTransform, 0, 0, 1, 1, r.StatsX, own ? bottom + ChipRowH : bottom, r.CardW - r.StatsX - r.StatsW, r.StatsTop);
             x += sw;
             // a chip that would run past the card stays hidden (the name's tooltip has it all)
-            x = PlaceChip(r.TraitBox, r.Trait, trait, x, y, ay, maxX);
+            if (trait != null) RosterKit.SetQuirk(r.TraitIcon, m.Trait);
+            x = PlaceChip(r.TraitBox, r.Trait, trait, x, y, ay, maxX, r.TraitIcon);
             x = PlaceChip(r.TagBox, r.Tag, tag, x, y, ay, maxX);
             PlaceChip(r.RowBox, r.RowTag, row, x, y, ay, maxX);
         }
@@ -683,13 +687,12 @@ namespace RatRpg.Unity
 
         private const float ChipRowH = 24;
 
-        private static float PlaceChip(Image box, Text label, string text, float x, float y, float anchorY, float maxX)
+        private static float PlaceChip(Image box, Text label, string text, float x, float y, float anchorY, float maxX, Image icon = null)
         {
-            float w = text == null ? 0 : RosterKit.ChipWidth(text, label.fontSize);
+            float w = text == null ? 0 : RosterKit.FitChip(box, label, icon, text, icon != null);
             if (x + w > maxX) text = null;
             box.gameObject.SetActive(text != null);
             if (text == null) return x;
-            UiKit.SetText(label, text);
             UiKit.PlaceAt(box.rectTransform, 0, anchorY, x, y, w, 20, 0, anchorY);
             return x + w + 4;
         }

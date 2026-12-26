@@ -161,8 +161,9 @@ namespace RatRpg.Unity
                 // in words too: the lit button alone told the job by colour
                 string doing = (m.Job == CampJob.None ? UiKit.Rich(Loc.Get("roster_job_resting"), UiKit.TextDim) : UiKit.Rich(Loc.F("roster_job_now", Loc.Get("roster_job_" + (int)m.Job)), UiKit.Good));
                 var sub = UiKit.Text("Sub", row, doing, 12, TextAnchor.UpperLeft, UiKit.TextDim);
-                if (m.Trait != MemberTrait.None && RosterKit.Fits(sub, doing + " · " + trait, textW)) UiKit.SetText(sub, doing + " · " + trait); // else only the row's tooltip has the quirk
-                UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left, -53, narrow ? 8 : buttonsW, 33);
+                float quirk = RosterKit.RowQuirk(row, m, left, 33 + sub.fontSize * 0.65f);
+                if (m.Trait != MemberTrait.None && RosterKit.Fits(sub, trait + " · " + doing, textW - quirk)) UiKit.SetText(sub, trait + " · " + doing); // else the icon says it (the row's tooltip has the words)
+                UiKit.Place(sub.rectTransform, 0, 1, 1, 1, left + quirk, -53, narrow ? 8 : buttonsW, 33);
                 var buttons = new Button[4];
                 for (int b = 0; b < 4; b++)
                 {

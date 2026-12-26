@@ -172,6 +172,42 @@ namespace RatRpg.Unity
         /// <summary>Does this fit on one line of the label (an estimate a little on the safe side)?</summary>
         public static bool Fits(Text t, string text, float width) { return ChipWidth(text, t.fontSize) - 12 <= width; }
 
+        // ---- quirk icons (C: icon_trait_1..8, 12x12)
+        /// <summary>Width a quirk's icon takes here with the gap after it.</summary>
+        public static float QuirkW(Transform on) { return 12 * FaceScale(on) + 3; }
+
+        /// <summary>Show a rat's quirk in an icon made by <see cref="UiKit.Icon"/> with track: false (hidden for a rat without one).</summary>
+        public static bool SetQuirk(Image icon, MemberTrait t)
+        {
+            var sp = t == MemberTrait.None ? null : SpriteFactory.Get("icon_trait_" + (int)t);
+            icon.sprite = sp;
+            icon.enabled = sp != null;
+            return sp != null;
+        }
+
+        /// <summary>A quirk's icon before the words of a list row's line (<paramref name="mid"/>: the line's middle from the row's top); returns how far the words move right.</summary>
+        public static float RowQuirk(Transform row, Member m, float x, float mid)
+        {
+            var icon = UiKit.Icon("Quirk", row, "icon_trait_1", 1, false);
+            if (!SetQuirk(icon, m.Trait)) return 0;
+            float s = 12 * FaceScale(row);
+            UiKit.PlaceAt(icon.rectTransform, 0, 1, x, -mid, s, s, 0, 0.5f);
+            return QuirkW(row);
+        }
+
+        /// <summary>A chip as wide as its words, with an icon before them (no words: the icon alone). Its left end at x; returns the width.</summary>
+        public static float FitChip(Image box, Text label, Image icon, string text, bool withIcon)
+        {
+            float iw = withIcon ? QuirkW(box.transform) : 0, s = iw - 3;
+            bool words = !string.IsNullOrEmpty(text);
+            float w = words ? iw + ChipWidth(text, label.fontSize) : iw + 5;
+            UiKit.SetText(label, words ? text : "");
+            UiKit.Place(label.rectTransform, 0, 0, 1, 1, 4 + iw, 0, 4, 0);
+            if (withIcon) UiKit.PlaceAt(icon.rectTransform, 0, 0.5f, 4, 0, s, s, 0, 0.5f);
+            box.rectTransform.sizeDelta = new Vector2(w, 20);
+            return w;
+        }
+
         /// <summary>A light top edge and a dark bottom edge: this one can be pressed (the chips beside it are flat and dark, only to read).</summary>
         public static Button Raised(Button b)
         {
