@@ -49,11 +49,20 @@ namespace RatRpg.Sim
                     jobs.Add(("roster" + st, p, 16, sd));
                 }
             }
+            // expedition table (F3b): the same tag-matching player without it (its pair is rosterTagMatch, same seeds)
+            for (int i = 0; i < (quick ? 3 : 24); i++) { var p = Persona.Active(); p.Table = false; p.Name = "noTable"; jobs.Add(("noTable", p, 16, (ulong)(2500 + i))); }
             // skills: small early effect, so many short paired runs (5 seeds gave the sign of the noise)
             for (int i = 0; i < (quick ? 4 : 24); i++)
             {
                 jobs.Add(("skillOn", Persona.Active(), 2, (ulong)(1000 + i)));
                 jobs.Add(("skillOff", new Persona { Name = "skillOff", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, UsesSkills = false }, 2, (ulong)(1000 + i)));
+            }
+            // housekeeping (DES-01): paired runs with and without ever opening the village / talent screens
+            for (int i = 0; i < (quick ? 4 : 24); i++)
+            {
+                var p = Persona.Active(); p.NeverVisitsMeta = true; p.Name = "untended";
+                jobs.Add(("tended", Persona.Active(), 8, (ulong)(6000 + i)));
+                jobs.Add(("untended", p, 8, (ulong)(6000 + i)));
             }
             foreach (var s in ablationSeeds)
             {
@@ -63,6 +72,7 @@ namespace RatRpg.Sim
                 jobs.Add(("tradB", new Persona { Name = "tradB", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, TraditionPolicy = 1 }, 12, s));
                 jobs.Add(("tradNone", new Persona { Name = "tradNone", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, TraditionPolicy = -2 }, 12, s));
                 jobs.Add(("nocart", new Persona { Name = "nocart", CheckInterval = 60, Crafts = true, CartClickProb = 0, PupClickProb = 0.8 }, 6, s));
+                jobs.Add(("noorders", new Persona { Name = "noorders", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, Roster = AutoPlayer.RosterStrategy.TagMatch, NoOrders = true }, 6, s));
                 jobs.Add(("nopup", new Persona { Name = "nopup", CheckInterval = 60, Crafts = true, CartClickProb = 0.8, PupClickProb = 0 }, 6, s));
                 jobs.Add(("nogear", new Persona { Name = "nogear", CheckInterval = 60, CartClickProb = 0.8, NoGear = true }, 6, s));
                 for (int h = 0; h < HeroDef.Count; h++)
@@ -107,6 +117,14 @@ namespace RatRpg.Sim
                 values["swap_dps_p10"] = swaps.Count == 0 ? 1 : swaps[swaps.Count / 10];
             }
             {
+                var off = by["noTable"]; var on = by["rosterTagMatch"].Take(off.Count).ToList(); // both lists run in seed order
+                double Prog16(List<RunResult> l) { return l.Average(r => (r.BestStageAt(6) + r.BestStageAt(8) + r.BestStageAt(12) + r.BestStageAt(16)) / 4.0); }
+                double Village(List<RunResult> l) { return l.Average(r => (double)r.BuildingSamples.Last(x => x.t <= 12 * 3600).b.Sum()); }
+                values["table_value_pct"] = (Prog16(on) / Prog16(off) - 1) * 100;
+                values["table_village_keep"] = Village(on) / Village(off);
+                values["table_slot6_h"] = Med(on.Select(r => r.SlotTimes.Count > 1 ? r.SlotTimes[1] / 3600 : double.PositiveInfinity));
+            }
+            {
                 var ng = new List<double>();
                 foreach (var r in by["active"]) ng.Add(Runner.LongestNoveltyGap(r, 3, out _) / 60);
                 values["novelty_gap_min"] = Med(ng);
@@ -142,9 +160,17 @@ namespace RatRpg.Sim
             values["gear_impact"] = (1 - Prog("nogear") / baseStage) * 100;
             values["cart_value"] = (Prog("active6") / Prog("nocart") - 1) * 100;
             values["pup_value"] = (Prog("active6") / Prog("nopup") - 1) * 100;
+            values["order_value"] = (Prog("active6") / Prog("noorders") - 1) * 100;
+            {
+                double n = 0, h = 0;
+                foreach (var r in by["active"]) { n += r.OrderTimes.Count(x => x.t >= 1800 && x.t <= 6 * 3600); h += 5.5; }
+                values["order_rate_h"] = n / h;
+            }
             // skills are cast by hand only until auto-cast unlocks (6th migration, ~3h): after that "noskill" casts too, so measure the hand-cast window
             double ProgEarly(string k) { return by[k].Average(r => (r.BestStageAt(0.5) + r.BestStageAt(1) + r.BestStageAt(1.5) + r.BestStageAt(2)) / 4.0); }
             values["skill_value"] = (ProgEarly("skillOn") / ProgEarly("skillOff") - 1) * 100;
+            double Prog48(string k) { return by[k].Average(r => (r.BestStageAt(4) + r.BestStageAt(8)) / 2.0); }
+            values["untended_cost"] = (1 - Prog48("untended") / Prog48("tended")) * 100;
             values["run_length_min"] = Med(by["active"].SelectMany(r =>
             {
                 var ts = new List<double> { 0 };
@@ -257,6 +283,16 @@ namespace RatRpg.Sim
             md.AppendLine("## 바이옴별 첫 돌파 시간 (적극형, 중앙값)");
             md.AppendLine();
             for (int b = 0; b < BiomeDef.All.Length; b++) md.AppendLine($"- {BiomeDef.All[b].Key}: {biomeMed[b]:0.00}h");
+            md.AppendLine();
+            md.AppendLine("## 단골 주문: 종류별 완료 (시간당, 0.5~6시간, 시드 평균)");
+            md.AppendLine();
+            md.AppendLine("| 성향 | 종 사냥 | 우두머리 | 황금 손님 | 수레 | 각성 | 합계 | 도장 @끝 |");
+            md.AppendLine("|---|---|---|---|---|---|---|---|");
+            foreach (var k in new[] { "active", "casual", "idle", "mini" })
+            {
+                var per = Enumerable.Range(0, Order.KindCount).Select(o => by[k].Average(r => r.OrderTimes.Count(x => x.kind == o && x.t >= 1800 && x.t <= 6 * 3600) / 5.5)).ToArray();
+                md.AppendLine($"| {k} | {string.Join(" | ", per.Select(x => x.ToString("0.00")))} | {per.Sum():0.00} | {by[k].Average(r => (double)r.OrderStamps):0} ({by[k][0].Hours:0}h) |");
+            }
             md.AppendLine();
             md.AppendLine("## 영웅별 기여도 (해당 영웅을 키우지 않았을 때 3~6시간 평균 진행 감소)");
             md.AppendLine();

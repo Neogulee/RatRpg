@@ -56,6 +56,7 @@ namespace RatRpg.Unity
                 case GameEventType.HatUnlocked:
                 case GameEventType.AutoLevelUnlocked:
                 case GameEventType.AutoMigrateUnlocked:
+                case GameEventType.AutoSpendUnlocked:
                 case GameEventType.PrestigeAvailable:
                 case GameEventType.VillageAffordable:
                 case GameEventType.TraditionAvailable:
@@ -76,6 +77,8 @@ namespace RatRpg.Unity
                 case GameEventType.RareCaught:
                 // a boss trophy: five in the whole first trip
                 case GameEventType.TrophyGained:
+                // a full stamp card: a new regulars' tier [cross:B1]
+                case GameEventType.RegularTierUp:
                     return true;
                 case GameEventType.NewZone:
                     return BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0; // a new lap brings a new enemy trick
@@ -150,6 +153,9 @@ namespace RatRpg.Unity
         // "so close!" bundling: one per window; better tries inside it wait and only the best one is shown
         public const float CloserWindow = 45f;
         private float _lastCloserToast = -999f;
+        private const float AutoSpentWindow = 60f; // housekeeping: one small line a minute at most, summing what it bought
+        private float _lastAutoSpent = -999f;
+        private int _autoBuilt, _autoLearned;
         private double _pendingCloser = -1; // best remaining fraction held back, -1 = none
 
         public void Init(GameRunner runner)
@@ -252,7 +258,7 @@ namespace RatRpg.Unity
 
             _toastArea = UiKit.Rect("Toasts", battleRt);
             // toasts: small pills over the camp at the left, just above head height (R5: no bands at the top of the sky)
-            UiKit.PlaceAt(_toastArea, 0, 0, 8, 150, 440, 110, 0, 0);
+            UiKit.PlaceAt(_toastArea, 0, 0, 8, ToastY, ToastW, ToastH, 0, 0);
             var vl = _toastArea.gameObject.AddComponent<VerticalLayoutGroup>();
             vl.childAlignment = TextAnchor.UpperLeft;
             vl.childControlHeight = true; vl.childControlWidth = true;
@@ -329,7 +335,12 @@ namespace RatRpg.Unity
         /// </summary>
         public bool IsInteractiveAt(Vector2 screenPos)
         {
-            if (_popupLayer != null && _popupLayer.childCount > 0) return true; // modal: the whole window
+            if (_popupLayer != null)
+                for (int i = 0; i < _popupLayer.childCount; i++)
+                {
+                    var box = PopupBox(_popupLayer.GetChild(i));
+                    if (box == null || RectTransformUtility.RectangleContainsScreenPoint(box, screenPos, null)) return true;
+                }
             if (PanelOpen && RectTransformUtility.RectangleContainsScreenPoint(_menuRt, screenPos, null)) return true;
             if (_dock != null && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)_dock.transform, screenPos, null)) return true;
             return _battle != null && _battle.HitsInteractive(screenPos);
@@ -376,6 +387,33 @@ namespace RatRpg.Unity
             if (open && tab >= 0) _panel.Select(tab);
         }
 
+        /// <summary>
+        /// Where the menu goes, in its own canvas's units: just above the strip, or just below it when the strip hangs at the
+        /// top or floats high; shorter rather than over the strip while it stays comfortable. Dragged somewhere the user
+        /// likes, it still never comes to rest on the strip: it slides to the nearer side (12-25: a menu once dragged down
+        /// covered the dock for good). Only when neither side has room does it lie over the battle.
+        /// </summary>
+        public static Rect MenuSpot(float W, float H, float strip0, float strip1, float left, float right, Vector2 off)
+        {
+            const float gap = 8f, edge = 4f;
+            float w = Mathf.Min(MenuW, W - 16), h = Mathf.Min(MenuH, H - 8);
+            float above = H - strip1 - gap - edge, below = strip0 - gap - edge;
+            bool roomAbove = above >= MenuMinH, roomBelow = below >= MenuMinH;
+            float home = H - h - edge;
+            if (roomAbove) { h = Mathf.Min(h, above); home = strip1 + gap; }
+            else if (roomBelow) { h = Mathf.Min(h, below); home = strip0 - gap - h; }
+            float x = Mathf.Clamp((W - w) / 2 + off.x, edge, Mathf.Max(edge, W - w - edge));
+            float y = Mathf.Clamp(home + off.y, edge, Mathf.Max(edge, H - h - edge));
+            bool over = y < strip1 + gap && y + h > strip0 - gap && x < right && x + w > left;
+            if (over && (roomAbove || roomBelow))
+            {
+                bool fitsBelow = below >= h;
+                float up = strip1 + gap, down = strip0 - gap - h;
+                y = roomAbove && (!fitsBelow || Mathf.Abs(up - y) <= Mathf.Abs(y - down)) ? up : down;
+            }
+            return new Rect(x, y, w, h);
+        }
+
         private void ApplyPanelLayout()
         {
             if (_root == null) return;
@@ -399,13 +437,11 @@ namespace RatRpg.Unity
             // the menu lives on the text-size canvas: its units are screen px / (UI zoom x text size)
             float W = _overRoot.rect.width, H = _overRoot.rect.height;
             float battleTop = (_battleRt.offsetMax.y > 0 && Runner != null && Runner.FullCanvas ? _battleRt.offsetMax.y : Mathf.Min(size.y, BattleH)) * UiZoom / OverScale;
-            float w = Mathf.Min(MenuW, W - 16), h = Mathf.Min(MenuH, H - 8);
-            if (H - battleTop - 12 >= MenuMinH) h = Mathf.Min(h, H - battleTop - 12); // shorter rather than over the strip, while it stays comfortable
-            // home: centred, standing just above the battle strip (in a short window: at the top, over the battle)
-            float x = (W - w) / 2, y = H >= battleTop + h + 12 ? battleTop + 8 : H - h - 4;
-            var off = MenuOffset;
-            x = Mathf.Clamp(x + off.x, 4, Mathf.Max(4, W - w - 4));
-            y = Mathf.Clamp(y + off.y, 4, Mathf.Max(4, H - h - 4));
+            bool full = Runner != null && Runner.FullCanvas && _battleRt.offsetMax.y > 0;
+            float strip0 = full ? _battleRt.offsetMin.y * UiZoom / OverScale : 0f;
+            float left = full ? _battleRt.offsetMin.x * UiZoom / OverScale : 0f, right = full ? _battleRt.offsetMax.x * UiZoom / OverScale : W;
+            var m = MenuSpot(W, H, strip0, battleTop, left, right, MenuOffset);
+            float x = m.x, y = m.y, w = m.width, h = m.height;
             UiKit.PlaceAt(_menuRt, 0, 0, x, y, w, h, 0, 0);
             _menuRt.gameObject.SetActive(open);
             _laidOver = _overRoot.rect.width;
@@ -508,6 +544,7 @@ namespace RatRpg.Unity
                 _pendingCloser = -1;
             }
             FlushBatches();
+            PlaceToasts();
             UpdateGuide();
             UpdateHitMask(); // the see-through window's click silhouette (E-R2)
             if (_toastQueue.Count > 0 && _toastCooldown <= 0 && ToastSlotFree())
@@ -548,33 +585,72 @@ namespace RatRpg.Unity
         /// </summary>
         private bool ToastSlotFree()
         {
-            if (_toastArea == null || _toastArea.childCount < 3) return true;
+            if (_toastArea == null || _toastArea.childCount < _toastRows) return true;
             var oldest = _toastArea.GetChild(0).GetComponent<Fader>();
             return oldest == null || oldest.Age >= ToastMinRead;
         }
 
+        private const float ToastY = 150f, ToastW = 440f, ToastH = 110f, ToastRow = 27f;
+        private int _toastRows = 3;
+
+        /// <summary>
+        /// The notices' column sits over the camp. On a strip too narrow for that it reaches the party, so it moves up over
+        /// the heads, the skill icons and their bubble (and shows two rows where three do not fit).
+        /// </summary>
+        private void PlaceToasts()
+        {
+            if (_toastArea == null || _battle == null) return;
+            float y = ToastY, room = ToastH;
+            if (8 + ToastW > _battle.PartyLeft)
+            {
+                float top = ((RectTransform)_battle.transform).rect.height - 4f;
+                room = Mathf.Clamp(top - _battle.HeadroomTop, ToastRow, ToastH);
+                y = top - ToastH; // pills hang from the column's top
+            }
+            _toastRows = Mathf.Clamp((int)(room / ToastRow), 1, 3);
+            if (_toastArea.anchoredPosition.y != y) _toastArea.anchoredPosition = new Vector2(8, y);
+        }
+
         private void ShowToastNow(string text, float life)
         {
-            if (_toastArea.childCount >= 3) Destroy(_toastArea.GetChild(0).gameObject);
+            if (_toastArea.childCount >= _toastRows) Destroy(_toastArea.GetChild(0).gameObject);
             // G5: a parchment speech pill (C's ui_bubble, 9-slice at 2 units per art pixel) instead of a dark band
             var bg = UiKit.Frame("Toast", _toastArea, "ui_bubble", 2, UiKit.WithAlpha(UiKit.Bg, 0.85f));
             bool parchment = bg.sprite != null;
             var fit = bg.gameObject.AddComponent<HorizontalLayoutGroup>();
             fit.padding = new RectOffset(10, 10, 5, 6);
             fit.childControlWidth = true; fit.childControlHeight = true;
+            // both default to true, which makes the pill "flexible": Unity then stretched one lone pill over the whole
+            // 440x110 column (three pills shrank it back) — the big empty box of the 12-25 screenshot
+            fit.childForceExpandWidth = false; fit.childForceExpandHeight = false;
             // no ContentSizeFitter here: the parent VerticalLayoutGroup already sizes us from our preferred size
             var t = UiKit.Text("T", bg.transform, parchment ? UiKit.OnParchment(text) : text, 11, TextAnchor.MiddleLeft, parchment ? UiKit.InkText : UiKit.TextColor);
             t.horizontalOverflow = HorizontalWrapMode.Overflow; // one line; keep toasts short (preview fails a line wider than its pill)
             bg.gameObject.AddComponent<Fader>().Life = life;
         }
 
+        /// <summary>The visible box of a <see cref="ShowPopup"/> popup in see-through mode; null = this layer takes the whole window.</summary>
+        private static RectTransform PopupBox(Transform popup)
+        {
+            if (!Transparent || popup.gameObject.name != "Popup") return null;
+            for (int i = 0; i < popup.childCount; i++) if (popup.GetChild(i).gameObject.name == "Box") return popup.GetChild(i) as RectTransform;
+            return null;
+        }
+
         public void ShowPopup(string title, string body, string okLabel, Action onOk, string cancelLabel, Action onCancel)
         {
-            var shade = UiKit.Image("Popup", _popupLayer, new Color(0, 0, 0, 0.55f), true);
+            // The veil swallows the game's own clicks. In see-through mode it is invisible: the window is the whole screen then,
+            // and darkening the desktop (and taking its clicks) until OK is pressed is not ours to do (12-25). Only the menu dims.
+            var shade = UiKit.Image("Popup", _popupLayer, new Color(0, 0, 0, Transparent ? 0f : 0.55f), true);
             UiKit.Place(shade.rectTransform, 0, 0, 1, 1);
+            if (Transparent && PanelOpen)
+            {
+                var dim = UiKit.Image("Dim", shade.transform, new Color(0, 0, 0, 0.45f));
+                UiKit.PlaceAt(dim.rectTransform, 0, 0, _menuRt.anchoredPosition.x, _menuRt.anchoredPosition.y, _menuRt.sizeDelta.x, _menuRt.sizeDelta.y, 0, 0);
+            }
             var box = UiKit.Frame("Box", shade.transform, "ui_frame", 2, UiKit.Panel, true); // wood and parchment (C)
             bool parchment = box.sprite != null;
-            UiKit.PlaceAt(box.rectTransform, 0.5f, 0.5f, 0, 0, 520, 230);
+            UiKit.PlaceAt(box.rectTransform, 0.5f, 0.5f, 0, 0, 520, 230 + 20 * Mathf.Max(0, body.Split('\n').Length - 6));
             var tt = UiKit.Text("Title", box.transform, title, 18, TextAnchor.UpperCenter, parchment ? UiKit.Hex("7a3b12") : UiKit.Accent);
             UiKit.Place(tt.rectTransform, 0, 1, 1, 1, 20, -44, 20, 14);
             var bt = UiKit.Text("Body", box.transform, parchment ? UiKit.OnParchment(body) : body, 14, TextAnchor.UpperCenter, parchment ? UiKit.InkText : UiKit.TextColor);
@@ -596,7 +672,7 @@ namespace RatRpg.Unity
             string msg = ToastFor(e); // always run: it keeps the failure throttle and queues wall hints
             if (msg != null && QuietToasts && !IsImportant(e)) msg = null;
             if (msg != null && Batch(e, msg)) msg = null; // G5: same-kind toasts of the same moment become one
-            bool tip = e.Type == GameEventType.AutoMigrateUnlocked || e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
+            bool tip = e.Type == GameEventType.AutoMigrateUnlocked || e.Type == GameEventType.AutoSpendUnlocked || e.Type == GameEventType.TraditionAvailable || e.Type == GameEventType.BiomeEntered || e.Type == GameEventType.AutoLevelUnlocked || e.Type == GameEventType.PrestigeAvailable || e.Type == GameEventType.VillageAffordable;
             if (msg != null) Toast(msg, tip ? 8f : 3.2f);
             if (_pendingHint != null) { Toast(UiKit.Rich(_pendingHint, UiKit.Accent), 8f); _pendingHint = null; if (_glow != null) _glow.PulseWall(); } // a separate line: toasts are one line high
             Sfx.OnGameEvent(e);
@@ -612,7 +688,7 @@ namespace RatRpg.Unity
             if (_panel != null) _panel.OnGameEvent(e);
         }
 
-        /// <summary>"Welcome back" text from the offline report: at most six lines so the popup never overflows.</summary>
+        /// <summary>"Welcome back" text from the offline report: at most seven lines so the popup never overflows.</summary>
         public static string OfflineSummary(Game g, OfflineReport r)
         {
             var sb = new System.Text.StringBuilder();
@@ -624,6 +700,7 @@ namespace RatRpg.Unity
             if (progress.Count > 0) sb.Append('\n').Append(string.Join("  ·  ", progress));
             if (r.Migrations > 0)
                 sb.Append('\n').Append(UiKit.Rich(Loc.F("offline_migrated", r.Migrations, NumberFormat.Short(r.MigrationGain), NumberFormat.Short(r.Acorns), r.ZoneAfter), UiKit.Accent));
+            if (r.AutoBuildings + r.AutoTalents > 0) sb.Append('\n').Append(Loc.F("auto_spent", r.AutoBuildings, r.AutoTalents));
             var finds = new List<string>();
             if (r.Legendaries > 0) finds.Add(UiKit.Rich(Loc.F("offline_legends", r.Legendaries), UiKit.RarityColors[4]));
             if (r.Relics > 0) finds.Add(UiKit.Rich(Loc.F("offline_relics", NumberFormat.Short(r.Relics)), UiKit.RarityColors[4]));
@@ -638,8 +715,8 @@ namespace RatRpg.Unity
             var g = Game;
             if (AutoPlayer.ShouldPrestige(g, g.SecondsSinceProgress) || (g.CanPrestige() && g.SecondsSinceProgress > 600)) return Loc.Get("hint_migrate");
             if (g.SkillReady(0)) return Loc.Get("hint_rally");
-            for (int i = 0; i < Enums.TalentCount; i++) if (g.CanBuyTalent((TalentType)i)) return Loc.Get("hint_talent");
-            for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= RatRpg.Core.Game.BuildingCost(g.S.Buildings[b])) return Loc.Get("hint_village");
+            if (!g.AutoTalentsOn) for (int i = 0; i < Enums.TalentCount; i++) if (g.CanBuyTalent((TalentType)i)) return Loc.Get("hint_talent");
+            if (!g.AutoBuildOn) for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= RatRpg.Core.Game.BuildingCost(g.S.Buildings[b])) return Loc.Get("hint_village");
             return Loc.Get("hint_wait");
         }
 
@@ -655,8 +732,8 @@ namespace RatRpg.Unity
                 case GameEventType.SkillUnlocked: return Loc.F("skill_unlocked", Loc.HeroName((HeroClass)e.A));
                 case GameEventType.SkillReady:
                     if (e.V >= 2) return UiKit.Rich(Loc.Get("auto_skill_unlocked"), UiKit.Accent);
-                    return e.V >= 1 ? UiKit.Rich(Loc.F("skill_unlocked", Loc.Get("skill_" + e.A)), UiKit.Accent) : null;
-                case GameEventType.SkillUsed: return Loc.Get("skill_used_" + e.A);
+                    return e.V >= 1 ? UiKit.Rich(Loc.F("skill_unlocked_icon", Loc.Get("skill_" + e.A)), UiKit.Accent) : null;
+                case GameEventType.SkillUsed: return null; // said by a small bubble over the skill's own icon (BattleView.ShowSkill)
                 case GameEventType.NewZone:
                     if (e.V >= 1 && BiomeDef.Lap(e.A) >= 1 && (e.A - 1) % Balance.FinalZone == 0)
                         return UiKit.Rich(Loc.Get("lap_tip_" + Math.Min(4, BiomeDef.Lap(e.A))), UiKit.Accent); // a new lap: new enemy trick
@@ -693,7 +770,8 @@ namespace RatRpg.Unity
                 {
                     _pendingCloser = -1;
                     // the acorn count is abstract; say how much stronger the brigade just got
-                    double after = RatRpg.Core.Game.AcornDamageMult(Game.S.Acorns), before = RatRpg.Core.Game.AcornDamageMult(Game.S.Acorns - e.V);
+                    double held = Game.S.Acorns + Game.AcornsSpentAtMigration; // before auto-talents took their share
+                    double after = RatRpg.Core.Game.AcornDamageMult(held), before = RatRpg.Core.Game.AcornDamageMult(held - e.V);
                     return Loc.F("migrated", NumberFormat.Short(e.V)) + "  " + Loc.F("migrated_gain", NumberFormat.Short(after / before));
                 }
                 case GameEventType.CartAppeared: return e.A <= 3 ? Loc.Get("cart_hint") : null; // teach it, then stop nagging
@@ -709,10 +787,25 @@ namespace RatRpg.Unity
                 case GameEventType.WorldEnd: return UiKit.Rich(Loc.Get("world_end"), UiKit.Accent);
                 case GameEventType.RelicFound: return UiKit.Rich(Loc.F("relic_found", (int)e.V, NumberFormat.Short(Game.RelicPower)), UiKit.RarityColors[4]);
                 case GameEventType.AutoMigrateUnlocked: return UiKit.Rich(Loc.Get("auto_migrate_unlocked_on"), UiKit.Accent); // now switches itself on (A)
+                case GameEventType.AutoSpendUnlocked: return UiKit.Rich(Loc.Get(e.V >= 1 ? "auto_spend_offer" : "auto_spend_unlocked"), UiKit.Accent);
+                case GameEventType.AutoSpent:
+                    _autoBuilt += e.A; _autoLearned += (int)e.V;
+                    if (Time.unscaledTime - _lastAutoSpent < AutoSpentWindow) return null; // counted in the next line
+                    _lastAutoSpent = Time.unscaledTime;
+                    {
+                        string line = Loc.F("auto_spent", _autoBuilt, _autoLearned);
+                        _autoBuilt = _autoLearned = 0;
+                        return UiKit.Rich(line, UiKit.TextDim);
+                    }
                 case GameEventType.PupAppeared: return UiKit.Rich(Loc.Get("pup_appeared"), UiKit.Accent);
                 case GameEventType.RareAppeared: return UiKit.Rich(Loc.F("rare_appeared", Loc.EnemyName(e.S)), UiKit.Accent);
                 case GameEventType.RareCaught: return UiKit.Rich(Loc.F("rare_caught", Loc.EnemyName(e.S), NumberFormat.Short(e.V), (int)Balance.RareChestKeys), UiKit.Good);
                 case GameEventType.RareEscaped: return Loc.F("rare_escaped", Loc.EnemyName(e.S));
+                case GameEventType.OrderDone:
+                    double paid; var order = Order.FromEvent(e.S, out paid);
+                    return order == null ? null : UiKit.Rich(Loc.F("order_done", order.Text(), order.PayText(paid)), UiKit.Good);
+                case GameEventType.RegularTierUp:
+                    return UiKit.Rich(Loc.F("regular_tier", e.A, OrderCard.Pct(e.A)) + (e.V >= 1 ? "  " + Loc.Get("regular_guest") : ""), UiKit.Accent);
                 case GameEventType.PupRescued: return UiKit.Rich(Loc.F("pup_rescued", NumberFormat.Short(e.V)), UiKit.Good);
                 case GameEventType.PupMissed: return UiKit.Rich(Loc.Get("pup_missed"), UiKit.TextDim);
                 case GameEventType.TraditionAvailable: return UiKit.Rich(Loc.Get("trad_available"), UiKit.Accent);

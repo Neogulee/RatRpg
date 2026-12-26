@@ -244,6 +244,18 @@ namespace RatRpg.Sim
             }
         }
 
+        [Test] public static void Text_KeepsTheTeahousePremise()
+        {
+            // 12-25 concept (notes/concept.md): the burrow became the attic teahouse; the old words must not drift back in.
+            // "굴" also sits inside innocent words (개굴 = croak, 굴러 = rolling), so it only counts as a word of its own.
+            var old = new System.Text.RegularExpressions.Regex("(^|[^가-힣])굴($|[^가-힣]|[은을이의로에도과])|굴착|땅굴|쥐굴|캠프");
+            foreach (var kv in Loc.Entries)
+            {
+                A.True(!old.IsMatch(kv.Value[0]), kv.Key + " ko is back in the burrow: " + kv.Value[0]);
+                A.True(kv.Value[1].IndexOf("burrow", StringComparison.OrdinalIgnoreCase) < 0, kv.Key + " en is back in the burrow: " + kv.Value[1]);
+            }
+        }
+
         [Test] public static void LapHat_AnnouncedWhenLapReached_CrownEventPointsAtCrown()
         {
             var g = Game.NewGame(12);
@@ -294,6 +306,36 @@ namespace RatRpg.Sim
                     A.True(string.Join("", boss.Rows) != string.Join("", m.Rows), b.Boss.Key + " shares a pose with " + e.Key);
                 }
             }
+        }
+
+        [Test] public static void BossSizedPictures_AreTwiceTheMinionSprite()
+        {
+            // a zone's boss is a minion drawn twice as big: "hd_enemy_<key>" has twice the pixels so the view can draw it
+            // at half the units (same box on screen, pixels as fine as the party's). The golden runaways are never bosses.
+            foreach (var b in BiomeDef.All)
+                foreach (var e in b.Enemies.Concat(new[] { b.Boss }))
+                {
+                    var small = PixelArt.Get("enemy_" + e.SpriteKey);
+                    foreach (var suffix in new[] { "", "_atk" })
+                    {
+                        var big = PixelArt.Get("hd_enemy_" + e.SpriteKey + suffix);
+                        A.True(big != null, "hd_enemy_" + e.SpriteKey + suffix);
+                        A.Eq(small.Width * 2, big.Width, e.SpriteKey + suffix);
+                        A.Eq(small.Height * 2, big.Height, e.SpriteKey + suffix);
+                        for (int lap = 1; lap <= 4; lap++)
+                        {
+                            var tint = PixelArt.Get("hd_enemy_" + e.SpriteKey + suffix + "@lap" + lap);
+                            A.True(tint != null && tint != big, e.SpriteKey + suffix + " lap " + lap);
+                            A.Eq(string.Join("", big.Rows), string.Join("", tint.Rows));
+                            A.True(tint.Palette['a'] != big.Palette['a'], "body re-tinted " + e.SpriteKey);
+                            // the same lap colour as the minion's, so an elite and its minions match
+                            A.Eq(PixelArt.Get("enemy_" + e.SpriteKey + "@lap" + lap).Palette['a'], tint.Palette['a']);
+                            A.Eq(big.Palette['k'], tint.Palette['k']);
+                        }
+                    }
+                    A.True(string.Join("", PixelArt.Get("hd_enemy_" + e.SpriteKey).Rows) != string.Join("", PixelArt.Get("hd_enemy_" + e.SpriteKey + "_atk").Rows), e.SpriteKey + " strikes");
+                }
+            foreach (var b in BiomeDef.All) A.True(PixelArt.Get("hd_enemy_" + b.Rare.SpriteKey) == null, "no boss-sized runaway");
         }
 
         [Test] public static void LapVariants_RetintBodyOnly()

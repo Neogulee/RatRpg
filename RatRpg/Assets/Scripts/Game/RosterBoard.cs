@@ -46,7 +46,7 @@ namespace RatRpg.Unity
             string note = g.BurrowFull ? UiKit.Rich(Loc.F("roster_board_full", g.Members.Count, Balance.MemberCap), UiKit.BadText) : Loc.F("roster_board_acorns", NumberFormat.Short(g.S.Acorns));
             UiKit.SetText(_note, note);
             // rebuild when the offer changes; the hire buttons follow the acorns every frame
-            ulong sig = RosterKit.Sig(RosterKit.Sig(RosterKit.Sig(RosterKit.SigStart, Loc.Lang.GetHashCode()), (long)(_cards.rect.width * 16)), (long)(_cards.rect.height * 16));
+            ulong sig = RosterKit.Sig(RosterKit.Sig(RosterKit.Sig(RosterKit.SigStart, Loc.Lang.GetHashCode() + (long)(RosterKit.CanvasScale(_cards) * 1000) * 7919), (long)(_cards.rect.width * 16)), (long)(_cards.rect.height * 16));
             for (int i = 0; i < g.Board.Count; i++) sig = RosterKit.Sig(RosterKit.Sig(sig, g.Board[i]), (int)g.Board[i].Class);
             if (sig != _builtFor) { _builtFor = sig; Build(g); }
             foreach (var kv in _hire)
@@ -82,12 +82,12 @@ namespace RatRpg.Unity
                 var mm = m;
                 UiKit.Tooltip(card.GetComponent<Image>(), () => Tip(mm));
                 bool tall = cols > 1 && ch >= 230;
-                float k = tall ? 2 : 1;
-                var face = UiKit.Icon("Face", card, "hero_" + HeroDef.Get(m.Class).Key, k);
+                float k = RosterKit.ArtScale(_cards, tall ? 2 : 1); // whole screen pixels (UI-22)
+                var face = UiKit.Icon("Face", card, "hero_" + HeroDef.Get(m.Class).Key, k, false);
                 face.sprite = PartyTab.MemberFace(m) ?? face.sprite; // this rat's own fur, hair and eyes (MemberLook)
                 if (tall) UiKit.PlaceAt(face.rectTransform, 0.5f, 1, 0, -8, 42 * k, 49 * k, 0.5f, 1);
-                else UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -8, 42, 49, 0, 1);
-                float top = tall ? 8 + 49 * k + 4 : 8, left = tall ? 8 : 58;
+                else UiKit.PlaceAt(face.rectTransform, 0, 1, 8, -8, 42 * k, 49 * k, 0, 1);
+                float top = tall ? 8 + 49 * k + 4 : 8, left = tall ? 8 : 16 + 42 * k;
                 var anchor = tall ? TextAnchor.UpperCenter : TextAnchor.UpperLeft;
                 var name = UiKit.Text("Name", card, MemberDef.NameOf(m) + "\n" + RosterKit.Stars(m.Stars), 14, anchor);
                 UiKit.Place(name.rectTransform, 0, 1, 1, 1, left, -(top + 42), 8, top);
@@ -129,9 +129,23 @@ namespace RatRpg.Unity
         {
             _ui = ui;
             ui.Runner.OnEvent += OnEvent;
+            ui.Runner.OnReset += OnReset;
         }
 
-        private void OnDestroy() { if (_ui != null && _ui.Runner != null) _ui.Runner.OnEvent -= OnEvent; }
+        private void OnDestroy()
+        {
+            if (_ui == null || _ui.Runner == null) return;
+            _ui.Runner.OnEvent -= OnEvent;
+            _ui.Runner.OnReset -= OnReset;
+        }
+
+        /// <summary>Another game was loaded or a new one started: the news and the names waiting belong to the old one.</summary>
+        private void OnReset()
+        {
+            BoardNews = false;
+            _joined.Clear();
+            _pups.Clear();
+        }
 
         private void OnEvent(GameEvent e)
         {
@@ -147,6 +161,9 @@ namespace RatRpg.Unity
                 case GameEventType.BoardRefreshed:
                     BoardNews = true;
                     if (!UiRoot.QuietToasts) _ui.Toast(Loc.F("roster_toast_board", e.A)); // routine: hidden with "fewer notifications"
+                    break;
+                case GameEventType.SlotUnlocked: // F3b: one more seat at the table; the party tab's dot stays until somebody sits there
+                    _ui.Toast(UiKit.Rich(Loc.Get("slot_opened"), UiKit.Accent), 6f);
                     break;
                 case GameEventType.BurrowFull:
                     _ui.Toast(UiKit.Rich(Loc.F("roster_toast_full", NumberFormat.Short(e.V)), UiKit.Accent), 6f);

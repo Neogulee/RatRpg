@@ -38,6 +38,7 @@ namespace RatRpg.Core
             bool bestEver = L > S.BestHeroLevels[i];
             if (bestEver) S.BestHeroLevels[i] = L;
             if (L % Balance.MilestoneEvery == 0) EmitHero(GameEventType.HeroMilestone, i, L, bestEver ? "first" : null); // S="first": never been this high (re-climbs after a migration stay quiet)
+            if (L % Balance.MilestoneEvery == 0) OrderProgress(OrderKind.Awaken);
             if (L == Balance.SkillUnlockLevel || L == Balance.Skill2UnlockLevel) EmitHero(GameEventType.SkillUnlocked, i, L);
             RefreshHeroStats(false);
             return true;
@@ -71,8 +72,9 @@ namespace RatRpg.Core
             double c = BuildingCost(lv);
             if (S.Ore < c) return false;
             S.Ore -= c;
+            if (_autoSpending) _autoOreSpent += c;
             S.Buildings[(int)b]++;
-            Emit(GameEventType.BuildingUp, (int)b, lv + 1);
+            Emit(GameEventType.BuildingUp, (int)b, lv + 1, _autoSpending ? "auto" : null);
             RefreshHeroStats(false);
             return true;
         }
@@ -87,9 +89,10 @@ namespace RatRpg.Core
         {
             if (!CanBuyTalent(t)) return false;
             int lv = S.Talents[(int)t];
+            if (_autoSpending) _autoAcornsSpent += TalentCost(t, lv);
             S.Acorns -= TalentCost(t, lv);
             S.Talents[(int)t]++;
-            Emit(GameEventType.TalentUp, (int)t, lv + 1);
+            Emit(GameEventType.TalentUp, (int)t, lv + 1, _autoSpending ? "auto" : null);
             RefreshHeroStats(false);
             return true;
         }
@@ -99,6 +102,28 @@ namespace RatRpg.Core
             int n = 0;
             foreach (var b in S.Buildings) n += b;
             return n;
+        }
+
+        // ------------------------------------------------------------ housekeeping (auto-build, auto-talents)
+        public bool AutoSpendUnlocked { get { return S.Prestiges >= Balance.AutoSpendUnlockPrestiges; } }
+        /// <summary>The teahouse is buying buildings / talents by itself right now (unlocked and switched on): no need to point the player at them.</summary>
+        public bool AutoBuildOn { get { return AutoSpendUnlocked && S.AutoBuild; } }
+        public bool AutoTalentsOn { get { return AutoSpendUnlocked && S.AutoTalents; } }
+        private bool _autoSpending;                         // purchases made now are the teahouse's own
+        private double _autoOreSpent, _autoAcornsSpent;     // running totals this session, so reports can tell "earned" from "left over"
+        /// <summary>Acorns the last migration put straight into talents: the held acorns right after it were this much higher.</summary>
+        public double AcornsSpentAtMigration { get; private set; }
+
+        /// <summary>Spend ore and acorns the way the bots do, for whichever switch is on. Quiet: one AutoSpent for the lot.</summary>
+        private void Housekeep(bool build, double talentFraction)
+        {
+            if (!AutoSpendUnlocked) return;
+            _autoSpending = true;
+            int b = build && AutoBuildOn ? AutoPlayer.SpendOre(this, false) : 0; // not the table: who sits there is the player's to say, so when to pay for it is too
+            int t = AutoTalentsOn ? AutoPlayer.SpendAcorns(this, talentFraction) : 0;
+            _autoSpending = false;
+            if (_off != null) { _off.AutoBuildings += b; _off.AutoTalents += t; } // for the welcome-back report
+            if (b + t > 0) Emit(GameEventType.AutoSpent, b, t);
         }
 
         public bool AutoMigrateUnlocked { get { return S.Prestiges >= Balance.AutoMigrateUnlockPrestiges; } }
@@ -184,6 +209,7 @@ namespace RatRpg.Core
             S.RunTime = 0;
             for (int i = 0; i < S.HeroLevels.Length; i++) S.HeroLevels[i] = 0;
             S.HeroLevels[0] = 1;
+            for (int i = HeroDef.Count; i < PartySlots; i++) if (!SlotEmpty(i)) { S.HeroLevels[i] = 1; S.HeroesEverHired |= 1 << (int)SlotMember(i).Class; } // free slots come along like the first digger: no second hiring
             foreach (var m in S.Members) m.Level = 0; // everyone starts the new burrow fresh
             S.EnsureFamily();
             S.Stage = HeadStartStage();
@@ -209,6 +235,10 @@ namespace RatRpg.Core
             PlaceHeirloom();
             if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) { S.AutoMigrate = true; Emit(GameEventType.AutoMigrateUnlocked); } // on by default: hands-off players shouldn't need to find the toggle
             if (S.Prestiges == Balance.AutoSkillUnlockPrestiges) Emit(GameEventType.SkillReady, -1, 2); // V=2: skills now auto-cast
+            if (S.Prestiges == Balance.AutoSpendUnlockPrestiges) { S.AutoBuild = S.AutoTalents = true; S.AutoSpendOffer = false; Emit(GameEventType.AutoSpendUnlocked); } // on by default, same reason
+            double spentBefore = _autoAcornsSpent;
+            Housekeep(false, Balance.AutoTalentFraction);
+            AcornsSpentAtMigration = _autoAcornsSpent - spentBefore;
             _lastProgressTime = S.PlayTime;
             return true;
         }
@@ -217,6 +247,7 @@ namespace RatRpg.Core
         {
             if (CartVisibleTimer <= 0) return false;
             CartVisibleTimer = 0;
+            OrderProgress(OrderKind.Carts);
             double r = Rng.NextDouble();
             double bonus = CartValueMult;
             double luckBonus = 1 + Balance.CartRegularValuePerLevel * S.Talents[(int)TalentType.CartRegular];

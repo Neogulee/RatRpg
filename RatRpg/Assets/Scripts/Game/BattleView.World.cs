@@ -21,8 +21,11 @@ namespace RatRpg.Unity
         private readonly List<Image> _farImgs = new List<Image>(), _midImgs = new List<Image>(), _edgeImgs = new List<Image>();
         private readonly List<Image> _propImgs = new List<Image>();
         private int _propsUsed;
-        private string _worldKey = "";
+        private (string, int, int, int, int, int, int, int) _worldKey;
+        private bool _worldDirty = true;
+        private readonly int[] _camp = new int[4];
         private float _march; // art pixels marched (time-based: only while Game.Marching)
+        private int _marchStep; // whole art pixels the ground moved this frame
         private const float MarchSpeed = 40f; // art px per second for the near ground; far layers slower
 
         private const float U = 3f; // layer units per art pixel
@@ -59,7 +62,7 @@ namespace RatRpg.Unity
         {
             if (_far == null) return;
             _far.localScale = v; _mid.localScale = v; _edge.localScale = v; _props.localScale = v; _scenery.localScale = v; _critterLayer.localScale = v;
-            _worldKey = "";
+            _worldDirty = true;
         }
 
         /// <summary>Enough copies of a repeating layer to cover the width plus one period for sliding.</summary>
@@ -93,6 +96,8 @@ namespace RatRpg.Unity
         private Image _sign;
         public RectTransform SignRect { get { return _sign != null ? _sign.rectTransform : null; } }
         public RectTransform CartRect { get { return _cart != null ? (RectTransform)_cart.transform : null; } }
+        /// <summary>Where the dock begins, in strip units (preview checks).</summary>
+        public float DockEdge { get { return _rt.rect.width - (DockReserve != null ? DockReserve() : 0f); } }
         public RectTransform PupRect { get { return _pup != null ? (RectTransform)_pup.transform : null; } }
 
         /// <summary>Is the pointer over the signpost (its hover tells the zone and goal)?</summary>
@@ -136,10 +141,12 @@ namespace RatRpg.Unity
             float wUnits = _rt.rect.width / Zoom; // the strip's width in layer units
             float dockU = DockReserve != null ? DockReserve() / Zoom : 0f;
             var flags = Goals.Flags(g);
-            var camp = new int[4];
+            var camp = _camp;
             for (int i = 0; i < camp.Length; i++) camp[i] = Goals.BuildingStage(g.S, (BuildingType)i);
-            string key = _biomeKey + "|" + Mathf.RoundToInt(wUnits) + "|" + _zoomInUse + "|" + Mathf.RoundToInt(SceneOffset) + "|" + camp[0] + camp[1] + camp[2] + camp[3] + "|" + flags.Cleared + "/" + flags.Current + "|" + Mathf.RoundToInt(dockU);
-            if (key == _worldKey) return;
+            // plain values, compared every frame (it was a 17-piece string: ~500 bytes of garbage a frame)
+            var key = (_biomeKey, Mathf.RoundToInt(wUnits), _zoomInUse, Mathf.RoundToInt(SceneOffset), ((camp[0] * 16 + camp[1]) * 16 + camp[2]) * 16 + camp[3], flags.Cleared * 1000 + flags.Current, Mathf.RoundToInt(dockU), Mathf.RoundToInt(_partyBack));
+            if (!_worldDirty && key == _worldKey) return;
+            _worldDirty = false;
             _worldKey = key;
 
             Color far, mid;
@@ -154,12 +161,14 @@ namespace RatRpg.Unity
             _propsUsed = 0;
             _sway.Clear();
             float feet = GroundY - U; // props stand one art pixel into the grass
-            float fieldL = SceneOffset / Zoom, fieldR = fieldL + DesignWidth;
+            float fieldR = SceneOffset / Zoom + DesignWidth;
+            float fieldL = SceneOffset / Zoom - (PartyBack - _partyBack); // five or six rats reach further left: the sign and the camp make room
             var taken = new List<Vector2>(); // occupied [x0, x1] spans for the fillers
 
             // signpost right behind the party (R5 hangs the zone name and goal on it)
             float signX = fieldL + 4;
             _sign = Prop(WorldArt.Sign(), signX, feet);
+            _signIsHd = _sign.sprite != null && _sign.sprite.name.StartsWith("hd_sign"); // (a sprite's name is a new string each time)
             _sign.raycastTarget = true; // hover: zone, goal, status (R5: the header's words moved here)
             if (_sign.GetComponent<TooltipSource>() == null) UiKit.Tooltip(_sign, SignText);
             taken.Add(new Vector2(signX - 30, signX + 30));
@@ -269,7 +278,9 @@ namespace RatRpg.Unity
         private void SlideWorld(float dt)
         {
             if (_far == null) return;
+            int before = (int)_march;
             if (G.Marching && !PartyCheering) _march += dt * MarchSpeed;
+            _marchStep = (int)_march - before;
             Slide(_far, 0.2f); Slide(_mid, 0.45f); Slide(_edge, 1f);
             if (_scenery != null) _scenery.anchoredPosition = new Vector2(-((int)_march % _sceneryPeriodPx) * U * Zoom, 0); // with the ground
             int t = (int)_march % 16; // the 16-px ground tile

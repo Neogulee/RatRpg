@@ -112,8 +112,8 @@ namespace UnityEngine
     public struct Rect
     {
         public Vector2 size { get { return new Vector2(width, height); } }
-        public Rect(float x, float y, float w, float h) { width = w; height = h; }
-        public float width, height;
+        public Rect(float x, float y, float w, float h) { this.x = x; this.y = y; width = w; height = h; }
+        public float x, y, width, height;
     }
     public struct RectOffset2 { }
     public class RectOffset { public RectOffset(int l, int r, int t, int b) { } }
@@ -130,6 +130,7 @@ namespace UnityEngine
         public static float Cos(float a) { return a; }
         public static float Sqrt(float a) { return a; }
         public static float Round(float a) { return a; }
+        public static float Floor(float a) { return a; }
         public static float Repeat(float t, float length) { return t; }
         public static float Lerp(float a, float b, float t) { return a; }
         public static float MoveTowards(float a, float b, float d) { return a; }

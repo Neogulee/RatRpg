@@ -45,7 +45,7 @@ namespace RatRpg.Core
             Add("mini_expand", "◀ 펼치기", "◀ Open");
             Add("mini_fold", "×", "×");
             Add("menu_title", "도토리 찻집", "Acorn Teahouse");
-            Add("dock_door", "본부 들어가기 (메뉴)", "Enter the HQ (menu)");
+            Add("dock_door", "찻집 들어가기 (메뉴)", "Enter the teahouse (menu)"); // 12-25 [cross:C]: the building is the teapot teahouse (menu_title)
             Add("menu_close_hint", "닫기 (Esc)", "Close (Esc)");
             Add("set_textsize", "글자 크기: {0}", "Text size: {0}");
             Add("set_textsize_hint", "메뉴 창·툴팁·알림 창의 글자 크기 (창도 같이 커져요, 화면 밖으로는 안 나가요)", "Text size in the menu window, tooltips and pop-ups (the window grows with it, never off the screen)");
@@ -61,14 +61,17 @@ namespace RatRpg.Core
             Add("push_hint", "켜면 이길 수 있는 만큼 앞 지역으로 나아가요", "When on, the party advances as far as it can win");
             Add("skill_active", "발동 중 {0}초", "Active {0}s");
             Add("skill_cooldown", "다시 쓸 때까지 {0}", "Ready in {0}");
+            Add("skill_bubble_0", "돌격 나팔! {1}초간 피해 x{0}", "Rally! Damage x{0} for {1}s");
+            Add("skill_bubble_1", "치즈 냄새! {1}초간 골드 x{0}", "Cheese! Gold x{0} for {1}s");
+            Add("skill_unlocked_icon", "새 기술: {0}! 원정대 머리 위 아이콘을 눌러요", "New skill: {0}! Click its icon over the party");
             Add("skill_ready", "준비됨 — 눌러서 사용", "Ready: click to use");
             Add("set_sec_window", "창", "Window");
             Add("set_sec_sound", "알림·소리", "Notifications & sound");
             Add("set_sec_display", "화면·언어", "Display & language");
             Add("set_sec_game", "게임", "Game");
             Add("set_sec_data", "데이터", "Data");
-            Add("set_bg_music", "다른 창 볼 때 음악: {0}", "Music in the background: {0}");
-            Add("set_bg_sfx", "다른 창 볼 때 효과음: {0}", "Sounds in the background: {0}");
+            Add("set_bg_music", "다른 창 볼 때 음악: {0}", "Music when away: {0}");
+            Add("set_bg_sfx", "다른 창 볼 때 효과음: {0}", "Sounds when away: {0}");
             Add("bgmode_0", "그대로", "same");
             Add("bgmode_1", "작게", "quieter");
             Add("bgmode_2", "끄기", "off");

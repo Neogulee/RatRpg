@@ -282,13 +282,14 @@ namespace RatRpg.Sim
 
         [Test] public static void Loc_EnglishIsEnglish_KoreanIsKorean_LineBreaksAgree()
         {
+            // set_language_hint names both languages in their own letters, so whoever reads either finds the switch
             var hangul = new Regex("[\uAC00-\uD7A3]");
             var bad = new List<string>();
             int same = 0;
             foreach (var kv in Loc.Entries)
             {
                 string ko = kv.Value[0], en = kv.Value[1];
-                if (hangul.IsMatch(en)) bad.Add(kv.Key + ": the English text has Korean in it: " + en);
+                if (hangul.IsMatch(en) && kv.Key != "set_language_hint") bad.Add(kv.Key + ": the English text has Korean in it: " + en);
                 // a Korean text without a single Korean letter is fine only when it is the same sign in both ("x10", "Lv.{0}")
                 if (!hangul.IsMatch(ko) && ko != en && Regex.IsMatch(ko, "[A-Za-z]{3,}")) bad.Add(kv.Key + ": the Korean text is not Korean: " + ko);
                 if (ko == en) same++;

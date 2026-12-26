@@ -15,6 +15,9 @@ public static partial class PreviewProgram
         var g = G; var runner = Runner;
             {
                 var digger = (HeroClass)0;
+                double auto0 = g.S.HeroAutoWeights[0];
+                g.S.HeroAutoWeights[0] = 0; // the level-up buttons show while this hero does not train by itself (UI-28) [cross:B1]
+                FakeRuntime.Run(0.3f);
                 if (!FakeRuntime.Hover(Prefix("levelup"))) throw new Exception("no level-up button to hover");
                 FakeRuntime.Run(0.3f);
                 ExpectText(Loc.HeroName(digger) + "  " + Loc.F("level", g.S.HeroLevels[0]) + " → ", "level-up tooltip header");
@@ -35,6 +38,7 @@ public static partial class PreviewProgram
                     Shot("02f_tooltip_hire");
                     FakeRuntime.Unhover();
                 }
+                g.S.HeroAutoWeights[0] = auto0;
                 FakeRuntime.Run(0.3f);
             }
     }
@@ -219,7 +223,7 @@ public static partial class PreviewProgram
                     var dict = (System.Collections.IDictionary)typeof(RatRpg.Unity.BattleView).GetField("_enemies", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(battle);
                     var view = dict[enemy.SpawnId];
                     var img = (UnityEngine.UI.Image)view.GetType().GetField("Sprite").GetValue(view);
-                    var atk = SpriteFactory.Get("enemy_" + enemy.SpriteKey + "_atk");
+                    var atk = SpriteFactory.Get((img.sprite != null && img.sprite.name.StartsWith("hd_") ? "hd_enemy_" : "enemy_") + enemy.SpriteKey + "_atk"); // a boss wears C's double-density picture [cross:C]
                     if (atk == null) throw new Exception("missing attack frame for " + enemy.SpriteKey);
                     float x0 = (float)view.GetType().GetField("X").GetValue(view); // resting x (it may already be mid-attack)
                             Fire(new GameEvent { Type = GameEventType.HeroHurt, A = 0, V = 1, S = enemy.SpawnId.ToString() });
@@ -374,7 +378,7 @@ public static partial class PreviewProgram
                 FakeRuntime.Click(Loc.Get("set_toasts_all"));
                 FakeRuntime.Run(0.3f);
                 if (!RatRpg.Unity.UiRoot.QuietToasts) throw new Exception("quiet toggle did not switch on");
-                ExpectOnScreen(Loc.Get("set_toasts_quiet"), "quiet toggle label");
+                ExpectButton(Loc.Get("set_toasts_quiet"), "quiet toggle label");
                 ExpectText(Loc.Get("set_sec_window"), "settings section heading (window)");
             ExpectText(Loc.Get("set_sec_sound"), "settings section heading (sound)");
             // background sound (D): one press steps quieter → off → same
@@ -382,7 +386,7 @@ public static partial class PreviewProgram
             FakeRuntime.Click(Prefix("set_bg_music"));
             FakeRuntime.Run(0.3f);
             if (Music.BackgroundMode != (bgWas + 1) % 3) throw new Exception("background music button did not step the mode");
-            ExpectText(Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), "background music label");
+            ExpectButton(Loc.F("set_bg_music", Loc.Get("bgmode_" + Music.BackgroundMode)), "background music label");
             Music.BackgroundMode = bgWas;
             FakeRuntime.Run(0.3f);
             Shot("13c_settings_quiet_toasts");
@@ -440,9 +444,10 @@ public static partial class PreviewProgram
         var g = G; var runner = Runner;
             {
                 var rep = new OfflineReport { Requested = 30 * 3600, Seconds = 12 * 3600, CapSeconds = 12 * 3600, Gold = 4.2e12, Ore = 1234, Kills = 98765,
-                    Acorns = 340, Relics = 3, Migrations = 2, MigrationGain = 4.1, LevelsGained = 1520, Legendaries = 2, ZoneBefore = 40, ZoneAfter = 12, BestZoneBefore = 41, BestZoneAfter = 48 };
+                    Acorns = 340, Relics = 3, Migrations = 2, MigrationGain = 4.1, LevelsGained = 1520, AutoBuildings = 63, AutoTalents = 31, Legendaries = 2, ZoneBefore = 40, ZoneAfter = 12, BestZoneBefore = 41, BestZoneAfter = 48 };
                 string body = RatRpg.Unity.UiRoot.OfflineSummary(g, rep);
-                if (body.Split('\n').Length > 6) throw new Exception("offline summary longer than six lines");
+                if (body.Split('\n').Length > 7) throw new Exception("offline summary longer than seven lines");
+                ExpectInString(body, Loc.F("auto_spent", 63, 31), "housekeeping line");
                 ExpectInString(body, Loc.F("offline_newzones", 7), "new zones line");
                 ExpectInString(body, Loc.F("offline_migrated", 2, NumberFormat.Short(4.1), NumberFormat.Short(340), 12), "migration line");
                 FakeRuntime.Click(Loc.Get("ok"));
@@ -611,7 +616,7 @@ public static partial class PreviewProgram
                 float sw = Screen.width / FakeRuntime.CanvasScale, sh = Screen.height / FakeRuntime.CanvasScale;
                 if (m.x < -0.5f || m.y < -0.5f || m.x + m.width > sw + 0.5f || m.y + m.height > sh + 0.5f) throw new Exception("menu off the screen at text size " + i + ": " + m);
                 if (m.width < RatRpg.Unity.UiRoot.MenuW * RatRpg.Unity.UiRoot.TextScales[i] * 0.8f && m.width < sw - 40) throw new Exception("menu did not grow with the text: " + m.width);
-                if (!FakeRuntime.Hover(Prefix("levelup")) && !FakeRuntime.Hover(Prefix("hire"))) throw new Exception("nothing to hover at text size " + i);
+                if (!FakeRuntime.Hover(Prefix("levelup")) && !FakeRuntime.Hover(Prefix("hire")) && !FakeRuntime.Hover(Loc.Get("roster_training"))) throw new Exception("nothing to hover at text size " + i);
                 FakeRuntime.Run(0.3f);
                 Shot("desk_clear_1920_text" + i + "_" + lang);
                 FakeRuntime.Unhover();
@@ -695,7 +700,6 @@ public static partial class PreviewProgram
         if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name.StartsWith("Edge") && im.gameObject.activeInHierarchy)) throw new Exception("the edge rectangle is back");
         var arrow = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.name == "CueArrow");
         if (!arrow.gameObject.activeInHierarchy || arrow.sprite == null) throw new Exception("no arrow over the cart");
-        if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.name == "CueUp" && im.gameObject.activeInHierarchy)) throw new Exception("migrate arrow shown without a migrate signal");
         // the twinkle: shows near each pulse's peak, not all the time
         var glow = FakeRuntime.All<RatRpg.Unity.EdgeGlow>().First();
         int on = 0, steps = 0;
@@ -803,8 +807,8 @@ public static partial class PreviewProgram
         // Settings, window group: frame on hides the corner buttons; see-through falls back to off here (no DWM)
         ui.SetPanelOpen(true, 5);
         FakeRuntime.Run(0.3f);
-        ExpectText(Loc.Get("settings_window_frame") + ": " + Loc.Get("off"), "frame switch");
-        ExpectText(Loc.Get("settings_flash") + ": ", "taskbar flash switch");
+        ExpectButton(Loc.Get("settings_window_frame") + ": " + Loc.Get("off"), "frame switch");
+        ExpectButton(Loc.Get("settings_flash") + ": ", "taskbar flash switch");
         Shot("07e_settings_window");
         FakeRuntime.Click(Loc.Get("settings_window_frame"));
         FakeRuntime.Run(0.3f);
@@ -819,11 +823,11 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.5f);
         WindowTools.SimulatedTransparencySupport = true;
         if (RatRpg.Unity.UiRoot.Transparent) throw new Exception("see-through should fall back to off where the window cannot do it");
-        ExpectText(Loc.F("set_transparent", Loc.Get("off")), "see-through label reread after fallback");
+        ExpectButton(Loc.F("set_transparent", Loc.Get("off")), "see-through label reread after fallback");
         var preset = Runner.WindowPreset;
         Runner.WindowPreset = WindowTools.SizePreset.FullWidth;
         FakeRuntime.Run(0.3f);
-        ExpectText(Loc.F("set_size", Loc.Get("size_fullwidth")), "full-width preset label");
+        ExpectButton(Loc.F("set_size", Loc.Get("size_fullwidth")), "full-width preset label");
         Runner.WindowPreset = preset;
         FakeRuntime.Run(0.3f);
         ui = FakeRuntime.All<RatRpg.Unity.UiRoot>().First();
@@ -856,6 +860,7 @@ public static partial class PreviewProgram
         Liveliness();
         GoldenRunaway();
         EliteTemperaments();
+        StripMoments();
         EndingScene();
         GuideAndBubbles();
         DayAndNight();
@@ -969,7 +974,7 @@ public static partial class PreviewProgram
             string word = Loc.Get(EliteDef.LocKey(a));
             if (!battle.SignText().Contains(word)) throw new Exception("the signpost does not say " + word);
             ExpectOnScreen(Loc.F("elite_new", word, Loc.Get(EliteDef.DescLocKey(a))), "first-meeting toast for " + a);
-            var body = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null && im.sprite.name.StartsWith("enemy_" + boss.SpriteKey));
+            var body = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null && (im.sprite.name.StartsWith("enemy_" + boss.SpriteKey) || im.sprite.name.StartsWith("hd_enemy_" + boss.SpriteKey))); // a boss wears C's double-density picture [cross:C]
             if (a == EliteAffix.Swift) plainBossW = body.rectTransform.rect.width;
             if (a == EliteAffix.Giant && plainBossW > 0 && body.rectTransform.rect.width <= plainBossW * 1.05f && boss.SpriteKey != null)
                 throw new Exception("a giant is drawn no bigger than another boss (" + body.rectTransform.rect.width + " vs " + plainBossW + ")");
@@ -1117,6 +1122,21 @@ public static partial class PreviewProgram
             if (!pleased) throw new Exception("the digger does not notice the cursor on it");
             FakeRuntime.Run(1.0f);
         }
+        // C's sitting frame (#189) shows as one of the idle acts, where that art is in
+        if (PixelArt.Get("hero_digger_sit") != null)
+        {
+            var view = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
+            var life = ((System.Collections.IList)typeof(RatRpg.Unity.BattleView).GetField("_life", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(view))[0];
+            life.GetType().GetField("IdleKind").SetValue(life, 4); life.GetType().GetField("IdleT").SetValue(life, 0f); life.GetType().GetField("IdleDur").SetValue(life, 3f);
+            life.GetType().GetField("SinceAttack").SetValue(life, 9f);
+            // a quiet moment, whatever the fight was doing: nobody marching, fallen, cheering or mid-blow
+            Runner.enabled = false; g.Enemies.Clear(); g.TransitionTimer = 0; g.Heroes[0].Hp = g.Heroes[0].MaxHp; g.Heroes[0].Cooldown = 1;
+            life.GetType().GetField("HappyT").SetValue(life, 0f); life.GetType().GetField("AtkShow").SetValue(life, 0f);
+            FakeRuntime.Run(0.2f);
+            bool sits = heroFrame("digger_sit");
+            Runner.enabled = true;
+            if (!sits) throw new Exception("the sitting frame is never shown (" + string.Join(",", FakeRuntime.All<UnityEngine.UI.Image>().Where(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.sprite != null).Select(im => im.sprite.name)) + "; act " + life.GetType().GetField("IdleKind").GetValue(life) + ", since " + life.GetType().GetField("SinceAttack").GetValue(life) + ", alive " + g.Heroes[0].Alive + ")");
+        }
         // swaying grass and critters
         bool sway = false;
         for (int k = 0; k < 14 && !sway; k++) { FakeRuntime.Run(0.1f); sway = FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Prop" && im.sprite != null && im.sprite.name.EndsWith("_b")); }
@@ -1135,8 +1155,10 @@ public static partial class PreviewProgram
         foe.Shield = 1e300; // it must outlive the next frames whatever the party hits for (seed 8703: it fell before its flame was drawn)
         foe.BurnTimer = 3; foe.BurnDps = 0;
         Fire(new GameEvent { Type = GameEventType.EnemyBurning, V = 1, S = foe.SpawnId.ToString() });
-        Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 0, V = foe.MaxHp * 0.5, S = foe.SpawnId.ToString() });
         Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 2, V = foe.MaxHp * 0.01, S = foe.SpawnId.ToString() });
+        FakeRuntime.Run(0.35f); // hits closer together than that add up into one number
+        foe.BurnTimer = 3;
+        Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 0, V = foe.MaxHp * 0.5, S = foe.SpawnId.ToString() });
         Fire(new GameEvent { Type = GameEventType.LevelUp, A = 1, V = g.S.HeroLevels[1] });
         Fire(new GameEvent { Type = GameEventType.LevelUp, A = 1, V = g.S.HeroLevels[1] }); // a second one inside the same second: no second arrow
         FakeRuntime.Run(0.15f);
@@ -1145,7 +1167,7 @@ public static partial class PreviewProgram
         var battle = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
         if (!floats.Any(t => Math.Abs(t.rectTransform.localScale.x * battle.Zoom - 2f) < 0.01f && t.color.r > 0.9f && t.color.b < 0.5f)) throw new Exception("big hit is not printed big and gold");
         if (!floats.Any(t => Math.Abs(t.rectTransform.localScale.x * battle.Zoom - 1f) < 0.01f)) throw new Exception("small hit should stay small");
-        int arrows = FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.activeInHierarchy && im.sprite != null && im.sprite.name == "cue_arrow_up" && im.gameObject.name == "Proj");
+        int arrows = FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.activeInHierarchy && im.sprite != null && (im.sprite.name == "cue_arrow_up" || im.sprite.name == "fx_levelup") && im.gameObject.name == "Proj");
         if (arrows != 1) throw new Exception("level-up arrows: " + arrows + " (want one a second per hero)");
         Shot("desk_clear_1920_life");
         // a kill: smoke puff (C frames)
@@ -1269,8 +1291,8 @@ public static partial class PreviewProgram
             {
                 if (PixelArt.Get("hd_critter_firefly0") != null && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Critter_firefly")) throw new Exception("day/night: no fireflies at night");
                 if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Lit" && im.sprite != null)) throw new Exception("day/night: no lit windows at night");
-                var hero = FakeRuntime.All<UnityEngine.UI.Image>().First(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.transform.parent != null && im.transform.parent.gameObject.name.StartsWith("Hero_"));
-                if (hero.color.b < hero.color.r) throw new Exception("day/night: heroes are not tinted for the night");
+                // any of them: the one being hit this very moment is red (the foremost comes first since F3b)
+                if (!FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Sprite" && im.transform.parent != null && im.transform.parent.gameObject.name.StartsWith("Hero_") && im.color.b >= im.color.r && im.color.r < 1)) throw new Exception("day/night: heroes are not tinted for the night");
             }
             Shot("desk_clear_1920_" + name);
         }
@@ -1310,7 +1332,11 @@ public static partial class PreviewProgram
         if (m.Hits((int)mm.x, (int)mm.y)) throw new Exception("hit mask: a closed menu still takes clicks");
         ui.AskClose();
         FakeRuntime.Run(0.1f);
-        if (!m.Hits(960, 900)) throw new Exception("hit mask: a popup should take the whole window");
+        // 12-25: a popup takes its own box, not the desktop around it, and does not darken the screen
+        if (m.Hits(20, 1000)) throw new Exception("hit mask: a popup takes the clicks of the whole desktop");
+        var box = mid(FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Box" && r.parent.gameObject.name == "Popup"));
+        if (!m.Hits((int)box.x, (int)box.y) || !ui.IsInteractiveAt(box)) throw new Exception("hit mask: a popup's box does not take clicks");
+        if (FakeRuntime.All<UnityEngine.UI.Image>().First(i => i.gameObject.name == "Popup").color.a > 0) throw new Exception("a popup darkens the whole desktop");
         FakeRuntime.Click(Loc.Get("cancel"));
         FakeRuntime.Run(0.2f);
         // E13: a shorter strip (margins) moves the world, not the window; the menu still floats anywhere

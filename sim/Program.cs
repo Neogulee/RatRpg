@@ -580,6 +580,31 @@ namespace RatRpg.Sim
                     }
                     return 0;
                 }
+                case "slots":
+                {
+                    // F3b: what the expedition table's free slots are worth. slots N H [active|casual|idle]: no table / bot's pick / one class only
+                    int n = args.Length > 1 ? int.Parse(args[1]) : 12;
+                    double H = args.Length > 2 ? double.Parse(args[2]) : 12;
+                    string who = args.Length > 3 && !args[3].Contains('=') ? args[3] : "active";
+                    Persona P() { return who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : Persona.Active(); }
+                    var kinds = new (string name, Action<Persona> set)[]
+                    {
+                        ("none", p => p.Table = false), ("bot", p => { }),
+                        ("digger", p => p.FreeSlotClass = HeroClass.Digger), ("slinger", p => p.FreeSlotClass = HeroClass.Slinger),
+                        ("herbalist", p => p.FreeSlotClass = HeroClass.Herbalist), ("embermage", p => p.FreeSlotClass = HeroClass.EmberMage),
+                    };
+                    var rs = new RunResult[kinds.Length, n];
+                    System.Threading.Tasks.Parallel.For(0, kinds.Length * n, i => { var p = P(); kinds[i / n].set(p); rs[i / n, i % n] = Runner.Run(p, H, (ulong)(7000 + i % n)); });
+                    double Med(System.Collections.Generic.IEnumerable<double> xs) { var a = xs.OrderBy(x => x).ToArray(); return a.Length == 0 ? double.NaN : a[a.Length / 2]; }
+                    double[] hs = new[] { 2.0, 3, 4, 6, 8, 12, 16, 24, 40 }.Where(h => h <= H).ToArray();
+                    Console.WriteLine($"{who}, {n} seeds, {H}h. mean best stage at " + string.Join("/", hs) + "h; median slot times and ending; other buildings' levels and free slots' dps share at the end");
+                    for (int k = 0; k < kinds.Length; k++)
+                    {
+                        var row = Enumerable.Range(0, n).Select(i => rs[k, i]).ToArray();
+                        Console.WriteLine($"{kinds[k].name,-10} {string.Join(" ", hs.Select(h => $"{row.Average(r => (double)r.BestStageAt(h)),6:0.0}"))}  slot5 {Med(row.Select(r => r.SlotTimes.Count > 0 ? r.SlotTimes[0] / 3600 : 999)):0.0}h slot6 {Med(row.Select(r => r.SlotTimes.Count > 1 ? r.SlotTimes[1] / 3600 : 999)):0.0}h  ending {Med(row.Select(r => r.EndingTime < 0 ? 999 : r.EndingTime / 3600)):0.0}h  bld {row.Average(r => (double)r.BuildingSamples.Last().b.Sum()):0.0}  share {row.Average(r => r.FreeSlotShare.Last().share) * 100:0}%");
+                    }
+                    return 0;
+                }
                 case "pupvalue":
                 {
                     // lost pup: progress gain from rescuing (paired seeds), pups per online hour, acorns per rescue
@@ -596,6 +621,34 @@ namespace RatRpg.Sim
                         lock (on) { seen += a.PupsSeen; saved += a.PupsRescued; onlineH += a.OnlineWindows.Sum(w => Math.Min(w.end, h1 * 3600) - w.start) / 3600; }
                     });
                     Console.WriteLine($"rescue vs ignore {h0}~{h1}h: {(on.Average() / off.Average() - 1) * 100:+0.0;-0.0}%  (paired better {Enumerable.Range(0, n).Count(i => on[i] > off[i])}/{n}), pups seen {seen / onlineH:0.0}/h, rescued {saved}");
+                    return 0;
+                }
+                case "orders":
+                {
+                    // 12-25 regulars' orders: filled per hour by kind and by stretch of the game, and the ending with / without the board (paired seeds)
+                    string who = args.Length > 1 ? args[1] : "active";
+                    int n = args.Length > 2 ? int.Parse(args[2]) : 12;
+                    double[] cut = { 0, 40.0 / 60, 2, 4, 8, 12 };
+                    Persona P() { return who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : who == "mini" ? Persona.Mini() : Persona.Active(); }
+                    var on = new RunResult[n]; var off = new RunResult[n];
+                    System.Threading.Tasks.Parallel.For(0, n * 2, i =>
+                    {
+                        var p = P(); p.NoOrders = i % 2 == 1;
+                        var r = Runner.Run(p, cut[cut.Length - 1], (ulong)(500 + i / 2));
+                        if (i % 2 == 1) off[i / 2] = r; else on[i / 2] = r;
+                    });
+                    Console.WriteLine($"{who}: orders filled per hour (mean of {n})   hunt  bosses  golden  carts  awaken   all");
+                    for (int c = 0; c + 1 < cut.Length; c++)
+                    {
+                        var k = new double[Order.KindCount];
+                        foreach (var r in on) foreach (var x in r.OrderTimes) if (x.t >= cut[c] * 3600 && x.t < cut[c + 1] * 3600) k[x.kind] += 1 / (cut[c + 1] - cut[c]) / n;
+                        Console.WriteLine($"  {cut[c],4:0.0} ~ {cut[c + 1],4:0.0}h                          " + string.Join("", k.Select(x => $"{x,8:0.00}")) + $"{k.Sum(),8:0.00}");
+                    }
+                    double Mid(System.Collections.Generic.IEnumerable<double> xs) { var a = xs.OrderBy(x => x).ToArray(); return a[a.Length / 2]; }
+                    double End(RunResult r) { return r.EndingTime < 0 ? 99 : r.EndingTime / 3600; }
+                    double Avg(RunResult r) { return (r.BestStageAt(3) + r.BestStageAt(4) + r.BestStageAt(5) + r.BestStageAt(6)) / 4.0; }
+                    Console.WriteLine($"ending (median) {Mid(on.Select(End)):0.00}h with, {Mid(off.Select(End)):0.00}h without; 3~6h progress {(on.Average(Avg) / off.Average(Avg) - 1) * 100:+0.0;-0.0}% (paired better {Enumerable.Range(0, n).Count(i => Avg(on[i]) > Avg(off[i]))}/{n})");
+                    Console.WriteLine($"first order filled {Mid(on.Select(r => r.OrderTimes.Count > 0 ? r.OrderTimes[0].t / 60 : 999)):0}min; stamps at {cut[cut.Length - 1]}h {Mid(on.Select(r => (double)r.OrderStamps)):0}");
                     return 0;
                 }
                 case "handsoff":

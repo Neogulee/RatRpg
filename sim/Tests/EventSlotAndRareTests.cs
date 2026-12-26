@@ -43,6 +43,7 @@ namespace RatRpg.Sim
                         }
                         else if (e.Type == GameEventType.HeirloomReturned) A.True(e.Slot >= -1 && e.Slot < g.PartySlots && (e.Slot >= 0 || e.A == -1), where + " slot " + e.Slot);
                         else if (e.Type == GameEventType.ItemDropped) A.True(e.Slot >= -1 && e.Slot < g.PartySlots && e.S != null && e.S.Contains(":"), where + " slot " + e.Slot + " S " + e.S);
+                        else if (e.Type == GameEventType.SlotUnlocked) A.True(e.Slot == e.A && e.Slot >= HeroDef.Count && e.Slot < Game.MaxPartySlots, where + " slot " + e.Slot); // about the seat itself (F3b)
                         else A.Eq(-1, e.Slot, where + " is not about one rat, yet names slot");
                     }
                     g.Events.Clear();

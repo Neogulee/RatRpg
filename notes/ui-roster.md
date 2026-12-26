@@ -27,6 +27,8 @@
 - [A→B] F3b 원정 칸 API 초안(의견 주세요 — A가 Core를 옮기는 PR과 B 화면 PR을 같은 날 맞춰 머지하려 함): 칸 번호 `int slot`(0..`Game.PartySlots`-1, 기본 4, 마을 건물 '원정 막사' 1·2레벨에 5·6). 칸별: `SlotMember(slot)`, `SlotClass(slot)`, `SlotUnit(slot)`(= 지금 `Heroes[i]`, 길이 6), `SlotLevel(slot)`, `SlotHired(slot)`, `SlotEquipped(slot, ItemSlot)`, `SlotDmg/SlotMaxHp/SlotInterval(slot)`, `InBackRowSlot(slot)`, 레벨업 `LevelUpSlot(slot)`, 장착 `EquipSlot(slot, item)`, 편성 `PlaceMember(member, slot)`(같은 직업 여럿 가능). 이벤트 A값은 직업 대신 칸 번호(HeroAttack/HeroHurt/HeroHealed/MemberAssigned 등) — 필드 하나 `GameEvent.Slot` 추가 후 A는 한동안 직업 그대로 둬서 옛 화면도 안 깨지게. 기존 직업 기반 API(`HeroDmg(HeroClass)` 등)는 "그 직업의 첫 칸"으로 남겨 두고, B가 칸 API로 다 옮기면 지움. 띠: 원정 칸 수만큼(최대 6) 그리기, 캠프 일꾼·벤치는 안 그림. (2026-12-18)
 - [A→B3] 식구 태그가 이제 **대표 키워드를 타고남**(`KeywordDef.Innate(tag)`: 불씨=세 번째 불씨, 치즈=치즈 부스러기, 돌=돌 비늘, 떼=우리 떼, 사냥=보스 사냥꾼, 보물=황금 수염) — 장비 없이도 그 키워드처럼 싸우고, 같은 태그 키워드 장비는 x2, 태그 수 +1. 식구 카드에 대표 키워드 이름(`KeywordDef.LocKey(Innate(tag))`)을 같이 보여 주세요. 문구 `member_tag_hint` 갱신 (2026-12-18) → 완료 (F1 PR: 태그 칩·목록 줄·툴팁)
 - [A→B3] **F3b 칸 API 확정**(F3b-1 PR, `Core/Game.Slots.cs`; 칸 수는 다음 PR에서 6까지): 칸 0~3 = 직업 자리(그 직업만, 늘 있음), 4·5 = 자유 칸(아무 직업, 빌 수 있음). 읽기 `PartySlots`, `Game.IsHomeSlot(slot)`, `SlotMember(slot)`(null = 빈 칸), `SlotClass/SlotUnit/SlotLevel/SlotHired/SlotEmpty/SlotUnlocked(slot)`, `SlotEquipped(slot, ItemSlot)`, `SlotDmg/SlotMaxHp/SlotInterval/SlotCrit(slot)`, `SlotOf(member)`(-1 = 쉬는 중). 훈련 `SlotCost(slot, L)`, `SlotLevelCostN(slot, n)`, `CanLevelSlot`, `LevelUpSlot(slot)`, `LevelUpManySlot(slot, n)`. 편성 `CanPlace/PlaceMember(member, slot)`, `ArrivalLevel(member, slot)`, `CanUnassignSlot/UnassignSlot(slot)`(자유 칸만), `CanSwapSlots/SwapSlots(a, b)`(식구·레벨만 이동, 장비·모자·줄은 칸에 남음), `EquipSlot(slot, item)`. 설정 `InBackRowSlot/SetBackRowSlot`, `SlotHat/SetSlotHat`, `SlotAutoOn/SetSlotAuto`. `SlotBuffActive(slot)`: 직업 버프는 그 직업 최고 레벨 한 명만. 이벤트는 `e.Slot`(-1 = 없음), `e.A`는 직업. 자유 칸을 비우면 `MemberAssigned`(V=0, S=""). 할 일: `PartyTab`을 칸 기준으로(6칸, 빈 칸 카드 "식구 보내기", 겹친 버프 흐리게). (2026-12-25)
+- [C→B3] `Loc.UiRoster.cs`의 굴·캠프 줄을 찻집 말로 바꾸면 `sim/Tests/ContentTests.cs` `Text_KeepsTheTeahousePremise`의 예외 `roster_`를 지워 주세요(되돌아옴 방지 테스트). C가 쓴 말: 굴(쉬는 곳) → 찻집 / the teahouse, 캠프 게시판 → 찻집 게시판, 가게 = shop, 다락방 = attic(이사 가는 곳만). README는 그냥 "게시판"이라고 적어 둠. (2026-12-25)
+- [A→B3] **F3b 원정 식탁**(F3b-2 PR, 이 화면과 같은 날 머지): 마을 건물이지만 `BuildingType`이 아님 → 따로 카드 하나. `TableUnlocked`(첫 이주 뒤), `TableLevel`/`TableMaxLevel`(2), `TableUpgradeCost`(광석, 끝까지 지으면 0), `CanUpgradeTable()`/`UpgradeTable()`. 문구 `table_name`·`table_desc`·`table_max`·`slot_opened`. 자리가 열리면 `SlotUnlocked`(A = Slot = 새 칸 4 또는 5, V = 단계) → 빈 칸 카드 반짝 + 알림(연결하면 check_events KNOWN 줄 삭제). 새 자리는 **비어 있고 게임이 대신 채우지 않으므로** "식구 보내기"가 꼭 필요. 합류 레벨은 `ArrivalLevel(member, slot)`. 카드를 원정대 탭과 마을 탭 중 어디에 둘지는 B3·B2가 정하면 됨(제안: 원정대 탭 다섯째 자리에 잠긴 칸으로). (2026-12-25)
 
 ## 기록
 
@@ -73,7 +75,33 @@
 - 원인(시나리오): 원정대 검사를 하는 동안 메뉴 뒤에서 전투가 계속 돌았다. ① 알림은 셋까지 뜨고 가장 오래된 것이 1.6초(`UiRoot.ToastMinRead`)를 채워야 다음이 나오는데 합치기 알림을 0.4초 뒤에 봄 ② 식구 수를 데려오기 0.8초 뒤에 "정확히 +1"로 비교 — 그 사이 보스 상자에서 다른 식구가 합류해 +2(99dc536에서 진단 출력으로 확인: 4→6, 데려온 쥐는 정상 합류).
 - 고침(`Scenarios.Roster.cs`만): 검사 동안 전투를 멈춤(`RosterHoldFight`), 상자 열쇠를 비움, 시작할 때 남은 알림·대기열을 치움(`RosterCalm`), 알림 검사는 차례를 최대 3초 기다림(`ExpectNotice`), 데려오기는 누른 순간의 수를 따로 비교. 게임 코드는 그대로.
 
+### UI-22 얼굴·초상화 정수 배율 (stream/ui-roster-visual, 2026-12-25) — 사용자 확인 대기
+- 글자 크기 캔버스는 x1·x5/3·x2·x2.5라 "2배 초상화"가 화면에서 3.33배·5배로 그려져 픽셀 굵기가 들쭉날쭉했다. `RosterKit.ArtScale(위치, 원하는 단위)`가 그림 한 픽셀이 화면 정수 픽셀이 되는 배율을 돌려준다(보통 글자: 초상화 3배, 목록 얼굴 2배, 아주 크게: 5배·3배). 카드·게시판·가게 일(일 아이콘 포함)·바꾸기 목록이 이 크기를 기준으로 배치.
+- 같이 고친 것: **큰 글자(2배)에서 머리줄이 사라져 게시판·가게 일을 열 길이 없던 것** — 카드가 120보다 낮을 때만 머리줄을 뺀다(예전 170). 그 크기의 카드는 별·버릇 칩이 한 줄을 갖고, 파티 버프가 있는 직업은 "다음 각성" 줄 대신 버프를 보인다(각성은 레벨업 툴팁에 있음). 영어 "Front row/Back row"는 단추를 넘쳐 "Front/Back".
+- 미리보기: `RosterTextSizes` — 한·영 × 글자 4단계 × 화면 4개(카드·게시판·가게 일·바꾸기)에서 얼굴·모자·아이콘 배율이 정수인지 검사, 영어 가장 작은·큰 글자는 샷 8장. `ROSTER_ALL_SIZES=1`이면 32장 전부(전부 렌더해 넘침 0 확인).
+
+### UI-28 게시판 알림·바꾸기·레벨업 줄 (stream/ui-roster-visual, 2026-12-26) — 사용자 확인 대기
+- 게시판에 새 얼굴이 오면 메뉴 원정대 탭 점과 띠 독의 원정대 아이콘 "!"가 켜지고, 게시판을 열면 꺼진다(`PanelView.BadgeStates` 한 줄 [cross:B2]). 세이브를 불러오거나 새로 시작하면 지난 소식을 지운다(`RosterNotices.OnReset`).
+- "↔ 0" 없앰: 쉬는 같은 직업 식구가 없으면 바꾸기 단추를 숨기고 앞줄/뒷줄 단추가 그 자리로. 좁은 카드도 "바꾸기 n".
+- 레벨업 줄: [레벨업 | ×최대 +n | 자동]. 자동 훈련 중인 영웅은 "자동 훈련 중" 단추 하나로 접힘(누르면 꺼지고 레벨업 줄이 나옴). **자동 훈련은 지역 3부터 기본으로 켜지므로 대부분의 시간에 접힌 모습이 보인다** — 사용자 확인 거리.
+- 단추에는 밝은 윗선·어두운 아랫선(`RosterKit.Raised`), 읽기만 하는 칩은 더 어둡고 납작하게.
+- 찾은 버그: `UiKit`이 글자 400개를 만들 때마다 기억한 아이콘을 **처음 만든 배율**로 되돌려, 초상화가 판 안에서 작아지고 모자가 머리 위로 떴다(전에도 있던 문제). 원정대 화면 얼굴은 `UiKit.Icon(..., track: false)`로 뺐고, `PlaceAt`으로 크기를 다시 준 다른 화면 아이콘은 B1 요청 칸에.
+- 미리보기: 탭·독 점 켜짐/꺼짐, 리셋, ×최대가 정확히 +7, 접힘/펼침, "↔ 0" 없음, 글자 450개 뒤에도 초상화가 판을 채움. 샷 `roster_{dock_news,level_max}`.
+- 머리줄이 좁으면(영어 큰 글자) 아기 쥐 글을 짧게("pups 2 · 40%"), 그래도 좁으면 툴팁에만.
+
+### 찻집 문구 (stream/ui-roster-visual, 2026-12-26) — 사용자 확인 대기
+- `Loc.UiRoster.cs`의 굴·캠프 문구를 찻집·가게로(한·영, 키 그대로): 캠프 게시판 → 가게 게시판(Shop board), 굴이 가득 → 찻집이 가득, 캠프 n → 가게 일 n(Jobs n). 대조표는 PR #204 본문. "광석 캐기"는 광석 이름을 그대로 두기로 해서 유지.
+- 남은 일: #187의 테스트 `Text_KeepsTheTeahousePremise` 예외 목록에서 `roster_*` 빼기 — #187과 이 PR이 둘 다 머지된 뒤.
+
 ### UI-29 새로 고침 비용 (stream/ui-roster, 2026-12-26) — 화면 변화 없음
 - 쉬는 식구 수는 새로 고침마다 한 번만 센다(`CountBench`, 전에는 `Bench()` 새 리스트 5번). 바꾸기·가게 일·게시판은 "바뀐 게 있나"를 문자열 대신 숫자 하나(`RosterKit.Sig`)로 비교하고, 바뀌었을 때만 정렬한다.
 - 식구 24명일 때 새로 고침 한 번의 할당(가짜 런타임, .NET 값): 카드 20.3KB → 17.3KB, 바꾸기 목록 추가분 4256 → 128B, 가게 일 추가분 9408 → 4248B. 남은 카드 17KB는 카드 글자를 매번 만드는 몫.
 - 검사 `RosterRefreshCost`: 바뀐 게 없을 때 바꾸기 목록이 1000B를 넘으면 실패. 뒷줄 칩 검사는 0.2초(탭 새로 고침 주기와 같아 아슬아슬함) → 0.4초.
+
+### F3b 원정 식탁·자유 칸 화면 (stream/gameplay-f3b, 2026-12-25) — 사용자 확인 대기 [cross:A,B1,B2,D]
+- **식탁**(`RosterTable`, 머리줄 "식탁 n/2" 버튼 → 탭 자리를 덮음, 게시판·가게 일과 같은 방식): 여섯 자리가 상 뒤에 앉은 그대로(식구 얼굴·Lv, 빈자리 "+" 누르면 식구 고르기, 잠긴 자리는 "n단계") + 단계·다음에 열리는 자리·광석 값·부족분·[짓기/올리기]. 첫 이주 전엔 "첫 이주 뒤에 지을 수 있어요". 광석이 모이면 버튼이 노랗게. 마을 탭 대신 원정대 탭에 둔 이유: 식탁이 바꾸는 것이 원정대 자리이고, 지은 뒤 바로 옆에서 식구를 앉힘.
+- **6칸**: 식탁 0단계면 카드 2x2 그대로(초상화 2배 유지), 1단계부터 3x2(초상화 1배, 이름·Lv·별, 수치, 직업 효과). 빈자리 카드 "식구 보내기" + 쉬는 식구 수·합류 레벨, 잠긴 자리 카드 "원정 식탁 n단계에서 열림" → 식탁 보기. 카드가 좁아 안 들어가는 줄(다음 각성, 태그 칩)은 이름 툴팁에. 같은 직업이 둘이면 효과가 안 들어가는 쪽은 회색 한 줄(`SlotBuffActive`).
+- **고르기 목록**(`RosterPicker`)은 직업이 아니라 칸 기준: 자유 칸은 모든 직업, 원정 중인 식구와는 "자리 바꾸기", 자유 칸의 지금 식구에게 "쉬게 하기".
+- 반응: `SlotUnlocked` → 알림 `slot_opened` + 새 카드 반짝 + 합류 소리(D 재사용), 원정대 탭·독의 점은 광석이 모였거나 빈자리가 있고 쉬는 식구가 있으면 켜짐(`PanelView.BadgeStates`). check_events KNOWN 줄 삭제.
+- 미리보기 `RosterSeats()`: 샷 `desk_clear_1920_{table_*,seats_*}`, 띠 `desk_clear_{1920,1280,1000}_strip_six`.
+- **남은 것**: 장비 탭(B2)은 아직 직업 네 줄뿐 — 자유 칸 장비는 자동 장착만(요청은 ui-menu.md). 머리줄이 없는 옛 300px 창에서는 식탁을 처음 지을 길이 없음(게시판과 같은 한계).

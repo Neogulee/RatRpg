@@ -20,6 +20,7 @@ namespace RatRpg.Unity
             public RectTransform Root;
             public Image Sprite;
             public Image Hp;
+            public RectTransform HpBox;
             public Text Level;
             public float BaseX;
             public float Lunge;
@@ -43,9 +44,11 @@ namespace RatRpg.Unity
             public float X;
             public bool Boss;
             public float Scale = 1.5f;    // units per art pixel it is drawn at (a giant boss is taller: the clock sits higher)
+            public float ArtRatio = 1f;   // 0.5 when its picture is C's double-density one ("hd_enemy_<key>": twice the pixels at half the units) [cross:C]
             public int Slot;
             public Image Shield;
             public float LastBlocked = -9f;
+            public int FloatSide = 1;     // which side the last damage number started on
             public Sprite Idle, Attack;   // attack frame flashes when this enemy lands a hit
             public float Lunge;
             public float Knock;           // pushed back a little when hit (game feel)
@@ -64,6 +67,7 @@ namespace RatRpg.Unity
             public float T, Dur;
             public float Arc = 18f;
             public bool Fade;
+            public string[] Spin;         // frames to turn through on the way (a coin)
         }
 
         private sealed class Floater
@@ -71,6 +75,12 @@ namespace RatRpg.Unity
             public Text Text;
             public float T;
             public Vector2 Start;
+            public float W, H;            // drawn size in effects units
+            public float Lift;            // pushed up by a newer number that needs the spot
+            public long Enemy;            // damage on this enemy (0: anything else)
+            public double Sum;            // the damage it stands for: hits close together add up into one number
+            public float Born;
+            public bool Big;
         }
 
         private UiRoot _ui;
@@ -87,7 +97,7 @@ namespace RatRpg.Unity
         private Button _cart, _pup;
         private Image _cartArrow;
         private float _pupW, _pupH;
-        private readonly HeroView[] _heroes = new HeroView[HeroDef.Count];
+        private readonly HeroView[] _heroes = new HeroView[Game.MaxPartySlots]; // by party slot (F3b), not by class
         private readonly Dictionary<long, EnemyView> _enemies = new Dictionary<long, EnemyView>();
         private readonly List<Floater> _floaters = new List<Floater>();
         private readonly List<Projectile> _projectiles = new List<Projectile>();
@@ -102,9 +112,13 @@ namespace RatRpg.Unity
         private readonly HashSet<long> _seen = new HashSet<long>();
         private readonly List<long> _remove = new List<long>();
 
-        // order on screen from the back (left) to the front (right)
-        private static readonly HeroClass[] Order = { HeroClass.Herbalist, HeroClass.EmberMage, HeroClass.Slinger, HeroClass.Digger };
-        private static readonly float[] HeroX = { 56, 120, 184, 248 }; // R3b: packed tighter so 5x still leaves room for the world
+        // where the party stands (F3b: up to six, in Game.StripOrder): the foremost at PartyFront, the rest behind it (left).
+        // Four keep the old spacing; a fifth and sixth stand a little closer and use the free ground on the left, so the
+        // enemies and the dock stay where they are.
+        private const float PartyFront = 248f, HeroGap = 64f, SixGap = 57f, MinGap = 48f, HpBarW = 50f;
+        private const float PartyBack = PartyFront - 3 * HeroGap; // the last of four
+        private float _partyBack = PartyBack;                      // the last one now
+        private long _partyKey = -1;
         private static readonly float[] EnemyX = { 350, 420, 490 };
 
         public void Init(UiRoot ui)
@@ -137,7 +151,7 @@ namespace RatRpg.Unity
             _actors.pivot = _fx.pivot = _groundTiles.pivot = Vector2.zero;
             ApplyZoom();
 
-            for (int i = 0; i < Order.Length; i++) _heroes[(int)Order[i]] = MakeHero(Order[i], HeroX[i]);
+            for (int i = 0; i < _heroes.Length; i++) _heroes[i] = MakeHero(i);
             InitQuips();
 
             // R5: no header any more. The zone, goal and status live on the signpost's hover; progress is the flags;
@@ -204,11 +218,40 @@ namespace RatRpg.Unity
             }
         }
 
-        private HeroView MakeHero(HeroClass h, float x)
+        /// <summary>Who stands where: strip order, spacing, bars. Rats walk to a new place; one who just arrived is simply there.</summary>
+        private void PlaceParty(float dt)
         {
-            var v = new HeroView { BaseX = x };
-            v.Root = UiKit.Rect("Hero_" + h, _actors);
-            UiKit.PlaceAt(v.Root, 0, 0, x, GroundY - 4, 70, 90, 0.5f, 0);
+            var order = G.StripOrder();
+            int n = order.Count;
+            float gap = HeroGap;
+            if (n > 4)
+            {
+                float room = Mathf.Max(0, SceneOffset / Zoom - 23f); // up to the signpost, which keeps clear of the strip's end
+                gap = Mathf.Clamp((float)System.Math.Floor((PartyFront - PartyBack + room) / (n - 1) / HeroScale) * HeroScale, MinGap, n > 5 ? SixGap : HeroGap);
+            }
+            _partyBack = Mathf.Min(PartyBack, PartyFront - (n - 1) * gap);
+            long key = Mathf.RoundToInt(gap * 100); // compared every frame: a number, not a string
+            for (int k = 0; k < n; k++) key = key * 8 + order[k] + 1;
+            bool changed = key != _partyKey;
+            _partyKey = key;
+            for (int k = 0; k < n; k++)
+            {
+                var hv = _heroes[order[k]];
+                float x = PartyFront - k * gap;
+                hv.BaseX = hv.Root.gameObject.activeSelf ? Mathf.MoveTowards(hv.BaseX, x, 160 * dt) : x;
+                if (!changed) continue;
+                hv.Root.SetAsFirstSibling(); // front to back: the foremost ends up on top
+                hv.HpBox.sizeDelta = new Vector2(Mathf.Min(HpBarW, gap - 6), hv.HpBox.sizeDelta.y);
+            }
+        }
+
+        private HeroView MakeHero(int slot)
+        {
+            var h = G.SlotClass(slot);
+            var v = new HeroView { BaseX = PartyFront };
+            v.Root = UiKit.Rect(Game.IsHomeSlot(slot) ? "Hero_" + h : "Hero_Seat" + (slot + 1), _actors);
+            v.Root.gameObject.SetActive(false); // PlaceParty puts whoever is hired straight in place
+            UiKit.PlaceAt(v.Root, 0, 0, PartyFront, GroundY - 4, 70, 90, 0.5f, 0);
             v.Sprite = UiKit.Icon("Sprite", v.Root, "hero_" + HeroDef.Get(h).Key, HeroScale);
             v.Idle = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key);
             v.Attack = SpriteFactory.Get("hero_" + HeroDef.Get(h).Key + "_atk") ?? v.Idle;
@@ -218,7 +261,8 @@ namespace RatRpg.Unity
             srt.anchoredPosition = new Vector2(0, 0);
             v.Hat = PartyTab.HatOverlay(v.Sprite, HeroScale);
             var hpBg = UiKit.Image("HpBg", v.Root, UiKit.WithAlpha(Color.black, 0.6f));
-            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, 50, 6);
+            UiKit.PlaceAt(hpBg.rectTransform, 0.5f, 0, 0, -10, HpBarW, 6);
+            v.HpBox = hpBg.rectTransform;
             v.Hp = UiKit.Image("Hp", hpBg.transform, UiKit.Good);
             UiKit.Place(v.Hp.rectTransform, 0, 0, 1, 1);
             v.Level = UiKit.Text("Lv", v.Root, "", 11, TextAnchor.UpperCenter, UiKit.TextColor);
@@ -265,11 +309,21 @@ namespace RatRpg.Unity
             // post-ending laps: body recolored per lap by PixelArt ("@lap<n>"); falls back to the plain sprite + tint
             int lap = BiomeDef.Lap(G.S.Zone);
             string suffix = lap > 0 ? "@lap" + lap : "";
-            v.Sprite = UiKit.Icon("Sprite", v.Root, "enemy_" + u.SpriteKey + suffix, scale, false);
+            // anything boss-sized shows the minion's picture twice as big, i.e. pixels twice as coarse as the party's:
+            // C's "hd_enemy_<key>" has twice the pixels, drawn at half the units, where that lands on whole screen pixels [cross:C]
+            string art = "enemy_" + u.SpriteKey;
+            float artScale = scale;
+            if (scale >= BossScale && PixelArt.Get("hd_" + art) != null)
+            {
+                float px = scale * 0.5f * Zoom; // screen px per art px
+                if (px >= 0.99f && Mathf.Abs(px - Mathf.Round(px)) < 0.01f) { art = "hd_" + art; artScale = scale * 0.5f; }
+            }
+            v.ArtRatio = artScale / scale;
+            v.Sprite = UiKit.Icon("Sprite", v.Root, art + suffix, artScale, false);
             v.Recolored = lap > 0 && v.Sprite.sprite != null;
-            if (v.Sprite.sprite == null) v.Sprite = ReplaceIcon(v.Sprite, v.Root, "enemy_" + u.SpriteKey, scale);
+            if (v.Sprite.sprite == null) v.Sprite = ReplaceIcon(v.Sprite, v.Root, art, artScale);
             v.Idle = v.Sprite.sprite;
-            v.Attack = SpriteFactory.Get("enemy_" + u.SpriteKey + "_atk" + (v.Recolored ? suffix : "")) ?? v.Idle;
+            v.Attack = SpriteFactory.Get(art + "_atk" + (v.Recolored ? suffix : "")) ?? v.Idle;
             var srt = v.Sprite.rectTransform;
             srt.anchorMin = srt.anchorMax = new Vector2(0.5f, 0);
             srt.pivot = new Vector2(0.5f, 0);
@@ -399,6 +453,14 @@ namespace RatRpg.Unity
 
         private int _zoomInUse;
 
+        /// <summary>A place in the scene (layer units) as a strip position whose right half ends before the dock: what is
+        /// clicked there must not lie over the dock's buttons (a narrow strip).</summary>
+        private float ClearOfDock(float x, float half)
+        {
+            float to = SceneOffset + x * Zoom;
+            return DockReserve == null ? to : Mathf.Min(to, _rt.rect.width - DockReserve() - half - 2f);
+        }
+
         private void ApplyZoom()
         {
             _zoomInUse = FittingZoom();
@@ -476,17 +538,18 @@ namespace RatRpg.Unity
 
             // heroes
             ReadCursor();
-            for (int i = 0; i < HeroDef.Count; i++)
+            PlaceParty(dt);
+            for (int i = 0; i < _heroes.Length; i++)
             {
                 var hv = _heroes[i];
-                var u = G.Heroes[i];
-                bool hired = s.IsHired((HeroClass)i);
+                var u = G.SlotUnit(i);
+                bool hired = G.SlotHired(i);
                 if (hv.Root.gameObject.activeSelf != hired) hv.Root.gameObject.SetActive(hired);
                 if (!hired) continue;
                 hv.Lunge = Mathf.Max(0, hv.Lunge - dt);
                 hv.Hurt = Mathf.Max(0, hv.Hurt - dt);
-                int hat = s.HeroHats[i];
-                var who = G.PartyMember((HeroClass)i);
+                int hat = G.SlotHat(i);
+                var who = G.SlotMember(i);
                 long whoId = who != null ? who.Id : 0;
                 if (hat != hv.HatShown || whoId != hv.MemberShown) { hv.HatShown = hat; hv.MemberShown = whoId; PartyTab.ShowHat(hv.Hat, hat, HeroScale); LoadHeroFrames(i, hat); } // bare head under a cosmetic hat [cross:C]
                 float lunge = hv.Lunge > 0 && !PartyCheering ? Mathf.Round(10f * Mathf.Sqrt(hv.Lunge / 0.12f) / HeroScale) * HeroScale : 0f; // snap forward, ease back
@@ -494,6 +557,8 @@ namespace RatRpg.Unity
                 hv.ShowingAttack = atk;
                 float bob = AnimateHero(i, hv, u, walking, atk, dt); // frames: breathe / walk / happy / idle acts (R6)
                 hv.Root.anchoredPosition = new Vector2(hv.BaseX + lunge, GroundY - 4 + bob);
+                hv.HpBox.anchoredPosition = new Vector2(-lunge, -10); // the bar and the level stay put while the rat strikes: six in a row, they ran into the neighbour's
+                hv.Level.rectTransform.anchoredPosition = new Vector2(-lunge, -16);
                 bool alive = u.Alive;
                 hv.Sprite.color = !u.Alive ? new Color(0.4f, 0.4f, 0.45f, 0.7f) : hv.Hurt > 0 ? new Color(1f, 0.55f, 0.55f)
                     : u.PoisonTimer > 0 ? new Color(0.7f, 1f, 0.6f) : _heroTintNow; // day/night tint (C B plan)
@@ -578,7 +643,6 @@ namespace RatRpg.Unity
             {
                 var f = _floaters[i];
                 f.T += dt;
-                f.Text.rectTransform.anchoredPosition = f.Start + new Vector2(0, f.T * 22); // a short hop, not a long climb
                 var c = f.Text.color; c.a = Mathf.Clamp01(1.4f - f.T * 2f); f.Text.color = c;
                 if (f.T > 0.7f)
                 {
@@ -587,6 +651,8 @@ namespace RatRpg.Unity
                     _floaters.RemoveAt(i);
                 }
             }
+
+            SpreadFloaters();
 
             // projectiles fly in a small arc and vanish
             for (int i = _projectiles.Count - 1; i >= 0; i--)
@@ -597,6 +663,7 @@ namespace RatRpg.Unity
                 var pos = Vector2.Lerp(p.From, p.To, k);
                 pos.y += Mathf.Sin(k * Mathf.PI) * p.Arc;
                 p.Img.rectTransform.anchoredPosition = pos;
+                if (p.Spin != null) { var sp = SpriteFactory.Get(p.Spin[(int)(p.T / 0.07f) % p.Spin.Length]); if (sp != null) p.Img.sprite = sp; }
                 if (p.Fade) p.Img.color = new Color(1, 1, 1, Mathf.Clamp01(2f - 2f * k));
                 if (k >= 1f) { Destroy(p.Img.gameObject); _projectiles.RemoveAt(i); }
             }
@@ -608,7 +675,7 @@ namespace RatRpg.Unity
             {
                 float frac = (float)(G.CartVisibleTimer / Balance.CartVisibleTime);
                 var crt = _cart.GetComponent<RectTransform>();
-                crt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(100, DesignWidth - 40, frac) * Zoom, (GroundY + 108) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3); // over the skill icons
+                crt.anchoredPosition = new Vector2(Mathf.Lerp(SceneOffset + 100 * Zoom, ClearOfDock(DesignWidth - 40, 30), frac), (GroundY + 108) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 6)) * 3); // over the skill icons
                 _cartArrow.rectTransform.anchoredPosition = new Vector2(0, 6 + Mathf.Abs(Mathf.Sin(Time.time * 5)) * 5);
             }
 
@@ -620,7 +687,7 @@ namespace RatRpg.Unity
                 float k = 1f - (float)(G.PupVisibleTimer / Balance.PupVisibleTime);
                 var prt = _pup.GetComponent<RectTransform>();
                 prt.sizeDelta = new Vector2(_pupW * Zoom, _pupH * Zoom);
-                prt.anchoredPosition = new Vector2(SceneOffset + Mathf.Lerp(30, DesignWidth - 30, k) * Zoom, (GroundY - 6) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 9)) * 4);
+                prt.anchoredPosition = new Vector2(Mathf.Lerp(SceneOffset + 30 * Zoom, ClearOfDock(DesignWidth - 30, _pupW * Zoom / 2f), k), (GroundY - 6) * Zoom + Mathf.Abs(Mathf.Sin(Time.time * 9)) * 4);
             }
 
             _uiTimer -= dt;

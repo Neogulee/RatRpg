@@ -11,12 +11,13 @@ namespace RatRpg.Unity
         public void OnGameEvent(GameEvent e)
         {
             QuipForEvent(e);
+            int who = e.Slot >= 0 ? e.Slot : e.A; // hero events: the party slot (F3b — A is only the class, and two may share it)
             switch (e.Type)
             {
                 case GameEventType.HeroAttack:
                 {
-                    var hv = _heroes[e.A];
-                    if (hv != null) { hv.Lunge = 0.12f; HeroStruck(e.A); }
+                    var hv = _heroes[who];
+                    if (hv != null) { hv.Lunge = 0.12f; HeroStruck(who); }
                     long id;
                     EnemyView ev;
                     if (long.TryParse(e.S, out id) && _enemies.TryGetValue(id, out ev))
@@ -27,20 +28,19 @@ namespace RatRpg.Unity
                         if (hv != null && (cls == HeroClass.Slinger || cls == HeroClass.EmberMage))
                             Shoot(cls == HeroClass.Slinger ? "prop_pebble" : "prop_fireball",
                                 new Vector2(hv.BaseX + 20, GroundY + 40), new Vector2(ev.X, GroundY + (ev.Boss ? 40 : 24)), cls == HeroClass.Slinger ? 0.15f : 0.25f);
-                        // jitter so rapid hits do not stack into an unreadable blob
                         bool blocked = e.V <= 0; // all of it went into a shield
                         if (blocked && Time.unscaledTime - ev.LastBlocked < 0.6f) break; // one "blocked" at a time, not a pile
                         if (blocked) ev.LastBlocked = Time.unscaledTime;
                         // a big hit (a fifth of its life or more, the killing blow, any hit on a boss) prints twice as big and gold (G2)
                         bool big = !blocked && ev.U != null && (ev.Boss || !ev.U.Alive || e.V >= 0.2 * ev.U.MaxHp);
-                        Float(blocked ? Loc.Get("blocked") : NumberFormat.Short(e.V), new Vector2(ev.X + Random.Range(-22f, 22f), GroundY + (ev.Boss ? 90 : 56) + Random.Range(-6f, 14f)),
-                            blocked ? new Color(0.6f, 0.85f, 1f) : big ? UiKit.Accent : Color.white, big ? 2 : 1);
+                        if (blocked) Float(Loc.Get("blocked"), new Vector2(ev.X, GroundY + (ev.Boss ? 90 : 56)), new Color(0.6f, 0.85f, 1f));
+                        else DamageFloat(ev, e.V, big);
                     }
                     break;
                 }
                 case GameEventType.HeroHurt:
                 {
-                    var hv = _heroes[e.A];
+                    var hv = _heroes[who];
                     if (hv != null) hv.Hurt = 0.15f;
                     long id;
                     EnemyView ev;
@@ -49,22 +49,22 @@ namespace RatRpg.Unity
                 }
                 case GameEventType.HeroHealed:
                 {
-                    var hv = _heroes[e.A];
+                    var hv = _heroes[who];
                     if (hv != null)
                     {
                         Float("+" + NumberFormat.Short(e.V), new Vector2(hv.BaseX, GroundY + 72), UiKit.Good);
-                        Shoot("prop_sparkle", new Vector2(_heroes[(int)HeroClass.Herbalist].BaseX, GroundY + 60), new Vector2(hv.BaseX, GroundY + 50), 0.3f);
+                        Shoot("prop_sparkle", new Vector2(HealerX(hv.BaseX), GroundY + 60), new Vector2(hv.BaseX, GroundY + 50), 0.3f);
                     }
                     break;
                 }
                 case GameEventType.HeroRevived:
                 {
-                    var hv = _heroes[e.A];
+                    var hv = _heroes[who];
                     if (hv != null) Float("♥", new Vector2(hv.BaseX, GroundY + 80), UiKit.Good);
                     break;
                 }
                 case GameEventType.LevelUp:
-                    LevelUpFx(e.A); // auto training too: the party visibly grows
+                    LevelUpFx(who); // auto training too: the party visibly grows
                     break;
                 case GameEventType.EnemyBurning:
                 {
@@ -75,9 +75,9 @@ namespace RatRpg.Unity
                 }
                 case GameEventType.FrenzyStarted:
                     // the cheese cart's frenzy: sparkles burst off the party (the glow and bouncing follow from G.FrenzyTimer)
-                    for (int k = 0; k < HeroX.Length; k++)
+                    for (int k = 0; k < 4; k++)
                     {
-                        var from = new Vector2(HeroX[k], GroundY + 10);
+                        var from = new Vector2(Mathf.Lerp(_partyBack, PartyFront, k / 3f), GroundY + 10);
                         Shoot("prop_sparkle", from, from + new Vector2(-14f + k * 9f, 46f), 0.45f);
                     }
                     break;
@@ -182,7 +182,7 @@ namespace RatRpg.Unity
                 }
                 case GameEventType.HeroMilestone:
                 {
-                    var hv = _heroes[e.A];
+                    var hv = _heroes[who];
                     if (hv == null) break;
                     for (int k = 0; k < 6; k++)
                     {
@@ -196,14 +196,31 @@ namespace RatRpg.Unity
             }
         }
 
+        /// <summary>Where the healing comes from: the nearest herbalist standing (the event only names who got it).</summary>
+        private float HealerX(float to)
+        {
+            float best = to, d = float.MaxValue;
+            for (int i = 0; i < G.PartySlots; i++)
+            {
+                if (!G.SlotHired(i) || G.SlotClass(i) != HeroClass.Herbalist || !G.SlotUnit(i).Alive) continue;
+                float x = _heroes[i].BaseX;
+                if (Mathf.Abs(x - to) < d) { d = Mathf.Abs(x - to); best = x; }
+            }
+            return best;
+        }
+
         /// <summary>Death puff: a few sparkles where the enemy stood and a coin that hops to the dock's money sign.</summary>
         private void Poof(EnemyView ev)
         {
             var at = new Vector2(ev.X, GroundY + (ev.Boss ? 30 : 16));
             for (int k = 0; k < 3; k++)
                 Shoot("prop_sparkle", at, at + new Vector2(-18f + k * 18f, 18f + (k == 1 ? 10f : 0f)), 0.3f);
-            PlayFrames("hd_fx_smoke", 3, at + new Vector2(0, -6), 0.08f, ev.Boss ? 3f : 1.5f); // C's puff of smoke
-            if (GoldAnchor != null && _projectiles.Count < 18) Shoot("icon_gold", at, ToFx(GoldAnchor()), 0.55f, HeroScale); // gold you can see arriving
+            Puff(at + new Vector2(0, -6), ev.Boss ? 3f : 1.5f); // C's puff of smoke
+            if (GoldAnchor != null && _projectiles.Count < 18) 
+            {
+                Shoot(ArtOr(CoinSpin[0], "icon_gold"), at, ToFx(GoldAnchor()), 0.55f, HeroScale); // gold you can see arriving
+                if (PixelArt.Get(CoinSpin[0]) != null) _projectiles[_projectiles.Count - 1].Spin = CoinSpin; // ...turning in the air (C)
+            }
         }
 
         private void Shoot(string sprite, Vector2 from, Vector2 to, float dur, float scale = 3f, float arc = 18f, bool fade = false)
@@ -219,18 +236,9 @@ namespace RatRpg.Unity
         public System.Func<Vector2> GoldAnchor;
         private Vector2 ToFx(Vector2 canvas) { return new Vector2((canvas.x - SceneOffset) / Zoom, canvas.y / Zoom); }
 
-        private void Float(string text, Vector2 pos, Color c, int size = 1)
+        private Floater Float(string text, Vector2 pos, Color c, int size = 1)
         {
-            if (_floaters.Count > 40) return;
-            // nudge up past fresh numbers at the same spot so simultaneous hits don't print on top of each other
-            for (int tries = 0; tries < 4; tries++)
-            {
-                bool clash = false;
-                foreach (var f in _floaters)
-                    if (f.T < 0.35f && Mathf.Abs(f.Start.x - pos.x) < 44f && Mathf.Abs(f.Start.y - pos.y) < 13f) { clash = true; break; }
-                if (!clash) break;
-                pos.y += 14f;
-            }
+            if (_floaters.Count > 40) return null;
             Text t = _floaterPool.Count > 0 ? _floaterPool.Pop() : null;
             if (t == null)
             {
@@ -240,12 +248,91 @@ namespace RatRpg.Unity
                 o.effectColor = new Color(0, 0, 0, 0.8f);
             }
             t.gameObject.SetActive(true);
-            t.text = text;
             t.color = c;
             UiKit.PlaceAt(t.rectTransform, 0, 0, pos.x, pos.y, 120, 16);
-            float inv = size / Zoom; // small and the same size at any zoom (R5: not a big grey number in the sky); big hits x2 (whole pixels)
-            t.rectTransform.localScale = new Vector3(inv, inv, 1);
-            _floaters.Add(new Floater { Text = t, T = 0, Start = pos });
+            var f = new Floater { Text = t, T = 0, Start = pos, Born = Time.time };
+            Print(f, text, size);
+            _floaters.Add(f); // newest last: it gets its spot, older ones make room (SpreadFloaters)
+            SpreadFloaters();         // in the same frame: events may come after this frame's animation
+            return f;
+        }
+
+        /// <summary>Sets a floating number's words: the same screen size at any zoom (R5: not a big grey number in the sky), big hits x2 (whole pixels).</summary>
+        private void Print(Floater f, string text, int size)
+        {
+            f.Text.text = text;
+            float inv = size / Zoom;
+            f.Text.rectTransform.localScale = new Vector3(inv, inv, 1);
+            f.W = (UiRoot.RoughWidth(text, 11) + 4f) * inv;
+            f.H = 14f * inv;
+        }
+
+        private const float SumWindow = 0.3f; // hits this close together on one enemy add up into one number
+        private const int FloatsPerEnemy = 2;
+
+        /// <summary>
+        /// Damage on an enemy (12-25: late in the game four heroes' hits piled up into an unreadable smear). Hits within
+        /// <see cref="SumWindow"/> add into the number already there; the next number starts on the other side; an enemy
+        /// never shows more than <see cref="FloatsPerEnemy"/>.
+        /// </summary>
+        private void DamageFloat(EnemyView ev, double dmg, bool big)
+        {
+            Floater last = null, oldest = null;
+            int n = 0;
+            foreach (var f in _floaters)
+            {
+                if (f.Enemy != ev.Id) continue;
+                n++;
+                if (oldest == null) oldest = f;
+                last = f;
+            }
+            if (last != null && Time.time - last.Born < SumWindow)
+            {
+                last.Sum += dmg;
+                last.Big |= big || (ev.U != null && last.Sum >= 0.2 * ev.U.MaxHp);
+                last.T = 0; // the new total is readable for its full time
+                last.Text.color = last.Big ? UiKit.Accent : Color.white;
+                Print(last, NumberFormat.Short(last.Sum), last.Big ? 2 : 1);
+                SpreadFloaters();
+                return;
+            }
+            if (n >= FloatsPerEnemy) Drop(oldest);
+            ev.FloatSide = -ev.FloatSide;
+            var made = Float(NumberFormat.Short(dmg), new Vector2(ev.X + 6f * ev.FloatSide, GroundY + (ev.Boss ? 90 : 56)), big ? UiKit.Accent : Color.white, big ? 2 : 1);
+            if (made != null) { made.Enemy = ev.Id; made.Sum = dmg; made.Big = big; }
+        }
+
+        private void Drop(Floater f)
+        {
+            f.Text.gameObject.SetActive(false);
+            _floaterPool.Push(f.Text);
+            _floaters.Remove(f);
+        }
+
+        /// <summary>Places the floating words so that no two cover each other: the newest stands where it belongs, older ones it would cover hop above it.</summary>
+        private void SpreadFloaters()
+        {
+            for (int i = _floaters.Count - 1; i >= 0; i--)
+            {
+                var f = _floaters[i];
+                float y = f.Start.y + f.T * 22f; // a short hop, not a long climb
+                float at = y + f.Lift;
+                bool moved = true;
+                for (int guard = 0; moved && guard < 12; guard++)
+                {
+                    moved = false;
+                    for (int k = _floaters.Count - 1; k > i; k--)
+                    {
+                        var o = _floaters[k];
+                        float oy = o.Text.rectTransform.anchoredPosition.y;
+                        if (Mathf.Abs(f.Start.x - o.Start.x) >= (f.W + o.W) / 2f || Mathf.Abs(at - oy) >= (f.H + o.H) / 2f - 0.01f) continue;
+                        at = oy + (f.H + o.H) / 2f;
+                        moved = true;
+                    }
+                }
+                f.Lift = at - y; // stays up: no falling back when the lower one goes
+                f.Text.rectTransform.anchoredPosition = new Vector2(f.Start.x, at);
+            }
         }
     }
 }

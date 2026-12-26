@@ -218,7 +218,7 @@ namespace RatRpg.Core
         public static readonly string[] Keys = { "flower", "leaf", "acorn", "beret", "helmet", "wizard", "bow", "crown", "feather", "halo", "laurel", "horns", "tiara" };
         // >= 0: that many achievements; -1: the ending; -2: World's End lap reached; -3: legendary codex complete; -10-n: lap n reached
         public static readonly int[] RequiredAchievements = { 3, 6, 10, 14, 18, 22, 26, -1, -2, -3, -11, -12, -13 };
-        public const int SpriteHeadRow = 14; // hero sprite row (from the top) where a hat's brim sits: on the hair, between the ears (job headwear is off while a hat is worn)
+        public const int SpriteHeadRow = 12; // hero sprite row (from the top) where a hat's brim sits: on the crown of the head, between the ears, the fringe showing under it (job headwear is off while a hat is worn; 14 sat down on the teahouse heroes' eyebrows)
         public const int SpriteHeadCol = 21; // head centre, counted from the hero sprite's left edge (incl. tools/art.py's 1px outline margin)
         public const int SpriteHeight = 49; // hero sprite height in pixels (48px heroes + 1px top margin)
 

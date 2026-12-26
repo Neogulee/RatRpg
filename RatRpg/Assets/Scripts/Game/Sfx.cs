@@ -319,7 +319,7 @@ namespace RatRpg.Unity
                 case GameEventType.EnemyKilled: PlayKill(); break;
                 case GameEventType.FrenzyStarted: Play("frenzy", 0.8f); break;
                 // burrow family (A's events): a pup growing up also sends MemberJoined, so its own event stays quiet and the join plays once
-                case GameEventType.MemberJoined: PlayRoster("join"); break;
+                case GameEventType.MemberJoined: case GameEventType.SlotUnlocked: PlayRoster("join"); break;
                 case GameEventType.MemberAssigned: case GameEventType.RowChanged: PlayRoster("slot"); break;
                 case GameEventType.MembersMerged: Play("merge", 0.6f); break;
                 // loot bundle (A's events, L1)
@@ -328,10 +328,13 @@ namespace RatRpg.Unity
                 case GameEventType.PupRescued: Play("rescue", 0.8f); break;   // PupMissed stays silent: no point nagging
                 case GameEventType.NewSpecies: case GameEventType.RelicFound: Play("discover", 0.7f); break;
                 case GameEventType.TrophyGained: Play("discover"); break;
+                case GameEventType.OrderDone: Play("coin", 0.5f); break;                   // an order slip comes off the board
+                case GameEventType.RegularTierUp: Play("coin"); break;                    // a full stamp card, like an achievement
                 case GameEventType.ItemDropped:
                     if (e.V >= 2) Play("legend"); // fanfare only for upgrades
                     break;
-                case GameEventType.BuildingUp: case GameEventType.TalentUp: case GameEventType.Achievement: Play("coin"); break;
+                case GameEventType.BuildingUp: case GameEventType.TalentUp: if (e.S != "auto") Play("coin"); break; // the teahouse shops quietly (AutoSpent)
+                case GameEventType.Achievement: Play("coin"); break;
             }
         }
 

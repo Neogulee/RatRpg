@@ -102,5 +102,121 @@ namespace RatRpg.Sim
             g.S.HeroLevels[3] = 0; g.RefreshHeroStats(false);
             A.Eq("1,0,2", string.Join(",", g.StripOrder()), "not hired: not on the strip");
         }
+
+        // ------------------------------------------------------------------ step 2: the expedition table
+
+        private static Game WithTable(int level)
+        {
+            var g = Mid();
+            g.S.Prestiges = 1; g.S.Ore = 1e9;
+            for (int i = 0; i < level; i++) A.True(g.UpgradeTable());
+            return g;
+        }
+
+        [Test] public static void Table_OpensTwoSeats_ForOre_AfterTheFirstMigration()
+        {
+            var g = Mid(); g.S.Ore = 1e9;
+            A.True(!g.UpgradeTable(), "not before the first migration");
+            g.S.Prestiges = 1; g.S.Ore = Balance.TableCost[0] - 1;
+            A.True(!g.CanUpgradeTable());
+            g.S.Ore = Balance.TableCost[0]; g.Events.Clear();
+            A.True(g.UpgradeTable());
+            A.Eq(0.0, g.S.Ore); A.Eq(5, g.PartySlots);
+            var e = g.Events.Single(x => x.Type == GameEventType.SlotUnlocked);
+            A.True(e.A == 4 && e.Slot == 4 && e.V == 1);
+            A.True(g.SlotEmpty(4) && !g.SlotHired(4) && !g.SlotUnlocked(4) && !g.LevelUpSlot(4), "an empty seat trains nobody");
+            g.S.Ore = 1e9;
+            A.True(g.UpgradeTable()); A.True(!g.UpgradeTable() && g.TableUpgradeCost == 0, "two at most"); A.Eq(6, g.PartySlots);
+            foreach (var k in new[] { "table_name", "table_desc", "table_max", "slot_opened" }) A.True(Loc.Has(k));
+        }
+
+        [Test] public static void FreeSeats_TakeAnyClass_Twice_WithACatchUpLevel()
+        {
+            var g = WithTable(2);
+            var a = g.AddMember(HeroClass.Digger, 3, MemberTrait.None, null);
+            var b = g.AddMember(HeroClass.Digger, 3, MemberTrait.None, null);
+            int avg = (60 + 50 + 40 + 30) / 4, join = (int)Math.Floor(avg * Balance.EmptySlotJoinFrac);
+            A.Eq(join, g.ArrivalLevel(a, 4), "preview for an empty seat");
+            a.Job = CampJob.Ore;
+            double dps = g.PartyDps();
+            A.True(g.PlaceMember(a, 4) && g.PlaceMember(b, 5));
+            A.Eq(join, g.SlotLevel(4)); A.Eq(CampJob.None, a.Job);
+            A.True(g.SlotClass(4) == HeroClass.Digger && g.SlotClass(5) == HeroClass.Digger, "three diggers");
+            A.True(g.Heroes[4].Alive && g.Heroes[4].Hp == g.Heroes[4].MaxHp && g.PartyDps() > dps);
+            A.Eq(6, g.StripOrder().Count);
+            // same price for every class in a free seat
+            var mage = g.AddMember(HeroClass.EmberMage, 3, MemberTrait.None, null);
+            double c = g.SlotCost(4, 10); g.PlaceMember(mage, 4);
+            A.Near(c, g.SlotCost(4, 10), c * 1e-9); A.Eq(join, g.SlotLevel(4), "a swap keeps the seat's level");
+            A.Eq(join, a.Level); A.True(!g.InParty(a));
+            // out and back: the level comes along, the gear waits in the seat
+            var charm = new Item { Id = 900, Slot = ItemSlot.Charm, Rarity = Rarity.Rare, Zone = 3 };
+            g.EquipSlot(4, charm);
+            g.Events.Clear();
+            A.True(g.UnassignSlot(4) && g.SlotEmpty(4) && !g.InParty(mage) && mage.Level == join);
+            A.True(g.Events.Any(e => e.Type == GameEventType.MemberAssigned && e.Slot == 4 && e.V == 0));
+            A.True(g.SlotEquipped(4, ItemSlot.Charm) == charm);
+            A.Eq(5, g.StripOrder().Count);
+        }
+
+        [Test] public static void ClassBuffs_CountOnce_FromTheHighestLevel()
+        {
+            var g = WithTable(1);
+            double mark = g.SlingerMark;
+            var s = g.AddMember(HeroClass.Slinger, 3, MemberTrait.None, null);
+            g.PlaceMember(s, 4);
+            A.True(g.SlotLevel(4) < 50); A.Near(mark, g.SlingerMark, 1e-12, "a lower one adds nothing");
+            A.True(g.SlotBuffActive(1) && !g.SlotBuffActive(4));
+            g.S.HeroLevels[4] = 100; g.RefreshHeroStats(false);
+            A.True(g.SlingerMark > mark && g.SlotBuffActive(4) && !g.SlotBuffActive(1));
+        }
+
+        [Test] public static void Swap_TradesRats_NotGear()
+        {
+            var g = WithTable(1);
+            var home = g.SlotMember(1);
+            var s = g.AddMember(HeroClass.Slinger, 5, MemberTrait.None, null); g.PlaceMember(s, 4);
+            var charm = new Item { Id = 901, Slot = ItemSlot.Charm, Rarity = Rarity.Rare, Zone = 3 }; g.EquipSlot(1, charm);
+            int free = g.SlotLevel(4);
+            A.True(g.SwapSlots(1, 4));
+            A.True(g.SlotMember(1) == s && g.SlotMember(4) == home && g.SlotLevel(1) == free && g.SlotLevel(4) == 50);
+            A.True(g.SlotEquipped(1, ItemSlot.Charm) == charm);
+            A.True(!g.CanSwapSlots(0, 4), "a slinger can't take the digger's home slot");
+            g.UnassignSlot(4); A.True(!g.CanSwapSlots(1, 4), "a home slot can't stand empty");
+        }
+
+        [Test] public static void FreeSeats_SurviveMigration_AndSaves()
+        {
+            var g = WithTable(2);
+            var s = g.AddMember(HeroClass.Slinger, 4, MemberTrait.None, KeywordTag.Hunt); g.PlaceMember(s, 5); // seat 4 stays empty
+            g.SetBackRowSlot(5, true); g.S.HeroLevels[5] = 44;
+            var back = new Game(SaveCodec.Deserialize(SaveCodec.Serialize(g.S)));
+            A.Eq(6, back.PartySlots); A.True(back.SlotEmpty(4) && back.SlotMember(5).Id == s.Id && back.InBackRowSlot(5));
+            A.Eq(44, back.SlotLevel(5)); A.Eq(HeroClass.Slinger, back.SlotClass(5));
+            A.Near(g.SlotDmg(5), back.SlotDmg(5), g.SlotDmg(5) * 1e-9);
+            // a broken save: one rat in two seats, a closed seat with someone in it
+            var st = SaveCodec.Deserialize(SaveCodec.Serialize(g.S)); st.Party[4] = s.Id; st.Party[5] = s.Id; st.ExpeditionTable = 1; st.Sanitize();
+            A.True(st.Party[4] == s.Id && st.Party[5] == 0 && st.HeroLevels[5] == 0);
+            // the heirloom of an emptied seat goes to the bag / another hero instead of waiting for ever
+            var charm = new Item { Id = 902, Slot = ItemSlot.Charm, Rarity = Rarity.Rare, Zone = 3 }; g.EquipSlot(5, charm); g.SetHeirloom(charm);
+            g.S.MaxStage = Balance.PrestigeMinZone * Balance.StagesPerZone + 1; g.S.RunGoldEarned = 1e30;
+            A.True(g.Prestige());
+            A.Eq(6, g.PartySlots); A.True(g.SlotMember(5) == s && g.SlotLevel(5) == 1 && g.Heroes[5].Alive, "sets out at once, like the first digger");
+            A.True(g.SlotEquipped(5, ItemSlot.Charm) == charm);
+            for (int i = 0; i < 3000; i++) g.Tick(0.2);
+            A.True(g.SlotLevel(5) > 1 && g.S.BestHeroLevels[5] >= g.SlotLevel(5), "auto-training reaches the seat");
+            A.True(g.Heroes.All(u => !double.IsNaN(u.Hp)));
+        }
+
+        [Test] public static void Bots_FillTheSeats()
+        {
+            var g = WithTable(2);
+            var weak = g.AddMember(HeroClass.Slinger, 2, MemberTrait.None, null);
+            AutoPlayer.ManageRoster(g, AutoPlayer.RosterStrategy.None, new Rng(1));
+            A.True(g.SlotMember(4) == weak && g.SlotEmpty(5), "even hands-off players seat someone");
+            var strong = g.AddMember(HeroClass.Slinger, 5, MemberTrait.None, null);
+            AutoPlayer.ManageRoster(g, AutoPlayer.RosterStrategy.BestStars, new Rng(1));
+            A.True(g.InParty(strong));
+        }
     }
 }

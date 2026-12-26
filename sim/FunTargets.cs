@@ -40,8 +40,14 @@ namespace RatRpg.Sim
             new Target("novelty_gap_min",     "질적 새것 최장 간격, 첫 3시간 (적극형; 각성·새 지역 제외; 목표 15분, 게이트는 퇴행 방지)", 0, 27, "min"), // 12-25: gated so it cannot get worse (21~23 now). The goal stays 15: // G candidate; walls (no new frontier) set the floor ~20-25 min — needs content at walls
             // 12-25: 637 min before trophies and the lap temperaments (nothing new for ten hours after the ending), ~220 now; gated so it cannot slide back
             new Target("novelty_gap_20h_min", "질적 새것 최장 간격, 첫 20시간 (적극형; 엔딩 뒤 포함)", 0, 300, "min"),
+            new Target("order_rate_h",        "단골 주문 완료/시간 (적극형 0.5~6h)", 2, 8, "x"),   // 12-25: always something filling at a wall, but not a toast machine
+            new Target("order_value",         "단골 주문의 진행 이득 (3~6h)", 0, 8, "%") { Info = true }, // 6 seeds: near seed chaos
             new Target("roster_tag_vs_stars", "식구 편성: 태그 맞추기 / 최고 별 이득 배수 (판당 막힌 스테이지, 16h)", 0.8, 9, "x"), // matching rats to the build mustn't lose (0.8: seed noise)
             new Target("swap_dps_p10",        "식구 교체 직후 파티 DPS 비율 (하위 10%)", 0.8, 9, "x"),            // swapping never throws the run back
+            // F3b expedition table (5th/6th seat): worth its ore, no runaway, never starves the other buildings
+            new Target("table_value_pct",     "원정 식탁(칸 5·6)의 진행 이득 (6~16h, 짝 시드 24개)", 0.5, 12, "%"),
+            new Target("table_village_keep",  "원정 식탁을 지어도 남는 다른 건물 레벨 비율 @12h", 0.9, 1.1, "x"),
+            new Target("table_slot6_h",       "여섯째 자리가 열리는 시각 (적극형)", 3, 10, "h"),
             new Target("mini_vs_active",      "미니 모드(2시간마다 패널)/적극형 진행 비율 @20h", 0.5, 1.0, "x") { Info = true }, // hands-off cost; 5 seeds of chaos
             new Target("class_min_impact",    "영웅 1명 제외 시 최소 진행 감소 (3~6h)",        8, 80, "%"),
             new Target("gear_impact",         "장비 없이 플레이 시 진행 감소 (3~6h)",          15, 85, "%"),
@@ -56,6 +62,8 @@ namespace RatRpg.Sim
             new Target("fails_per_hour",      "실패(전멸+보스 실패) 시간당 횟수, 첫 10시간 (적극형)",     0, 20, "count"),
             // 12-25: 9 % before (a boss was one stage in ten and no harder than the rest); deeper bosses carry more hp now
             new Target("boss_wall_share",     "실패 중 보스에서 막힌 비율 (시간 초과+보스전 전멸, 적극형)",   0.2, 0.7, "ratio"),
+            // 12-25 (DES-01): was 50+ % before the teahouse could spend for you — a hands-off game that traps you for keeping your hands off
+            new Target("untended_cost",       "마을·재능 탭을 한 번도 안 열 때의 진행 손실 (적극형, 4·8h 평균)", 0, 10, "%"),
             new Target("ending_spread",       "시드별 엔딩 시간 편차 (최대/최소, 적극형)",     1.0, 1.6, "x"),
             new Target("biome_wall",          "가장 오래 걸린 바이옴 / 중앙값 (적극형)",       1.0, 3.0, "x"),
             new Target("tradition_balance",   "전통 선택 경로 간 진행 비율 (전부 A / 전부 B, 10h)", 0.8, 1.25, "x") { Info = true },

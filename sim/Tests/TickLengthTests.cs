@@ -51,7 +51,7 @@ namespace RatRpg.Sim
         /// <summary>
         /// Recorded before CORE-12 was fixed (main cc5480f + #211): the fix may change the report's and the offline tick, never
         /// the game on the screen. A change of rules or balance moves these on purpose: run with RATRPG_TICKPRINT=3 (hours)
-        /// and RATRPG_TEST=RealTick to print the new ones.
+        /// and RATRPG_TEST=RealTick to print the new ones. (Printed anew 12-26: housekeeping, orders, the table, EnemyHpGrowth 1.223.)
         /// </summary>
         [Test] public static void RealTick_PlaysExactlyAsBefore()
         {
@@ -65,8 +65,8 @@ namespace RatRpg.Sim
                 }
                 return;
             }
-            Same(42, "4E0F605E23815094", 436, 8858, 14564589943751264804);
-            Same(49, "13DEA34548CFB003", 458, 9173, 1930471636622321681);
+            Same(42, "F061791158FA39A9", 404, 8264, 1031759693278963570);
+            Same(49, "BFBEEE752CFAD7F3", 348, 7697, 4894559267088248755);
         }
 
         private static void Same(ulong seed, string print, int stage, double kills, ulong rng)
@@ -133,7 +133,7 @@ namespace RatRpg.Sim
         [Test] public static void Offline_KeepsPaceWithOnline()
         {
             double on = 0, off = 0; // several saves: one alone is at the mercy of its dice
-            foreach (ulong seed in new ulong[] { 8000, 8001, 8002, 8003 })
+            for (ulong seed = 8000; seed < 8012; seed++) // one save swings by +-10%: four were not enough (32 seeds: 0.995)
             {
                 var g = Play(Game.NewGame(seed), 3, 0.2);
                 g.S.AutoMigrate = true;

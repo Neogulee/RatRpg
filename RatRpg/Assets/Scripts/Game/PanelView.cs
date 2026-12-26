@@ -20,6 +20,7 @@ namespace RatRpg.Unity
         private RectTransform _content;
         private Button[] _tabButtons;
         private Image[] _badges;
+        private readonly Image[] _bands = new Image[TabKeys.Length];
         private ITab _tab;
         private int _tabIndex = -1;
         private float _refresh;
@@ -48,9 +49,13 @@ namespace RatRpg.Unity
                 var label = UiKit.Label(b);
                 label.alignment = TextAnchor.MiddleLeft;
                 UiKit.Place(label.rectTransform, 0, 0, 1, 1, 38, 0, 4, 0);
-                var ic = UiKit.Icon("Icon", b.transform, "icon_" + TabKeys[i], 2);
-                if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, 8, 0, 24, 24, 0, 0.5f);
+                var ic = UiKit.Icon("Icon", b.transform, "icon_" + TabKeys[i], 2); // sized by Icon: whole screen pixels
+                if (ic.sprite != null) UiKit.PlaceAt(ic.rectTransform, 0, 0.5f, 21, 0, ic.rectTransform.sizeDelta.x, ic.rectTransform.sizeDelta.y);
                 else ic.enabled = false;
+                var band = UiKit.Image("Band", b.transform, UiKit.Accent); // brass edge on the open page's tab
+                UiKit.Place(band.rectTransform, 0, 0, 0, 1, 0, 0, -4, 0);
+                _bands[i] = band;
+                UiKit.Tooltip(b, () => TabTip(_ui.Game, idx));
                 _tabButtons[i] = b;
                 var dot = UiKit.Image("Badge", b.transform, UiKit.Accent);
                 UiKit.PlaceAt(dot.rectTransform, 1, 1, -5, -5, 7, 7, 1, 1);
@@ -59,9 +64,9 @@ namespace RatRpg.Unity
             }
             var res = UiKit.Rect("Resources", _tabCol);
             UiKit.Place(res, 0, 0, 1, 0, 6, 4, 4, -ResH);
-            _gold = Resource(res, "prop_coin", 2);
-            _ore = Resource(res, "prop_ore", 1);
-            _acorns = Resource(res, "prop_acorn", 0);
+            _gold = Resource(res, "prop_coin", 2, "res_gold_tip");
+            _ore = Resource(res, "prop_ore", 1, "res_ore_tip");
+            _acorns = Resource(res, "prop_acorn", 0, "res_acorn_tip");
 
             _content = UiKit.Rect("Content", rt);
             UiKit.Place(_content, 0, 0, 1, 1, TabColumnW + 6, 4, 4, 4);
@@ -69,18 +74,23 @@ namespace RatRpg.Unity
             Select(_lastTab);
         }
 
+        private static readonly Color TabOnText = UiKit.Hex("3a2420"), TabOffText = UiKit.Hex("faf0dc"); // ink on light wood, cream on dark
         private const float TabColumnW = 158f, ResH = 66f;
         private RectTransform _tabCol;
         private float _laidH = -1;
 
         /// <summary>Resource line <paramref name="slot"/> (0 = bottom) under the tabs: icon and amount.</summary>
-        private Text Resource(RectTransform parent, string icon, int slot)
+        private Text Resource(RectTransform parent, string icon, int slot, string tipKey)
         {
             var ic = UiKit.Icon("Icon", parent, icon, 2);
-            UiKit.PlaceAt(ic.rectTransform, 0, 0, 10, slot * 21 + 10, 16, 16, 0.5f, 0.5f);
+            UiKit.PlaceAt(ic.rectTransform, 0, 0, 10, slot * 21 + 10, ic.rectTransform.sizeDelta.x, ic.rectTransform.sizeDelta.y);
+            ic.raycastTarget = true;
+            UiKit.Tooltip(ic, () => Loc.Get(tipKey));
             var t = UiKit.Text("Value", parent, "", 12, TextAnchor.MiddleLeft);
             UiKit.PlaceAt(t.rectTransform, 0, 0, 22, slot * 21, TabColumnW - 30, 20, 0, 0);
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.raycastTarget = true; // what it is, where it comes from, what it buys
+            UiKit.Tooltip(t, () => Loc.Get(tipKey));
             return t;
         }
 
@@ -100,7 +110,14 @@ namespace RatRpg.Unity
             _tabIndex = idx;
             _lastTab = idx;
             for (int i = 0; i < _tabButtons.Length; i++)
-                _tabButtons[i].GetComponent<Image>().color = i == idx ? UiKit.PanelLight : UiKit.BtnOffColor;
+            {
+                // 12-25 (UI-11): the open tab was 6 shades from the others; now wood with a brass edge against dark ones
+                var face = _tabButtons[i].GetComponent<Image>();
+                bool on = i == idx;
+                UiKit.SetFrame(face, on ? "ui_tab_on" : "ui_tab_off", LootArt.Snap(face.transform, 1), on ? UiKit.Hex("b08858") : UiKit.BtnOffColor);
+                UiKit.Label(_tabButtons[i]).color = on ? TabOnText : TabOffText;
+                _bands[i].enabled = on;
+            }
             UiKit.Clear(_content);
             switch (idx)
             {
@@ -120,6 +137,27 @@ namespace RatRpg.Unity
         public void OnGameEvent(GameEvent e)
         {
             if (_tab != null) _tab.OnGameEvent(e);
+            switch (e.Type)
+            {
+                // the upkeep on the gear page answers with a sound (the tile lights up in GearTab)
+                case GameEventType.ItemRefit: Sfx.Play("slot", 0.8f); break;
+                case GameEventType.ItemRerolled: Sfx.Play("card", 0.7f); break;
+                // the heirloom came through the move: worth a line whatever is on screen
+                case GameEventType.HeirloomReturned:
+                    var it = FindItem(_ui.Game, e.S);
+                    if (it == null) break;
+                    string name = UiKit.Rich(GearTab.BaseName(it), UiKit.RarityColors[(int)it.Rarity]);
+                    _ui.Toast(e.A >= 0 ? Loc.F("heirloom_back", name, Loc.HeroName((HeroClass)e.A)) : Loc.F("heirloom_back_bag", name), 5f);
+                    Sfx.Play("merge", 0.6f);
+                    break;
+            }
+        }
+
+        private static Item FindItem(Game g, string id)
+        {
+            foreach (var it in g.S.Equipped) if (it != null && it.Id.ToString() == id) return it;
+            foreach (var it in g.S.Inventory) if (it.Id.ToString() == id) return it;
+            return null;
         }
 
         private void Update()
@@ -151,20 +189,54 @@ namespace RatRpg.Unity
         public static string TabKey(int i) { return TabKeys[i]; }
         public int CurrentTab { get { return _tabIndex; } }
 
-        /// <summary>Which tabs have something worth doing (shared with the mini rail while the panel is folded).</summary>
+        /// <summary>Which tabs have something worth doing (shared with the dock's board).</summary>
         public static bool[] BadgeStates(Game g)
         {
-            bool party = false;
+            var why = BadgeReasons(g);
+            var on = new bool[why.Length];
+            for (int i = 0; i < on.Length; i++) on[i] = why[i] != null;
+            return on;
+        }
+
+        /// <summary>
+        /// Why a tab has its dot, a line per reason (null = no dot). A dot that never says why, or never goes out, is a dot
+        /// nobody looks at (12-25, UI-21): with auto-migrate on, waiting acorns are not the player's business.
+        /// </summary>
+        public static string[] BadgeReasons(Game g)
+        {
+            string party = null, village = null, migrate = null;
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 var h = (HeroClass)i;
-                if (g.IsHeroUnlocked(h) && !g.S.IsHired(h) && g.S.Gold >= g.CostOf(h, 0)) party = true;
+                if (g.IsHeroUnlocked(h) && !g.S.IsHired(h) && g.S.Gold >= g.CostOf(h, 0)) Because(ref party, Loc.F("badge_hire", Loc.HeroName(h)));
             }
-            bool village = false;
-            for (int b = 0; b < Enums.BuildingCount; b++) if (g.S.Ore >= Game.BuildingCost(g.S.Buildings[b])) village = true;
-            bool migrate = g.PendingAcorns() >= g.S.Acorns + 1 || g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2);
-            for (int t = 0; t < Enums.TalentCount && !migrate; t++) if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) migrate = true;
-            return new[] { party, false, village, migrate, false, false };
+            if (g.BoardUnlocked && RosterNotices.BoardNews) Because(ref party, Loc.Get("badge_board"));
+            // F3b: ore for the next seat at the table (auto-build never buys it), or a seat standing empty while somebody rests
+            if (g.CanUpgradeTable()) Because(ref party, Loc.F("badge_table", NumberFormat.Short(g.TableUpgradeCost)));
+            for (int i = HeroDef.Count; i < g.PartySlots; i++)
+                if (g.SlotEmpty(i) && RosterPicker.AnyResting(g, i)) { Because(ref party, Loc.Get("badge_seat")); break; }
+            string builds = null, talents = null;
+            for (int b = 0; b < Enums.BuildingCount && !g.AutoBuildOn; b++) // housekeeping on: the teahouse buys these itself
+            {
+                double cost = Game.BuildingCost(g.S.Buildings[b]);
+                if (g.S.Ore >= cost) builds = (builds == null ? "" : builds + ", ") + Loc.Get("bld_" + b) + " " + NumberFormat.Short(cost);
+            }
+            if (builds != null) Because(ref village, Loc.F("badge_building", builds));
+            if (!g.S.AutoMigrate && g.PendingAcorns() >= g.S.Acorns + 1) Because(ref migrate, Loc.F("badge_acorns", NumberFormat.Short(g.PendingAcorns())));
+            if (g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2)) Because(ref migrate, Loc.Get("badge_tradition"));
+            for (int t = 0; t < Enums.TalentCount && !g.AutoTalentsOn; t++)
+                if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) talents = (talents == null ? "" : talents + ", ") + Loc.Get("talent_" + t);
+            if (talents != null) Because(ref migrate, Loc.F("badge_talent", talents));
+            return new[] { party, null, village, migrate, null, null };
+        }
+
+        private static void Because(ref string all, string line) { all = all == null ? line : all + "\n" + line; }
+
+        /// <summary>A tab's hover text: its name and, when it has a dot, why.</summary>
+        public static string TabTip(Game g, int i)
+        {
+            string why = BadgeReasons(g)[i];
+            return UiKit.Rich(Loc.Get(TabKeys[i]), UiKit.Accent) + (why == null ? "" : "\n" + why);
         }
     }
 
@@ -176,8 +248,11 @@ namespace RatRpg.Unity
         private UiRoot _ui;
         private RectTransform _area;
         private Vector2 _laidFor = new Vector2(-1, -1);
+        private RectTransform _hint;
+        private Button _autoBuild;
         private readonly RectTransform[] _cards = new RectTransform[Enums.BuildingCount];
         private readonly Image[] _pics = new Image[Enums.BuildingCount];
+        private readonly Image[] _ghosts = new Image[Enums.BuildingCount]; // behind an empty plot's sign: what will stand here, faint
         private readonly int[] _picStage = { -9, -9, -9, -9 };
         private readonly Text[] _names = new Text[Enums.BuildingCount];
         private readonly Text[] _texts = new Text[Enums.BuildingCount];
@@ -186,18 +261,24 @@ namespace RatRpg.Unity
         private readonly Image[,] _path = new Image[Enums.BuildingCount, 3];
         private readonly Text[,] _pathLv = new Text[Enums.BuildingCount, 3];
         private readonly int[] _pathStage = { -9, -9, -9, -9 };
+        private readonly OrderCard _orders = new OrderCard(); // the regulars' board on top (12-25)
 
         public void Build(UiRoot ui, RectTransform area)
         {
             _ui = ui;
             _area = area;
             var ht = UiKit.Text("Hint", area, Loc.Get("village_hint"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
-            UiKit.Place(ht.rectTransform, 0, 1, 1, 1, 6, -22, 6, 0);
+            _hint = ht.rectTransform;
+            _autoBuild = UiKit.Button("AutoBuild", area, "", () => _ui.Game.S.AutoBuild = !_ui.Game.S.AutoBuild, 10); // same look as auto-migrate
+            UiKit.Tooltip(_autoBuild, () => Loc.Get("auto_build_tip"));
+            _orders.Build(ui, area);
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int b = i;
                 var card = UiKit.Image("Building", area, UiKit.PanelLight).rectTransform;
                 _cards[i] = card;
+                _ghosts[i] = UiKit.Image("Ghost", card, new Color(1, 1, 1, 0.6f));
+                _ghosts[i].sprite = WorldArt.House((BuildingType)i, 2);
                 _pics[i] = UiKit.Image("Pic", card, Color.white);
                 _names[i] = UiKit.Text("Name", card, "", 14, TextAnchor.UpperLeft);
                 _texts[i] = UiKit.Text("T", card, "", 12, TextAnchor.UpperLeft, UiKit.TextDim);
@@ -216,30 +297,56 @@ namespace RatRpg.Unity
         private void Layout()
         {
             _laidFor = _area.rect.size;
-            CardGrid.Place(_area, _cards, 24);
+            // the hint and the auto-build switch share the top line; a narrow window gives the switch a line of its own
+            const float AutoW = 200;
+            bool oneLine = _area.rect.width >= 640;
+            float head = oneLine ? 28 : 52;
+            UiKit.Place(_hint, 0, 1, 1, 1, 6, -24, oneLine ? AutoW + 12 : 6, 0);
+            UiKit.PlaceAt(_autoBuild.GetComponent<RectTransform>(), 1, 1, 0, oneLine ? 0 : -24, AutoW, 24, 1, 1);
+            _orders.Layout(_laidFor, head); // the regulars' board under the head line, the buildings under the board
+            CardGrid.Place(_area, _cards, head + _orders.Height);
             for (int i = 0; i < _cards.Length; i++)
             {
                 var size = _cards[i].sizeDelta; // what CardGrid just set (rect lags a layout pass behind)
                 bool tall = size.y >= 150;
                 float k = tall ? 3 : 2, pw = 34 * k, ph = 30 * k;
-                UiKit.PlaceAt(_pics[i].rectTransform, 0, 1, 8, -8, pw, ph, 0, 1);
-                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, -26, 8, 8);
-                UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 46, 8, 30);
-                UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, 8, 8, -36);
-                // growth path between the description and the button, only where the card has room for it
-                float tw = 34 * 1.5f, th = 30 * 1.5f, gap = 12;
-                bool room = size.y >= 52 + 16 + th + 62 && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
-                if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, 52 + 16 + th + 4, 8, 30);
+                _slot = new Vector2(pw, ph);
+                Stand(_pics[i], i, 8, -8 - ph, 1);
+                Stand(_ghosts[i], i, 8, -8 - ph, 1);
+                bool low = size.y < 96; // a short window under the order board: a flatter button, so the description keeps its line
+                UiKit.Place(_names[i].rectTransform, 0, 1, 1, 1, pw + 16, low ? -27 : -29, 8, low ? 6 : 7);
+                UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, low ? 29 : 46, 8, low ? 27 : 30);
+                UiKit.Place(_buttons[i].GetComponent<RectTransform>(), 0, 0, 1, 0, pw + 16, low ? 4 : 8, 8, low ? -27 : -36);
+                // growth path between the description and the button, only where the card has room for it:
+                // roomy cards get the big looks, cards lowered by the order board the small ones
+                bool big = size.y >= 134 + 44;
+                float tw = big ? 56 : 34, th = big ? Mathf.Clamp(size.y - 134, 44, 58) : 30, gap = big ? 6 : 12, by = big ? 52 : 36, lvH = big ? 16 : 14;
+                bool room = size.y >= by + lvH + th + (big ? 66 : 56) && size.x >= pw + 16 + 3 * tw + 2 * gap + 8;
+                if (room) UiKit.Place(_texts[i].rectTransform, 0, 0, 1, 1, pw + 16, by + lvH + th + (big ? 4 : 0), 8, big ? 30 : 27);
                 for (int st = 0; st < 3; st++)
                 {
                     _path[i, st].gameObject.SetActive(room); _pathLv[i, st].gameObject.SetActive(room);
                     if (!room) continue;
                     float x = pw + 16 + st * (tw + gap);
-                    UiKit.PlaceAt(_path[i, st].rectTransform, 0, 0, x, 52 + 16, tw, th, 0, 0);
-                    UiKit.PlaceAt(_pathLv[i, st].rectTransform, 0, 0, x, 52, tw, 16, 0, 0);
+                    _pathSlot = new Vector2(tw, th);
+                    Stand(_path[i, st], i, x, by + lvH, 0, true);
+                    UiKit.PlaceAt(_pathLv[i, st].rectTransform, 0, 0, x, by, tw, lvH, 0, 0);
                 }
                 _pathStage[i] = -9;
             }
+        }
+
+        private Vector2 _slot, _pathSlot;
+
+        /// <summary>A burrow on the floor of its slot in its own proportions: every stage at the scale the biggest one fits at,
+        /// so it really grows (12-25, UI-22: they were all squeezed into 34:30 at uneven pixels).</summary>
+        private void Stand(Image img, int building, float x, float floor, float anchorY, bool path = false)
+        {
+            var box = path ? _pathSlot : _slot;
+            var big = WorldArt.House((BuildingType)building, 2).rect;
+            float u = LootArt.FitScale(img.transform, big.width, big.height, box.x, box.y);
+            var r = img.sprite != null ? img.sprite.rect : big;
+            UiKit.PlaceAt(img.rectTransform, 0, anchorY, x + box.x / 2, floor, r.width * u, r.height * u, 0.5f, 0);
         }
 
         /// <summary>"  · next level +12%": what one more level is worth compared to what you already have.</summary>
@@ -251,7 +358,11 @@ namespace RatRpg.Unity
         public void Refresh()
         {
             var g = _ui.Game;
-            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y) Layout();
+            if (_area.rect.width != _laidFor.x || _area.rect.height != _laidFor.y || _orders.NeedsLayout) Layout();
+            bool auto = g.AutoSpendUnlocked;
+            UiKit.SetButton(_autoBuild, auto ? Loc.F("auto_build", Loc.Get(g.S.AutoBuild ? "on" : "off")) : Loc.F("auto_build_locked", Balance.AutoSpendUnlockPrestiges), auto);
+            _autoBuild.GetComponent<Image>().color = g.AutoBuildOn ? UiKit.Hex("6a8f4e") : UiKit.BtnColor;
+            _orders.Refresh();
             for (int i = 0; i < Enums.BuildingCount; i++)
             {
                 int lv = g.S.Buildings[i];
@@ -266,7 +377,7 @@ namespace RatRpg.Unity
                 UiKit.SetText(_names[i], Loc.Get("bld_" + i) + "  " + UiKit.Rich(Loc.F("level", lv), UiKit.Accent));
                 UiKit.SetText(_texts[i], desc);
                 int stage = Goals.BuildingStage(g.S, (BuildingType)i);
-                if (stage != _picStage[i]) { _picStage[i] = stage; _pics[i].sprite = WorldArt.House((BuildingType)i, stage); }
+                if (stage != _picStage[i]) { _picStage[i] = stage; _pics[i].sprite = WorldArt.House((BuildingType)i, stage); _ghosts[i].enabled = stage < 0; Stand(_pics[i], i, 8, -8 - _slot.y, 1); }
                 if (stage != _pathStage[i])
                 {
                     _pathStage[i] = stage;

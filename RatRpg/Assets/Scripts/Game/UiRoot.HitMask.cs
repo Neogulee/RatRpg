@@ -3,13 +3,14 @@ using UnityEngine;
 namespace RatRpg.Unity
 {
     // The see-through window's click silhouette (E-R2): the ground's top line across the strip plus the boxes of what
-    // stands on it or floats above (fighters, cart, pup, signpost, icons, the dock, the open menu); a modal popup takes
-    // the whole window. Everything else — the air, behind the far hills — passes the click to the desktop.
+    // stands on it or floats above (fighters, cart, pup, signpost, icons, the dock, the open menu, a popup's box); a full-window
+    // screen takes everything. Everything else — the air, behind the far hills — passes the click to the desktop.
     public sealed partial class UiRoot
     {
         private HitMask _mask;
         private readonly Vector3[] _corners = new Vector3[4];
         private int[] _groundTops = new int[0];
+        private System.Action<RectTransform> _addMaskRect;
         private const int GroundBand = 8; // screen px per ground column
 
         /// <summary>Refill the mask from this frame's layout (cheap: a few dozen rectangles).</summary>
@@ -18,7 +19,13 @@ namespace RatRpg.Unity
             if (_battle == null || _battleRt == null) return;
             if (_mask == null) { _mask = new HitMask(); HitMask.Current = _mask; }
             _mask.ClearRects();
-            _mask.SetModal(_popupLayer != null && _popupLayer.childCount > 0);
+            bool modal = false;
+            for (int i = 0; _popupLayer != null && i < _popupLayer.childCount; i++)
+            {
+                var box = PopupBox(_popupLayer.GetChild(i));
+                if (box == null) modal = true; else AddMaskRect(box);
+            }
+            _mask.SetModal(modal);
             // ground: from the strip's feet line plus the grass, across the strip's width (screen px, bottom-left origin)
             _battleRt.GetWorldCorners(_corners);
             int x0 = Mathf.Max(0, (int)_corners[0].x), x1 = Mathf.RoundToInt(_corners[2].x);
@@ -28,7 +35,8 @@ namespace RatRpg.Unity
             if (_groundTops.Length != bands) _groundTops = new int[bands];
             for (int i = 0; i < bands; i++) _groundTops[i] = i * GroundBand + GroundBand > x0 ? top : 0;
             _mask.SetGround(_groundTops, GroundBand);
-            _battle.ForEachSolid(AddMaskRect);
+            if (_addMaskRect == null) _addMaskRect = AddMaskRect; // one delegate, not one a frame
+            _battle.ForEachSolid(_addMaskRect);
             if (_dock != null) AddMaskRect((RectTransform)_dock.transform);
             if (PanelOpen && _menuRt != null) AddMaskRect(_menuRt);
             if (_guide != null) AddMaskRect(_guide);

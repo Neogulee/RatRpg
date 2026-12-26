@@ -6,7 +6,7 @@ namespace RatRpg.Core
     /// <summary>Everything that is saved. Runtime-only combat state lives in <see cref="Game"/>.</summary>
     public sealed class GameState
     {
-        public const int CurrentVersion = 4; // 2: item keywords (L1), 3: burrow family members (F1), 4: party slots (F3b)
+        public const int CurrentVersion = 5; // 2: item keywords (L1), 3: burrow family members (F1), 4: party slots (F3b), 5: expedition table, orders, housekeeping
         public int Version = CurrentVersion;
 
         // currencies
@@ -54,6 +54,8 @@ namespace RatRpg.Core
 
         // meta
         public int[] Buildings = new int[Enums.BuildingCount];
+        public const int MaxExpeditionTable = MaxPartySlots - 4;
+        public int ExpeditionTable;                           // F3b: village building "expedition table", each level opens a free party slot (0..2)
         public int[] Talents = new int[Enums.TalentCount];
         public const int SkillCount = 2;
         public double[] SkillCooldown = new double[SkillCount]; // seconds until usable again
@@ -109,14 +111,22 @@ namespace RatRpg.Core
             Restarts = old.Restarts + 1;
         }
 
+        // regulars' orders (12-25, Game.Orders.cs; all kept through migrations)
+        public List<Order> Orders = new List<Order>();     // what hangs on the board now (index = slot)
+        public int OrderStamps;                            // stamps earned so far
+        public double OrderSwapAt;                         // play time from which one order may be swapped again
+
         // settings
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
         public bool AutoPush = true;
         public bool AutoMigrate;           // unlocked after AutoMigrateUnlockPrestiges migrations
+        public bool AutoSpendOffer;         // an older save past the unlock: both switches start off, and the player is told once that they exist
+        public bool AutoBuild, AutoTalents; // housekeeping: spend ore / acorns by itself, unlocked after AutoSpendUnlockPrestiges migrations
         public double[] HeroAutoWeights = AutoPlayer.DefaultSlotWeights(); // per slot; 0 = auto-training skips it
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged
         public int FocusTag = -1;          // 12-25: the build tag the player asked for (KeywordTag index); -1 = follow the party's main tag
         public string Language = "ko";
+        public int NumberStyle;            // NumberFormat.Style: 0 letters, 1 scientific, 2 Korean units
 
         // what the clocks of Game showed at the last save (Game.SyncRngToState): a relaunch must not re-roll them
         public bool TimersSaved;           // false = a save from before 12-25: they start fresh
@@ -153,6 +163,7 @@ namespace RatRpg.Core
             Prestiges = Math.Max(0, Prestiges); LegendariesFound = Math.Max(0, LegendariesFound); FailStreak = Clamp(FailStreak, 0, MaxFailStreak);
             KeepMinRarity = Clamp(KeepMinRarity, (int)Rarity.Uncommon, (int)Rarity.Legendary);
             if (FocusTag < -1 || FocusTag >= KeywordDef.TagCount) FocusTag = -1;
+            ExpeditionTable = Clamp(ExpeditionTable, 0, MaxExpeditionTable); // before the family: it decides which slots exist
             for (int i = 0; i < HeroLevels.Length; i++) HeroLevels[i] = Clamp(HeroLevels[i], i == 0 ? 1 : 0, MaxHeroLevel);
             EnsureFamily();
             for (int i = 0; i < Buildings.Length; i++) Buildings[i] = Clamp(Buildings[i], 0, 100); // costs grow x1.6 a level: nobody gets near this
@@ -204,6 +215,16 @@ namespace RatRpg.Core
             if (HeirloomPending != null) NextItemId = Math.Max(NextItemId, HeirloomPending.Id + 1);
             var keys = new List<string>(Bestiary.Keys);
             foreach (var k in keys) if (!BiomeDef.IsKnownEnemy(k)) Bestiary.Remove(k); else Bestiary[k] = Num(Bestiary[k]);
+            NumberStyle = Clamp(NumberStyle, 0, 2);
+            Orders.RemoveAll(o => !Order.Valid(o));
+            for (int i = 0; i < Orders.Count; i++)
+            {
+                var o = Orders[i];
+                o.Need = Math.Max(1, o.Need); o.Progress = Clamp(o.Progress, 0, o.Need); o.Idle = Num(o.Idle);
+                for (int k = Orders.Count - 1; k > i; k--) if (Orders[k].Kind == o.Kind) Orders.RemoveAt(k); // never two of a kind
+            }
+            while (Orders.Count > Balance.OrderSlots) Orders.RemoveAt(Orders.Count - 1);
+            OrderStamps = Math.Max(0, OrderStamps); OrderSwapAt = Math.Min(Num(OrderSwapAt), PlayTime + Balance.OrderSwapSeconds);
             if (Language != "ko" && Language != "en") Language = "ko";
         }
 
@@ -264,8 +285,8 @@ namespace RatRpg.Core
         public bool HasTradition(int tier, int choice) { return Traditions[tier] == choice; }
         public bool IsHired(HeroClass h) { return IsHiredAt((int)h); }
 
-        /// <summary>How many party slots are open: the home slots for now (F3b step 2 opens the free ones).</summary>
-        public int PartySlots { get { return HeroDef.Count; } }
+        /// <summary>How many party slots are open: the home slots, plus one free slot per level of the expedition table.</summary>
+        public int PartySlots { get { return HeroDef.Count + ExpeditionTable; } }
 
         public Member MemberById(long id)
         {
@@ -301,12 +322,14 @@ namespace RatRpg.Core
                     Party[i] = m.Id;
                 }
                 m.Level = HeroLevels[i];
+                m.Job = CampJob.None; // nobody fights and works at once (a hand-edited save could say so)
             }
             for (int i = HeroDef.Count; i < MaxPartySlots; i++)
             {
                 var m = i < PartySlots && Party[i] != 0 && Array.IndexOf(Party, Party[i]) == i ? MemberById(Party[i]) : null;
                 if (m == null) { Party[i] = 0; HeroLevels[i] = 0; continue; }
                 m.Level = HeroLevels[i];
+                m.Job = CampJob.None;
             }
         }
         public int Zone { get { return (Stage - 1) / Balance.StagesPerZone + 1; } }

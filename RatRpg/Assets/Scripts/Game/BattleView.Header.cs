@@ -11,6 +11,7 @@ namespace RatRpg.Unity
     public sealed partial class BattleView
     {
         private const float IconSize = 26f;
+        private readonly List<Button> _shownIcons = new List<Button>();
         private readonly Dictionary<Button, Image> _shade = new Dictionary<Button, Image>();
         private readonly Dictionary<Button, Image> _glyph = new Dictionary<Button, Image>();
 
@@ -29,6 +30,10 @@ namespace RatRpg.Unity
             else UiKit.Tooltip(b, () => (G.S.AutoPush ? Loc.Get("push_on") : Loc.Get("push_off")) + "\n" + Loc.Get("push_hint"));
             return b;
         }
+
+        private Sprite _pushOn, _pushOff;
+        /// <summary>From the first retry or zone 3 on (or while it is off): the advance switch is on the strip.</summary>
+        private bool PushKnown { get { var s = G.S; return !s.AutoPush || s.FailStreak > 0 || s.Prestiges > 0 || Game.ZoneOf(s.BestStageEver) >= 3; } }
 
         private string SkillTip(int i)
         {
@@ -66,8 +71,13 @@ namespace RatRpg.Unity
             float k = Zoom;
             // frenzy: a small timer over the party while it runs
             UiKit.SetText(_frenzy, G.FrenzyTimer > 0 ? Loc.F("frenzy", NumberFormat.Duration(G.FrenzyTimer)) : "");
-            float partyX = SceneOffset + (HeroX[0] + HeroX[HeroX.Length - 1]) / 2f * k;
-            UiKit.PlaceAt(_frenzy.rectTransform, 0, 0, partyX, (GroundY + 118) * k, 240, 18);
+            // the middle of whoever is there: with one rat hired the icons hung in the air beside it
+            float x0 = float.MaxValue, x1 = float.MinValue;
+            for (int i = 0; i < _heroes.Length; i++)
+                if (_heroes[i] != null && G.SlotHired(i)) { x0 = Mathf.Min(x0, _heroes[i].BaseX); x1 = Mathf.Max(x1, _heroes[i].BaseX); }
+            if (x1 < x0) { x0 = _partyBack; x1 = PartyFront; }
+            float partyX = SceneOffset + (x0 + x1) / 2f * k;
+            UiKit.PlaceAt(_frenzy.rectTransform, 0, 0, partyX, FrenzyY, 240, 18);
 
             // boss timer: a thin bar over the boss's head
             bool showBoss = Game.IsBossStage(s.Stage) && G.BossSpawned;
@@ -83,7 +93,8 @@ namespace RatRpg.Unity
             }
 
             // skill and advance icons in a row over the party's heads
-            var shown = new List<Button>();
+            var shown = _shownIcons;
+            shown.Clear();
             for (int i = 0; i < _skills.Length; i++)
             {
                 bool unlocked = G.SkillUnlocked(i);
@@ -98,11 +109,15 @@ namespace RatRpg.Unity
                 _skills[i].GetComponent<Image>().color = col;
                 SetShade(_skills[i], frac);
             }
-            shown.Add(_push);
+            // "stop advancing" means nothing before the first wall, and pressing it by accident stops the game's progress
+            bool push = PushKnown;
+            if (_push.gameObject.activeSelf != push) _push.gameObject.SetActive(push);
+            if (push) shown.Add(_push);
             _push.GetComponent<Image>().color = s.AutoPush ? UiKit.Hex("6a8ac0") : UiKit.BtnOffColor;
-            _glyph[_push].sprite = WorldArt.ActionIcon(s.AutoPush ? "push_on" : "push_off");
+            if (_pushOn == null) { _pushOn = WorldArt.ActionIcon("push_on"); _pushOff = WorldArt.ActionIcon("push_off"); }
+            _glyph[_push].sprite = s.AutoPush ? _pushOn : _pushOff;
             SetShade(_push, 0);
-            float rowW = shown.Count * (IconSize + 4) - 4;
+            float rowW = Mathf.Max(0, shown.Count * (IconSize + 4) - 4);
             UiKit.PlaceAt(_actionRow, 0, 0, partyX - rowW / 2, (GroundY + 76) * k, rowW, IconSize, 0, 0); // just over the hats: the strip stays within ~180 px (R7 Q6)
             for (int i = 0; i < shown.Count; i++) UiKit.PlaceAt(shown[i].GetComponent<RectTransform>(), 0, 0, i * (IconSize + 4), 0, IconSize, IconSize, 0, 0);
             ApplyBiome();
