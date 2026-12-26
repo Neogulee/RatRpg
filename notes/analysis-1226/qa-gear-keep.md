@@ -273,6 +273,7 @@ sim은 결정적이라 같은 커밋·같은 시드면 같은 값이 나와야 �
 | `tools/uipreview` 실행 + `render.py --strict`, 시드 8041·24576·77 | 각 239장면, 예외 0, strict 0건 | 각 249장면, 예외 0, strict 0건 |
 | `bash tools/win32fake/run.sh` | all passed(ok 22) | all passed(ok 22) |
 
+- PR을 올리기 직전 main이 `57cea67`(#228 그림, #219 원정대 화면)으로 또 움직여 그 위에 다시 얹었다. 그 사이 Core에서 바뀐 것은 문구(`Loc.UiRoster.cs`)와 그림(`PixelArt.cs`)뿐이라 `balance`·미리보기는 다시 돌리지 않았고, 단위 테스트만 다시 돌렸다: **346 통과, 0 실패**(main 337 + 9). 미리보기는 PR의 CI가 이 상태로 돈다.
 - `ce84061`의 `balance`는 만든 쪽 기록(#227)과 같은 값이다. 얇아진 두 줄(주문 7.64, 바이옴 2.85)은 다음 밸런스 변경 때 먼저 볼 것.
 - 실제 Unity 6 컴파일(CI `unity-api-check`)과 Windows 빌드·실행은 이 환경에서 못 한다.
 
@@ -284,7 +285,7 @@ sim은 결정적이라 같은 커밋·같은 시드면 같은 값이 나와야 �
 - 12-26에 생긴 값(`SalvageOrePerZone`, `MigrationOrePerZone`, 굴림 범위, `AutoEquipKeepsTiers`)과 `KeywordScorePerZone`는 도구의 목록에 없다 → A가 `sim/Program.cs`의 `names`에 넣을 것.
 
 ## 보탠 테스트
-`sim/Tests/GearKeptQaTests.cs` 9개(전부 통과; main `ce84061`에서 334 → 343).
+`sim/Tests/GearKeptQaTests.cs` 9개(전부 통과; main `ce84061`에서 334 → 343, `57cea67`에서 337 → 346).
 
 | 테스트 | 지키는 것 |
 |---|---|
