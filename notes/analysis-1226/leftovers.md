@@ -2,7 +2,7 @@
 
 - 대상: `notes/handoff-1226.md` 4번 "분석에서 남은 것" 전부, 2·3번 중 코드로 확인되는 사실, `origin/stream/ui-next`의 main에 없는 커밋 4개.
 - 기준: main `e08ab0a`(#215 머지 뒤). 브랜치 `review/analysis-1226`. **코드는 고치지 않았다**(이 문서만 커밋).
-- 방법: 보고서 원문(`notes/analysis-1225/`)의 항목을 읽고 지금 main 코드에서 파일·줄로 다시 확인. 돌려 본 것은 둘뿐이다: 문화권 15개 작은 재현(CORE-18, 레포 밖 `/tmp`), 번호 대조(`git log --all` + 스트림 기록). 그 밖은 코드 읽기와 레포에 올라가 있는 `docs/preview/*.png` 보기다.
+- 방법: 보고서 원문(`notes/analysis-1225/`)의 항목을 읽고 지금 main 코드에서 파일·줄로 다시 확인. 돌려 본 것은 넷뿐이다: 문화권 15개 작은 재현(CORE-18), 전멸 판정 탐침(CORE-19)과 문구 한 줄 찍기(N-1) — 둘 다 sim을 레포 밖 `/tmp`에 복사해 임시 테스트로(빌드 20초 두 번, 실행 2초 미만), 번호 대조(`git log --all` + 스트림 기록). 그 밖은 코드 읽기와 레포에 올라가 있는 `docs/preview/*.png` 보기다.
 - **실제 Unity·Windows에서는 아무것도 확인하지 못했다**(이 환경에 Unity 없음). 전체 `balance`·전체 미리보기 렌더도 돌리지 않았다(CPU는 밸런스 작업 우선).
 - 표기: **고쳐짐**(근거 커밋·파일:줄) / **아직 있음**(코드 근거 파일:줄) / **일부** / **사용자 결정**. 심각도 P0 못 씀 · P1 누구나 바로 봄 · P2 자주 거슬림 · P3 다듬기.
 - #213 = 다른 채팅이 연 PR(`stream/ui-menu-free`, 12-26 현재 열려 있음). 그 PR이 잡은 파일: `UiRoot.cs`, `Scenarios.Strip.cs`, `Scenarios.Ui.cs`, `notes/ui.md`, `notes/real-unity-checklist.md`. 아래 "#213" 칸은 이 파일을 고쳐야 하는지다.
@@ -16,7 +16,7 @@
 | **고쳐짐**(이번에 확인) | UI-19(순환 단추 — P1이던 것), PLAT-21(끌기 중 탐색기 호출), UI-08의 창 단추, UI-38의 제목·얼굴 배율, PLAT-18의 한 번에 교체, PLAT-22의 복원 직후 확인 |
 | 고쳐짐(표에 이미 적힌 것 재확인) | UI-14, UI-15, UI-32, PLAT-26·27, TEST-01·02·05·08·09·10·11 |
 | **아직 있음 — P2** | **UI-37 적이 독 건물 밑으로**(1000px 띠는 기본 줌에서 늘, 1280px 띠는 보스 옆 졸개·넷째 적과 줌 5·6에서, 1920px도 줌 6이면 보스 옆 졸개) |
-| 아직 있음 — P3 | CORE-16, CORE-18(영향 없음 확인), CORE-19 전멸 판정, UI-10, UI-17 뒤쪽 절반, UI-31, UI-35(=PLAT-11), UI-38의 "상자 카드 운 +0.00"·빈 카드, UI-39, PLAT-09 일부, PLAT-10, PLAT-18 초기화 백업, PLAT-22 재적용 제한 |
+| 아직 있음 — P3 | CORE-16, CORE-18(영향 없음 확인), CORE-19 전멸 판정(원문은 재현 안 됨 → 이번에 재현), UI-10, UI-17 뒤쪽 절반, UI-31, UI-35(=PLAT-11), UI-38의 "상자 카드 운 +0.00"·빈 카드, UI-39, PLAT-09 일부, PLAT-10, PLAT-18 초기화 백업, PLAT-22 재적용 제한 |
 | 사용자 결정 | CORE-05, CORE-15(둘 다 장비 유지 작업에 묶임), UI-36(숫자 표기 기본값), PLAT-17(시계 조작) |
 | 조치할 것 없음 | PLAT-28(관찰), QA-05(사용자: 상관없음), PLAT-06(기각) |
 | **표에 없던 것(새로 보탬)** | **N-1 `skill_unlocked` 문구 키가 두 번 — 영웅이 Lv 10·50이 될 때마다 틀린 알림(P2)**, DES-04~11(an-design의 문제 번호 — 기록에 DES-01만 나옴), 그 밖 7건(2절) |
@@ -48,7 +48,7 @@ P0·P1로 남은 것은 없다. P2는 둘(UI-37, N-1)이고 기록에 "남김"�
 2. 제목·"이사/이주"·광석 이름 — 사용자 결정(4절 표에 파일·줄).
 
 **A (게임플레이·밸런스)** — 전부 장비 유지 작업이 `Balance.cs`·`Game.Items.cs`·`Game.Craft.cs`를 놓은 뒤에.
-1. **CORE-19** 전멸 판정이 한 틱 늦을 수 있음 — `Game.Simulation.cs:631`의 `return` → `break`. P3, S. 결과가 틱 하나만큼 달라지므로 `RealTick_PlaysExactlyAsBefore` 지문과 리포트를 다시 뽑아야 한다 → **다음 밸런스 재측정에 끼워 넣을 것**.
+1. **CORE-19** 전멸 판정이 한두 틱 늦음(이번에 재현: 실기 틱 3.9%, 리포트·오프라인 틱 14~15%의 전멸) — `Game.Simulation.cs:631`의 `return` → `break`. P3, S. 결과가 틱 하나만큼 달라지므로 `RealTick_PlaysExactlyAsBefore` 지문과 리포트를 다시 뽑아야 한다 → **다음 밸런스 재측정에 끼워 넣을 것**.
 2. **CORE-16** 주석·문서 — `DESIGN.md:45`, `Balance.cs:40·134·137·139·147·214·261`, `Keywords.cs:35`. P3, S(동작 변화 없음).
 3. N-1의 재발 방지 테스트 `Loc_BaseTable_HasNoDuplicateKeys`(`sim/Tests/FormatAndLocTests.cs`). S.
 4. **DES-11** `reports/sensitivity.md`가 12-18 것(없어진 지표 `build_diversity`·`focus_vs_greedy`가 남음) — 장비 밸런스가 끝난 뒤 `sensitivity` 한 번. S(실행 시간만).
@@ -108,11 +108,19 @@ P0·P1로 남은 것은 없다. P2는 둘(UI-37, N-1)이고 기록에 "남김"�
 - 그래서 **플레이어가 겪는 일은 없다**(.NET 8 기준. Unity Mono의 문화권 데이터는 확인 못 함).
 - 스트림 A. #213 아님. 고치는 법: 4곳에 `StringComparison.Ordinal`, `S` 칸은 `ToString(CultureInfo.InvariantCulture)`. S. 테스트 제안: `Core_NoCultureSensitiveStartsWith`(Core 소스를 훑어 `StartsWith("`·`EndsWith("`에 `StringComparison`이 없으면 실패 — `Loc_KeysWrittenInCode_Exist`와 같은 방식. sim은 불변 문화권 전용이라 실행으로는 못 잡는다).
 
-**CORE-19 · 전멸 판정이 한 틱 늦을 수 있음 · 아직 있음(코드) · P3**(느낄 수 없음: 0.05초, 오프라인 0.25초)
+**CORE-19 · 전멸 판정이 한두 틱 늦음 · 아직 있음(재현됨) · P3**(느낄 수 없음: 실기 틱으로 최대 0.1초)
 - `Game.Simulation.cs:631` `if (target == null) return;`가 `:662-664`의 하나뿐인 전멸 검사를 건너뛴다. 조건: 같은 틱에 ① 적 A(또는 독 `:173`, 보스 내려찍기 `:615`)가 마지막 영웅을 쓰러뜨리고 ② 뒤 순번의 적 B도 공격 차례가 됨 → B가 표적을 못 찾고 `return`. B의 쿨다운은 `:629`에서 이미 다시 채워졌으므로 보통 바로 다음 틱에 전멸이 처리된다.
-- 그 한 틱 동안 영웅은 전원 쓰러진 채이고 적만 움직인다. 화상으로 마지막 적이 그 틱에 죽으면 전멸 대신 스테이지 통과가 될 수 있다(아주 드묾, 추정).
-- 원문은 "40번 전멸 중 0번"으로 재현 안 됨. 이번에도 돌려 보지는 않았다(코드 근거만).
-- 스트림 A(`Game.Simulation.cs`). #213 아님. `return` → `break`. S. **결과가 틱 하나만큼 달라지므로 `RealTick_PlaysExactlyAsBefore` 지문·리포트를 다시 뽑아야 한다.** 테스트: `PartyWipe_IsSettledInTheTickTheLastHeroFalls`(영웅 1명 체력 1, 쿨다운 0인 적 2마리 → `Tick` 한 번 뒤 `PartyWiped` 이벤트 1개).
+- **재현**(원문은 "40번 전멸 중 0번"으로 재현 안 됨이었다): 벽 앞 상태(스테이지 395, 영웅 Lv 700 넷, 이주 6회 — `Core_13`과 같은 세이브) 24시드 × 20분에서 "틱이 끝났는데 고용된 영웅이 전부 쓰러져 있고 `PartyWiped`는 안 나온 틱"을 셈. 탐침 원본 `/home/claude/out/leftovers/core19_latewipe_probe.cs`(레포에 넣지 않음).
+
+  | 틱 | 전멸 | 늦게 처리된 것 | 가장 오래 |
+  |---|---|---|---|
+  | 0.05f(실기) | 1680 | 65 (3.9%) | 2틱 = 0.1초 |
+  | 0.2(리포트) | 1691 | 239 (14.1%) | 2틱 = 0.4초 |
+  | 0.25(오프라인) | 1682 | 254 (15.1%) | 2틱 = 0.5초 |
+
+  그 사이에 스테이지가 대신 통과된 경우는 0번. 늦는 만큼 재도전 대기(`RespawnTimer`)가 늦게 시작할 뿐이다.
+- 플레이어가 겪는 일: 없음(전멸 연출이 0.05~0.1초 늦음). 다만 **틱이 길수록 더 자주 늦으므로 리포트(0.2초)와 오프라인(0.25초)이 실기보다 전멸마다 평균 수십 ms씩 손해**를 본다 — CORE-12(틱 길이 의존)의 남은 조각이다. 크기는 작다(벽에서 20분에 전멸 70번 × 15% × 0.2~0.5초 ≈ 2~5초).
+- 스트림 A(`Game.Simulation.cs`). #213 아님. `return` → `break`. S. **결과가 틱 하나만큼 달라지므로 `RealTick_PlaysExactlyAsBefore` 지문·리포트를 다시 뽑아야 한다.** 테스트: `PartyWipe_IsSettledInTheTickTheLastHeroFalls`(위 탐침 그대로: 세 가지 틱 모두 늦게 처리된 전멸 0).
 - CORE-19의 나머지 줄: 가보 덮어쓰기는 장비 유지 작업이 가보 자체를 없애므로 보지 않음. `everHired`는 T2-04(`74c9a16`)로 고쳐짐. 남은 것 둘(둘 다 P3, A): 새 게임 지역 1의 목표가 "투석꾼 고용"인데 고용은 지역 2부터(`Goals.cs:20-28`, 의도한 예고일 수 있음), 이주가 `WallStage`·`WallBestHpFrac`을 안 지워서 다음 판에 같은 스테이지 번호의 벽에서 "아깝다" 기준이 옛 기록으로 시작(`Game.Simulation.cs:813`). `SettleLegacyChests`(`Game.Chests.cs:54-72`)는 12-18 이전 세이브에만 해당 — 세이브 호환을 안 보기로 했으니 버림.
 
 **CORE-05 · 자동 장착이 시너지 단계를 깸 · 아직 있음 · 사용자 결정(장비 유지 작업)**
@@ -242,8 +250,9 @@ P0·P1로 남은 것은 없다. P2는 둘(UI-37, N-1)이고 기록에 "남김"�
 
 **N-1 · `skill_unlocked` 문구 키가 두 번 — 틀린 알림이 매 판 나옴 · 아직 있음 · P2**
 - `Loc.cs:61` `"{0}: 새 기술 해금!"`과 `Loc.cs:103` `"새 기술: {0}! 지역 제목 오른쪽 버튼을 눌러요"`가 같은 키다. 사전 초기화에서 뒤엣것이 조용히 이긴다. `Loc.cs` 기본 표에서 겹치는 키는 이것 하나다(훑어 봄).
-- 쓰는 곳: `UiRoot.cs:732` — 영웅이 Lv 10·50에 닿을 때(`Game.Actions.cs:42`, `Balance.cs:92-93`) **영웅 이름**을 넣어 부른다 → 알림 "새 기술: 지킴이! 지역 제목 오른쪽 버튼을 눌러요". 기술 이름 자리에 영웅 이름이 들어가고, 가리키는 단추는 없어진 지 오래다(지금은 원정대 머리 위 아이콘, `Loc.Ui.cs:66`).
-- 얼마나 자주: 영웅마다 판마다 두 번. 조용한 알림 모드에서도 뜨는 "중요" 알림이다(`UiRoot.cs:52`). 같은 순간 것은 한 줄로 묶인다.
+- 쓰는 곳: `UiRoot.cs:732` — 영웅이 Lv 10·50에 닿을 때(`Game.Actions.cs:42`, `Balance.cs:92-93`) **영웅 이름**을 넣어 부른다. 기술 이름 자리에 영웅 이름이 들어가고, 가리키는 단추는 없어진 지 오래다(지금은 원정대 머리 위 아이콘, `Loc.Ui.cs:66`).
+- **돌려서 확인**(임시 테스트, 원본 `/home/claude/out/leftovers/n1_skill_unlocked_probe.cs`): `Loc.F("skill_unlocked", Loc.HeroName(지킴이))` = 한국어 **"새 기술: 지킴이 도토! 지역 제목 오른쪽 버튼을 눌러요"**, 영어 **"New skill: Doto the Keeper! Click it at the top of the battle"**. 이주 6회 뒤 새 판의 첫 10분에 `SkillUnlocked` 이벤트 8개(영웅 넷 × Lv 10·50).
+- 얼마나 자주: 영웅마다 판마다 두 번, 판 초반에 몰려서. 조용한 알림 모드에서도 뜨는 "중요" 알림이다(`UiRoot.cs:52`). 같은 순간 것은 한 줄로 묶인다. 화면에 실제로 어떻게 뜨는지(묶임·줄 수)는 미리보기·실기로 보지 않았다.
 - 출처: `qa-integration.md` 맨 끝 "통합과 무관하게 눈에 띈 것" 첫 줄, `an-ui.md` UI-27의 "옛 화면을 가리키는 문구". 번호가 없어서 빠졌다.
 - 스트림 C(문구) `[cross]` — `Loc.cs`는 공용. **#213 아님**(`UiRoot.cs`는 안 건드려도 됨). `Loc.cs:103` 한 줄 삭제 → `:61`이 살아나 "지킴이: 새 기술 해금!". S.
 - 테스트(A): `Loc_BaseTable_HasNoDuplicateKeys` — `Loc.cs` 소스에서 `["키"] =`를 모아 중복이면 실패(`Add(...)`는 중복이면 예외를 내지만 기본 표의 `["키"] =`는 안 낸다).
@@ -378,10 +387,10 @@ P0·P1로 남은 것은 없다. P2는 둘(UI-37, N-1)이고 기록에 "남김"�
 ## 6. 확인하지 못한 것
 - **실제 Unity·Windows 전부.** "고쳐짐"은 코드와 (있으면) 가짜 런타임 검사를 본 것이다. 특히 PLAT-21(끌기 중 탐색기 호출)은 코드 경로로만 확인했고, UI-19는 미리보기 검사와 레포의 샷으로만 봤다.
 - UI-37의 표는 코드 상수로 계산한 값이다(이번에 미리보기를 돌려 재지 않았다). 원문의 측정값 4개와 맞고 `docs/preview/00b_mini_compact.png`에 찍혀 있다.
-- CORE-19(전멸 판정)는 돌려서 재현하지 않았다. 코드 근거만.
+- CORE-19(전멸 판정)의 재현은 벽 앞 세이브 한 가지(스테이지 395)에서 센 것이다. 다른 구간의 비율은 모른다.
 - CORE-18의 재현은 .NET 8 + ICU 74다. Unity(Mono)의 문화권 동작은 모른다.
 - UI-10·UI-38·N-3의 화면 지적은 레포에 올라가 있는 `docs/preview/*.png`(12-26 통합 때 것)를 본 것이다. 새로 렌더하지 않았다.
 - UI-35(텍스처 캐시)가 긴 플레이에서 실제로 얼마나 느는지, PLAT-09·10의 실기 영향은 재지 않았다.
 - 인수인계 2번의 48시드 엔딩 분포, `balance` 전체, 단위 테스트 실행은 하지 않았다(CPU는 밸런스 작업 우선 — 지시).
 - `notes/analysis-1225/an-design*.md`의 수치는 다시 재지 않고 "기능이 들어갔나/값이 그대로인가"만 봤다.
-- 증거 사본: `/home/claude/out/leftovers/`(`ui37_00b_mini_compact_main.png`, `ui19_07_tab_settings_main.png`, `ui38_ui10_roster_board_main.png`, `qa5_elite_giant_nameplate_main.png`, `core18_culture_probe.cs`). 전부 레포의 `docs/preview`에서 복사한 것과 재현용 소스다.
+- 증거 사본: `/home/claude/out/leftovers/`(`ui37_00b_mini_compact_main.png`, `ui19_07_tab_settings_main.png`, `ui38_ui10_roster_board_main.png`, `qa5_elite_giant_nameplate_main.png`, `core18_culture_probe.cs`, `core19_latewipe_probe.cs`, `n1_skill_unlocked_probe.cs`). 전부 레포의 `docs/preview`에서 복사한 것과 재현용 소스다.
