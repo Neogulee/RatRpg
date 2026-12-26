@@ -183,6 +183,7 @@ namespace RatRpg.Core
             }
             Inventory.RemoveAll(x => x == null);
             foreach (var it in Inventory) SanitizeItem(it);
+            RememberHired();
             ChestOffer.RemoveAll(x => x == null);
             foreach (var it in ChestOffer) SanitizeItem(it);
             if (HeirloomPending != null) SanitizeItem(HeirloomPending);
@@ -202,6 +203,17 @@ namespace RatRpg.Core
             var keys = new List<string>(Bestiary.Keys);
             foreach (var k in keys) if (!BiomeDef.IsKnownEnemy(k)) Bestiary.Remove(k); else Bestiary[k] = Num(Bestiary[k]);
             if (Language != "ko" && Language != "en") Language = "ko";
+        }
+
+        /// <summary>Whoever is at work has been hired: saves from before <see cref="HeroesEverHired"/> had no record of it, and
+        /// the first rat is there from the start.</summary>
+        public void RememberHired()
+        {
+            for (int i = 0; i < PartySlots; i++)
+            {
+                var rat = IsHiredAt(i) ? MemberById(Party[i]) : null;
+                if (rat != null) HeroesEverHired |= 1 << (int)rat.Class;
+            }
         }
 
         private const long MaxItemId = 1L << 53; // ids are saved as doubles
