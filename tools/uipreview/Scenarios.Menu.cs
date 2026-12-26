@@ -551,6 +551,11 @@ public static partial class PreviewProgram
             ExpectOnScreen(Loc.Get("set_boss_music_hint"), "boss drums help");
             Shot("desk_clear_1920_settings_help");
             FakeRuntime.Unhover();
+            Row("set_worldzoom").GetComponent<TooltipSource>().OnPointerEnter(null);
+            FakeRuntime.Run(0.3f);
+            ExpectOnScreen(Loc.Get("keys_hint"), "the shortcuts, on the character zoom row");
+            Shot("desk_clear_1920_settings_keys");
+            FakeRuntime.Unhover();
         });
     }
 

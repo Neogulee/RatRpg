@@ -29,6 +29,7 @@ namespace RatRpg.Core
             Add("settings_next_monitor_hint", "누를 때마다 다음 모니터로 옮겨 가요", "Moves to the next monitor each time");
             Add("set_language_hint", "한국어 ↔ English", "한국어 ↔ English");
             Add("set_uizoom_hint", "띠와 메뉴를 통째로 키우거나 줄여요. 자동은 화면 크기에 맞춰요", "Scales the strip and the menu together. Auto follows your screen size");
+            Add("set_charzoom_hint", "쥐들과 땅을 키우거나 줄여요. 픽셀이 흐려지지 않게 정수 배율만", "Makes the rats and the ground bigger or smaller. Whole numbers only, so pixels stay crisp");
             Add("set_toasts_hint", "\"중요한 것만\"은 첫 발견·이주·엔딩·막힘 도움말만 보여 줘요", "\"Important only\" keeps first finds, migrations, the ending and hints when stuck");
             Add("set_volume_hint", "공격·동전·알림 소리. 0이면 꺼져요", "Hits, coins and notices. 0 turns them off");
             Add("set_music_hint", "지역마다 다른 배경 음악. 0이면 꺼져요", "The tune of each land. 0 turns it off");

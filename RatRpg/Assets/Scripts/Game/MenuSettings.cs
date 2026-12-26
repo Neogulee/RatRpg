@@ -73,7 +73,7 @@ namespace RatRpg.Unity
             {
                 int z = BattleView.WorldZoom + d;
                 BattleView.WorldZoom = z > BattleView.MaxZoom ? BattleView.MinZoom : z < BattleView.MinZoom ? BattleView.MaxZoom : z;
-            }, () => Loc.F("set_worldzoom", BattleView.WorldZoom + "x"), "set_worldzoom_hint");
+            }, () => Loc.F("set_worldzoom", BattleView.WorldZoom + "x"), () => Loc.Get("set_charzoom_hint") + "\n" + Loc.Get("keys_hint"));
 
             // ---- right: the window, the game, the save
             _page.Head(Loc.Get("set_sec_window"), 1);
