@@ -180,13 +180,16 @@ namespace RatRpg.Unity
         public static string TabKey(int i) { return TabKeys[i]; }
         public int CurrentTab { get { return _tabIndex; } }
 
-        /// <summary>Which tabs have something worth doing (shared with the dock's board).</summary>
+        private static readonly bool[] _on = new bool[TabKeys.Length];
+        /// <summary>
+        /// Which tabs have something worth doing (shared with the dock's board). One array, filled again by every call: asked
+        /// nine times a second all day (PLAT-09), so it makes no garbage — read it, don't keep it.
+        /// </summary>
         public static bool[] BadgeStates(Game g)
         {
-            var why = BadgeReasons(g);
-            var on = new bool[why.Length];
-            for (int i = 0; i < on.Length; i++) on[i] = why[i] != null;
-            return on;
+            Array.Clear(_on, 0, _on.Length);
+            Badges(g, _on, null);
+            return _on;
         }
 
         /// <summary>
@@ -195,30 +198,45 @@ namespace RatRpg.Unity
         /// </summary>
         public static string[] BadgeReasons(Game g)
         {
-            string party = null, village = null, migrate = null;
+            var why = new string[TabKeys.Length];
+            Badges(g, new bool[TabKeys.Length], why);
+            return why;
+        }
+
+        /// <summary>The one list of reasons: lights the dots, and puts them in words when <paramref name="why"/> is given.</summary>
+        private static void Badges(Game g, bool[] on, string[] why)
+        {
+            const int Party = 0, Village = 2, Migrate = 3;
             for (int i = 0; i < HeroDef.Count; i++)
             {
                 var h = (HeroClass)i;
-                if (g.IsHeroUnlocked(h) && !g.S.IsHired(h) && g.S.Gold >= g.CostOf(h, 0)) Because(ref party, Loc.F("badge_hire", Loc.HeroName(h)));
+                if (!g.IsHeroUnlocked(h) || g.S.IsHired(h) || g.S.Gold < g.CostOf(h, 0)) continue;
+                on[Party] = true;
+                if (why != null) Because(ref why[Party], Loc.F("badge_hire", Loc.HeroName(h)));
             }
-            if (g.BoardUnlocked && RosterNotices.BoardNews) Because(ref party, Loc.Get("badge_board"));
+            if (g.BoardUnlocked && RosterNotices.BoardNews) { on[Party] = true; if (why != null) Because(ref why[Party], Loc.Get("badge_board")); }
             // F3b: ore for the next seat at the table (auto-build never buys it), or a seat standing empty while somebody rests
-            if (g.CanUpgradeTable()) Because(ref party, Loc.F("badge_table", NumberFormat.Short(g.TableUpgradeCost)));
+            if (g.CanUpgradeTable()) { on[Party] = true; if (why != null) Because(ref why[Party], Loc.F("badge_table", NumberFormat.Short(g.TableUpgradeCost))); }
             for (int i = HeroDef.Count; i < g.PartySlots; i++)
-                if (g.SlotEmpty(i) && RosterPicker.AnyResting(g, i)) { Because(ref party, Loc.Get("badge_seat")); break; }
+                if (g.SlotEmpty(i) && RosterPicker.AnyResting(g, i)) { on[Party] = true; if (why != null) Because(ref why[Party], Loc.Get("badge_seat")); break; }
             string builds = null, talents = null;
             for (int b = 0; b < Enums.BuildingCount && !g.AutoBuildOn; b++) // housekeeping on: the teahouse buys these itself
             {
                 double cost = Game.BuildingCost(g.S.Buildings[b]);
-                if (g.S.Ore >= cost) builds = (builds == null ? "" : builds + ", ") + Loc.Get("bld_" + b) + " " + NumberFormat.Short(cost);
+                if (g.S.Ore < cost) continue;
+                on[Village] = true;
+                if (why != null) builds = (builds == null ? "" : builds + ", ") + Loc.Get("bld_" + b) + " " + NumberFormat.Short(cost);
             }
-            if (builds != null) Because(ref village, Loc.F("badge_building", builds));
-            if (!g.S.AutoMigrate && g.PendingAcorns() >= g.S.Acorns + 1) Because(ref migrate, Loc.F("badge_acorns", NumberFormat.Short(g.PendingAcorns())));
-            if (g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2)) Because(ref migrate, Loc.Get("badge_tradition"));
+            if (builds != null) Because(ref why[Village], Loc.F("badge_building", builds));
+            if (!g.S.AutoMigrate && g.PendingAcorns() >= g.S.Acorns + 1) { on[Migrate] = true; if (why != null) Because(ref why[Migrate], Loc.F("badge_acorns", NumberFormat.Short(g.PendingAcorns()))); }
+            if (g.CanChooseTradition(0) || g.CanChooseTradition(1) || g.CanChooseTradition(2)) { on[Migrate] = true; if (why != null) Because(ref why[Migrate], Loc.Get("badge_tradition")); }
             for (int t = 0; t < Enums.TalentCount && !g.AutoTalentsOn; t++)
-                if (g.CanBuyTalent((TalentType)t) && Game.TalentCost((TalentType)t, g.S.Talents[t]) <= g.S.Acorns * 0.3) talents = (talents == null ? "" : talents + ", ") + Loc.Get("talent_" + t);
-            if (talents != null) Because(ref migrate, Loc.F("badge_talent", talents));
-            return new[] { party, null, village, migrate, null, null };
+            {
+                if (!g.CanBuyTalent((TalentType)t) || Game.TalentCost((TalentType)t, g.S.Talents[t]) > g.S.Acorns * 0.3) continue;
+                on[Migrate] = true;
+                if (why != null) talents = (talents == null ? "" : talents + ", ") + Loc.Get("talent_" + t);
+            }
+            if (talents != null) Because(ref why[Migrate], Loc.F("badge_talent", talents));
         }
 
         private static void Because(ref string all, string line) { all = all == null ? line : all + "\n" + line; }

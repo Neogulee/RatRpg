@@ -15,7 +15,7 @@ namespace RatRpg.Unity
         private MenuColumns _page;
         private Text _info;
         private Button _migrate;
-        private Text _keeps;
+        private KeepsStrip _keeps;
         private Button _autoMigrate, _autoTalents;
         private readonly Text[] _tText = new Text[Enums.TalentCount];
         private readonly Text[] _tradText = new Text[3];
@@ -26,7 +26,7 @@ namespace RatRpg.Unity
         {
             _ui = ui;
             _page = new MenuColumns(area); // left: leaving and what comes along; right: the acorns' talents
-            var top = _page.Row("Top", 144, 0, UiKit.PanelLight);
+            var top = _page.Row("Top", 138, 0, UiKit.PanelLight);
             _info = UiKit.Text("Info", top, "", 11, TextAnchor.UpperLeft);
             UiKit.Place(_info.rectTransform, 0, 0, 1, 1, 8, 62, 8, 4);
             _migrate = UiKit.Button("Migrate", top, "", AskMigrate, 13, UiKit.Hex("8a6a2e"));
@@ -35,9 +35,7 @@ namespace RatRpg.Unity
             UiKit.Place(_autoMigrate.GetComponent<RectTransform>(), 0, 0, 1, 0, 8, 5, 8, -28);
 
             // what comes along: all of the gear (12-26); the village gets some ore for the climb
-            var kr = _page.Row("Keeps", 40, 0, UiKit.WithAlpha(UiKit.Bg, 0f));
-            _keeps = UiKit.Text("T", kr, "", 11, TextAnchor.MiddleLeft, UiKit.TextDim);
-            UiKit.Place(_keeps.rectTransform, 0, 0, 1, 1, 8, 0, 6, 0);
+            _keeps = new KeepsStrip(_page.Row("Keeps", KeepsStrip.Height, 0, UiKit.PanelLight), false);
 
             _page.Head(Loc.Get("trad_title"), 0);
             for (int tier = 0; tier < 3; tier++)
@@ -91,23 +89,16 @@ namespace RatRpg.Unity
             double before = Game.AcornDamageMult(g.S.Acorns), after = Game.AcornDamageMult(g.S.Acorns + g.PendingAcorns());
             _ui.ShowPopup(Loc.Get("migrate_title"), Loc.F("migrate_confirm", NumberFormat.Short(g.PendingAcorns()))
                 + "\n" + UiKit.Rich(Loc.F("migrate_gain", NumberFormat.Short(before), NumberFormat.Short(after), NumberFormat.Short(after / before)), UiKit.Good)
-                + (g.MigrationOre() > 0 ? "\n" + UiKit.Rich(Loc.F("migrate_ore", NumberFormat.Short(g.MigrationOre())), UiKit.Good) : "")
-                + "\n" + Loc.Get("migrate_desc"), // gear comes along: said there
+                + "\n" + Loc.Get("migrate_leave"),
                 Loc.Get("ok"), () => g.Prestige(), Loc.Get("cancel"), null);
-        }
-
-        /// <summary>"Gear and bag come along. Ore +120": what a migration now does with your things.</summary>
-        private static string KeepsLine(Game g)
-        {
-            double ore = g.MigrationOre();
-            return Loc.Get("migrate_keeps") + (ore > 0 ? " " + Loc.F("migrate_ore", NumberFormat.Short(ore)) : "");
+            KeepsStrip.AddToPopup(_ui); // what comes along, as pictures
         }
 
         public void Refresh()
         {
             var g = _ui.Game;
             _page.Layout();
-            UiKit.SetText(_keeps, KeepsLine(g));
+            _keeps.Refresh(g);
             double pending = g.PendingAcorns();
             var sb = new StringBuilder();
             sb.Append(UiKit.Rich(Loc.Get("migrate_title"), UiKit.Accent)).Append('\n');

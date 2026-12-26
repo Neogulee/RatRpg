@@ -72,7 +72,25 @@ namespace RatRpg.Core
             Add("gear_equip_tip", "{0}에게 끼우기. 화살표는 전투력 변화예요", "Put it on {0}. The arrow is the change in power");
             Add("gear_in_bag", "보관함", "in the stash");
             Add("gear_follows_zone", "수치는 이번 살림의 최고 지역({0})을 따라가요", "Numbers follow this run's best zone ({0})");
+            Add("gear_waits_for", "{0} 대기 중", "waits for {0}");
+            Add("gear_waiting", "기다리는 장비 — 영웅이 다시 오면 바로 입어요", "Waiting gear — worn as soon as its hero is back");
+            Add("gear_pinned", "손으로 고정: 자동 장착이 바꾸지 않아요", "Pinned by hand: auto-equip leaves it alone");
+            Add("gear_unpin", "자동으로 되돌리기", "Back to automatic");
+            Add("gear_unpin_tip", "고정을 풀어요. 다음에 더 좋은 장비를 얻으면 알아서 갈아입어요", "Takes the pin off. The next better find goes on by itself");
+            Add("roll", "굴림", "Roll");
+            Add("roll_0", "아쉬움", "poor");
+            Add("roll_1", "조금 아쉬움", "so-so");
+            Add("roll_2", "보통", "fair");
+            Add("roll_3", "잘 뜸", "good");
+            Add("roll_4", "아주 잘 뜸", "superb");
+            Add("roll_tip", "막대가 길수록 잘 뜬 수치예요. 굴림은 장비를 얻을 때 정해지고 그대로 남아요", "The longer the bar, the better the roll. Rolls are set when gear is found and stay for good");
+            Add("stash_full", "가득: 더 좋은 것이 오면 낮은 것부터 녹아요", "Full: better finds melt the least worthy");
+            Add("stash_tip", "{0} 이상과 키워드 장비만 여기 남고, 나머지는 광석이 돼요\n가득 차면 값어치가 가장 낮은 것이 자리를 내주고 광석이 돼요\n값어치: 등급이 높을수록, 키워드가 있으면 높아요. 옵션을 바꾼 장비는 끝까지 남아요", "Only {0} and up, and keyword gear, stay here; the rest becomes ore\nIn a full stash the least worthy piece makes room and becomes ore\nWorth: higher rarity and keywords. Gear with rerolled options goes last");
+            Add("migrate_along", "그대로 가져가요", "Comes along");
+            Add("migrate_stash", "보관함 {0}", "Stash {0}");
+            Add("migrate_leave", "골드와 영웅 레벨만 두고 가요. 마을·재능·업적은 그대로예요.", "Only gold and hero levels stay behind. Village, talents and records are yours.");
             Add("migrate_keeps", "장비와 보관함은 그대로 가져가요. 수치는 새 지역을 따라가요.", "Gear and stash come along; numbers follow the new zone.");
+            Add("migrate_ore_tip", "올라온 지역만큼 마을에 쓸 광석을 받아요", "Ore for the village, by how far this run climbed");
             Add("migrate_ore", "올라온 만큼 광석 +{0}", "+{0} ore for the climb.");
             Add("synergy_toast", "{0} 시너지 {1}단계 — {2}", "{0} synergy tier {1} — {2}");
         }
