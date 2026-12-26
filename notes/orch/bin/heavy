@@ -1,0 +1,10 @@
+#!/bin/bash
+# heavy <cmd...>: CPU가 많이 드는 명령을 동시에 최대 2개만 돌린다(이 환경은 2코어를 여러 에이전트가 같이 쓴다).
+while true; do
+  for i in 1 2; do
+    exec {fd}>/tmp/ratrpg-heavy.$i.lock
+    if flock -n "$fd"; then "$@"; exit $?; fi
+    exec {fd}>&-
+  done
+  sleep 3
+done

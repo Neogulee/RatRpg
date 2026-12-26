@@ -1,0 +1,562 @@
+diff --git a/RatRpg/Assets/Scripts/Core/Balance.cs b/RatRpg/Assets/Scripts/Core/Balance.cs
+index a82f2b3..643eb0f 100644
+--- a/RatRpg/Assets/Scripts/Core/Balance.cs
++++ b/RatRpg/Assets/Scripts/Core/Balance.cs
+@@ -303,5 +303,14 @@ namespace RatRpg.Core
+         // ---------- Achievements ----------
+         public static double AchievementGoldBonus = 0.02;
+         public static double BestiaryGoldBonus = 0.02;   // per enemy kind discovered
++        // ---------- TEMP an-design-2 probes (worktree only, never commit) ----------
++        public static double SimDt = 0;          // sim Runner: tick override (0 = caller's value). -1 = the real game's (double)0.05f
++        public static double OfflineDt = 0;      // sim Runner: offline step override (0 = 0.25)
++        public static int TickCarry = 0;         // 0 = today; 1 = hero attacks carry over; 2 = + spawn/transition/respawn remainders carry
++        public static int MaxAttacksPerTick = 8;
++        public static int EquipRule = 0;          // TEMP: 0 today; 1 = auto-equip refuses a swap that lowers any tag's tier; 2 = a tier step is worth score
++        public static double TierStepScore = 3;   // TEMP rule 2: one tier step = this many keywords' worth of score at the current zone
++        public static int BotCrafts = 1;          // TEMP: 0 = report personas leave heirloom/refit alone
++        public static double MinAttackInterval = 0; // TEMP: floor on a hero's attack interval (0 = none)
+     }
+ }
+diff --git a/RatRpg/Assets/Scripts/Core/Game.Items.cs b/RatRpg/Assets/Scripts/Core/Game.Items.cs
+index 6b6187c..cbb7b3a 100644
+--- a/RatRpg/Assets/Scripts/Core/Game.Items.cs
++++ b/RatRpg/Assets/Scripts/Core/Game.Items.cs
+@@ -65,6 +65,18 @@ namespace RatRpg.Core
+                 var cur = S.GetEquippedAt(i, it.Slot);
+                 if (cur != null && cur.Pinned) continue; // the player's own pick stays
+                 double gain = EquipScore(it, h) - (cur == null ? 0 : EquipScore(cur, h));
++                if (Balance.EquipRule != 0) // TEMP probe
++                {
++                    int steps = 0; bool lowers = false;
++                    for (int t = 0; t < KeywordDef.TagCount; t++)
++                    {
++                        int before = TagTier((KeywordTag)t), after = KeywordDef.Tier(TagCountIfSlot((KeywordTag)t, i, it));
++                        steps += after - before;
++                        if (after < before) lowers = true;
++                    }
++                    if (Balance.EquipRule == 1 && lowers) continue;
++                    if (Balance.EquipRule == 2) gain += steps * Balance.TierStepScore * (Balance.KeywordScoreBase + Balance.KeywordScorePerZone * Math.Max(0, S.Zone - 1));
++                }
+                 if (gain > bestGain) { bestGain = gain; best = i; }
+             }
+             if (best < 0) return false;
+diff --git a/RatRpg/Assets/Scripts/Core/Game.Simulation.cs b/RatRpg/Assets/Scripts/Core/Game.Simulation.cs
+index ab69073..bbcb865 100644
+--- a/RatRpg/Assets/Scripts/Core/Game.Simulation.cs
++++ b/RatRpg/Assets/Scripts/Core/Game.Simulation.cs
+@@ -106,6 +106,7 @@ namespace RatRpg.Core
+             get { return Math.Min(MaxOfflineHours, Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * S.Buildings[(int)BuildingType.Granary]) * 3600; }
+         }
+ 
++        private const double TickEps = 1e-9, CarryMin = 1e-6; // TEMP probe
+         public void Tick(double dt)
+         {
+             if (!(dt > 0) || double.IsInfinity(dt)) return; // also NaN: it would stick in the play time for good
+@@ -123,28 +124,38 @@ namespace RatRpg.Core
+             TickBookkeeping(dt);
+ 
+             // party wiped -> wait
++            // TEMP probe (TickCarry >= 2): a timer within TickEps of zero has run out (0.6 - 3 x 0.2 is not exactly 0 in doubles),
++            // and what is left of the tick after it is played, unless that is nothing (CarryMin: the real 0.05f tick leaves ~1e-8)
++            bool carry = Balance.TickCarry >= 2;
+             if (RespawnTimer > 0)
+             {
+                 RespawnTimer -= dt;
+-                if (RespawnTimer <= 0)
++                if (RespawnTimer <= (carry ? TickEps : 0))
+                 {
++                    double left = -RespawnTimer;
+                     RespawnTimer = 0;
+                     RefreshHeroStats(true);
+                     for (int i = 0; i < PartySlots; i++) Heroes[i].SecondWindUsed = false;
++                    if (!(carry && left > CarryMin)) return;
++                    dt = left;
+                 }
+-                return;
++                else return;
+             }
+ 
+             if (TransitionTimer > 0)
+             {
++                double walk = carry && TransitionTimer < dt - CarryMin ? TransitionTimer : dt;
+                 TransitionTimer -= dt;
+                 // light regen while walking
+                 for (int i = 0; i < PartySlots; i++)
+                 {
+                     var u = Heroes[i];
+-                    if (u.Alive) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.05 * dt);
++                    if (u.Alive) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.05 * walk);
+                 }
+-                return;
++                if (!carry || TransitionTimer > TickEps) return;   // still walking (today: the tick it arrives in is spent too)
++                double rest = -TransitionTimer; TransitionTimer = 0;
++                if (!(rest > CarryMin)) return;                    // arrived as the tick ended
++                dt = rest;                                         // arrived mid-tick: the rest of it is fought
+             }
+ 
+             if (S.Farming && S.AutoPush)
+@@ -257,11 +268,15 @@ namespace RatRpg.Core
+                 return;
+             }
+             if (SpawnedThisStage >= KillsNeeded) return;
++            bool carry = Balance.TickCarry >= 2; // TEMP probe
++            double before = SpawnTimer;
+             SpawnTimer -= dt;
+-            if (SpawnTimer <= 0 && Enemies.Count < Balance.MaxConcurrentEnemies)
++            if (SpawnTimer <= (carry ? TickEps : 0) && Enemies.Count < Balance.MaxConcurrentEnemies)
+             {
++                // ran out inside this very tick -> the remainder counts toward the next spawn; had been waiting for room -> a fresh interval (as today)
++                double over = carry && before > TickEps && -SpawnTimer > CarryMin ? -SpawnTimer : 0;
+                 if (!TrySpawnRare()) SpawnEnemy(false);
+-                SpawnTimer = Balance.SpawnInterval;
++                SpawnTimer = Balance.SpawnInterval - over;
+             }
+         }
+ 
+@@ -376,6 +391,23 @@ namespace RatRpg.Core
+                 if (!S.IsHiredAt(u.Slot) || !u.Alive) continue;
+                 u.Cooldown -= dt;
+                 if (u.Cooldown > 0) continue;
++                if (Balance.TickCarry >= 1)
++                {
++                    // TEMP probe: a tick longer than the attack interval holds several swings (1 + whole intervals in it, capped).
++                    // A tick shorter than the interval allows one, and the code below is then today's, step for step.
++                    int allowed = u.Interval > 0 ? Math.Min(Balance.MaxAttacksPerTick, 1 + (int)(dt / u.Interval)) : 1;
++                    bool fieldEmpty = false;
++                    for (int n = 0; n < allowed && (n == 0 || (u.Cooldown <= 0 && u.Alive)); n++)
++                    {
++                        u.Cooldown += u.Interval;
++                        if (n == allowed - 1 && u.Cooldown < 0) u.Cooldown = 0; // more owed than this tick can hold: dropped (today's rule)
++                        u.AttackCount++;
++                        HeroAct(u);
++                        if (FrontEnemy() == null) { fieldEmpty = true; if (allowed > 1 && u.Cooldown < 0) u.Cooldown = 0; break; } // no banking swings for the next enemy
++                    }
++                    if (fieldEmpty) break;
++                    continue;
++                }
+                 u.Cooldown += u.Interval;
+                 if (u.Cooldown < 0) u.Cooldown = 0;
+                 u.AttackCount++;
+@@ -673,9 +705,10 @@ namespace RatRpg.Core
+             {
+                 var u = Heroes[i];
+                 if (u.PoisonTimer <= 0) continue;
++                double pstep = Balance.TickCarry >= 1 && u.PoisonTimer < dt - CarryMin ? u.PoisonTimer : dt; // TEMP probe
+                 u.PoisonTimer -= dt;
+                 if (!u.Alive) { u.PoisonTimer = 0; continue; }
+-                u.Hp -= u.PoisonDps * dt;
++                u.Hp -= u.PoisonDps * pstep;
+                 if (u.PoisonTimer <= 0) u.PoisonDps = 0;
+                 if (!u.Alive)
+                 {
+diff --git a/RatRpg/Assets/Scripts/Core/Game.cs b/RatRpg/Assets/Scripts/Core/Game.cs
+index 46db3cd..da806b8 100644
+--- a/RatRpg/Assets/Scripts/Core/Game.cs
++++ b/RatRpg/Assets/Scripts/Core/Game.cs
+@@ -445,7 +445,7 @@ namespace RatRpg.Core
+         public double HeroInterval(HeroClass h) { return SlotInterval((int)h); }
+         public double SlotInterval(int slot)
+         {
+-            return HeroDef.Get(Heroes[slot].Class).AttackInterval / (1 + SlotGearSum(slot, AffixType.AtkSpeedPct) / 100.0) / HerbHaste / SwarmHaste / TraitSpeed(slot);
++            return Math.Max(Balance.MinAttackInterval, HeroDef.Get(Heroes[slot].Class).AttackInterval / (1 + SlotGearSum(slot, AffixType.AtkSpeedPct) / 100.0) / HerbHaste / SwarmHaste / TraitSpeed(slot)); // TEMP probe floor
+         }
+ 
+         public double HeroCrit(HeroClass h) { return SlotCrit((int)h); }
+diff --git a/sim/Program.cs b/sim/Program.cs
+index 5294396..09587ff 100644
+--- a/sim/Program.cs
++++ b/sim/Program.cs
+@@ -30,6 +30,7 @@ namespace RatRpg.Sim
+             switch (cmd)
+             {
+                 case "test": return TestRunner.RunAll();
++                case "tickprobe": return TickProbe.Run(args); // TEMP probe
+                 case "balance": return BalanceReport.Run(quick, args.Contains("--no-gate"));
+                 case "explore": return Explore(args.Length > 1 ? args[1] : "active", args.Length > 2 ? double.Parse(args[2]) : 10);
+                 case "ablate":
+diff --git a/sim/Runner.cs b/sim/Runner.cs
+index c3b7013..5926f06 100644
+--- a/sim/Runner.cs
++++ b/sim/Runner.cs
+@@ -210,6 +210,7 @@ namespace RatRpg.Sim
+         public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300)
+         {
+             int bossStage = 0; double bossLeft = 0;
++            if (Balance.SimDt > 0) dt = Balance.SimDt; else if (Balance.SimDt < 0) dt = (double)0.05f; // TEMP probe
+             var g = Game.NewGame(seed);
+             if (p.HeroWeights != null) g.S.HeroAutoWeights = (double[])p.HeroWeights.Clone();
+             if (p.FocusTag >= 0) g.SetFocusTag((KeywordTag)p.FocusTag);
+@@ -236,7 +237,7 @@ namespace RatRpg.Sim
+                     res.OnlineWindows.Add((windowStart, t));
+                     double off = dayLen - dayT;
+                     double before = g.S.PlayTime;
+-                    g.SimulateOffline(off);
++                    g.SimulateOffline(off, Balance.OfflineDt > 0 ? Balance.OfflineDt : Balance.OfflineDt < 0 ? (double)0.05f : 0.25); // TEMP probe
+                     // clock always advances by the real time away (cap only limits simulated progress)
+                     double simulated = g.S.PlayTime - before;
+                     g.S.PlayTime += off - simulated;
+@@ -402,7 +403,7 @@ namespace RatRpg.Sim
+                 return;
+             }
+             if (g.AutoMigrateUnlocked && !p.RandomPlayer) g.S.AutoMigrate = true;
+-            if (p.Crafts) AutoPlayer.KeepFavorites(g, g.MainTag());
++            if (p.Crafts && Balance.BotCrafts != 0) AutoPlayer.KeepFavorites(g, g.MainTag()); // TEMP probe
+             AutoPlayer.ManageRoster(g, p.Roster, rng, (b, a) => { if (b > 0) res.SwapDpsRatio.Add(a / b); });
+             AutoPlayer.SpendGold(g, Weights(g, p));
+             AutoPlayer.SpendOre(g);
+diff --git a/sim/TickProbe.cs b/sim/TickProbe.cs
+new file mode 100644
+index 0000000..290ac42
+--- /dev/null
++++ b/sim/TickProbe.cs
+@@ -0,0 +1,350 @@
++// TEMP an-design-2 probe (worktree only, never commit): how much the rules depend on the tick length.
++using System;
++using System.Collections.Generic;
++using System.Globalization;
++using System.Linq;
++using RatRpg.Core;
++
++namespace RatRpg.Sim
++{
++    public static class TickProbe
++    {
++        private static readonly double Real = (double)0.05f; // what GameRunner passes: Tick(Step) with float Step = 0.05f
++
++        private static string Name(double dt) { return dt == Real ? "0.05f" : dt.ToString("0.###", CultureInfo.InvariantCulture); }
++
++        private static double ParseDt(string s) { return s == "r" ? Real : double.Parse(s, CultureInfo.InvariantCulture); }
++
++        public static int Run(string[] args)
++        {
++            string sub = args.Length > 1 ? args[1] : "dummy";
++            switch (sub)
++            {
++                case "dummy": return Dummy();
++                case "stages": return Stages();
++                case "macro": return Macro(args);
++                case "offline": return OfflineFork(args);
++                case "intervals": return Intervals(args);
++                case "same": return Same(args);
++                case "kw": return Kw(args);
++                case "novgap": return NovGap(args);
++            }
++            Console.WriteLine("tickprobe dummy | stages | macro <persona> <N> <hours> <dt,dt,..> | offline <N> <hours> | intervals <N> <hours>");
++            return 2;
++        }
++
++        // ---------------------------------------------------------------- a party hitting a target that never dies
++        private static int Dummy()
++        {
++            double[] dts = { Real, 0.05, 0.1, 0.2, 0.25, 0.5 };
++            int[] levels = { 300, 600, 900, 1200, 1600, 2500 };
++            double keepLimit = Balance.BossTimeLimit;
++            Balance.BossTimeLimit = 1e9;
++            foreach (bool tradB in new[] { false, true })
++                foreach (int L in levels)
++                {
++                    double baseDmg = 0; string head = null;
++                    var row = new System.Text.StringBuilder();
++                    foreach (double dt in dts)
++                    {
++                        var g = Game.NewGame(1);
++                        g.RecordCombatEvents = true; g.S.AutoLevel = false;
++                        int[] gap = { 0, 41, 82, 116 };
++                        for (int i = 0; i < 4; i++) g.S.HeroLevels[i] = Math.Max(1, L - gap[i]);
++                        if (tradB) g.S.Traditions[1] = 1;
++                        g.S.Stage = 10; g.S.MaxStage = 10; g.S.BestStageEver = 10;
++                        g.ResetCombat(); g.RefreshHeroStats(true);
++                        for (int k = 0; k < 400 && g.Enemies.Count == 0; k++) { g.Tick(0.01); g.Events.Clear(); }
++                        var boss = g.Enemies[0];
++                        boss.Hp = boss.MaxHp = 1e300; boss.Atk = 0; boss.Affix = EliteAffix.None; boss.Named = false;
++                        if (head == null) head = string.Join("/", Enumerable.Range(0, 4).Select(i => g.SlotInterval(i).ToString("0.000")));
++                        int[] a0 = Enumerable.Range(0, 4).Select(i => g.Heroes[i].AttackCount).ToArray();
++                        double dmg = 0, T = 300, t = 0;
++                        while (t < T)
++                        {
++                            g.Tick(dt); t += dt;
++                            foreach (var e in g.Events) if (e.Type == GameEventType.HeroAttack) dmg += e.V;
++                            g.Events.Clear();
++                            boss.Hp = 1e300;
++                        }
++                        if (dt == Real) baseDmg = dmg;
++                        double aps = Enumerable.Range(0, 4).Sum(i => g.Heroes[i].AttackCount - a0[i]) / t;
++                        row.Append($"  {Name(dt)}: {dmg / baseDmg * 100,5:0.0}% ({aps,5:0.0}/s)");
++                    }
++                    Console.WriteLine($"L{L,4} tradB={(tradB ? 1 : 0)} intervals {head} | damage vs 0.05f (attacks/s):{row}");
++                }
++            Balance.BossTimeLimit = keepLimit;
++            return 0;
++        }
++
++        // ---------------------------------------------------------------- stages per minute when every enemy dies in one hit
++        private static int Stages()
++        {
++            double[] dts = { Real, 0.05, 0.1, 0.2, 0.25, 0.5 };
++            foreach (bool rush in new[] { true, false })
++            {
++                var row = new System.Text.StringBuilder();
++                double baseSec = 0;
++                foreach (double dt in dts)
++                {
++                    var g = Game.NewGame(1);
++                    g.RecordCombatEvents = false; g.S.AutoLevel = false;
++                    for (int i = 0; i < 4; i++) g.S.HeroLevels[i] = 2000;
++                    if (rush) { g.S.Prestiges = 1; g.S.BestStageEver = 100000; }
++                    g.S.Stage = 11; g.S.MaxStage = 11; if (!rush) g.S.BestStageEver = 11;
++                    g.ResetCombat(); g.RefreshHeroStats(true);
++                    double t = 0, T = 600;
++                    while (t < T) { g.Tick(dt); t += dt; g.Events.Clear(); }
++                    double sec = t / Math.Max(1, g.S.Stage - 11);
++                    if (dt == Real) baseSec = sec;
++                    row.Append($"  {Name(dt)}: {sec:0.00}s/stage ({(sec / baseSec - 1) * 100:+0.0;-0.0}%)");
++                }
++                Console.WriteLine($"{(rush ? "rush (4 kills)" : "frontier (8 kills)"),-18}{row}");
++            }
++            return 0;
++        }
++
++        // ---------------------------------------------------------------- whole runs of a persona at each tick length
++        private static int Macro(string[] args)
++        {
++            string who = args.Length > 2 ? args[2] : "active";
++            int n = args.Length > 3 ? int.Parse(args[3]) : 8;
++            double hours = args.Length > 4 ? double.Parse(args[4], CultureInfo.InvariantCulture) : 14;
++            double[] dts = (args.Length > 5 ? args[5] : "r,0.1,0.2,0.5").Split(',').Select(ParseDt).ToArray();
++            Console.WriteLine($"{who}, {n} seeds, {hours} h (TickCarry={Balance.TickCarry}, OfflineDt={Balance.OfflineDt})");
++            double[] marks = { hours / 4, hours / 2, hours };
++            foreach (double dt in dts)
++            {
++                var end = new double[n]; var best = new double[marks.Length][]; var mig = new double[n]; var fails = new double[n];
++                for (int m = 0; m < marks.Length; m++) best[m] = new double[n];
++                System.Threading.Tasks.Parallel.For(0, n, i =>
++                {
++                    var p = who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : who == "mini" ? Persona.Mini() : Persona.Active();
++                    var r = Runner.Run(p, hours, (ulong)(7000 + i), dt);
++                    end[i] = r.EndingTime < 0 ? double.PositiveInfinity : r.EndingTime / 3600;
++                    for (int m = 0; m < marks.Length; m++) best[m][i] = r.BestStageAt(marks[m]);
++                    mig[i] = r.Prestiges; fails[i] = r.Wipes + r.BossFails;
++                });
++                Func<double[], double> med = a => { var c = (double[])a.Clone(); Array.Sort(c); return c[c.Length / 2]; };
++                var es = (double[])end.Clone(); Array.Sort(es);
++                Console.WriteLine($"dt {Name(dt),-6} ending median {Fmt(med(end))} h [{Fmt(es[0])}..{Fmt(es[n - 1])}]  best stage @{marks[0]:0.#}h {med(best[0]):0} @{marks[1]:0.#}h {med(best[1]):0} @{marks[2]:0.#}h {med(best[2]):0} (mean {best[2].Average():0})  migrations {med(mig):0}  failures {med(fails):0}");
++            }
++            return 0;
++        }
++
++        private static string Fmt(double d) { return double.IsInfinity(d) ? "-" : d.ToString("0.00", CultureInfo.InvariantCulture); }
++
++        // a plain attentive player (no roster, no crafting): enough to get a mid-game state
++        private static Game PlaySimple(ulong seed, double hours, double dt, Action<Game> everyMinute = null)
++        {
++            var g = Game.NewGame(seed);
++            g.RecordCombatEvents = false;
++            double next = 0, lastProgress = 0; int lastMax = 0;
++            while (g.S.PlayTime < hours * 3600)
++            {
++                g.Tick(dt);
++                if (g.S.MaxStage != lastMax) { lastMax = g.S.MaxStage; lastProgress = g.S.PlayTime; }
++                if (g.S.PlayTime >= next)
++                {
++                    next += 60;
++                    AutoPlayer.SpendGold(g); AutoPlayer.SpendOre(g); AutoPlayer.TidyInventory(g); AutoPlayer.ChooseTraditions(g);
++                    if (AutoPlayer.ShouldPrestige(g, g.S.PlayTime - lastProgress)) { g.Prestige(); AutoPlayer.SpendAcorns(g); lastMax = 0; lastProgress = g.S.PlayTime; }
++                    else AutoPlayer.SpendAcorns(g, 0.1);
++                    if (everyMinute != null) everyMinute(g);
++                }
++                if (g.CartVisible && g.CartVisibleTimer < 10) g.ClickCart();
++                g.Events.Clear();
++            }
++            return g;
++        }
++
++        // ---------------------------------------------------------------- the same save, the same hours, nobody touching it: online vs offline
++        private static int OfflineFork(string[] args)
++        {
++            int n = args.Length > 2 ? int.Parse(args[2]) : 6;
++            double hours = args.Length > 3 ? double.Parse(args[3], CultureInfo.InvariantCulture) : 8;
++            double startH = args.Length > 4 ? double.Parse(args[4], CultureInfo.InvariantCulture) : 3;
++            string[] names = { "online 0.05f", "online 0.25", "offline 0.25", "offline 0.05f" };
++            var best = new double[names.Length][]; var kills = new double[names.Length][]; var gold = new double[names.Length][]; var mig = new double[names.Length][]; var acorn = new double[names.Length][];
++            for (int v = 0; v < names.Length; v++) { best[v] = new double[n]; kills[v] = new double[n]; gold[v] = new double[n]; mig[v] = new double[n]; acorn[v] = new double[n]; }
++            var startBest = new double[n];
++            System.Threading.Tasks.Parallel.For(0, n, i =>
++            {
++                var g0 = PlaySimple((ulong)(8000 + i), startH, 0.2);
++                g0.S.Buildings[(int)BuildingType.Granary] = Math.Max(g0.S.Buildings[(int)BuildingType.Granary], 40); // the cap is not the question here
++                if (g0.AutoMigrateUnlocked) g0.S.AutoMigrate = true;
++                g0.SyncRngToState();
++                string json = SaveCodec.Serialize(g0.S);
++                startBest[i] = g0.S.BestStageEver;
++                for (int v = 0; v < names.Length; v++)
++                {
++                    var st = SaveCodec.Deserialize(json);
++                    var g = new Game(st);
++                    g.RecordCombatEvents = false;
++                    double k0 = st.TotalKills, p0 = st.Prestiges;
++                    if (v == 0 || v == 1)
++                    {
++                        double dt = v == 0 ? Real : 0.25, t = 0;
++                        while (t < hours * 3600) { g.Tick(dt); t += dt; g.Events.Clear(); }
++                    }
++                    else g.SimulateOffline(hours * 3600, v == 2 ? 0.25 : Real);
++                    best[v][i] = g.S.BestStageEver; kills[v][i] = g.S.TotalKills - k0; gold[v][i] = Math.Log10(Math.Max(1, g.S.LifetimeGold)); mig[v][i] = g.S.Prestiges - p0; acorn[v][i] = Math.Log10(Math.Max(1, g.S.TotalAcornsEarned));
++                }
++            });
++            Func<double[], double> med = a => { var c = (double[])a.Clone(); Array.Sort(c); return c[c.Length / 2]; };
++            Console.WriteLine($"{n} saves at {startH} h (best stage median {med(startBest):0}), then {hours} h untouched (TickCarry={Balance.TickCarry})");
++            for (int v = 0; v < names.Length; v++)
++                Console.WriteLine($"{names[v],-14} best stage {med(best[v]),5:0} (+{med(best[v]) - med(startBest):0})  kills {med(kills[v]),8:0}  migrations {med(mig[v]):0}  lifetime gold 1e{med(gold[v]):0.0}  acorns earned 1e{med(acorn[v]):0.0}");
++            return 0;
++        }
++
++        // ---------------------------------------------------------------- where the longest "nothing new" stretch sits, and what a gift per migration would do to it
++        private static int NovGap(string[] args)
++        {
++            int n = args.Length > 2 ? int.Parse(args[2]) : 12;
++            double hours = args.Length > 3 ? double.Parse(args[3], CultureInfo.InvariantCulture) : 3;
++            double delay = args.Length > 4 ? double.Parse(args[4], CultureInfo.InvariantCulture) : 420;
++            int from = args.Length > 5 ? int.Parse(args[5]) : 2, to = args.Length > 6 ? int.Parse(args[6]) : 12;
++            var rs = new RunResult[n];
++            System.Threading.Tasks.Parallel.For(0, n, i => { rs[i] = Runner.Run(Persona.Active(), hours, (ulong)(3100 + i)); });
++            Func<List<(double t, string key)>, double, (double gap, double at, string prev, string next)> longest = (list, H) =>
++            {
++                double prev = 0, best = 0, at = 0; string pk = "start", bk = "start", nk = "end";
++                foreach (var x in list)
++                {
++                    if (x.t > H * 3600) break;
++                    if (x.t - prev > best) { best = x.t - prev; at = prev; bk = pk; nk = x.key; }
++                    prev = x.t; pk = x.key;
++                }
++                if (H * 3600 - prev > best) { best = H * 3600 - prev; at = prev; bk = pk; nk = "end"; }
++                return (best, at, bk, nk);
++            };
++            var g0 = new double[n]; var g1 = new double[n]; var g2 = new double[n];
++            for (int i = 0; i < n; i++)
++            {
++                var r = rs[i];
++                var b = longest(r.NoveltyTimes, hours);
++                g0[i] = b.gap / 60;
++                var smp = r.Samples.LastOrDefault(x => x.Time <= b.at) ?? r.Samples[0];
++                // migrations inside the gap, and how long after its start the first one came
++                var inGap = r.PrestigeTimes.Where(t => t > b.at && t < b.at + b.gap).ToList();
++                var withGift = new List<(double t, string key)>(r.NoveltyTimes);
++                var withGift0 = new List<(double t, string key)>(r.NoveltyTimes);
++                for (int k = from; k <= to && k <= r.PrestigeTimes.Count; k++)
++                {
++                    withGift.Add((r.PrestigeTimes[k - 1] + delay, "gift:" + k));
++                    withGift0.Add((r.PrestigeTimes[k - 1], "gift0:" + k));
++                }
++                withGift.Sort((x, y) => x.t.CompareTo(y.t)); withGift0.Sort((x, y) => x.t.CompareTo(y.t));
++                var c = longest(withGift, hours); var c0 = longest(withGift0, hours);
++                g1[i] = c.gap / 60; g2[i] = c0.gap / 60;
++                Console.WriteLine($"seed {3100 + i}: longest {b.gap / 60,5:0.0} min from {b.at / 60,5:0.0}m (best zone {Game.ZoneOf(smp.BestStage)}, migration #{smp.Prestiges}) after [{b.prev}] until [{b.next}]; migrations inside: {string.Join(",", inGap.Select(t => $"+{(t - b.at) / 60:0.0}m"))} | gift at +{delay:0}s: {c.gap / 60:0.0} (from {c.at / 60:0}m, [{c.prev}]→[{c.next}]) | gift at +0s: {c0.gap / 60:0.0}");
++            }
++            Func<double[], string> ms = a => { var c = (double[])a.Clone(); Array.Sort(c); return $"median {c[n / 2]:0.0} max {c[n - 1]:0.0}"; };
++            Console.WriteLine($"longest gap, first {hours} h, {n} seeds: today {ms(g0)} | a gift {delay:0}s after migrations {from}..{to}: {ms(g1)} | the same at the migration itself: {ms(g2)}");
++            return 0;
++        }
++
++        // ---------------------------------------------------------------- keyword builds: do tiers form, do they last, do they move progress?
++        private static int Kw(string[] args)
++        {
++            int n = args.Length > 2 ? int.Parse(args[2]) : 12;
++            double hours = args.Length > 3 ? double.Parse(args[3], CultureInfo.InvariantCulture) : 8;
++            string who = args.Length > 4 ? args[4] : "active";
++            var prog = new double[n]; var end = new double[n]; var wall = new double[n]; var tier = new double[n]; var cnt = new double[n];
++            var t1 = new double[n]; var t2 = new double[n]; var t3 = new double[n]; var drops = new double[n];
++            System.Threading.Tasks.Parallel.For(0, n, i =>
++            {
++                var p = who == "casual" ? Persona.Casual() : who == "idle" ? Persona.Idle() : Persona.Active();
++                var r = Runner.Run(p, hours, (ulong)(4100 + i));
++                prog[i] = (r.BestStageAt(hours / 2) + r.BestStageAt(hours)) / 2.0;
++                end[i] = r.EndingTime < 0 ? hours : r.EndingTime / 3600;
++                var w = r.RunWalls.Where(x => x.t >= 2 * 3600).ToList();
++                wall[i] = w.Count > 0 ? w.Average(x => (double)x.stage) : 0;
++                var tt = r.TopTag.Where(x => x.t >= 2 * 3600).ToList();
++                if (tt.Count == 0) return;
++                tier[i] = tt.Average(x => (double)x.tier); cnt[i] = tt.Average(x => (double)x.count);
++                t1[i] = tt.Count(x => x.tier >= 1) / (double)tt.Count; t2[i] = tt.Count(x => x.tier >= 2) / (double)tt.Count; t3[i] = tt.Count(x => x.tier >= 3) / (double)tt.Count;
++                // how often the top tag's tier fell between two samples (5 min apart): a build that does not hold
++                int d = 0; for (int k = 1; k < tt.Count; k++) if (tt[k].tier < tt[k - 1].tier) d++;
++                drops[i] = d / Math.Max(1.0, (tt[tt.Count - 1].t - tt[0].t) / 3600);
++            });
++            var es = (double[])end.Clone(); Array.Sort(es);
++            Console.WriteLine($"{who} {n} seeds {hours} h: prog {prog.Average(),6:0.0}  runWall {wall.Average(),6:0.0}  ending median {es[n / 2]:0.00} h | top tag after 2 h: count {cnt.Average():0.00}, tier {tier.Average():0.00}, time at tier>=1 {t1.Average():P0} >=2 {t2.Average():P0} >=3 {t3.Average():P0}, tier drops/h {drops.Average():0.00}");
++            return 0;
++        }
++
++        // ---------------------------------------------------------------- at the real tick, does the carry change anything at all?
++        private static int Same(string[] args)
++        {
++            int n = args.Length > 2 ? int.Parse(args[2]) : 6;
++            double hours = args.Length > 3 ? double.Parse(args[3], CultureInfo.InvariantCulture) : 3;
++            int keep = Balance.TickCarry, same = 0;
++            for (int i = 0; i < n; i++)
++            {
++                Balance.TickCarry = 0; var a = PlaySimple((ulong)(8200 + i), hours, Real);
++                Balance.TickCarry = keep; var b2 = PlaySimple((ulong)(8200 + i), hours, Real);
++                bool eq = a.S.BestStageEver == b2.S.BestStageEver && a.S.TotalKills == b2.S.TotalKills && a.S.LifetimeGold == b2.S.LifetimeGold && a.S.Prestiges == b2.S.Prestiges && a.Rng.State == b2.Rng.State;
++                if (eq) same++;
++                Console.WriteLine($"seed {8200 + i}: carry 0 best {a.S.BestStageEver} kills {a.S.TotalKills} gold {a.S.LifetimeGold:0.000e0} | carry {keep} best {b2.S.BestStageEver} kills {b2.S.TotalKills} gold {b2.S.LifetimeGold:0.000e0} | {(eq ? "identical" : "DIFFERENT")}");
++            }
++            Console.WriteLine($"{same}/{n} identical at the real tick over {hours} h (simple bot)");
++            // the report's own active persona (roster, crafting, keyword builds) through Runner
++            int same2 = 0;
++            var res = new string[n];
++            System.Threading.Tasks.Parallel.For(0, n, i =>
++            {
++                // Balance is static: both settings cannot run side by side, so run the pair one after the other per seed under a lock-free scheme is not possible -> sequential below
++            });
++            for (int i = 0; i < n; i++)
++            {
++                Balance.TickCarry = 0; var a = Runner.Run(Persona.Active(), hours * 2, (ulong)(8300 + i), Real);
++                Balance.TickCarry = keep; var b2 = Runner.Run(Persona.Active(), hours * 2, (ulong)(8300 + i), Real);
++                bool eq = a.BestStage == b2.BestStage && a.Prestiges == b2.Prestiges && a.Wipes == b2.Wipes && a.BossFails == b2.BossFails && a.EndingTime == b2.EndingTime && a.Samples.Last().Gold == b2.Samples.Last().Gold;
++                if (eq) same2++;
++                Console.WriteLine($"seed {8300 + i}: carry 0 best {a.BestStage} ending {a.EndingTime / 3600:0.000} | carry {keep} best {b2.BestStage} ending {b2.EndingTime / 3600:0.000} | {(eq ? "identical" : "DIFFERENT")}");
++            }
++            Console.WriteLine($"{same2}/{n} identical at the real tick over {hours * 2} h (active persona)");
++            return 0;
++        }
++
++        // ---------------------------------------------------------------- how short do attack intervals get, and how much damage a tick length drops
++        private static int Intervals(string[] args)
++        {
++            int n = args.Length > 2 ? int.Parse(args[2]) : 6;
++            double hours = args.Length > 3 ? double.Parse(args[3], CultureInfo.InvariantCulture) : 14;
++            int buckets = (int)Math.Ceiling(hours);
++            double[] probe = { 0.05, 0.1, 0.2, 0.25, 0.5 };
++            var minIv = new List<double>[buckets]; var loss = new double[buckets, probe.Length]; var cnt = new double[buckets]; var lvl = new List<double>[buckets];
++            for (int b = 0; b < buckets; b++) { minIv[b] = new List<double>(); lvl[b] = new List<double>(); }
++            var lk = new object();
++            System.Threading.Tasks.Parallel.For(0, n, i =>
++            {
++                PlaySimple((ulong)(8100 + i), hours, 0.2, g =>
++                {
++                    int b = Math.Min(buckets - 1, (int)(g.S.PlayTime / 3600));
++                    double mi = double.MaxValue, tot = 0; var ls = new double[probe.Length];
++                    for (int s = 0; s < g.PartySlots; s++)
++                    {
++                        if (!g.S.IsHiredAt(s)) continue;
++                        double iv = g.SlotInterval(s), dps = g.SlotDmg(s) / iv;
++                        mi = Math.Min(mi, iv); tot += dps;
++                        for (int k = 0; k < probe.Length; k++) ls[k] += dps * Math.Min(1, iv / probe[k]);
++                    }
++                    if (tot <= 0) return;
++                    lock (lk) { minIv[b].Add(mi); lvl[b].Add(g.S.HeroLevels[0]); cnt[b]++; for (int k = 0; k < probe.Length; k++) loss[b, k] += 1 - ls[k] / tot; }
++                });
++            });
++            Console.WriteLine($"simple attentive bot, {n} seeds: per hour of play — lead level, shortest attack interval (median / 10th pct), and share of sheet damage a tick of that length cannot deliver");
++            for (int b = 0; b < buckets; b++)
++            {
++                if (cnt[b] == 0) continue;
++                minIv[b].Sort(); lvl[b].Sort();
++                var sb = new System.Text.StringBuilder($"h {b,2}-{b + 1,-2} lead Lv {lvl[b][lvl[b].Count / 2],5:0}  interval {minIv[b][minIv[b].Count / 2]:0.000} / {minIv[b][minIv[b].Count / 10]:0.000}  lost:");
++                for (int k = 0; k < probe.Length; k++) sb.Append($"  dt {probe[k]:0.##} {loss[b, k] / cnt[b] * 100,4:0.0}%");
++                Console.WriteLine(sb.ToString());
++            }
++            return 0;
++        }
++    }
++}
