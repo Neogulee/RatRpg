@@ -244,10 +244,10 @@ namespace RatRpg.Unity
             {
                 t = UiKit.Text("Float", _fx, "", 11, TextAnchor.MiddleCenter);
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
-                UiKit.SetOutline(t, new Color(0, 0, 0, 0.8f));
             }
             t.gameObject.SetActive(true);
             t.color = c;
+            UiKit.SetOutline(t, new Color(0, 0, 0, FloatOutline)); // a reused one had faded
             UiKit.PlaceAt(t.rectTransform, 0, 0, pos.x, pos.y, 120, 16);
             var f = new Floater { Text = t, T = 0, Start = pos, WantX = pos.x, OverDock = overDock, Born = Time.time };
             Print(f, text, size);

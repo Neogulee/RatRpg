@@ -233,7 +233,7 @@ public static class FakeRuntime
             bool vertical = vlg != null;
             var r = rt.WorldRect;
             float innerW = r.width - g.padding.left - g.padding.right, innerH = r.height - g.padding.top - g.padding.bottom;
-            var main = kids.Select(k => Preferred(k, vertical ? 1 : 0)).ToList();
+            var main = kids.Select(k => vertical && g.childControlWidth ? HeightAt(k, innerW) : Preferred(k, vertical ? 1 : 0)).ToList();
             float used = main.Sum() + g.spacing * Math.Max(0, kids.Count - 1);
             // Unity shares the leftover by each child's flexible size: 1 or more when the group force-expands, else the child's
             // own (a layout group that force-expands ITS children is itself flexible — a lone notice filled its whole column)
@@ -279,10 +279,38 @@ public static class FakeRuntime
         return each.Count == 0 ? 0 : g is VerticalLayoutGroup == (axis == 1) ? each.Sum() : each.Max();
     }
 
+    /// <summary>Preferred height once the width is known: a wrapping label inside a group gets as many lines as its words need.</summary>
+    private static float HeightAt(RectTransform rt, float width)
+    {
+        var g = rt.GetComponent<HorizontalLayoutGroup>();
+        var kids = rt.Children.OfType<RectTransform>().Where(c => c.gameObject.activeSelf).ToList();
+        if (g != null && kids.Count == 1 && rt.GetComponent<LayoutElement>() == null) return g.padding.top + g.padding.bottom + HeightAt(kids[0], width - g.padding.left - g.padding.right);
+        var t = rt.GetComponent<Text>();
+        if (t == null || t.horizontalOverflow != HorizontalWrapMode.Wrap) return Preferred(rt, 1);
+        return Math.Max(TextLines(t), WrappedLines(t, width)) * t.fontSize * 1.25f;
+    }
+
+    public static int WrappedLines(Text t, float width)
+    {
+        int lines = 0;
+        foreach (var raw in StripTags(t.text).Split('\n'))
+        {
+            float x = 0; lines++;
+            foreach (var word in raw.Split(' '))
+            {
+                float w = word.Sum(c => CharWidth(c, t.fontSize)), space = CharWidth(' ', t.fontSize);
+                if (x > 0 && x + space + w > width) { lines++; x = w; }
+                else x += (x > 0 ? space : 0) + w;
+            }
+        }
+        return lines;
+    }
+
     /// <summary>Simplified preferred size (axis 0 = width, 1 = height).</summary>
     public static float Preferred(RectTransform rt, int axis)
     {
         var le = rt.GetComponent<LayoutElement>();
+        if (le != null && axis == 0 && le.preferredWidth >= 0) return le.preferredWidth;
         if (le != null && axis == 1)
         {
             if (le.preferredHeight >= 0) return le.preferredHeight;
@@ -503,7 +531,7 @@ public static class FakeRuntime
             first = false;
             sb.Append("{\"t\":\"txt\",\"r\":").Append(rect).Append(",\"c\":").Append(Col(txt.color, alpha)).Append(",\"clip\":").Append(clipS)
               .Append(",\"size\":").Append(F(txt.fontSize * _scale * _textMul * scl)).Append(",\"f\":\"").Append(Esc(txt.font != null ? txt.font.name : "")).Append('"').Append(",\"al\":\"").Append(txt.alignment).Append("\",\"wrap\":")
-              .Append(txt.horizontalOverflow == HorizontalWrapMode.Wrap ? "true" : "false").Append(",\"ol\":").Append(rt.gameObject.Components.OfType<Shadow>().Count()).Append(",\"s\":\"").Append(Esc(txt.text))
+              .Append(txt.horizontalOverflow == HorizontalWrapMode.Wrap ? "true" : "false").Append(",\"ol\":").Append(rt.gameObject.Components.OfType<Shadow>().Count()).Append(",\"oa\":").Append(F(rt.gameObject.Components.OfType<Shadow>().Select(o => o.effectColor.a).DefaultIfEmpty(0).Max() * txt.color.a * alpha)).Append(",\"s\":\"").Append(Esc(txt.text))
               .Append("\",\"name\":\"").Append(Esc(Path(rt))).Append("\"}");
         }
         if (rt.GetComponent<RectMask2D>() != null) clip = Intersect(clip, r);

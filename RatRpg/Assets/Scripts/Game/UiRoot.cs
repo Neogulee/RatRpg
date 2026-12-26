@@ -194,6 +194,9 @@ namespace RatRpg.Unity
             _overScaler = over.AddComponent<CanvasScaler>();
             over.AddComponent<GraphicRaycaster>();
             ApplyUiScale();
+            // the automatic zoom looks at the monitor's height only; whether it should follow Windows' own scaling is decided with this line from real machines (PLAT-20)
+            Debug.Log("[ui] zoom " + UiZoom + "x (setting " + UiScales[UiScaleIndex] + "), monitor " + Screen.currentResolution.width + "x" + Screen.currentResolution.height + ", dpi " + Screen.dpi.ToString("0"));
+            PanelOpen = false; // the game starts as the strip alone: a menu left open last time (or an automatic start with Windows) would cover the desktop (UI-34)
             Runner.OnEvent += HandleEvent;
             Build();
             UiKit.RefitFonts(); // labels built before their branch reached a canvas
@@ -297,7 +300,7 @@ namespace RatRpg.Unity
                 case EdgeGlow.Reason.Migrate: t = _dock.MigrateRect; break;
             }
             if (t == null || !t.gameObject.activeInHierarchy) return null;
-            var c = new Vector3[4];
+            var c = _corners;
             t.GetWorldCorners(c);
             float k = Mathf.Max(1, UiZoom); // the strip's canvas: screen px / UI zoom, and it sits at the window's bottom left
             return new Vector2((c[1].x + c[2].x) / 2 / k, c[1].y / k);
@@ -489,9 +492,24 @@ namespace RatRpg.Unity
         /// <summary>Re-lay out after the frame or the panel changes (settings).</summary>
         public void RefreshWindowChrome() { ApplyPanelLayout(); }
 
+        private string _goldShown;
+        private float _goldAt = -1f;
+        /// <summary>
+        /// The gold in words, one snapshot every 0.2 s for whoever shows it. The dock and the menu each read it at their own
+        /// moment, and auto-training spends everything once a second: a screenshot caught 144ab on one and 23.2ab on the other.
+        /// </summary>
+        public string GoldShown
+        {
+            get
+            {
+                if (_goldShown == null || Time.unscaledTime - _goldAt >= 0.2f || Time.unscaledTime < _goldAt) { _goldAt = Time.unscaledTime; _goldShown = NumberFormat.Short(Game.S.Gold); }
+                return _goldShown;
+            }
+        }
+
         public void AskClose()
         {
-            ShowPopup(Loc.Get("win_close_title"), Loc.Get("win_close_body"), Loc.Get("win_close_yes"), WindowTools.Close, Loc.Get("cancel"), null);
+            ShowPopup(Loc.Get("win_close_title"), Loc.Get("win_close_body"), Loc.Get("win_close_yes"), WindowTools.Close, Loc.Get("cancel"), null, true);
         }
 
         private Image _tipBox;
@@ -501,9 +519,9 @@ namespace RatRpg.Unity
         public const float TipWidth = 360f;
 
         /// <summary>Rendered line count: explicit breaks plus wrapping (wide glyphs ~11px, narrow ~6px at size 11).</summary>
-        public static int TipLines(string text, float size = 11f)
+        public static int TipLines(string text, float size = 11f, float width = TipWidth)
         {
-            float inner = TipWidth - 16;
+            float inner = width - 16;
             int lines = 0;
             foreach (var raw in System.Text.RegularExpressions.Regex.Replace(text, "<[^>]+>", "").Split('\n'))
             {
@@ -537,22 +555,68 @@ namespace RatRpg.Unity
             if (string.IsNullOrEmpty(text)) { _tipBox.gameObject.SetActive(false); return; }
             UiKit.SetText(_tipText, _tipBox.sprite != null ? UiKit.OnParchment(text) : text);
             float fs = _tipText.fontSize; // the pixel font may have picked a sharp size near 11
-            int lines = TipLines(text, fs);
-            float width = Math.Min(TipWidth, TipTextWidth(text, fs) + 18); // a one-word tip gets a small box
+            float W = _overRoot.rect.width, H = _overRoot.rect.height;
+            float width = Math.Min(Math.Min(TipWidth, Mathf.Max(240f, W * 0.35f)), TipTextWidth(text, fs) + 18); // a one-word tip gets a small box, the largest text no half-screen one
+            int lines = TipLines(text, fs, width);
             float h = lines * fs * 1.25f + 9;
             _tipBox.rectTransform.sizeDelta = new Vector2(width, h);
-            // next to what is hovered (R5: the battle has no corner any more): above it, or below if there is no room
-            var c = new Vector3[4];
-            ((RectTransform)_tipSource.transform).GetWorldCorners(c);
-            float k = Mathf.Max(0.01f, OverScale); // tooltip canvas units = screen px / (UI zoom x text size)
-            float W = _overRoot.rect.width, H = _overRoot.rect.height;
-            float cx = (c[0].x + c[2].x) / 2 / k, top = c[2].y / k + 6, bottom = c[0].y / k - 6;
-            float x = Mathf.Clamp(cx, width / 2 + 4, Mathf.Max(width / 2 + 4, W - width / 2 - 4));
-            float y = top + h <= H - 2 ? top : Mathf.Max(2, bottom - h);
-            _tipBox.rectTransform.anchoredPosition = new Vector2(x, y);
+            var target = (RectTransform)_tipSource.transform;
+            var at = TipSpot(OverRect(target), OverRect(TipCard(target)), width, h, W, H);
+            _tipBox.rectTransform.anchoredPosition = new Vector2(at.x + width / 2, at.y);
             _tipBox.transform.SetAsLastSibling();
             _popupLayer.SetAsLastSibling(); // popups stay above the tip
             if (!_tipBox.gameObject.activeSelf) _tipBox.gameObject.SetActive(true);
+        }
+
+        /// <summary>A rectangle in the menu canvas's units (screen px / (UI zoom x text size)).</summary>
+        private Rect OverRect(RectTransform rt)
+        {
+            rt.GetWorldCorners(_corners);
+            float k = Mathf.Max(0.01f, OverScale);
+            return new Rect(_corners[0].x / k, _corners[0].y / k, (_corners[2].x - _corners[0].x) / k, (_corners[2].y - _corners[0].y) / k);
+        }
+
+        /// <summary>The menu card or row this button belongs to: the smallest panel drawn around it (itself when it has none).</summary>
+        private RectTransform TipCard(RectTransform target)
+        {
+            RectTransform card = null;
+            var t = target.parent as RectTransform;
+            for (; t != null && t != _menuRt; t = t.parent as RectTransform)
+            {
+                if (card != null) continue;
+                var im = t.GetComponent<Image>();
+                if (im != null && im.enabled && im.color.a >= 0.1f) card = t;
+            }
+            if (t == null || card == null) return target; // not in the menu, or nothing drawn around it
+            Rect menu = OverRect(_menuRt), r = OverRect(card);
+            return r.width * r.height < menu.width * menu.height * 0.5f ? card : target; // the page itself is no card
+        }
+
+        /// <summary>
+        /// Where a tip of this size goes (bottom-left corner): beside what is hovered without covering the card it belongs to
+        /// (UI-39: a level-up button's tip hid the portrait, name and stats it speaks of). The nearest of above, below, right
+        /// and left of the card; where the screen has room on no side, above the button as before (or below it).
+        /// </summary>
+        public static Vector2 TipSpot(Rect target, Rect card, float w, float h, float W, float H)
+        {
+            const float gap = 6f, edge = 4f;
+            float x = Mathf.Clamp(target.x + (target.width - w) / 2, edge, Mathf.Max(edge, W - w - edge));
+            float y = Mathf.Clamp(target.y + target.height - h, edge, Mathf.Max(edge, H - h - edge));
+            float cx = target.x + target.width / 2, cy = target.y + target.height / 2;
+            var best = Vector2.zero;
+            float dist = float.MaxValue;
+            for (int side = 0; side < 4; side++)
+            {
+                var p = side == 0 ? new Vector2(x, card.y + card.height + gap) : side == 1 ? new Vector2(x, card.y - gap - h)
+                    : side == 2 ? new Vector2(card.x + card.width + gap, y) : new Vector2(card.x - gap - w, y);
+                if (p.x < edge || p.x + w > W - edge + 0.5f || p.y < 2 || p.y + h > H - 2) continue;
+                float dx = Mathf.Max(0, Mathf.Max(p.x - cx, cx - p.x - w)), dy = Mathf.Max(0, Mathf.Max(p.y - cy, cy - p.y - h));
+                float d = Mathf.Max(dx, dy) + (side < 2 ? 0f : 20f); // a tie goes to above and below
+                if (d < dist - 0.5f) { dist = d; best = p; }
+            }
+            if (dist < float.MaxValue) return best;
+            float top = target.y + target.height + gap;
+            return new Vector2(x, top + h <= H - 2 ? top : Mathf.Max(2, target.y - gap - h));
         }
 
         public void Rebuild()
@@ -570,7 +634,14 @@ namespace RatRpg.Unity
             if (_overScaler != null && Mathf.Abs(_overScaler.scaleFactor - OverScale) > 0.001f) ApplyUiScale(); // window resized: the text size may step
             if (_root != null && (_root.rect.width != _laidFor.x || _root.rect.height != _laidFor.y || _overRoot.rect.width != _laidOver)) ApplyPanelLayout(); // window resized or text size changed
             var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (PanelOpen && kb != null && kb.escapeKey.wasPressedThisFrame && (_popupLayer == null || _popupLayer.childCount == 0)) SetPanelOpen(false, -1);
+            if (kb != null && _popupLayer != null && _popupLayer.childCount > 0)
+            {
+                // the topmost popup hears the keys (UI-23): Esc says no (or closes one that only informs), Enter says OK
+                var keys = _popupLayer.GetChild(_popupLayer.childCount - 1).GetComponent<PopupKeys>();
+                if (keys != null && kb.escapeKey.wasPressedThisFrame) keys.Press(keys.No ?? keys.Ok);
+                else if (keys != null && keys.EnterIsOk && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) keys.Press(keys.Ok);
+            }
+            else if (PanelOpen && kb != null && kb.escapeKey.wasPressedThisFrame) SetPanelOpen(false, -1);
             if (_tipSource != null)
             {
                 if (!_tipSource.gameObject.activeInHierarchy) HideTip(_tipSource);
@@ -586,7 +657,7 @@ namespace RatRpg.Unity
             PlaceToasts();
             UpdateGuide();
             UpdateHitMask(); // the see-through window's click silhouette (E-R2)
-            if (_toastQueue.Count > 0 && _toastCooldown <= 0 && ToastSlotFree())
+            if (_toastQueue.Count > 0 && _toastCooldown <= 0 && ToastSlotFree(ToastRowsOf(_toastQueue.Peek().Key)))
             {
                 var tq = _toastQueue.Dequeue();
                 ShowToastNow(tq.Key, tq.Value);
@@ -622,12 +693,27 @@ namespace RatRpg.Unity
         /// Three toasts fit. In a burst (a chest opening right after a catch: four or five lines in two seconds) the oldest
         /// used to be pushed off after ~1 s, before it could be read; now the next one waits until the oldest has had its time.
         /// </summary>
-        private bool ToastSlotFree()
+        private bool ToastSlotFree(int rows)
         {
-            if (_toastArea == null || _toastArea.childCount < _toastRows) return true;
-            var oldest = _toastArea.GetChild(0).GetComponent<Fader>();
-            return oldest == null || oldest.Age >= ToastMinRead;
+            if (_toastArea == null) return true;
+            int leave = ToastsToDrop(rows);
+            for (int i = 0; i < leave; i++) { var f = _toastArea.GetChild(i).GetComponent<Fader>(); if (f != null && f.Age < ToastMinRead) return false; }
+            return true;
         }
+
+        /// <summary>How many of the oldest notices must go so that one of this many rows fits.</summary>
+        private int ToastsToDrop(int rows)
+        {
+            int used = 0, n = _toastArea.childCount, drop = 0;
+            for (int i = 0; i < n; i++) used += RowsAt(i);
+            while (drop < n && used + rows > _toastRows) used -= RowsAt(drop++);
+            return drop;
+        }
+
+        private int RowsAt(int i) { var f = _toastArea.GetChild(i).GetComponent<Fader>(); return f != null ? f.Rows : 1; }
+
+        /// <summary>A notice wider than the column goes on in a second line (UI-27: a dozen of them ran out of their pill).</summary>
+        private static int ToastRowsOf(string text) { return TipTextWidth(text, 12f) > ToastW - 20f ? 2 : 1; }
 
         private const float ToastY = 150f, ToastW = 440f, ToastH = 110f, ToastRow = 27f;
         private int _toastRows = 3;
@@ -652,7 +738,8 @@ namespace RatRpg.Unity
 
         private void ShowToastNow(string text, float life)
         {
-            if (_toastArea.childCount >= _toastRows) Destroy(_toastArea.GetChild(0).gameObject);
+            int rows = ToastRowsOf(text);
+            for (int i = ToastsToDrop(rows) - 1; i >= 0; i--) Destroy(_toastArea.GetChild(i).gameObject);
             // G5: a parchment speech pill (C's ui_bubble, 9-slice at 2 units per art pixel) instead of a dark band
             var bg = UiKit.Frame("Toast", _toastArea, "ui_bubble", 2, UiKit.WithAlpha(UiKit.Bg, 0.85f));
             bool parchment = bg.sprite != null;
@@ -664,8 +751,11 @@ namespace RatRpg.Unity
             fit.childForceExpandWidth = false; fit.childForceExpandHeight = false;
             // no ContentSizeFitter here: the parent VerticalLayoutGroup already sizes us from our preferred size
             var t = UiKit.Text("T", bg.transform, parchment ? UiKit.OnParchment(text) : text, 11, TextAnchor.MiddleLeft, parchment ? UiKit.InkText : UiKit.TextColor);
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; // one line; keep toasts short (preview fails a line wider than its pill)
-            bg.gameObject.AddComponent<Fader>().Life = life;
+            t.horizontalOverflow = rows > 1 ? HorizontalWrapMode.Wrap : HorizontalWrapMode.Overflow; // short ones never break at a pixel's rounding
+            if (rows > 1) t.gameObject.AddComponent<LayoutElement>().preferredWidth = ToastW - 20f; // the whole column, whatever the words measure
+            var fade = bg.gameObject.AddComponent<Fader>();
+            fade.Life = rows > 1 ? Mathf.Max(life, 5f) : life;
+            fade.Rows = rows;
         }
 
         /// <summary>The visible box of a <see cref="ShowPopup"/> popup in see-through mode; null = this layer takes the whole window.</summary>
@@ -676,8 +766,11 @@ namespace RatRpg.Unity
             return null;
         }
 
-        public void ShowPopup(string title, string body, string okLabel, Action onOk, string cancelLabel, Action onCancel)
+        /// <param name="enterIsOk">Enter presses OK too. Left out: only where there is nothing to decide (one button) — a stray
+        /// Enter must not reset a save, send a rat away or migrate.</param>
+        public void ShowPopup(string title, string body, string okLabel, Action onOk, string cancelLabel, Action onCancel, bool? enterIsOk = null)
         {
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null); // or Enter would also press the button that opened this
             // The veil swallows the game's own clicks. In see-through mode it is invisible: the window is the whole screen then,
             // and darkening the desktop (and taking its clicks) until OK is pressed is not ours to do (12-25). Only the menu dims.
             var shade = UiKit.Image("Popup", _popupLayer, new Color(0, 0, 0, Transparent ? 0f : 0.55f), true);
@@ -696,11 +789,14 @@ namespace RatRpg.Unity
             UiKit.Place(bt.rectTransform, 0, 0, 1, 1, 22, 54, 22, 46);
             Action close = () => Destroy(shade.gameObject);
             bool two = cancelLabel != null;
-            var ok = UiKit.Button("Ok", box.transform, okLabel, () => { close(); if (onOk != null) Runner.Act(onOk); }, 14, UiKit.Hex("6a8f4e"));
+            Action yes = () => { close(); if (onOk != null) Runner.Act(onOk); }, no = () => { close(); if (onCancel != null) onCancel(); };
+            var keys = shade.gameObject.AddComponent<PopupKeys>();
+            keys.Ok = yes; keys.No = two ? no : null; keys.EnterIsOk = enterIsOk ?? !two;
+            var ok = UiKit.Button("Ok", box.transform, okLabel, yes, 14, UiKit.Hex("6a8f4e"));
             UiKit.PlaceAt(ok.GetComponent<RectTransform>(), 0.5f, 0, two ? 70 : 0, 24, 120, 30);
             if (two)
             {
-                var cancel = UiKit.Button("Cancel", box.transform, cancelLabel, () => { close(); if (onCancel != null) onCancel(); }, 14);
+                var cancel = UiKit.Button("Cancel", box.transform, cancelLabel, no, 14);
                 UiKit.PlaceAt(cancel.GetComponent<RectTransform>(), 0.5f, 0, -70, 24, 120, 30);
             }
         }
@@ -888,10 +984,20 @@ namespace RatRpg.Unity
         private void OnDisable() { if (UiRoot.Current != null) UiRoot.Current.HideTip(this); } // tab rebuilt or hidden under the pointer
     }
 
+    /// <summary>What a popup's keys do; each popup answers once (it is gone at the end of the frame).</summary>
+    public sealed class PopupKeys : MonoBehaviour
+    {
+        public Action Ok, No;
+        public bool EnterIsOk;
+        private bool _done;
+        public void Press(Action what) { if (_done || what == null) return; _done = true; what(); }
+    }
+
     /// <summary>Fades out a UI element and destroys it.</summary>
     public sealed class Fader : MonoBehaviour
     {
         public float Life = 3f;
+        public int Rows = 1; // a notice of two lines takes two rows of the column
         private float _t;
         public float Age { get { return _t; } }
         private CanvasGroup _g;
