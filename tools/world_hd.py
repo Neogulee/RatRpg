@@ -145,9 +145,15 @@ def far(biome):
     c = Canvas(PERIOD, FAR_H)
     cloud, f1, f2 = P(biome, 'cloud'), P(biome, 'far'), P(biome, 'far2')
     rnd = random.Random('far' + biome)
-    for i in range(10):                                   # cloud band, lower half
-        cx = i * 32 + rnd.randint(0, 12)
-        for j in range(3): c.ell(cx + j * 10 - 10, 52 - (j % 2) * 5, 12, 9, cloud, wrap=True)
+    # clouds in the lower half. 12-26: they were ten equal clouds touching into one belt with an even scalloped top,
+    # which over a desktop read as a band laid across the strip; now separate clouds of different sizes and heights
+    # with sky between them. The sewer is underground: no sky (its old wall hid the belt; the ruin would not).
+    x = rnd.randint(0, 14)
+    while biome != 'sewer' and x < PERIOD - 8:
+        n, r = rnd.choice((2, 3, 3, 4)), rnd.choice((8, 10, 11, 13))
+        base = 52 + rnd.randint(-7, 5)
+        for j in range(n): c.ell(x + j * (r - 2), base - (j % 2) * (r // 2), r, r * .72, cloud, wrap=True)
+        x += n * (r - 2) + r + rnd.randint(10, 38)
     if biome == 'meadow':
         for x in range(PERIOD):
             top = int(58 - 8 * wave(x, 2, .3) - 5 * wave(x, 5, 1.7))
@@ -161,18 +167,52 @@ def far(biome):
         for x in range(PERIOD):
             for y in range(int(70 - 4 * wave(x, 3, 0)), FAR_H): c.put(x, y, f1)
     elif biome == 'sewer':
-        for x0 in range(0, PERIOD, 80):                   # brick arches + pipes
-            c.rect(x0, 30, x0 + 79, FAR_H - 1, f1)
-            c.ell(x0 + 40, FAR_H - 2, 24, 32, None)
-            c.rect(x0 + 6, 20, x0 + 11, FAR_H - 1, f2); c.rect(x0 + 3, 18, x0 + 14, 21, f2)
-        for x0 in range(0, PERIOD, 80):
-            for y in range(int(FAR_H - 34), FAR_H):
-                for x in range(x0 + 16, x0 + 65):
-                    if ((x + .5 - (x0 + 40)) / 24) ** 2 + ((y + .5 - (FAR_H - 2)) / 32) ** 2 <= 1: c.put(x, y, None)
+        # 12-26: the far wall was one slab with a ruler-straight top; over a desktop (transparent mode, user's
+        # screenshot) it stood there like a pane of glass. Now the ruin of an aqueduct: runs of arches of different
+        # heights whose tops have crumbled, fallen spans where the desktop shows through, stand pipes and a chimney.
+        rnd = random.Random('far-sewer-ruin')
+        def run(x0, x1, top, arches, fall_l=0, fall_r=0, upper=()):
+            """A stretch of wall from x0 to x1 (top row `top`) on arches [(centre x, half width, height)]. fall_l / fall_r:
+            how many cells of its end have fallen away in steps. upper: [(xa, xb, rise)] stretches where a course or two
+            of the storey above still stands, so no run keeps one height for long."""
+            tops = {}
+            for x in range(x0, x1 + 1):
+                t = top
+                for (xa, xb, rise) in upper:
+                    if xa <= x <= xb: t = top - min(rise, 3 * (1 + min(x - xa, xb - x) // 2))           # stepped shoulders
+                if fall_l and x - x0 < fall_l: t = top + int((fall_l - (x - x0)) * 1.35 // 3 * 3)       # brick-high steps
+                if fall_r and x1 - x < fall_r: t = max(t, top + int((fall_r - (x1 - x)) * 1.35 // 3 * 3))
+                tops[x] = t
+            x = x0 + rnd.randint(3, 9)
+            while x < x1 - 4:                                                              # bricks missing along the top
+                w, d = rnd.choice((3, 4, 4, 6)), rnd.choice((2, 2, 3, 5))
+                for xx in range(x, min(x1, x + w)): tops[xx] += d
+                x += w + rnd.randint(5, 14)
+            for x, t in tops.items():
+                for y in range(min(t, FAR_H - 1), FAR_H): c.put(x % PERIOD, y, f1)
+            for (cx, rx, ry) in arches:                                                    # the openings, a darker rim inside each
+                for y in range(FAR_H - ry - 3, FAR_H):
+                    for x in range(cx - rx - 3, cx + rx + 4):
+                        d = ((x + .5 - cx) / rx) ** 2 + ((y + .5 - (FAR_H - 1)) / ry) ** 2
+                        if d <= 1: c.put(x % PERIOD, y, None)
+                        elif d <= 1.16 and c.get(x % PERIOD, y) is not None: c.put(x % PERIOD, y, f2)
+        def pipe(x, top, cap=3, w=5):
+            c.rect(x, top, x + w - 1, FAR_H - 1, f2); c.rect(x - cap, top - 3, x + w - 1 + cap, top, f2)
+        run(10, 96, 37, [(34, 17, 30), (74, 15, 26)], fall_l=5, fall_r=16, upper=[(44, 62, 6)])               # two arches, the right end fallen
+        pipe(118, 15)                                                                      # a tall stand pipe ...
+        c.rect(123, 44, 138, 46, f2); c.rect(136, 44, 138, 58, f2)                         # ... with an elbow down to the next run
+        run(132, 214, 29, [(156, 16, 36), (193, 14, 30)], fall_l=9, fall_r=4, upper=[(168, 184, 9), (200, 209, 3)])            # the tall run
+        c.rect(218, 62, 229, FAR_H - 1, f1); c.rect(222, 55, 226, 61, f1)                  # a pier left standing where a span fell
+        pipe(240, 26, cap=2, w=4)
+        run(250, 306, 44, [(276, 17, 27)], fall_l=3, fall_r=13, upper=[(254, 266, 6)])                          # a low run, its shoulder gone
+        for (x, y) in ((101, 71), (104, 74), (99, 76), (232, 73), (236, 76), (311, 72), (314, 75), (4, 74)):   # rubble where spans fell
+            c.rect(x, y, x + rnd.choice((2, 3)), FAR_H - 1, f1)
+        for (cx, cy, r) in ((112, 9, 4), (117, 5, 3), (236, 20, 3)): c.ell(cx, cy, r, r * .8, cloud)       # steam off the pipes
     elif biome == 'catcastle':
-        for x in range(PERIOD):
-            for y in range(56, FAR_H): c.put(x, y, f1)   # wall
-            if x % 12 < 6: c.put(x, 55, f1); c.put(x, 54, f1)
+        for x in range(PERIOD):                           # the curtain wall: three heights between the towers, real merlons
+            top = 58 if 40 <= x < 150 else 52 if 150 <= x < 250 else 61      # (12-26: it was one line with 2px teeth, a ruled edge)
+            for y in range(top, FAR_H): c.put(x, y, f1)
+            if x % 8 < 4: c.rect(x, top - 3, x, top - 1, f1)
         for (x0, h) in ((40, 40), (150, 58), (250, 46)):
             c.rect(x0 - 8, FAR_H - h, x0 + 8, FAR_H - 1, f2)
             c.tri(x0, FAR_H - h - 1, 10, 14, f1)
@@ -192,7 +232,8 @@ def mid(biome):
     m1, m2 = P(biome, 'mid'), P(biome, 'mid2')
     for x in range(PERIOD):
         top = int(MID_H - (16 + 6 * wave(x, 2, 0) + 4 * wave(x, 5, 1.3)))
-        if biome == 'sewer': top = MID_H - 12 - (x * 37 % 7) // 2
+        if biome == 'sewer':                              # heaps of fallen brick, in brick-high steps (12-26: it was a
+            top = MID_H - (7 + int(4 * wave(x, 3, .9) + 3.5 * wave(x, 7, 2.3) + 4) // 2 * 2) - (x * 37 % 7) // 4   # railing, one height all along)
         for y in range(top, MID_H): c.put(x, y, m1 if y > top + 1 else m2)
     for (bx, r) in ((40, 12), (68, 8), (152, 14), (236, 10), (292, 8)):
         base = int(MID_H - (16 + 6 * wave(bx, 2, 0) + 4 * wave(bx, 5, 1.3)))
@@ -274,6 +315,27 @@ def bush(biome):
     c.rect(0, 21, 35, 21, None)
     c.outline()
     return c
+
+
+END_W, END_H, END_FEET = 40, 64, 24     # the feet line (BattleView.GroundY) is 24 rows above the picture's bottom row
+END_SINK = {'mushroom': 5}
+
+
+def end(biome):
+    """What stands where the strip ends (12-26, transparent mode: the ground and the far band stopped at a ruled vertical
+    line over the desktop). Generated pictures, 40x64, resting on the strip's bottom edge: a cairn with a flowering bush,
+    a toadstool stump, a broken sewer pillar with a drain pipe, an ivy-grown turret stub, a heap of tower blocks with a
+    starry fir. Their lower 26 rows stand in front of the cut of the ground slab, the rest in front of the far band's.
+    One picture a biome: the view mirrors it for the other end. Where to put it: notes/content.md, record 5."""
+    c = picture('end_%s.png' % biome, END_W, END_H)
+    sink = END_SINK.get(biome, 0)                           # root tips go below the strip's bottom edge, like the ground does
+    if sink:
+        c.g = [[None] * END_W for _ in range(sink)] + c.g[:END_H - sink]
+        for y in (END_H - 2, END_H - 1):                    # close the gaps between the roots where they are cut, so the
+            xs = [x for x in range(END_W) if c.g[y][x] is not None]          # ground's own cut never shows through one
+            for x in range(xs[0], xs[-1]):
+                if c.g[y][x] is None: c.g[y][x] = c.g[y - 1][x] if c.g[y - 1][x] not in (None, OUT) else c.g[y][x - 1]
+    return _outlined(c)
 
 
 GATE_FIX = {'sewer': {(252, 209, 180): None}}                  # a pink rim the backdrop removal left around the lamp
@@ -456,6 +518,58 @@ def ground(biome):
     return c
 
 
+# ---------------------------------------------------------------- where the ground stops: the tile's own box, the slab broken off
+def ground_end(biome):
+    """ground_<biome>_end (12-26, B1's UI-09): the RIGHT end of the ground, drawn in the ground tile's box (32x48, the same
+    48x72 units in the view; the left end is this mirrored). It takes the place of the last tile AND of the grass line
+    above it: the slab comes in from the left with the tile's own rows (grass 6..11, strata, masonry courses), rises into a
+    small mound about as high as the grass line's bumps, and breaks off - earth crumbles under an overhanging lip of
+    turf, masonry ends course by course like a wall left toothed - with fallen bits on the strip's bottom edge (row 31)."""
+    c = ground(biome)
+    base, light, dark, pebble, root = (hx(v) for v in SOIL[biome])
+    grass = P(biome, 'grass')
+    rnd = random.Random('ground-end' + biome)
+    masonry = biome in ('sewer', 'catcastle', 'owltower')
+    edge = {12: 27, 13: 27}                                # the last column kept, row by row
+    if masonry:                                            # courses 7 rows high (joints at 14, 21, 28, 35): long and short ends
+        ends = (27, 20, 24, 17, 21)
+        for y in range(14, 48): edge[y] = ends[(y - 14) // 7]
+        lip = {6: 28, 7: 29, 8: 29, 9: 29, 10: 29, 11: 28}                    # a coping stone
+    else:                                                  # earth: a ragged slope running back under the turf
+        x = 26
+        for y in range(12, 48):
+            if y % 2 == 0: x += rnd.choice((-2, -1, -1, 0, 0, 1))
+            x = max(17, min(27, x))
+            edge[y] = x - (y - 12) // 5
+        lip = {6: 26, 7: 29, 8: 30, 9: 30, 10: 29, 11: 27}                    # the turf hangs over
+    for y in range(48):
+        last = lip.get(y, edge.get(y, 31))
+        for x in range(last + 1, 32): c.put(x, y, None)
+    for x in range(0, 24):                                 # the mound: starts at the bumps' usual height, 4 rows over the tile's grass
+        top = 2 if x == 0 else 1 if x < 9 else 1 + int(round((x - 8) * 5 / 14.0))
+        if x in (11, 17): top += 1
+        for y in range(top, 6): c.put(x, y, grass)
+    if not masonry:
+        for (x, n) in ((4, 2), (13, 1), (21, 1)):          # blades of grass on it
+            top = next(y for y in range(48) if c.get(x, y) is not None)
+            for k in range(1, n + 1): c.put(x, top - k, grass)
+        for (x, y, n) in ((25, 12, 6), (20, 19, 4)):       # roots left hanging
+            for k in range(n):
+                if c.get(x, y + k) is None: c.put(x, y + k, root)
+                x += (k % 2)
+    else:
+        for (y0, x0) in ((14, 27), (28, 24)):              # the stone at the end of a long course, lit on its broken face
+            for y in range(y0 + 1, y0 + 7): c.put(x0, y, light)
+    fallen = ((26, 28, 29), (30, 31, 30)) if masonry else ((26, 29, 30), (27, 28, 29), (31, 31, 31))
+    for (x0, x1, y0) in fallen:                            # what fell: on the strip's bottom edge
+        for y in range(y0, 32):
+            for x in range(x0, x1 + 1): c.put(x, y, (pebble if masonry else light) if y == y0 else (dark if masonry else base))
+    keep = [r[:] for r in c.g]
+    c.outline()                                            # ink along the turf and the broken face ...
+    for y in range(33, 48): c.g[y] = keep[y]               # ... but not into the fade under the strip's bottom edge
+    return c
+
+
 # ---------------------------------------------------------------- little things in the grass (hd versions of prop_deco_*)
 def deco(name):
     k = hx('3a2a30')
@@ -507,11 +621,11 @@ DECOS = ['flower', 'grass', 'rock', 'clover', 'mushroom', 'fern', 'puddle', 'gra
 
 
 # ---------------------------------------------------------------- the dock: notice board + teapot teahouse + hanging money sign (B's fixed layout x2)
-# B1's request (12-25): 156x88, the money sign 8px higher, so the teapot's lid knob shows under it. Until B1 and C switch
-# together, the picture stays 156x80 and B1 lifts the sign when it draws (Game/WorldArt.LiftSign, which stands down by
-# itself once the sprite is 88 rows). Set DOCK_LIFT = 8 to export the 88-row dock (hd_dock, hd_dock_open, lit_ of both):
-#   DOCK_LIFT=8 python3 tools/world_hd.py dock /tmp/dock88.png     a look at it without touching PixelArt.cs
-DOCK_LIFT = int(os.environ.get('DOCK_LIFT', '0'))
+# B1's request (12-25): 156x88, the money sign 8px higher, so the teapot's lid knob shows under it. Done 12-26: the
+# picture is 88 rows (B1's Game/WorldArt.LiftSign, which lifted the 80-row one while drawing, is gone with it; the two
+# differ by one pixel, the top-right corner of the knob's outline at (112, 27)). DOCK_LIFT=0 draws the old 80 rows:
+#   DOCK_LIFT=0 python3 tools/world_hd.py dock /tmp/dock80.png     a look at it without touching PixelArt.cs
+DOCK_LIFT = int(os.environ.get('DOCK_LIFT', '8'))
 DOCK_W, DOCK_H = 156, 80 + DOCK_LIFT
 
 
@@ -640,7 +754,7 @@ def build_all():
     for b in BIOMES:
         add('far_' + b, far(b)); add('mid_' + b, mid(b)); add('edge_' + b, edge(b))
         add('tree_' + b + '0', tree(b, 0)); add('tree_' + b + '1', tree(b, 1))
-        add('bush_' + b, bush(b)); add('gate_' + b, gate(b))
+        add('bush_' + b, bush(b)); add('gate_' + b, gate(b)); add('end_' + b, end(b))
     for bi in range(len(BUILDINGS)):
         for st in (-1, 0, 1, 2): add('house_%d_%d' % (bi, st), house(bi, st))
     for d in DECOS: add('prop_deco_' + d, deco(d))
@@ -660,6 +774,8 @@ def build_all():
     for b in BIOMES:
         rows, pal = ground(b).rows()
         out.append(('ground_' + b, rows, pal))   # replaces art.py's 16x24 tile (same 48x72 units in the view)
+        rows, pal = ground_end(b).rows()
+        out.append(('ground_' + b + '_end', rows, pal))   # the right end, in the tile's box (B1 mirrors it for the left)
     return out
 
 

@@ -475,12 +475,17 @@ namespace RatRpg.Sim
 
         [Test] public static void Dock_KeepsBsLayout_AtDoubleResolution()
         {
-            // B's dock layout (78x40 placeholder px, from the bottom-left) doubled: the money sign stays light for dark text
+            // B's dock layout (78x44 placeholder px, from the bottom-left: WorldArt.DockBoard / DockDoor / DockSign) doubled:
+            // the money sign stays light for dark text. 12-26: 88 rows, the sign 8 px higher (DockSign.y 31), clear of the lid knob
             var d = PixelArt.Get("hd_dock");
             A.True(d != null, "hd_dock");
-            A.Eq(156, d.Width); A.Eq(80, d.Height);
+            A.Eq(156, d.Width); A.Eq(88, d.Height);
             Func<int, int, double> lumAt = (x, yFromBottom) => Lum(d.Palette[d.Rows[d.Height - 1 - yFromBottom][x]] ?? "000000");
-            A.True(lumAt((38 + 17) * 2, (27 + 4) * 2) > 0.7, "money sign is light");
+            A.True(lumAt((38 + 17) * 2, (31 + 4) * 2) > 0.7, "money sign is light");
+            string knob = d.Palette[d.Rows[29][109]];                // the lid knob, 3 rows under the sign's lower edge (rows 0..26)
+            A.True(knob != null && Lum(knob) < 0.5, "the teapot's lid knob shows under the sign");
+            var lit = PixelArt.Get("lit_hd_dock");
+            A.True(lit != null && lit.Width == d.Width && lit.Height == d.Height, "the night lights are the dock's size");
             A.True(d.Palette[d.Rows[d.Height - 1 - 4][(49 + 6) * 2]] != null, "door is drawn");
             A.True(d.Palette[d.Rows[d.Height - 1 - (13 + 10) * 2][(1 + 14) * 2]] != null, "board is drawn");
             // pressed / menu-open state: same size, only the door cell (x 49..60, y 0..13, doubled) changes
@@ -497,6 +502,81 @@ namespace RatRpg.Sim
                     A.True(x >= 49 * 2 - 6 && x < 61 * 2 + 6 && yb < 14 * 2 + 4, "open door stays in the door cell at " + x + "," + y);
                 }
             A.True(changed > 40, "door visibly opens");
+        }
+
+        [Test] public static void FarBands_HaveNoRuledTop_AndTileWithoutAStep()
+        {
+            // 12-26, see-through mode on a real desktop: the sewer's far band was one wall with a straight top and stood there
+            // like a pane of glass; the other biomes' clouds touched into a belt with an even top. A band must not keep one
+            // height: no row holds the top of more than a fifth of the columns, no flat run is longer than 32 columns, and
+            // where the picture repeats (column 0 after the last one) the top does not jump.
+            foreach (var b in BiomeDef.All)
+            {
+                var p = PixelArt.Get("hd_far_" + b.Key);
+                A.True(p != null, "hd_far_" + b.Key);
+                var top = new int[p.Width];
+                for (int x = 0; x < p.Width; x++) { int y = 0; while (y < p.Height && p.Palette[p.Rows[y][x]] == null) y++; top[x] = y; }
+                var perRow = new int[p.Height + 1]; int run = 1, longest = 1;
+                for (int x = 0; x < p.Width; x++)
+                {
+                    perRow[top[x]]++;
+                    run = x > 0 && top[x] == top[x - 1] && top[x] < p.Height ? run + 1 : 1;
+                    if (run > longest) longest = run;
+                }
+                for (int y = 0; y < p.Height; y++) A.True(perRow[y] * 5 <= p.Width, b.Key + ": row " + y + " is the top of " + perRow[y] + " columns, a ruled line");
+                A.True(longest <= 32, b.Key + ": the top stays flat for " + longest + " columns");
+                A.True(Math.Abs(top[0] - top[p.Width - 1]) <= 3, b.Key + ": the top jumps where the band repeats (" + top[p.Width - 1] + " -> " + top[0] + ")");
+            }
+        }
+
+        [Test] public static void GroundEnds_ContinueTheTile_AndBreakOffRagged()
+        {
+            // 12-26 (B1's UI-09): ground_<biome>_end, the right end of the ground in the tile's own box (the view draws it where
+            // the last tile was and mirrors it for the left end). Its inner edge is the tile's, so no seam; its outer edge is
+            // not a ruled line: the turf hangs over a face that runs back, and both outer columns are mostly air.
+            foreach (var b in BiomeDef.All)
+            {
+                var g = PixelArt.Get("ground_" + b.Key); var e = PixelArt.Get("ground_" + b.Key + "_end");
+                A.True(e != null, "ground_" + b.Key + "_end");
+                A.Eq(g.Width, e.Width); A.Eq(g.Height, e.Height);
+                for (int y = 6; y < 32; y++) A.Eq(g.Palette[g.Rows[y][0]], e.Palette[e.Rows[y][0]]);       // joins the tile to its left
+                A.True(e.Palette[e.Rows[2][0]] != null && e.Palette[e.Rows[0][0]] == null, b.Key + ": the mound starts about where the grass line's bumps are");
+                var last = new int[32]; int air30 = 0, air31 = 0;
+                for (int y = 0; y < 32; y++)                     // the rows the strip shows (the rest is under its bottom edge)
+                {
+                    last[y] = -1;
+                    for (int x = 0; x < e.Width; x++) if (e.Palette[e.Rows[y][x]] != null) last[y] = x;
+                    if (e.Palette[e.Rows[y][30]] == null) air30++;
+                    if (e.Palette[e.Rows[y][31]] == null) air31++;
+                }
+                A.True(air31 >= 28 && air30 >= 20, b.Key + ": the end is a wall (" + air30 + ", " + air31 + " clear rows in the last two columns)");
+                A.True(last[8] >= 28 && last[8] - last[24] >= 4, b.Key + ": the turf does not hang over the face (" + last[8] + " over " + last[24] + ")");
+                var ends = new HashSet<int>(); for (int y = 12; y < 29; y++) ends.Add(last[y]);
+                A.True(ends.Count >= 3, b.Key + ": the broken face is a straight line");
+            }
+        }
+
+        [Test] public static void StripEnds_OnePieceABiome_StandsInFrontOfTheCut()
+        {
+            // 12-26: hd_end_<biome>, something to stand where the strip ends, instead of the ground's own broken end above, when the
+            // far band's cut is to be hidden too (the view places it; mirrored for the other end). 40x64,
+            // resting on the strip's bottom edge, feet line 24 rows up. The layers behind may start anywhere in columns 15..24:
+            // there the piece is solid from the bottom up past the ground slab and the grass bumps (36 rows), and taller than both.
+            foreach (var b in BiomeDef.All)
+            {
+                var p = PixelArt.Get("hd_end_" + b.Key);
+                A.True(p != null, "hd_end_" + b.Key);
+                A.Eq(40, p.Width); A.Eq(64, p.Height);
+                Func<int, int, bool> ink = (x, yFromBottom) => p.Palette[p.Rows[p.Height - 1 - yFromBottom][x]] != null;
+                for (int x = 15; x <= 24; x++)
+                    for (int y = 0; y < 36; y++) A.True(ink(x, y), b.Key + ": a hole at column " + x + ", " + y + " rows up - the cut would show through");
+                int height = 0;
+                for (int y = 0; y < p.Height; y++) for (int x = 0; x < p.Width; x++) if (ink(x, y)) height = y + 1;
+                A.True(height >= 46, b.Key + ": only " + height + " rows tall, the far band's cut stays in view");
+                bool leftClear = false, rightClear = false;       // not a box itself: both sides leave air somewhere below the top
+                for (int y = 0; y < height; y++) { leftClear |= !ink(0, y) && !ink(1, y); rightClear |= !ink(p.Width - 1, y) && !ink(p.Width - 2, y); }
+                A.True(leftClear && rightClear, b.Key + ": the piece fills its box to the edge");
+            }
         }
 
         [Test] public static void Motion_FramesSwapInPlace()
