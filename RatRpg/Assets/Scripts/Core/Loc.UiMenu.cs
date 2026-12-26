@@ -86,7 +86,7 @@ namespace RatRpg.Core
             Add("roll_tip", "막대가 길수록 잘 뜬 수치예요. 굴림은 장비를 얻을 때 정해지고 그대로 남아요", "The longer the bar, the better the roll. Rolls are set when gear is found and stay for good");
             Add("stash_full", "가득: 더 좋은 것이 오면 낮은 것부터 녹아요", "Full: better finds melt the least worthy");
             Add("stash_tip", "{0} 이상과 키워드 장비만 여기 남고, 나머지는 광석이 돼요\n가득 차면 값어치가 가장 낮은 것이 자리를 내주고 광석이 돼요\n값어치: 등급이 높을수록, 키워드가 있으면 높아요. 옵션을 바꾼 장비는 끝까지 남아요", "Only {0} and up, and keyword gear, stay here; the rest becomes ore\nIn a full stash the least worthy piece makes room and becomes ore\nWorth: higher rarity and keywords. Gear with rerolled options goes last");
-            Add("migrate_along", "그대로 가져가요", "Comes along");
+            Add("migrate_along", "함께 가요", "You keep");
             Add("migrate_stash", "보관함 {0}", "Stash {0}");
             Add("migrate_leave", "골드와 영웅 레벨만 두고 가요. 마을·재능·업적은 그대로예요.", "Only gold and hero levels stay behind. Village, talents and records are yours.");
             Add("migrate_keeps", "장비와 보관함은 그대로 가져가요. 수치는 새 지역을 따라가요.", "Gear and stash come along; numbers follow the new zone.");

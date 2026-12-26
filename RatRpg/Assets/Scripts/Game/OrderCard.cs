@@ -43,8 +43,7 @@ namespace RatRpg.Unity
             _stampRow = UiKit.Rect("Stamps", _card);
             for (int i = 0; i < _stamps.Length; i++)
             {
-                _stamps[i] = UiKit.Icon("Stamp", _stampRow, "prop_acorn", 1);
-                UiKit.PlaceAt(_stamps[i].rectTransform, 0, 0.5f, i * 12, 0, _stamps[i].rectTransform.sizeDelta.x, _stamps[i].rectTransform.sizeDelta.y, 0, 0.5f);
+                _stamps[i] = LootArt.Pic("Stamp", _stampRow, "prop_acorn", 1); // sized in Layout
             }
             for (int i = 0; i < _slips.Length; i++)
             {
@@ -83,6 +82,9 @@ namespace RatRpg.Unity
             UiKit.PlaceAt(_stampRow, 0, 1, 134, 0, stampW, HeadH, 0, 1);
             UiKit.Place(_tier.rectTransform, 0, 1, 1, 1, wide ? 134 + stampW + 8 : 134, -HeadH, 8, 0);
             if (!wide) _stampRow.gameObject.SetActive(false);
+            float u = LootArt.Snap(_stampRow, 1); // whole screen pixels per art pixel
+            for (int i = 0; i < _stamps.Length; i++)
+                if (_stamps[i].sprite != null) UiKit.PlaceAt(_stamps[i].rectTransform, 0, 0.5f, i * 12, 0, _stamps[i].sprite.rect.width * u, _stamps[i].sprite.rect.height * u, 0, 0.5f);
             float w = stack ? area.x - 2 * Pad : (area.x - Pad * (_slips.Length + 1)) / _slips.Length;
             for (int i = 0; i < _slips.Length; i++)
             {

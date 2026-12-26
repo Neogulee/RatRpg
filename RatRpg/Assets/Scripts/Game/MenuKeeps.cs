@@ -13,7 +13,7 @@ namespace RatRpg.Unity
     public sealed class KeepsStrip
     {
         public const float Height = 64f;
-        private const float LabelW = 88f, Gap = 2f;
+        private const float LabelW = 64f, Gap = 2f;
 
         private readonly RectTransform _box;
         private readonly bool _parchment;
@@ -31,9 +31,9 @@ namespace RatRpg.Unity
             return l;
         }
 
-        public void Refresh(Game g)
+        public void Refresh(Game g, float width = 0)
         {
-            float w = _box.rect.width;
+            float w = width > 0 ? width : _box.rect.width;
             var worn = Worn(g);
             var sb = new System.Text.StringBuilder().Append((int)w).Append('/').Append(g.S.Inventory.Count).Append('/').Append(g.MigrationOre());
             foreach (var it in worn) sb.Append(',').Append(it.Id);
@@ -53,7 +53,7 @@ namespace RatRpg.Unity
                 Line("+" + NumberFormat.Short(ore), 2, good, ic.rectTransform.sizeDelta.x + 3);
             }
 
-            float room = w - LabelW - 10;
+            float room = w - LabelW - 8; // inside the well
             var well = UiKit.Image("Worn", _box, _parchment ? UiKit.Bg : UiKit.WithAlpha(UiKit.Bg, 0.55f));
             UiKit.Place(well.rectTransform, 0, 0, 1, 1, LabelW + 4, 0, 4, 0);
             if (worn.Count == 0)
@@ -64,14 +64,15 @@ namespace RatRpg.Unity
             }
             // two lines of tiles at whole screen pixels, as big as the box takes
             int perRow = Mathf.Max(6, (worn.Count + 1) / 2);
-            float px = LootArt.FitScale(_box, 24, 24, room / perRow - Gap, (Height - 3 * Gap) / 2), tile = 24 * px;
+            float px = LootArt.FitScale(_box, 24, 24, (room - 1) / perRow, (Height - 3 * Gap) / 2), tile = 24 * px;
+            float gapX = Mathf.Clamp((room - 1 - perRow * tile) / perRow, 0, Gap);
             int rows = (worn.Count + perRow - 1) / perRow;
             float top = (Height - rows * tile - (rows - 1) * Gap) / 2;
             for (int n = 0; n < worn.Count; n++)
             {
                 var it = worn[n];
                 var spot = UiKit.Image("Kept", well.transform, UiKit.WithAlpha(UiKit.Bg, 0.55f), true);
-                UiKit.PlaceAt(spot.rectTransform, 0, 1, 3 + n % perRow * (tile + Gap), -(top + n / perRow * (tile + Gap)), tile, tile, 0, 1);
+                UiKit.PlaceAt(spot.rectTransform, 0, 1, 1 + gapX / 2 + n % perRow * (tile + gapX), -(top + n / perRow * (tile + Gap)), tile, tile, 0, 1);
                 GearTab.Tile(spot.transform, it, it.Slot, px);
                 UiKit.Tooltip(spot, () => GearTab.Describe(it, g.ForgeMult));
             }
@@ -105,7 +106,7 @@ namespace RatRpg.Unity
             body.offsetMin = new Vector2(body.offsetMin.x, body.offsetMin.y + grow); // above the strip
             var row = UiKit.Rect("Keeps", box);
             UiKit.Place(row, 0, 0, 1, 0, 34, 50, 34, -(50 + Height));
-            new KeepsStrip(row, box.GetComponent<Image>().sprite != null).Refresh(ui.Game);
+            new KeepsStrip(row, box.GetComponent<Image>().sprite != null).Refresh(ui.Game, box.sizeDelta.x - 68);
         }
     }
 }
