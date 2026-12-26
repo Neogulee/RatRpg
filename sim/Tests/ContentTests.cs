@@ -597,5 +597,144 @@ namespace RatRpg.Sim
                 A.True(l.Lit >= 0 && l.Lit <= 1);
             }
         }
+
+        // ---- 12-26 hair styles and outfit colours for the teahouse rats (backlog F1; tools/hero_styles.py, Core/MemberLook)
+
+        private static Member Rat(HeroClass c, int look) { return new Member { Id = 7, Class = c, NameIndex = 3, Look = look }; }
+
+        [Test] public static void HairStyles_EveryFrameOfEveryStyleIsDrawn()
+        {
+            foreach (var h in HeroDef.All)
+            {
+                int styles = MemberLook.StylesOf(h.Class);
+                A.True(styles >= 3, h.Key + " has the founder's hair and at least two more styles, found " + styles);
+                var frames = PixelArt.All.Keys.Where(k => k.StartsWith("hero_" + h.Key) && !k.Contains("~")).ToList();
+                A.True(frames.Count >= 28, h.Key + " frames: " + frames.Count);
+                for (int n = 1; n < styles; n++)
+                {
+                    foreach (var f in frames)
+                    {
+                        var own = PixelArt.Get(f); var st = PixelArt.Get(f + "~s" + n);
+                        A.True(st != null, f + "~s" + n + " is missing: that frame would fall back to the founder's hair");
+                        A.Eq(own.Width, st.Width); A.Eq(own.Height, st.Height);
+                    }
+                    // the hair really is another shape, and the feet stand where the founder's do (same rows at the bottom)
+                    var a = PixelArt.Get("hero_" + h.Key); var b = PixelArt.Get("hero_" + h.Key + "~s" + n);
+                    int differ = 0;
+                    for (int y = 0; y < a.Height; y++)
+                        for (int x = 0; x < a.Width; x++)
+                            if (a.Palette[a.Rows[y][x]] != b.Palette[b.Rows[y][x]]) differ++;
+                    A.True(differ >= 40, h.Key + " style " + n + " differs from the founder in only " + differ + " pixels");
+                    for (int y = a.Height - 6; y < a.Height; y++)
+                        for (int x = 0; x < a.Width; x++)
+                            A.True(a.Palette[a.Rows[y][x]] == b.Palette[b.Rows[y][x]], h.Key + " style " + n + ": the feet moved (row " + y + ")");
+                }
+                A.True(PixelArt.Get("hero_" + h.Key + "~s" + styles) == null, "StylesOf counts every style there is");
+            }
+        }
+
+        [Test] public static void HairStyles_KeepTheLightsWhereTheFoundersAre()
+        {
+            // the lit_ overlay of a member's sprite is the founder's (BattleView.LitOf drops what follows "~"): a spark or a
+            // lantern flame must sit on the same pixels whatever the hair
+            int checkedLit = 0;
+            foreach (var kv in PixelArt.All)
+            {
+                if (!kv.Key.StartsWith("lit_hero_")) continue;
+                string frame = kv.Key.Substring(4);
+                var own = PixelArt.Get(frame);
+                var key = HeroDef.All.First(h => frame.StartsWith("hero_" + h.Key));
+                for (int n = 1; n < MemberLook.StylesOf(key.Class); n++)
+                {
+                    var st = PixelArt.Get(frame + "~s" + n);
+                    for (int y = 0; y < own.Height; y++)
+                        for (int x = 0; x < own.Width; x++)
+                            if (kv.Value.Rows[y][x] == 'L')
+                                A.True(own.Palette[own.Rows[y][x]] == st.Palette[st.Rows[y][x]], frame + "~s" + n + ": the light at " + x + "," + y + " is covered");
+                    checkedLit++;
+                }
+            }
+            A.True(checkedLit >= 20, "lit hero frames checked against their styles: " + checkedLit);
+        }
+
+        [Test] public static void MemberLook_StyleAndOutfit_AreReadOffTheLookNumber()
+        {
+            foreach (var h in HeroDef.All)
+            {
+                int styles = MemberLook.StylesOf(h.Class);
+                var seenStyle = new HashSet<int>(); var seenOutfit = new HashSet<int>(); var seenBoth = new HashSet<int>();
+                for (int look = 0; look < 3000; look++)
+                {
+                    var m = Rat(h.Class, look);
+                    int st = MemberLook.StyleOf(m), o = MemberLook.OutfitOf(m);
+                    A.True(st >= 0 && st < styles && o >= 0 && o < MemberLook.OutfitKinds, "look " + look + " -> style " + st + " outfit " + o);
+                    A.Eq(st, MemberLook.StyleOf(Rat(h.Class, look)));        // the same number, the same girl: nothing else is stored
+                    seenStyle.Add(st); seenOutfit.Add(o); seenBoth.Add(st * 100 + o);
+                    // the colours a rat already had are untouched by the new parts
+                    int fur = look % MemberLook.FurKinds, hair = (look / MemberLook.FurKinds) % MemberLook.HairKinds;
+                    if (!(fur == 0 && hair == (int)h.Class)) { A.Eq(fur, MemberLook.FurOf(m)); A.Eq(hair, MemberLook.HairOf(m)); }
+                    A.Eq((look / (MemberLook.FurKinds * MemberLook.HairKinds)) % MemberLook.EyeKinds, MemberLook.EyesOf(m));
+                    A.True(MemberLook.Suffix(m).StartsWith("~f") && MemberLook.Suffix(m).EndsWith("s" + st + "o" + o), MemberLook.Suffix(m));
+                }
+                A.Eq(styles, seenStyle.Count); A.Eq(MemberLook.OutfitKinds, seenOutfit.Count);
+                A.Eq(styles * MemberLook.OutfitKinds, seenBoth.Count);     // style and outfit do not march in step
+                foreach (int look in new[] { -1, -99999, int.MaxValue, int.MinValue + 1 })
+                {
+                    var m = Rat(h.Class, look);
+                    A.True(MemberLook.StyleOf(m) >= 0 && MemberLook.StyleOf(m) < styles && MemberLook.OutfitOf(m) >= 0 && MemberLook.OutfitOf(m) < MemberLook.OutfitKinds, "look " + look);
+                    A.True(MemberLook.Apply(PixelArt.Get("hero_" + h.Key), m) != null, "look " + look + " draws");
+                }
+                // the founding four stay as drawn
+                var founder = new Member { Id = 1, Class = h.Class, NameIndex = -1, Look = 1234 };
+                A.Eq(0, MemberLook.StyleOf(founder)); A.Eq(0, MemberLook.OutfitOf(founder)); A.Eq("", MemberLook.Suffix(founder));
+                A.True(ReferenceEquals(PixelArt.Get("hero_" + h.Key), MemberLook.Apply(PixelArt.Get("hero_" + h.Key), founder)), "the founder's sprite is the drawn one");
+            }
+        }
+
+        [Test] public static void MemberLook_Apply_WearsTheStyleAndTheOutfit()
+        {
+            foreach (var h in HeroDef.All)
+            {
+                var drawn = PixelArt.Get("hero_" + h.Key);
+                var drawnColours = new HashSet<string>(drawn.Palette.Values.Where(v => v != null));
+                var seen = new HashSet<string>();
+                for (int look = 0; look < 400; look++)
+                {
+                    var m = Rat(h.Class, look);
+                    int st = MemberLook.StyleOf(m), o = MemberLook.OutfitOf(m);
+                    foreach (var frame in new[] { "", "_atk", "_walk2_bare", "_sit" })
+                    {
+                        var src = PixelArt.Get("hero_" + h.Key + frame);
+                        var got = MemberLook.Apply(src, m);
+                        A.Eq(src.Name + MemberLook.Suffix(m), got.Name);     // LitOf and the sprite cache read the name
+                        var art = st > 0 ? PixelArt.Get(src.Name + "~s" + st) : src;
+                        A.True(ReferenceEquals(art.Rows, got.Rows), src.Name + " look " + look + " wears style " + st);
+                        A.Eq(art.Palette.Count, got.Palette.Count);
+                    }
+                    var face = MemberLook.Apply(drawn, m);
+                    var colours = new HashSet<string>(face.Palette.Values.Where(v => v != null));
+                    if (o > 0)
+                    {
+                        // another dress: at least one colour the founder never wears, and the skin, the outline and the white apron stay
+                        A.True(colours.Any(c => !drawnColours.Contains(c)), h.Key + " look " + look + " outfit " + o + " changed nothing");
+                        A.True(colours.Contains("f8dcc6") && colours.Contains("3a2420"), "skin and outline stay");
+                    }
+                    seen.Add(string.Join(",", face.Rows) + "|" + string.Join(",", face.Palette.OrderBy(kv => kv.Key).Select(kv => kv.Value)));
+                }
+                A.True(seen.Count >= 150, h.Key + ": 400 looks gave only " + seen.Count + " different rats");
+                // a frame nobody drew a style for keeps the founder's hair instead of failing
+                var odd = new PixelSprite { Name = "hero_" + h.Key + "_nosuchframe", Rows = drawn.Rows, Palette = drawn.Palette };
+                A.True(ReferenceEquals(drawn.Rows, MemberLook.Apply(odd, Rat(h.Class, 5)).Rows), "fallback");
+            }
+            // the herbalist's sprout stays green under a dress of another colour (its greens are its own)
+            var herb = PixelArt.Get("hero_herbalist");
+            for (int look = 0; look < 200; look++)
+            {
+                var m = Rat(HeroClass.Herbalist, look);
+                if (MemberLook.OutfitOf(m) == 0) continue;
+                var got = MemberLook.Apply(herb, m);
+                A.True(got.Palette.Values.Contains("88ae7a") && !got.Palette.Values.Contains("86ac78"), "look " + look + ": sprout green kept, dress green gone");
+            }
+        }
     }
 }

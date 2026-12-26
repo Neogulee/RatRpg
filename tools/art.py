@@ -1018,21 +1018,30 @@ sprites = []
 # tools/heroes48.py (direction B, 2026-12-17) and the old 22px grids above are kept for reference and the pup.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import heroes_tea as heroes48
-for k in HEROES:
+def hero_frames(k, style=0):
+    """Every frame of one hero as (name suffix, rows, palette); style 1.. = a redrawn hair style (tools/hero_styles.py)."""
+    out = []
     for suffix, pose, mood in (('', 'idle', 'open'), ('_atk', 'atk', 'open'), ('_happy', 'idle', 'happy'), ('_hurt', 'idle', 'hurt')):
-        rows, pal = heroes48.build(k, pose, mood).to_rows()
-        sprites.append(('hero_' + k + suffix, rows, pal))
-        rows, pal = heroes48.build(k, pose, mood, bare=True).to_rows()   # job headwear off: a cosmetic hat is worn instead
-        sprites.append(('hero_' + k + suffix + '_bare', rows, pal))
+        rows, pal = heroes48.build(k, pose, mood, style=style).to_rows()
+        out.append((suffix, rows, pal))
+        rows, pal = heroes48.build(k, pose, mood, bare=True, style=style).to_rows()   # job headwear off: a cosmetic hat is worn instead
+        out.append((suffix + '_bare', rows, pal))
     for bare in (False, True):                                          # R5: breathing (2nd idle frame) and a 4-frame walk
         tail = '_bare' if bare else ''
-        rows, pal = heroes48.build(k, 'breathe', 'open', bare=bare).to_rows(); sprites.append(('hero_' + k + '_breathe' + tail, rows, pal))
+        rows, pal = heroes48.build(k, 'breathe', 'open', bare=bare, style=style).to_rows(); out.append(('_breathe' + tail, rows, pal))
         for st in range(4):
-            rows, pal = heroes48.build(k, 'idle', 'open', bare=bare, step=st).to_rows(); sprites.append(('hero_' + k + '_walk%d' % st + tail, rows, pal))
+            rows, pal = heroes48.build(k, 'idle', 'open', bare=bare, step=st, style=style).to_rows(); out.append(('_walk%d' % st + tail, rows, pal))
         # 12-25 liveliness: a blink (on both breathing frames), a wind-up before the strike, a cheer with the tool held high
         # 12-25 (B1's request): _sit = resting on her heels, eyes shut, same canvas and feet, for the idle mix
         for suffix, pose, mood in (('_blink', 'idle', 'blink'), ('_breathe_blink', 'breathe', 'blink'), ('_windup', 'windup', 'open'), ('_cheer', 'cheer', 'happy'), ('_sit', 'sit', 'open')):
-            rows, pal = heroes48.build(k, pose, mood, bare=bare).to_rows(); sprites.append(('hero_' + k + suffix + tail, rows, pal))
+            rows, pal = heroes48.build(k, pose, mood, bare=bare, style=style).to_rows(); out.append((suffix + tail, rows, pal))
+    return out
+for k in HEROES:
+    for suffix, rows, pal in hero_frames(k): sprites.append(('hero_' + k + suffix, rows, pal))
+# 12-26 hair styles for the teahouse rats (Core/MemberLook picks one per member): the founder's frame name + "~s<n>"
+for k in HEROES:
+    for n in range(1, heroes48.styles(k)):
+        for suffix, rows, pal in hero_frames(k, n): sprites.append(('hero_' + k + suffix + '~s%d' % n, rows, pal))
 # world art for the diorama strip (style A pastel, chosen by the user 2026-12-17), drawn in tools/world_hd.py
 import world_hd
 sprites.extend(world_hd.build_all())
@@ -1248,7 +1257,7 @@ def lit(rows, pal, colours):
 _lits = []
 for n, r, p in sprites:
     for prefix, cols in LIT_RULES:
-        if n.startswith(prefix) and '@' not in n:
+        if n.startswith(prefix) and '@' not in n and '~' not in n:   # a hair style ("~s1") is lit by the founder's overlay: BattleView.LitOf drops what follows "~"
             got = lit(r, p, cols)
             if got: _lits.append(('lit_' + n, got[0], got[1]))
 sprites.extend(_lits)

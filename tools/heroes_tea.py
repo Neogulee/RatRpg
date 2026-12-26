@@ -75,7 +75,8 @@ def _spec_raw(key):
             base={'fdf2c4': h1, 'ddba8d': h2, 'bf9872': h2, '9e7c58': h2, '815e41': h2, 'd2c6d3': EAR, 'f9b0ad': CHEEK,
                   'c2918c': SKIN_S, 'fddcc4': SKIN, '8cae7f': '86ac78', '6e9161': '6a9060', '517346': '547848', '3d562f': '3e5a32',
                   'fcfdfd': WHITE, 'a35f5a': TAIL_S},
-            regions=[((0, 0, 51, 13), {'f9b0ad': EAR_IN, 'c2918c': EAR_S}),
+            regions=[((33, 10, 36, 13), {'8cae7f': '88ae7a', '6e9161': '6c9262', '517346': '567a4a', '3d562f': '405c34'}),   # the sprout: its own greens, so a recoloured dress (MemberLook.Outfit) leaves it green
+                     ((0, 0, 51, 13), {'f9b0ad': EAR_IN, 'c2918c': EAR_S}),
                      ((10, 37, 18, 41), {'f9b0ad': TAIL}),
                      ((19, 45, 32, 49), {'f9b0ad': SKIN_S, '815e41': '8a5a3c'}),
                      ((20, 29, 31, 36), {'f9b0ad': SKIN_S, 'd2c6d3': WHITE_S}),
@@ -366,7 +367,13 @@ def build(key, pose='idle', mood='open', bare=False, step=None, style=0):
     """pose: idle | breathe | windup | atk | cheer | sit. mood: open | blink | happy | hurt. bare: no job headwear (a cosmetic
     hat is worn instead). step: walk frame 0-3 (left foot up / both down / right foot up / both down).
     style: 0 the founder, 1.. a redrawn hair style (see styles())."""
-    return Frame(_grid(key, pose, mood, bare, step, style), _spec(key)['off'])
+    g, (ox, oy) = _grid(key, pose, mood, bare, step, style), _spec(key)['off']
+    fr = Frame(g, (ox, oy))
+    if style:                                                # wider hair leaning into a strike can leave the 40px frame: close the cut with outline
+        for y in range(H):
+            for x, out in ((0, ox - 1), (W - 1, ox + W)):
+                if 0 <= out < N and g[oy + y][out] is not None and fr.g[y][x] not in (None, OUT): fr.g[y][x] = OUT
+    return fr
 
 
 def _grid(key, pose, mood, bare, step, style, fx=True):
