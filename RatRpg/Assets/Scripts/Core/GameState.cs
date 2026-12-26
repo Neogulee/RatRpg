@@ -186,7 +186,9 @@ namespace RatRpg.Core
             RememberHired();
             ChestOffer.RemoveAll(x => x == null);
             foreach (var it in ChestOffer) SanitizeItem(it);
-            if (HeirloomPending != null) SanitizeItem(HeirloomPending);
+            if (HeirloomPending != null) { SanitizeItem(HeirloomPending); HeirloomPending.Pinned = false; }
+            foreach (var it in Inventory) it.Pinned = false; // only what someone wears can be the player's pick
+            foreach (var it in ChestOffer) it.Pinned = false;
             if (HeirloomHero < -1 || HeirloomHero >= PartySlots) HeirloomHero = -1; // no such slot: it goes to the bag
             Board.RemoveAll(m => m == null);
             foreach (var m in Board) SanitizeMember(m);
