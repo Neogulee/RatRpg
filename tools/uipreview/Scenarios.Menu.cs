@@ -175,6 +175,11 @@ public static partial class PreviewProgram
             FakeRuntime.Run(0.4f);
             ExpectOnScreen(Loc.Get("auto_spend_unlocked"), "housekeeping unlock notice");
             Shot("desk_clear_1920_house_unlocked_" + lang);
+            FakeRuntime.Run(9f);
+            RunnerEvent(new GameEvent { Type = GameEventType.AutoSpendUnlocked, V = 1 });
+            FakeRuntime.Run(0.4f);
+            ExpectOnScreen(Loc.Get("auto_spend_offer"), "housekeeping offer to an older save");
+            Shot("desk_clear_1920_house_offer_" + lang);
         }
         FakeRuntime.Run(61f);
         RunnerEvent(new GameEvent { Type = GameEventType.AutoSpent, A = 7, V = 3 });

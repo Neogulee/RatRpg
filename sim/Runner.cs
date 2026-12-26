@@ -230,7 +230,6 @@ namespace RatRpg.Sim
             if (p.FocusTag >= 0) g.SetFocusTag((KeywordTag)p.FocusTag);
             g.RecordCombatEvents = false;
             g.OrdersEnabled = !p.NoOrders;
-            g.TableEnabled = p.Table; // auto-build would build it behind the back of a "no table" run
             var rng = new Rng(seed * 7919 + 13);
             var res = new RunResult { Name = p.Name, Hours = hours };
             double end = hours * 3600;

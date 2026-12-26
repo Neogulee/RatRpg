@@ -444,9 +444,10 @@ public static partial class PreviewProgram
         var g = G; var runner = Runner;
             {
                 var rep = new OfflineReport { Requested = 30 * 3600, Seconds = 12 * 3600, CapSeconds = 12 * 3600, Gold = 4.2e12, Ore = 1234, Kills = 98765,
-                    Acorns = 340, Relics = 3, Migrations = 2, MigrationGain = 4.1, LevelsGained = 1520, Legendaries = 2, ZoneBefore = 40, ZoneAfter = 12, BestZoneBefore = 41, BestZoneAfter = 48 };
+                    Acorns = 340, Relics = 3, Migrations = 2, MigrationGain = 4.1, LevelsGained = 1520, AutoBuildings = 63, AutoTalents = 31, Legendaries = 2, ZoneBefore = 40, ZoneAfter = 12, BestZoneBefore = 41, BestZoneAfter = 48 };
                 string body = RatRpg.Unity.UiRoot.OfflineSummary(g, rep);
-                if (body.Split('\n').Length > 6) throw new Exception("offline summary longer than six lines");
+                if (body.Split('\n').Length > 7) throw new Exception("offline summary longer than seven lines");
+                ExpectInString(body, Loc.F("auto_spent", 63, 31), "housekeeping line");
                 ExpectInString(body, Loc.F("offline_newzones", 7), "new zones line");
                 ExpectInString(body, Loc.F("offline_migrated", 2, NumberFormat.Short(4.1), NumberFormat.Short(340), 12), "migration line");
                 FakeRuntime.Click(Loc.Get("ok"));

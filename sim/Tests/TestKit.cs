@@ -351,6 +351,7 @@ namespace RatRpg.Sim
         private void Act()
         {
             var g = G; var s = g.S;
+            if (R.Chance(0.15)) { ActSeats(); return; }
             switch (R.Range(0, Grants ? 35 : 29))
             {
                 case 0: { var h = Hero(); Note("lv" + (int)h + Ok(g.LevelUp(h))); break; }
@@ -465,6 +466,31 @@ namespace RatRpg.Sim
                     if (g.BurrowFull) { Note("+rat-"); break; }
                     var m = g.AddMember(Hero(), R.Range(1, 6), (MemberTrait)R.Range(0, MemberDef.TraitCount), R.Chance(0.6) ? (KeywordTag?)(KeywordTag)R.Range(0, KeywordDef.TagCount) : null);
                     Note("+rat" + m.Id);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>The table, its seats, the regulars' orders and the housekeeping switches (12-26: QA-06 hid here).</summary>
+        private void ActSeats()
+        {
+            var g = G; var s = g.S;
+            switch (R.Range(0, 9))
+            {
+                case 0: case 1:
+                    if (Grants && R.Chance(0.5)) s.Ore += Balance.TableCost[Balance.TableCost.Length - 1];
+                    Note("table" + Ok(g.UpgradeTable()));
+                    break;
+                case 2: case 3: { var m = AnyMember(); int to = R.Range(0, Game.MaxPartySlots); Note("place" + (m == null ? 0 : m.Id) + ">" + to + Ok(g.PlaceMember(m, to))); break; }
+                case 4: { int at = R.Range(0, Game.MaxPartySlots); Note("unseat" + at + Ok(g.UnassignSlot(at))); break; }
+                case 5: { int a = R.Range(0, Game.MaxPartySlots), b = R.Range(0, Game.MaxPartySlots); Note("trade" + a + "," + b + Ok(g.SwapSlots(a, b))); break; }
+                case 6: { int i = R.Range(-1, 5); Note("order" + i + Ok(g.SwapOrder(i))); break; }
+                case 7: { if (R.Chance(0.5)) s.AutoBuild = !s.AutoBuild; else s.AutoTalents = !s.AutoTalents; Note("house"); break; }
+                default:
+                {
+                    int at = R.Range(0, g.PartySlots);
+                    if (s.Inventory.Count > 0 && g.SlotHired(at) && R.Chance(0.5)) { var it = s.Inventory[R.Range(0, s.Inventory.Count)]; g.EquipSlot(at, it); Note("equip" + at + "#" + it.Id); }
+                    else Note("lvSlot" + at + "x" + g.LevelUpManySlot(at, R.Range(1, 40)));
                     break;
                 }
             }

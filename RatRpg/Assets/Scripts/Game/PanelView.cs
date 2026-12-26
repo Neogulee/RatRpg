@@ -211,7 +211,7 @@ namespace RatRpg.Unity
                 if (g.IsHeroUnlocked(h) && !g.S.IsHired(h) && g.S.Gold >= g.CostOf(h, 0)) Because(ref party, Loc.F("badge_hire", Loc.HeroName(h)));
             }
             if (g.BoardUnlocked && RosterNotices.BoardNews) Because(ref party, Loc.Get("badge_board"));
-            // F3b: ore for the next seat at the table (auto-build takes it within seconds when somebody rests; ore that stays is for the player to decide), or a seat standing empty while somebody rests
+            // F3b: ore for the next seat at the table (auto-build never buys it), or a seat standing empty while somebody rests
             if (g.CanUpgradeTable()) Because(ref party, Loc.F("badge_table", NumberFormat.Short(g.TableUpgradeCost)));
             for (int i = HeroDef.Count; i < g.PartySlots; i++)
                 if (g.SlotEmpty(i) && RosterPicker.AnyResting(g, i)) { Because(ref party, Loc.Get("badge_seat")); break; }
@@ -270,6 +270,7 @@ namespace RatRpg.Unity
             var ht = UiKit.Text("Hint", area, Loc.Get("village_hint"), 11, TextAnchor.MiddleLeft, UiKit.TextDim);
             _hint = ht.rectTransform;
             _autoBuild = UiKit.Button("AutoBuild", area, "", () => _ui.Game.S.AutoBuild = !_ui.Game.S.AutoBuild, 10); // same look as auto-migrate
+            UiKit.Tooltip(_autoBuild, () => Loc.Get("auto_build_tip"));
             _orders.Build(ui, area);
             for (int i = 0; i < Enums.BuildingCount; i++)
             {

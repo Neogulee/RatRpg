@@ -119,9 +119,10 @@ namespace RatRpg.Core
         {
             if (!AutoSpendUnlocked) return;
             _autoSpending = true;
-            int b = build && AutoBuildOn ? AutoPlayer.SpendOre(this) : 0;
+            int b = build && AutoBuildOn ? AutoPlayer.SpendOre(this, false) : 0; // not the table: who sits there is the player's to say, so when to pay for it is too
             int t = AutoTalentsOn ? AutoPlayer.SpendAcorns(this, talentFraction) : 0;
             _autoSpending = false;
+            if (_off != null) { _off.AutoBuildings += b; _off.AutoTalents += t; } // for the welcome-back report
             if (b + t > 0) Emit(GameEventType.AutoSpent, b, t);
         }
 
@@ -208,7 +209,7 @@ namespace RatRpg.Core
             S.RunTime = 0;
             for (int i = 0; i < S.HeroLevels.Length; i++) S.HeroLevels[i] = 0;
             S.HeroLevels[0] = 1;
-            for (int i = HeroDef.Count; i < PartySlots; i++) if (!SlotEmpty(i)) S.HeroLevels[i] = 1; // free slots come along like the first digger: no second hiring
+            for (int i = HeroDef.Count; i < PartySlots; i++) if (!SlotEmpty(i)) { S.HeroLevels[i] = 1; S.HeroesEverHired |= 1 << (int)SlotMember(i).Class; } // free slots come along like the first digger: no second hiring
             foreach (var m in S.Members) m.Level = 0; // everyone starts the new burrow fresh
             S.EnsureFamily();
             S.Stage = HeadStartStage();
@@ -234,7 +235,7 @@ namespace RatRpg.Core
             PlaceHeirloom();
             if (S.Prestiges == Balance.AutoMigrateUnlockPrestiges) { S.AutoMigrate = true; Emit(GameEventType.AutoMigrateUnlocked); } // on by default: hands-off players shouldn't need to find the toggle
             if (S.Prestiges == Balance.AutoSkillUnlockPrestiges) Emit(GameEventType.SkillReady, -1, 2); // V=2: skills now auto-cast
-            if (S.Prestiges == Balance.AutoSpendUnlockPrestiges) { S.AutoBuild = S.AutoTalents = true; Emit(GameEventType.AutoSpendUnlocked); } // on by default, same reason
+            if (S.Prestiges == Balance.AutoSpendUnlockPrestiges) { S.AutoBuild = S.AutoTalents = true; S.AutoSpendOffer = false; Emit(GameEventType.AutoSpendUnlocked); } // on by default, same reason
             double spentBefore = _autoAcornsSpent;
             Housekeep(false, Balance.AutoTalentFraction);
             AcornsSpentAtMigration = _autoAcornsSpent - spentBefore;

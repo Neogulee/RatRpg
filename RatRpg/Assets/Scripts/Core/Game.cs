@@ -36,7 +36,7 @@ namespace RatRpg.Core
         BossMended,            // a mending boss closed some wounds (V = hp, S = spawn id)
         TrophyGained,          // a named boss left its keepsake (A = trophy 0..4, V = tier 1..5, S = boss key)
         EliteActed,            // a temperament's one-off move (A = EliteAffix: Splitting = a twin stepped out, Stubborn = it got up; S = spawn id)
-        AutoSpendUnlocked,     // housekeeping unlocked and switched on (auto-build + auto-talents)
+        AutoSpendUnlocked,     // housekeeping unlocked and switched on (auto-build + auto-talents); V = 1: an older save past the unlock, still switched off
         AutoSpent,             // housekeeping bought something (A = building levels, V = talent levels); its BuildingUp/TalentUp carry S = "auto"
         OrderPosted,           // a regular's order went up on the board (A = slot, V = how many, S = "kind:species")
         OrderDone,             // ...and was filled and paid by itself (A = slot, V = stamps so far, S = Order.EventText: "kind:species:need:reward")

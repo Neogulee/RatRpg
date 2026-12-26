@@ -650,7 +650,7 @@ namespace RatRpg.Unity
             }
             var box = UiKit.Frame("Box", shade.transform, "ui_frame", 2, UiKit.Panel, true); // wood and parchment (C)
             bool parchment = box.sprite != null;
-            UiKit.PlaceAt(box.rectTransform, 0.5f, 0.5f, 0, 0, 520, 230);
+            UiKit.PlaceAt(box.rectTransform, 0.5f, 0.5f, 0, 0, 520, 230 + 20 * Mathf.Max(0, body.Split('\n').Length - 6));
             var tt = UiKit.Text("Title", box.transform, title, 18, TextAnchor.UpperCenter, parchment ? UiKit.Hex("7a3b12") : UiKit.Accent);
             UiKit.Place(tt.rectTransform, 0, 1, 1, 1, 20, -44, 20, 14);
             var bt = UiKit.Text("Body", box.transform, parchment ? UiKit.OnParchment(body) : body, 14, TextAnchor.UpperCenter, parchment ? UiKit.InkText : UiKit.TextColor);
@@ -688,7 +688,7 @@ namespace RatRpg.Unity
             if (_panel != null) _panel.OnGameEvent(e);
         }
 
-        /// <summary>"Welcome back" text from the offline report: at most six lines so the popup never overflows.</summary>
+        /// <summary>"Welcome back" text from the offline report: at most seven lines so the popup never overflows.</summary>
         public static string OfflineSummary(Game g, OfflineReport r)
         {
             var sb = new System.Text.StringBuilder();
@@ -700,6 +700,7 @@ namespace RatRpg.Unity
             if (progress.Count > 0) sb.Append('\n').Append(string.Join("  ·  ", progress));
             if (r.Migrations > 0)
                 sb.Append('\n').Append(UiKit.Rich(Loc.F("offline_migrated", r.Migrations, NumberFormat.Short(r.MigrationGain), NumberFormat.Short(r.Acorns), r.ZoneAfter), UiKit.Accent));
+            if (r.AutoBuildings + r.AutoTalents > 0) sb.Append('\n').Append(Loc.F("auto_spent", r.AutoBuildings, r.AutoTalents));
             var finds = new List<string>();
             if (r.Legendaries > 0) finds.Add(UiKit.Rich(Loc.F("offline_legends", r.Legendaries), UiKit.RarityColors[4]));
             if (r.Relics > 0) finds.Add(UiKit.Rich(Loc.F("offline_relics", NumberFormat.Short(r.Relics)), UiKit.RarityColors[4]));
@@ -786,7 +787,7 @@ namespace RatRpg.Unity
                 case GameEventType.WorldEnd: return UiKit.Rich(Loc.Get("world_end"), UiKit.Accent);
                 case GameEventType.RelicFound: return UiKit.Rich(Loc.F("relic_found", (int)e.V, NumberFormat.Short(Game.RelicPower)), UiKit.RarityColors[4]);
                 case GameEventType.AutoMigrateUnlocked: return UiKit.Rich(Loc.Get("auto_migrate_unlocked_on"), UiKit.Accent); // now switches itself on (A)
-                case GameEventType.AutoSpendUnlocked: return UiKit.Rich(Loc.Get("auto_spend_unlocked"), UiKit.Accent);
+                case GameEventType.AutoSpendUnlocked: return UiKit.Rich(Loc.Get(e.V >= 1 ? "auto_spend_offer" : "auto_spend_unlocked"), UiKit.Accent);
                 case GameEventType.AutoSpent:
                     _autoBuilt += e.A; _autoLearned += (int)e.V;
                     if (Time.unscaledTime - _lastAutoSpent < AutoSpentWindow) return null; // counted in the next line

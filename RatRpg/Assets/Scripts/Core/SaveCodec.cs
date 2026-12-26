@@ -58,7 +58,7 @@ namespace RatRpg.Core
                 ["trophies"] = new List<object>(Array.ConvertAll(s.Trophies, x => (object)(double)x)),
                 ["rares"] = s.RaresCaught, ["elites"] = s.ElitesSeen, ["guest1"] = s.FirstGuestCame, ["focusTag"] = s.FocusTag, ["autoLevel"] = s.AutoLevel, ["autoPush"] = s.AutoPush, ["autoMigrate"] = s.AutoMigrate, ["keepRarity"] = s.KeepMinRarity,
                 ["lang"] = s.Language, ["numStyle"] = s.NumberStyle,
-                ["autoBuild"] = s.AutoBuild, ["autoTalents"] = s.AutoTalents,
+                ["autoBuild"] = s.AutoBuild, ["autoTalents"] = s.AutoTalents, ["spendOffer"] = s.AutoSpendOffer,
                 ["orders"] = s.Orders.ConvertAll(q => (object)new List<object> { (int)q.Kind, q.Param, q.Need, q.Progress, q.Idle }), ["stamps"] = s.OrderStamps, ["orderSwapAt"] = s.OrderSwapAt,
                 ["rng"] = s.RngState.ToString(CultureInfo.InvariantCulture),
                 ["saved"] = s.LastSaveUnix,
@@ -154,7 +154,9 @@ namespace RatRpg.Core
             s.RaresCaught = I(o, "rares", 0); s.ElitesSeen = I(o, "elites", 0); s.FirstGuestCame = B(o, "guest1", s.Prestiges > 0 && s.Members.Count > HeroDef.Count); // old saves: a family already = no first guest
             s.AutoLevel = B(o, "autoLevel", true); s.AutoPush = B(o, "autoPush", true); s.AutoMigrate = B(o, "autoMigrate", false); s.KeepMinRarity = I(o, "keepRarity", (int)Rarity.Epic);
             s.NumberStyle = I(o, "numStyle", 0);
-            { bool on = s.Prestiges >= Balance.AutoSpendUnlockPrestiges; s.AutoBuild = B(o, "autoBuild", on); s.AutoTalents = B(o, "autoTalents", on); } // older saves past the unlock: on, as if they had just unlocked it
+            s.AutoBuild = B(o, "autoBuild", false); s.AutoTalents = B(o, "autoTalents", false);
+            // older saves past the unlock: off, and told once. Switched on, the first two seconds spent everything saved up so far (QA-02)
+            s.AutoSpendOffer = B(o, "spendOffer", !o.ContainsKey("autoBuild") && s.Prestiges >= Balance.AutoSpendUnlockPrestiges);
             // regulars' orders (12-25). Older saves have none: the first tick fills the board
             if (o.TryGetValue("orders", out var ord) && ord is List<object> orl)
                 foreach (var x in orl)

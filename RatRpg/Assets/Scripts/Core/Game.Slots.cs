@@ -127,6 +127,7 @@ namespace RatRpg.Core
             if (m == null) return;
             m.Job = CampJob.None; // off to the expedition
             m.Level = level;
+            if (level > 0) S.HeroesEverHired |= 1 << (int)m.Class; // fighting = hired, as a load would have it
             // the gear stays with the seat: a rat of another class now wears its powers (codex per class; a load would count it too)
             for (int k = 0; k < 3; k++)
             {
@@ -201,9 +202,7 @@ namespace RatRpg.Core
 
         // ------------------------------------------------------------------ the expedition table (village building; ore)
 
-        /// <summary>Simulator switch (ablation): off = no table, not even through auto-build.</summary>
-        public bool TableEnabled = true;
-        public bool TableUnlocked { get { return TableEnabled && S.Prestiges >= Balance.TableUnlockPrestiges; } }
+        public bool TableUnlocked { get { return S.Prestiges >= Balance.TableUnlockPrestiges; } }
         public int TableLevel { get { return S.ExpeditionTable; } }
         public int TableMaxLevel { get { return Math.Min(GameState.MaxExpeditionTable, Balance.TableCost.Length); } }
         /// <summary>Ore for the next level (0 at the top level).</summary>
@@ -214,7 +213,9 @@ namespace RatRpg.Core
         public bool UpgradeTable()
         {
             if (!CanUpgradeTable()) return false;
-            S.Ore -= TableUpgradeCost;
+            double cost = TableUpgradeCost;
+            S.Ore -= cost;
+            if (_autoSpending) _autoOreSpent += cost;
             int slot = PartySlots;
             S.ExpeditionTable++;
             S.Party[slot] = 0; S.HeroLevels[slot] = 0;

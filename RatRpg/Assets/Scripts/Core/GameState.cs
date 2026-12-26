@@ -6,7 +6,7 @@ namespace RatRpg.Core
     /// <summary>Everything that is saved. Runtime-only combat state lives in <see cref="Game"/>.</summary>
     public sealed class GameState
     {
-        public const int CurrentVersion = 4; // 2: item keywords (L1), 3: burrow family members (F1), 4: party slots (F3b)
+        public const int CurrentVersion = 5; // 2: item keywords (L1), 3: burrow family members (F1), 4: party slots (F3b), 5: expedition table, orders, housekeeping
         public int Version = CurrentVersion;
 
         // currencies
@@ -120,6 +120,7 @@ namespace RatRpg.Core
         public bool AutoLevel = true;      // active once auto-training is unlocked (zone 3)
         public bool AutoPush = true;
         public bool AutoMigrate;           // unlocked after AutoMigrateUnlockPrestiges migrations
+        public bool AutoSpendOffer;         // an older save past the unlock: both switches start off, and the player is told once that they exist
         public bool AutoBuild, AutoTalents; // housekeeping: spend ore / acorns by itself, unlocked after AutoSpendUnlockPrestiges migrations
         public double[] HeroAutoWeights = AutoPlayer.DefaultSlotWeights(); // per slot; 0 = auto-training skips it
         public int KeepMinRarity = (int)Rarity.Epic; // unequipped items below this are salvaged
@@ -321,12 +322,14 @@ namespace RatRpg.Core
                     Party[i] = m.Id;
                 }
                 m.Level = HeroLevels[i];
+                m.Job = CampJob.None; // nobody fights and works at once (a hand-edited save could say so)
             }
             for (int i = HeroDef.Count; i < MaxPartySlots; i++)
             {
                 var m = i < PartySlots && Party[i] != 0 && Array.IndexOf(Party, Party[i]) == i ? MemberById(Party[i]) : null;
                 if (m == null) { Party[i] = 0; HeroLevels[i] = 0; continue; }
                 m.Level = HeroLevels[i];
+                m.Job = CampJob.None;
             }
         }
         public int Zone { get { return (Stage - 1) / Balance.StagesPerZone + 1; } }

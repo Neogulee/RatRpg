@@ -243,6 +243,11 @@ namespace RatRpg.Core
                     if (CanChooseTradition(t) && !_traditionNotified[t]) { _traditionNotified[t] = true; Emit(GameEventType.TraditionAvailable, t); }
                 if (AutoSkillsUnlocked) AutoPlayer.UseSkillsSmart(this);
                 if (AutoMigrateUnlocked && S.AutoMigrate && AutoPlayer.ShouldPrestige(this, SecondsSinceProgress)) Prestige();
+                if (S.AutoSpendOffer && !Offline)
+                {
+                    if (AutoSpendUnlocked && !S.AutoBuild && !S.AutoTalents) Emit(GameEventType.AutoSpendUnlocked, 0, 1); // V=1: it is there, switched off
+                    S.AutoSpendOffer = false;
+                }
                 Housekeep(true, Balance.AutoTalentIdleFraction);
             }
 
@@ -853,6 +858,7 @@ namespace RatRpg.Core
         public int Migrations;                                   // auto-migrations while away
         public double MigrationGain = 1;                         // damage multiplier after / before (1 = no migration)
         public int LevelsGained;                                 // hero levels bought, summed over every run while away
+        public int AutoBuildings, AutoTalents;                   // levels housekeeping bought
         public int Legendaries;
         public int ZoneBefore, ZoneAfter;                        // current zone (drops after a migration)
         public int BestZoneBefore, BestZoneAfter;

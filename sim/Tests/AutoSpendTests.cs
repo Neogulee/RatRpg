@@ -93,10 +93,45 @@ namespace RatRpg.Sim
             }
             foreach (var n in new[] { 1, 5 })
             {
-                string old = SaveCodec.Serialize(new GameState { Prestiges = n }).Replace("\"autoBuild\"", "\"x1\"").Replace("\"autoTalents\"", "\"x2\"");
+                string old = SaveCodec.Serialize(new GameState { Prestiges = n }).Replace("\"autoBuild\"", "\"x1\"").Replace("\"spendOffer\"", "\"x3\"").Replace("\"autoTalents\"", "\"x2\"");
                 var s = SaveCodec.Deserialize(old);
-                A.Eq(n == 5, s.AutoBuild, "old save, " + n + " migrations"); A.Eq(n == 5, s.AutoTalents);
+                A.True(!s.AutoBuild && !s.AutoTalents, "old save, " + n + " migrations: off");
+                A.Eq(n == 5, s.AutoSpendOffer, "old save, " + n + " migrations: told only when it is unlocked");
             }
+        }
+
+        [Test] public static void AutoSpend_OldSavePastTheUnlock_KeepsItsOre_AndIsToldOnce()
+        {
+            string old = SaveCodec.Serialize(new GameState { Prestiges = 7, Ore = 117000, Acorns = 1e9 }).Replace("\"autoBuild\"", "\"x1\"").Replace("\"autoTalents\"", "\"x2\"").Replace("\"spendOffer\"", "\"x3\"").Replace("\"v\":5", "\"v\":3");
+            Func<Game, int> offers = x => x.Events.Count(e => e.Type == GameEventType.AutoSpendUnlocked && e.V == 1);
+            var g = new Game(SaveCodec.Deserialize(old));
+            g.SimulateOffline(1800); // the first start after an update usually comes back from an absence
+            A.Eq(0, offers(g), "not said while nobody is looking");
+            A.True(g.S.AutoSpendOffer, "still to be said");
+            A.Eq(0, g.LastOffline.AutoBuildings + g.LastOffline.AutoTalents);
+            Run(g, 5);
+            A.Eq(1, offers(g), "told once");
+            A.True(g.S.Ore >= 117000 && g.TotalBuildingLevels() == 0 && g.S.Talents.Sum() == 0, "nothing was spent, ore " + g.S.Ore);
+            Run(g, 60);
+            A.Eq(1, offers(g), "and not again");
+            var again = new Game(SaveCodec.Deserialize(Kit.Save(g)));
+            Run(again, 5);
+            A.Eq(0, offers(again), "nor after the next start");
+            A.True(!again.S.AutoBuild && !again.S.AutoTalents, "still off");
+        }
+
+        [Test] public static void AutoBuild_LeavesTheTableToThePlayer_AndTheReportSaysWhatItBought()
+        {
+            var g = Kit.Veteran(3);
+            g.S.AutoBuild = true; g.S.AutoTalents = false; g.S.AutoMigrate = false;
+            g.AddMember(HeroClass.Slinger, 3, MemberTrait.None, null); // someone to seat
+            g.S.Ore = 117000;
+            int before = g.TotalBuildingLevels();
+            var r = g.SimulateOffline(120);
+            A.Eq(0, g.TableLevel, "the table is not housekeeping's to buy");
+            A.True(r.AutoBuildings > 0, "buildings were bought");
+            A.Eq(g.TotalBuildingLevels() - before, r.AutoBuildings, "and the welcome-back report counts them");
+            A.Eq(0, r.AutoTalents);
         }
 
         [Test] public static void AutoSpend_Off_GameIsExactlyAsBefore()

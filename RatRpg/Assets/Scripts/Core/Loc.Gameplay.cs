@@ -114,6 +114,8 @@ namespace RatRpg.Core
             Add("pup_missed", "아기 쥐는 혼자 집으로 돌아갔어요", "The pup found its own way home");
             Add("auto_migrate_unlocked_on", "자동 이주가 켜졌어요! 막히면 알아서 이주해요. ([이주] 탭에서 끌 수 있어요)", "Auto-migrate is on! The brigade migrates by itself when stuck. (Turn it off in the Migrate tab)");
             Add("auto_spend_unlocked", "살림 맡기기 해금! 광석·도토리를 알아서 써요 (마을·이주 탭에서 끔)", "The teahouse now spends ore & acorns (off in Village/Migrate)");
+            Add("auto_spend_offer", "살림 맡기기를 켤 수 있어요 (마을·이주 탭)", "The teahouse can spend ore & acorns (Village/Migrate)");
+            Add("auto_build_tip", "광석이 모이는 대로 건물을 강화해요.\n원정 식탁은 직접 지어요: 광석을 모으려면 잠시 꺼 두세요.", "Upgrades buildings as ore comes in.\nThe expedition table is yours to build: switch this off to save up.");
             Add("auto_build", "자동 건설: {0}", "Auto-build: {0}");
             Add("auto_talents", "자동 재능: {0}", "Auto-talents: {0}");
             Add("auto_build_locked", "자동 건설: 이주 {0}회 후 해금", "Auto-build: after {0} migrations");
