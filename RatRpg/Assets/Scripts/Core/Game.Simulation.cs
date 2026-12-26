@@ -106,6 +106,13 @@ namespace RatRpg.Core
             get { return Math.Min(MaxOfflineHours, Balance.BaseOfflineCapHours + Balance.GranaryHoursPerLevel * S.Buildings[(int)BuildingType.Granary]) * 3600; }
         }
 
+        // Tick length (CORE-12): the game ticks at 0.05 s, the balance report at 0.2, offline catch-up at 0.25. What is left of a
+        // tick when a timer runs out is played, not dropped, so all three play the same game. At the game's own tick nothing is
+        // ever left over: (double)0.05f lands a hair past zero (sim/Tests/TickLengthTests.cs holds it to the old results).
+        private const double TickEps = 1e-9;      // a timer this close to zero has run out (0.6 - 3 x 0.2 is not quite 0)
+        private const double CarryMin = 1e-6;     // less than this is not worth playing (0.05f leaves about 1e-8 every time)
+        private const int MaxSwingsPerTick = 8;
+
         public void Tick(double dt)
         {
             if (!(dt > 0) || double.IsInfinity(dt)) return; // also NaN: it would stick in the play time for good
@@ -126,25 +133,30 @@ namespace RatRpg.Core
             if (RespawnTimer > 0)
             {
                 RespawnTimer -= dt;
-                if (RespawnTimer <= 0)
-                {
-                    RespawnTimer = 0;
-                    RefreshHeroStats(true);
-                    for (int i = 0; i < PartySlots; i++) Heroes[i].SecondWindUsed = false;
-                }
-                return;
+                if (RespawnTimer > TickEps) return;
+                double left = -RespawnTimer;
+                RespawnTimer = 0;
+                RefreshHeroStats(true);
+                for (int i = 0; i < PartySlots; i++) Heroes[i].SecondWindUsed = false;
+                if (!(left > CarryMin)) return;
+                dt = left; // back on their feet mid-tick: the rest of it is played
             }
 
             if (TransitionTimer > 0)
             {
+                double walk = TransitionTimer < dt - CarryMin ? TransitionTimer : dt;
                 TransitionTimer -= dt;
                 // light regen while walking
                 for (int i = 0; i < PartySlots; i++)
                 {
                     var u = Heroes[i];
-                    if (u.Alive) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.05 * dt);
+                    if (u.Alive) u.Hp = Math.Min(u.MaxHp, u.Hp + u.MaxHp * 0.05 * walk);
                 }
-                return;
+                if (TransitionTimer > TickEps) return;
+                double rest = -TransitionTimer;
+                TransitionTimer = 0;
+                if (!(rest > CarryMin)) return;
+                dt = rest; // arrived mid-tick
             }
 
             if (S.Farming && S.AutoPush)
@@ -257,11 +269,14 @@ namespace RatRpg.Core
                 return;
             }
             if (SpawnedThisStage >= KillsNeeded) return;
+            double before = SpawnTimer;
             SpawnTimer -= dt;
-            if (SpawnTimer <= 0 && Enemies.Count < Balance.MaxConcurrentEnemies)
+            if (SpawnTimer <= TickEps && Enemies.Count < Balance.MaxConcurrentEnemies)
             {
+                // ran out within this tick: the remainder counts toward the next one. Was waiting for room: a fresh interval.
+                double over = before > TickEps && -SpawnTimer > CarryMin ? -SpawnTimer : 0;
                 if (!TrySpawnRare()) SpawnEnemy(false);
-                SpawnTimer = Balance.SpawnInterval;
+                SpawnTimer = Balance.SpawnInterval - over;
             }
         }
 
@@ -376,11 +391,22 @@ namespace RatRpg.Core
                 if (!S.IsHiredAt(u.Slot) || !u.Alive) continue;
                 u.Cooldown -= dt;
                 if (u.Cooldown > 0) continue;
-                u.Cooldown += u.Interval;
-                if (u.Cooldown < 0) u.Cooldown = 0;
-                u.AttackCount++;
-                HeroAct(u);
-                if (FrontEnemy() == null) break;
+                // a tick longer than the attack interval holds several swings; a shorter one holds one. (Not "all that is owed":
+                // a rally cuts cooldowns, and paying that back at once would change the game at its own tick.)
+                int allowed = u.Interval > 0 ? Math.Min(MaxSwingsPerTick, 1 + (int)(dt / u.Interval)) : 1;
+                bool fieldEmpty = false;
+                for (int n = 0; n < allowed && (n == 0 || (u.Cooldown <= 0 && u.Alive)); n++)
+                {
+                    u.Cooldown += u.Interval;
+                    if (n == allowed - 1 && u.Cooldown < 0) u.Cooldown = 0; // more owed than this tick can hold: dropped
+                    u.AttackCount++;
+                    HeroAct(u);
+                    if (FrontEnemy() != null) continue;
+                    fieldEmpty = true;
+                    if (allowed > 1 && u.Cooldown < 0) u.Cooldown = 0; // no saving swings for the next enemy
+                    break;
+                }
+                if (fieldEmpty) break;
             }
         }
 
@@ -673,9 +699,10 @@ namespace RatRpg.Core
             {
                 var u = Heroes[i];
                 if (u.PoisonTimer <= 0) continue;
+                double step = u.PoisonTimer < dt - CarryMin ? u.PoisonTimer : dt;
                 u.PoisonTimer -= dt;
                 if (!u.Alive) { u.PoisonTimer = 0; continue; }
-                u.Hp -= u.PoisonDps * dt;
+                u.Hp -= u.PoisonDps * step;
                 if (u.PoisonTimer <= 0) u.PoisonDps = 0;
                 if (!u.Alive)
                 {
