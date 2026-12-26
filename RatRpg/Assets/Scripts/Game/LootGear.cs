@@ -599,16 +599,20 @@ namespace RatRpg.Unity
                 Words(CompareLine(g, it));
                 RectTransform row = null;
                 int n = 0;
+                int best = BestFor(g, it);
                 for (int i = 0; i < g.PartySlots; i++)
                 {
                     int slot = i;
                     if (!g.SlotHired(i)) continue;
                     if (n % 2 == 0) row = UiKit.Row("EquipRow", _detail, 26, UiKit.WithAlpha(UiKit.Bg, 0f));
-                    double gain = Math.Round(Gain(g, it, i));
-                    string by = gain > 0 ? UiKit.Rich("▲" + NumberFormat.Short(gain), UiKit.Good) : gain < 0 ? UiKit.Rich("▼" + NumberFormat.Short(-gain), UiKit.BadText) : UiKit.Rich("=", UiKit.TextDim);
+                    // only which way it goes: the score is priced at the furthest zone ever, not in this page's numbers (those
+                    // are in the line above and on hover). The one auto-equip would pick is lit
+                    double gain = Gain(g, it, i);
+                    string by = gain > 0 ? UiKit.Rich("▲", UiKit.Good) : gain < 0 ? UiKit.Rich("▼", UiKit.BadText) : UiKit.Rich("=", UiKit.TextDim);
                     string label = ShortName(g, i) + " " + by;
                     var b = UiKit.Button("Equip", row, label, () => { _ui.Runner.Act(() => g.EquipSlot(slot, it)); Refresh(); }, 12);
                     OneLine(UiKit.Label(b), DetailW / 2 - 5.5f - 4, 12, label);
+                    if (i == best && gain > 0) b.GetComponent<Image>().color = UiKit.Hex("4f6b45");
                     UiKit.Place((RectTransform)b.transform, n % 2 * 0.5f, 0, n % 2 * 0.5f + 0.5f, 1, n % 2 == 0 ? 4 : 1.5f, 0, n % 2 == 0 ? 1.5f : 4, 0);
                     UiKit.Tooltip(b, () => Loc.F("gear_equip_tip", ShortName(_ui.Game, slot)) + "\n" + Loc.Get("gear_auto_rule") + "\n" + CompareLine(_ui.Game, it, slot));
                     n++;
@@ -656,7 +660,7 @@ namespace RatRpg.Unity
             return v;
         }
 
-        /// <summary>Power (the auto-equip's own score, about "% stronger") the rat in party slot <paramref name="slot"/> would gain by wearing the item.</summary>
+        /// <summary>Auto-equip's own score (its sign and order are for screens, its size is not: Game.SlotGain) the rat in party slot <paramref name="slot"/> would gain by wearing the item.</summary>
         public static double Gain(Game g, Item it, int slot)
         {
             return slot < 0 ? 0 : g.SlotGain(slot, it);

@@ -927,6 +927,12 @@ public static partial class PreviewProgram
         }
         // trees and grass bits ride with the ground (12-20: they stood still while everything else slid)
         if (Math.Abs(ds - de) > 0.01f) throw new Exception("diorama: the scenery (trees, bushes, grass) does not move with the ground (" + ds + " vs " + de + ")");
+        if (Game.IsBossStage(g.S.Stage))
+        {
+            // a quiet strip shot (render.py's gates are strict on it): not in the middle of a boss fight, as the tour happened to be with seed 24576
+            g.TransitionTimer = 0; g.S.Stage -= 2; g.ResetCombat(); g.RareTimer = 600;
+            FakeRuntime.Run(0.6f);
+        }
         Shot("desk_clear_1920_camp");
         g.TransitionTimer = 0;
         foreach (var b in BiomeDef.All)

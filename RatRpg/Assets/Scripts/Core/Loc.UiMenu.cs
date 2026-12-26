@@ -69,7 +69,7 @@ namespace RatRpg.Core
             Add("gear_worn_by", "{0} 착용", "worn by {0}");
             Add("gear_reroll", "바꾸기 {0}", "Reroll {0}");
             Add("gear_reroll_tip", "이 옵션을 다른 종류로 바꿔요. 할수록 비싸져요. 광석 {0} (보유 {1})", "Swaps this option for a different kind. Costs more each time. {0} ore (you have {1})");
-            Add("gear_equip_tip", "{0}에게 끼우기. 화살표는 자동 장착이 보는 이득이에요", "Put it on {0}. The arrow is the gain auto-equip sees");
+            Add("gear_equip_tip", "{0}에게 끼우기. ▲면 자동 장착도 더 낫다고 봐요. 밝은 단추가 가장 잘 맞는 영웅이에요", "Put it on {0}. ▲ means auto-equip thinks so too; the lit button is the best fit");
             Add("gear_in_bag", "보관함", "in the stash");
             Add("gear_follows_zone", "수치는 이번 다락방에서 가장 멀리 간 지역({0})을 따라가요", "Numbers follow the farthest zone reached in this attic ({0})");
             Add("gear_synergy_waits", "(영웅을 기다리는 것 {0})", "({0} waiting for a hero)");
@@ -101,7 +101,7 @@ namespace RatRpg.Core
             Add("roll_3", "잘 뜸", "good");
             Add("roll_4", "아주 잘 뜸", "superb");
             Add("roll_tip", "막대가 길수록 잘 뜬 수치예요. 굴림은 장비를 얻을 때 정해지고 그대로 남아요", "The longer the bar, the better the roll. Rolls are set when gear is found and stay for good");
-            Add("next_to_melt", "더 좋은 것이 오면 이것이 녹아요 · 광석 +{0}", "Melts when something better comes · +{0} ore");
+            Add("next_to_melt", "더 나은 것을 주우면 이것부터 녹아요 · 광석 +{0}", "The first to melt when you find something better · +{0} ore");
             Add("stash_full", "가득: 낮은 것부터 녹아요", "Full: the lowest melts first");
             Add("stash_tip", "{0} 이상과 키워드 장비만 여기 남고, 나머지는 광석이 돼요\n가득 차면 값어치가 가장 낮은 것이 자리를 내주고 광석이 돼요\n값어치: 등급과 별이 높을수록, 키워드가 있으면 높아요. 옵션을 바꾼 장비와 주력 태그 조각은 끝까지 남아요", "Only {0} and up, and keyword gear, stay here; the rest becomes ore\nIn a full stash the least worthy piece makes room and becomes ore\nWorth: rarity, stars and keywords. Rerolled gear and pieces of the build tag go last");
             Add("migrate_along", "함께 가요", "You keep");
