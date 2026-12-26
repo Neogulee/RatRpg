@@ -878,6 +878,16 @@ public static partial class PreviewProgram
                     foreach (var t in FakeRuntime.All<Text>()) { told |= t.text.Contains("+77%"); other |= t.text.Contains("+20%") || t.text.Contains("+30%"); sum |= t.text.Contains(Loc.F("bag_overflow_n", 2, 25)); }
                 }
                 if (!told || other || !sum) throw new Exception("held news: best " + told + ", lesser ones " + other + ", bag's sum " + sum);
+                // out of a chest: the chest's line says the gain too, not two lines for one thing
+                FakeRuntime.Run(70f, 4);
+                long next = s.NextItemId; s.NextItemId = best.Id + 1;
+                RunnerEvent(up(best, 13.34));
+                RunnerEvent(new GameEvent { Type = GameEventType.ChestOpened, V = 1, S = "2" });
+                FakeRuntime.Run(0.4f);
+                ExpectOnScreen(Loc.Get("chest_title"), "chest line");
+                if (FakeRuntime.All<Text>().Count(t => t.text.Contains(NumberFormat.Short(1234) + "%")) != 1) throw new Exception("a chest's upgrade should be told once");
+                Shot("desk_clear_1920_gear_news_chest_" + lang);
+                s.NextItemId = next;
                 s.SetEquippedAt(seat, ItemSlot.Weapon, worn);
             }
             bool quiet0 = UiRoot.QuietToasts;

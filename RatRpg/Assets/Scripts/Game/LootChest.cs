@@ -100,21 +100,21 @@ namespace RatRpg.Unity
                 foreach (var m in G.S.Members) if (m != null && (newest == null || m.Id > newest.Id)) newest = m;
                 if (newest != null) return UiKit.Rich(Loc.Get("chest_title"), UiKit.Accent) + "  " + Loc.F("chest_toast_member", MemberDef.NameOf(newest));
             }
-            Item it = null; HeroClass? on = null;
+            Item it = null; int on = -1;
             long id = G.S.NextItemId - 1;
             for (int h = 0; h < G.PartySlots && it == null; h++) // party slots: a free seat wears gear too (F3b)
                 for (int sl = 0; sl < 3; sl++)
                 {
                     var x = G.SlotEquipped(h, (ItemSlot)sl);
-                    if (x != null && x.Id == id) { it = x; on = G.SlotClass(h); break; }
+                    if (x != null && x.Id == id) { it = x; on = h; break; }
                 }
             if (it == null) foreach (var x in G.S.Inventory) if (x.Id == id) it = x;
             if (it == null) return UiKit.Rich(Loc.Get("chest_title"), UiKit.Accent); // salvaged on a full bag: just say it happened
-            string who = on.HasValue ? ShortName(on.Value) : Loc.Get("chest_bag");
-            string gain = "";
-            if (_up != null && _up.Id == id) { gain = "  ·  " + UiKit.Rich(_up.Gain, UiKit.Good); _up = null; _upAt = Time.unscaledTime; } // one line says both
+            string who = on >= 0 ? GearTab.ShortName(G, on) : Loc.Get("chest_bag");
+            string gain = "", name = Loc.ItemName(it);
+            if (_up != null && _up.Id == id) { gain = "  ·  " + UiKit.Rich(_up.Gain, UiKit.Good); name = GearTab.BaseName(it); _up = null; _upAt = Time.unscaledTime; } // one line says both
             return UiKit.Rich(Loc.Get("chest_title"), UiKit.Accent) + "  " +
-                   Loc.F("chest_toast_picked", UiKit.Rich(Loc.ItemName(it), UiKit.RarityColors[(int)it.Rarity]) + Star(it), who) + gain;
+                   Loc.F("chest_toast_picked", UiKit.Rich(name, UiKit.RarityColors[(int)it.Rarity]) + Star(it), who) + gain;
         }
 
         // ------------------------------------------------------------------ gear news (gear-share-plan 4-6): an upgrade the party
@@ -167,10 +167,5 @@ namespace RatRpg.Unity
             }
         }
 
-        private static string ShortName(HeroClass h)
-        {
-            var parts = Loc.HeroName(h).Split(' ');
-            return parts[parts.Length - 1];
-        }
     }
 }

@@ -87,8 +87,8 @@ namespace RatRpg.Core
             Add("gear_stars_next", "지역 {0}부터 ★{1}", "★{1} from zone {0}");
             Add("gear_stars_after", "엔딩 뒤 ★{0}", "★{0} after the ending");
             Add("gear_stars_tip", "별은 깊은 지역에서 주운 장비일수록 많이 붙어요. 이사해도 그대로예요.", "Gear found deeper carries more stars. They stay when you move.");
-            Add("gear_upgrade_toast", "새 장비! {0} → {1} · 원정대 {2} +{3}%", "New gear! {0} → {1} · party {2} +{3}%");
-            Add("gear_upgrade_gain", "원정대 {0} +{1}%", "party {0} +{1}%");
+            Add("gear_upgrade_toast", "새 장비! {0} → {1} · 원정대 {2} +{3}%", "New gear! {0} → {1} · {2} +{3}%");
+            Add("gear_upgrade_gain", "원정대 {0} +{1}%", "{0} +{1}%");
             Add("gear_upgrade_dmg", "피해", "damage");
             Add("gear_upgrade_hp", "체력", "health");
             Add("gear_auto_rule", "주력 태그 조각은 두 배로 쳐요. 좋은 무기는 주로 때리는 영웅에게 가요.", "A piece of the build tag counts double. Good weapons go to whoever does the hitting.");

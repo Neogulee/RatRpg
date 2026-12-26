@@ -220,8 +220,9 @@ namespace RatRpg.Unity
             if (inBag && Gain(g, it, BestFor(g, it)) > 0)
             {
                 var up = UiKit.Image("Up", b.transform, UiKit.Bg); // a dark corner: the arrow reads on any picture (a pin's corner; the bag has no pins)
-                UiKit.PlaceAt(up.rectTransform, 0, 0, px, px, 14, 14, 0, 0);
-                var ut = UiKit.Text("T", up.transform, "▲", 11, TextAnchor.MiddleCenter, UiKit.Good);
+                float side = UpSide(b.transform);
+                UiKit.PlaceAt(up.rectTransform, 0, 0, px, px, side, side, 0, 0);
+                var ut = UiKit.Text("T", up.transform, "▲", side < 14 ? 7 : 11, TextAnchor.MiddleCenter, UiKit.Good);
                 UiKit.Place(ut.rectTransform, 0, 0, 1, 1, -1, -1, -1, -1);
             }
             if (it.Pinned)
@@ -253,13 +254,14 @@ namespace RatRpg.Unity
             var frame = UiKit.Image("Tile", parent, it == null ? new Color(1, 1, 1, 0.35f) : Color.white);
             frame.sprite = SpriteFactory.Get("frame_item_" + (it == null ? 0 : (int)it.Rarity));
             UiKit.PlaceAt(frame.rectTransform, 0.5f, 0.5f, 0, 0, size, size);
-            if (it != null) StarChip(parent, it.Stars, px);
-            if (it == null || !it.HasKeywords) return;
+            if (it == null) return;
+            if (!it.HasKeywords) { StarChip(parent, it.Stars, px); return; }
             var sheen = UiKit.Image("Keyword", parent, Color.white);
             sheen.sprite = SpriteFactory.Get("frame_item_keyword");
             UiKit.PlaceAt(sheen.rectTransform, 0.5f, 0.5f, 0, 0, size, size);
             var badge = LootArt.Pic("Tag", parent, LootArt.TagIcon(KeywordDef.TagOf(it.Keywords[0])), LootArt.Snap(parent, 1));
             UiKit.PlaceAt(badge.rectTransform, 1, 1, 1, 1, badge.rectTransform.sizeDelta.x, badge.rectTransform.sizeDelta.y, 1, 1);
+            StarChip(parent, it.Stars, px); // over the sheen's corner glint
         }
 
         // ---- how well a piece rolled: with gear kept for good this is all that sets two pieces of a rarity apart (12-26)
@@ -299,6 +301,9 @@ namespace RatRpg.Unity
         /// <summary>"★3" in the gear stars' colour; nothing for a piece without.</summary>
         public static string StarMark(int stars) { return stars > 0 ? UiKit.Rich("★" + stars, StarColor) : ""; }
 
+        /// <summary>The ▲ corner: smaller where the text is large, so the stars in the other corner keep their room.</summary>
+        private static float UpSide(Transform t) { return RosterKit.CanvasScale(t) > 1.8f ? 10f : 14f; }
+
         private static void StarChip(Transform tile, int stars, float px)
         {
             if (stars <= 0) return;
@@ -307,6 +312,7 @@ namespace RatRpg.Unity
             var t = UiKit.Text("StarsN", chip.transform, small ? stars.ToString() : "★" + stars, RosterKit.CanvasScale(tile) < 1.4f ? 10 : 7, TextAnchor.MiddleCenter, StarColor); // about 10 screen px, sharp
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             UiKit.Place(t.rectTransform, 0, 0, 1, 1);
+            if (RosterKit.TextWidth(t.text, t.font, t.fontSize) + 3 > 23 * px - UpSide(tile)) t.text = stars.ToString(); // two figures: the other corner has its own mark
             UiKit.PlaceAt(chip.rectTransform, 1, 0, -px, px, RosterKit.TextWidth(t.text, t.font, t.fontSize) + 3, t.fontSize + 2, 1, 0);
         }
 
@@ -320,7 +326,7 @@ namespace RatRpg.Unity
             int lo = ItemGen.StarFloor(g.S.Zone), cap = ItemGen.StarCap(g.S.Zone), all = Math.Max(cap, it.Stars);
             string mult = Loc.F("gear_stars_mult", ItemGen.StarsMult(it.Stars).ToString(it.Stars > 9 ? "0" : "0.#", System.Globalization.CultureInfo.InvariantCulture));
             string row = UiKit.Rich(new string('★', it.Stars), StarColor) + UiKit.Rich(new string('☆', all - it.Stars), UiKit.TextDim);
-            string few = UiKit.Rich("★ " + it.Stars, StarColor) + UiKit.Rich(" / " + all, UiKit.TextDim);
+            string few = UiKit.Rich("★ " + it.Stars, StarColor) + (cap > it.Stars ? UiKit.Rich(" / " + cap, UiKit.TextDim) : "");
             var r = UiKit.Row("StarRow", _detail, 20, UiKit.WithAlpha(UiKit.Bg, 0f));
             r.GetComponent<Image>().raycastTarget = true;
             UiKit.Tooltip(r, () => UiKit.Rich(Loc.F("gear_stars", it.Stars, mult.Substring(mult.LastIndexOf('×') + 1)), StarColor) + "\n" + Loc.Get("gear_stars_tip"));
