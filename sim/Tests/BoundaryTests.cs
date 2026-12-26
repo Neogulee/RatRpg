@@ -279,7 +279,7 @@ namespace RatRpg.Sim
             // epic charms with nothing on them: worth keeping by rarity, never an upgrade for anyone
             for (int i = 0; i < Balance.InventoryCap + 10; i++) g.ReceiveItem(new Item { Id = g.S.NextItemId++, Slot = ItemSlot.Charm, Rarity = Rarity.Epic, Zone = 1 });
             A.Eq(Balance.InventoryCap, g.S.Inventory.Count);
-            A.Near(oreBefore + 10 * Math.Round(Balance.SalvageOre[(int)Rarity.Epic] * (1 + 0.15 * 5)), g.S.Ore, 1e-9, "the ten that did not fit were salvaged");
+            A.Near(oreBefore + 10 * Math.Round(Balance.SalvageOre[(int)Rarity.Epic] * (1 + Balance.SalvageOrePerZone * 5)), g.S.Ore, 1e-9, "the ten that did not fit were salvaged");
             // chests into a full bag: worn or salvaged, the bag never grows past its cap
             for (int i = 0; i < 40; i++) { g.GainChest(g.S.Zone); A.True(g.S.Inventory.Count <= Balance.InventoryCap, "bag at " + g.S.Inventory.Count); }
             // wearing something from a full bag: whatever is displaced is worn elsewhere, kept or salvaged — the bag never overflows

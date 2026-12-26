@@ -201,7 +201,7 @@ namespace RatRpg.Sim
         {
             L("## 4. 광석 흐름");
             L("");
-            L("| 봇 | 구간 | 시간당 광석 | 처치 | 분해 | 이주 때 녹임(보상) | 캠프 | 주문 |");
+            L("| 봇 | 구간 | 시간당 광석 | 처치 | 분해 | 이주 보상(12-26 전에는 녹임) | 캠프 | 주문 |");
             L("|---|---|---|---|---|---|---|---|");
             var lv = new StringBuilder();
             const double every = 60; // fine enough to tell 5 % of an hour

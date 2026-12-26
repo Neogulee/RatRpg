@@ -91,8 +91,8 @@ namespace RatRpg.Unity
             double before = Game.AcornDamageMult(g.S.Acorns), after = Game.AcornDamageMult(g.S.Acorns + g.PendingAcorns());
             _ui.ShowPopup(Loc.Get("migrate_title"), Loc.F("migrate_confirm", NumberFormat.Short(g.PendingAcorns()))
                 + "\n" + UiKit.Rich(Loc.F("migrate_gain", NumberFormat.Short(before), NumberFormat.Short(after), NumberFormat.Short(after / before)), UiKit.Good)
-                + "\n" + UiKit.Rich(KeepsLine(g), UiKit.TextDim)
-                + "\n" + Loc.Get("migrate_desc"),
+                + (g.MigrationOre() > 0 ? "\n" + UiKit.Rich(Loc.F("migrate_ore", NumberFormat.Short(g.MigrationOre())), UiKit.Good) : "")
+                + "\n" + Loc.Get("migrate_desc"), // gear comes along: said there
                 Loc.Get("ok"), () => g.Prestige(), Loc.Get("cancel"), null);
         }
 

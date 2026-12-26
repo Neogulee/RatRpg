@@ -214,7 +214,7 @@ namespace RatRpg.Sim
             {
                 var g = new Game(SaveCodec.Deserialize(save));
                 int moves = g.S.Prestiges, seen = 0, zone = g.S.GearZone;
-                for (double t = 0; t < 5400; t += dt)
+                for (double t = 0; t < 3 * 3600; t += dt)
                 {
                     g.Tick(dt); g.Events.Clear();
                     if (g.S.GearZone == zone) continue;

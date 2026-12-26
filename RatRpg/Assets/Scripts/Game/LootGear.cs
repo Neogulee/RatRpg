@@ -173,7 +173,7 @@ namespace RatRpg.Unity
                 var up = UiKit.Image("Up", b.transform, UiKit.Bg); // a dark corner: the arrow reads on any picture
                 UiKit.PlaceAt(up.rectTransform, 1, 0, -px, px, 14, 14, 1, 0);
                 var ut = UiKit.Text("T", up.transform, "▲", 11, TextAnchor.MiddleCenter, UiKit.Good);
-                UiKit.Place(ut.rectTransform, 0, 0, 1, 1, -2, 0, -2, 0);
+                UiKit.Place(ut.rectTransform, 0, 0, 1, 1, -2, -2, -2, -2);
             }
             if (it.Id == _flashId) TileFlash.On(b.transform);
             UiKit.Tooltip(b, () => Describe(it, _ui.Game.ForgeMult));
