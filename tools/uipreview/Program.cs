@@ -42,6 +42,7 @@ public static partial class PreviewProgram
         var fresh = new GameState { RngState = seed };
         File.WriteAllText(Path.Combine(FakeRuntime.DataPath, "save.json"), SaveCodec.Serialize(fresh));
 
+        PlayerPrefs.SetInt("panel_open", 1); // the menu was open when the game was last closed: it must not come back by itself (UI-34)
         // what Unity does at startup
         typeof(Bootstrap).GetMethod("Init", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, null);
         FakeRuntime.Run(3);

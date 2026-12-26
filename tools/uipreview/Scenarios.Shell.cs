@@ -43,7 +43,6 @@ public static partial class PreviewProgram
         Runner.enabled = false; // nothing of the fight's own may come between
         try
         {
-            StartsFolded(wrong);
             PopupHearsKeys(wrong);
             TipsBesideCards(wrong);
             NoticesOnShortStrips(wrong);
@@ -57,24 +56,6 @@ public static partial class PreviewProgram
         ClearNotices();
         FakeRuntime.Run(0.4f);
         if (wrong.Count > 0) throw new Exception("shell: " + wrong.Count + " wrong\n  " + string.Join("\n  ", wrong.Take(40)));
-    }
-
-    /// <summary>A menu left open does not come back with the next start (UI-34).</summary>
-    private static void StartsFolded(List<string> wrong)
-    {
-        PlayerPrefs.SetInt("panel_open", 1);
-        var go = new GameObject("SecondStart");
-        var second = go.AddComponent<UiRoot>();
-        var first = UiRoot.Current;
-        second.Init(Runner);
-        if (UiRoot.PanelOpen) wrong.Add("a menu left open is open again at the next start");
-        // away with it: the tour goes on with the first one
-        Runner.OnEvent -= (Action<GameEvent>)Delegate.CreateDelegate(typeof(Action<GameEvent>), second, typeof(UiRoot).GetMethod("HandleEvent", BindingFlags.NonPublic | BindingFlags.Instance));
-        Runner.WorldRectChanged -= (Action)Delegate.CreateDelegate(typeof(Action), second, typeof(UiRoot).GetMethod("ApplyPanelLayout", BindingFlags.NonPublic | BindingFlags.Instance));
-        UnityEngine.Object.DestroyImmediate(go);
-        typeof(UiRoot).GetProperty("Current").GetSetMethod(true).Invoke(null, new object[] { first });
-        first.SetPanelOpen(false, -1);
-        FakeRuntime.Run(0.2f);
     }
 
     private static void Key(string name)
