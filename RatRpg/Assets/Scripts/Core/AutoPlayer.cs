@@ -257,9 +257,9 @@ namespace RatRpg.Core
                 double sc = 0;
                 for (int c = 0; c < HeroDef.Count; c++)
                 {
-                    if (!g.S.IsHired((HeroClass)c)) continue;
+                    if ((g.S.HeroesEverHired & (1 << c)) == 0) continue; // not "hired now": gear waits for its hero after a migration
                     for (int f = c == 0 ? HeroDef.Count : g.PartySlots; f < g.PartySlots; f++) // free slots, counted once
-                        for (int sl = 0; sl < 3; sl++) { var it = g.S.GetEquippedAt(f, (ItemSlot)sl); if (it != null) foreach (var k in it.Keywords) if ((int)KeywordDef.TagOf(k) == t) sc++; }
+                        for (int sl = 0; sl < 3 && !g.SlotEmpty(f); sl++) { var it = g.S.GetEquippedAt(f, (ItemSlot)sl); if (it != null) foreach (var k in it.Keywords) if ((int)KeywordDef.TagOf(k) == t) sc++; }
                     for (int sl = 0; sl < 3; sl++) { var it = g.S.GetEquipped((HeroClass)c, (ItemSlot)sl); if (it != null) foreach (var k in it.Keywords) if ((int)KeywordDef.TagOf(k) == t) sc++; }
                     foreach (var m in g.Members) if ((int)m.Class == c && m.Tag.HasValue && (int)m.Tag.Value == t) { sc += 1; break; }
                 }

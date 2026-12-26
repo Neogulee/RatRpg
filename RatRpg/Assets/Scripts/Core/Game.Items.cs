@@ -71,7 +71,7 @@ namespace RatRpg.Core
                 var h = Heroes[i].Class;
                 var cur = S.GetEquippedAt(i, it.Slot);
                 if (cur != null && cur.Pinned) continue; // the player's own pick stays
-                if (cur != null && BreaksSynergy(i, cur, it)) continue;
+                if (cur != null && BreaksSynergy(cur, it)) continue;
                 double gain = EquipScore(it, h) - (cur == null ? 0 : EquipScore(cur, h));
                 if (gain > bestGain) { bestGain = gain; best = i; }
             }
@@ -85,24 +85,20 @@ namespace RatRpg.Core
         /// stays for good now, so a build is worth keeping: auto-equip never does that. Tags the player did not ask for may give
         /// way to a piece of the tag they did (the focus tag).
         /// </summary>
-        private bool BreaksSynergy(int slot, Item cur, Item it)
+        private bool BreaksSynergy(Item cur, Item it)
         {
             if (Balance.AutoEquipKeepsTiers == 0 || !cur.HasKeywords) return false;
             int change = 0;
             for (int t = 0; t < KeywordDef.TagCount; t++)
             {
                 var tag = (KeywordTag)t;
-                int now = TagTier(tag), then = KeywordDef.Tier(TagCountIfSlot(tag, slot, it));
-                if (S.FocusTag >= 0 && t != S.FocusTag && then < now && HasTag(it, S.FocusTag)) continue;
+                int off = TagsOn(cur, tag), on = TagsOn(it, tag);
+                if (off == on) continue;
+                int count = BuildTagCount(tag), now = KeywordDef.Tier(count), then = KeywordDef.Tier(count - off + on); // the build, not who happens to be hired yet
+                if (S.FocusTag >= 0 && t != S.FocusTag && then < now && TagsOn(it, (KeywordTag)S.FocusTag) > 0) continue;
                 change += then - now;
             }
             return change < 0;
-        }
-
-        private static bool HasTag(Item it, int tag)
-        {
-            foreach (var k in it.Keywords) if (k != Keyword.None && (int)KeywordDef.TagOf(k) == tag) return true;
-            return false;
         }
 
         /// <summary>Item.Score as auto-equip sees it: keywords of the player's focus tag count extra.</summary>
@@ -153,7 +149,6 @@ namespace RatRpg.Core
         {
             var old = S.GetEquippedAt(slot, it.Slot);
             Wear(slot, it);
-            RefreshKeywords(); // the next pick goes by the tags as they are now
             if (old != null)
             {
                 // the old item may fit someone else

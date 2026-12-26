@@ -95,7 +95,7 @@ namespace RatRpg.Sim
         }
     }
 
-    public sealed class Reclimb { public double Time; public int Before; public int At5 = -1, At15 = -1; }
+    public sealed class Reclimb { public double Time; public int Before; public int At5 = -1, At15 = -1; public int[] Build, Build15; /* keyword pieces worn, sum of synergy tiers: before the move and 15 min after */ }
 
     public static class Runner
     {
@@ -228,6 +228,7 @@ namespace RatRpg.Sim
         public static RunResult Run(Persona p, double hours, ulong seed, double dt = 0.2, double sampleEvery = 300, Action<Game> watch = null)
         {
             int bossStage = 0; double bossLeft = 0;
+            double buildAt = 0; var build = new int[2];
             AutoPlayer.FreeSlotClass = p.FreeSlotClass;
             var g = Game.NewGame(seed);
             if (p.HeroWeights != null) g.S.HeroAutoWeights = (double[])p.HeroWeights.Clone();
@@ -273,10 +274,13 @@ namespace RatRpg.Sim
                 else if (bossStage > 0) { if (g.S.Stage == bossStage + 1) res.FrontierBossClockUsed.Add(1 - bossLeft); bossStage = 0; }
                 if (p.NoGear || p.NoGearKeepOre) StripGear(g, p.NoGearKeepOre);
                 if (watch != null) watch(g);
+                if (g.S.PlayTime >= buildAt && g.S.RunTime > 60) { buildAt = g.S.PlayTime + 60; build = BuildOf(g); }
                 if (res.Reclimbs.Count > 0)
                 {
                     var rc = res.Reclimbs[res.Reclimbs.Count - 1];
                     if (rc.At5 < 0 && g.S.RunTime >= 300 && g.S.RunTime < 330) rc.At5 = g.S.MaxStage;
+                    if (rc.Build == null) rc.Build = build;
+                    if (rc.At15 < 0 && g.S.RunTime >= 900 && g.S.RunTime < 930) rc.Build15 = BuildOf(g);
                     if (rc.At15 < 0 && g.S.RunTime >= 900 && g.S.RunTime < 930) rc.At15 = g.S.MaxStage;
                 }
 
@@ -336,6 +340,26 @@ namespace RatRpg.Sim
             res.MembersAtEnd = g.Members.Count;
             res.OrderStamps = g.S.OrderStamps;
             return res;
+        }
+
+        /// <summary>Keyword pieces worn (heroes not hired yet included) and the synergy tiers that makes, summed over the tags.</summary>
+        public static int[] BuildOf(Game g)
+        {
+            int pieces = 0; var tags = new int[KeywordDef.TagCount];
+            for (int i = 0; i < g.PartySlots; i++)
+            {
+                if (g.SlotEmpty(i)) continue;
+                for (int k = 0; k < 3; k++)
+                {
+                    var it = g.S.GetEquippedAt(i, (ItemSlot)k);
+                    if (it == null || !it.HasKeywords) continue;
+                    pieces++;
+                    foreach (var kw in it.Keywords) tags[(int)KeywordDef.TagOf(kw)]++;
+                }
+                var m = g.SlotMember(i); if (m != null && m.Tag.HasValue) tags[(int)m.Tag.Value]++;
+            }
+            int tiers = 0; foreach (var n in tags) tiers += KeywordDef.Tier(n);
+            return new[] { pieces, tiers };
         }
 
         private static void Drain(Game g, RunResult res, bool online, ref int lastMax, ref double lastProgressTime)
