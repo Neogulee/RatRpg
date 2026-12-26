@@ -566,6 +566,7 @@ public static partial class PreviewProgram
         ExpectText(Loc.Get("menu_title"), "menu title bar");
         Shot("desk_clear_1920_menu");
         var drag = FakeRuntime.All<RatRpg.Unity.MenuDrag>().First();
+        drag.OnPointerDown(null);
         float x0 = menu.WorldRect.x, dx = Math.Min(300, x0 - 20); // the bigger "normal" text size leaves less room at the sides
         drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(-dx * FakeRuntime.CanvasScale, 400 * FakeRuntime.CanvasScale) });
         FakeRuntime.Run(0.1f);
@@ -579,7 +580,7 @@ public static partial class PreviewProgram
         drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(99999, 99999) });
         FakeRuntime.Run(0.1f);
         if (menu.WorldRect.x + menu.WorldRect.width > Screen.width / FakeRuntime.CanvasScale + 0.5f || menu.WorldRect.y + menu.WorldRect.height > Screen.height / FakeRuntime.CanvasScale + 0.5f) throw new Exception("menu dragged off the window");
-        PlayerPrefs.DeleteKey("menu_dx"); PlayerPrefs.DeleteKey("menu_dy");
+        foreach (var key in new[] { "menu_dropped", "menu_left", "menu_top" }) PlayerPrefs.DeleteKey(key);
         UnityEngine.InputSystem.Keyboard.Pressed.Add("escape");
         FakeRuntime.Run(0.05f);
         UnityEngine.InputSystem.Keyboard.Pressed.Clear();

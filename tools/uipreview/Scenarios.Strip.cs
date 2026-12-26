@@ -39,7 +39,7 @@ public static partial class PreviewProgram
         ui.SetTransparent(true);
         FakeRuntime.ClearBackground = true;
         MarchTogether();
-        MenuKeepsOffTheStrip();
+        MenuStandsOnItsOwn();
         FrameGarbage();
         Screen.width = 1312; Screen.height = 1032;
         foreach (string lang in new[] { "ko", "en" })
@@ -96,21 +96,86 @@ public static partial class PreviewProgram
         g.TransitionTimer = 0;
     }
 
-    /// <summary>The menu never rests on the strip while there is room on either side (docked low or high, floating, dragged onto it).</summary>
-    private static void MenuKeepsOffTheStrip()
+    /// <summary>
+    /// A menu the user never moved opens beside the strip while there is room; once open it stands on the screen: the strip
+    /// is dragged up, down and under it without moving or resizing it (user 12-26), and a dropped menu stays where it was put.
+    /// </summary>
+    private static void MenuStandsOnItsOwn()
     {
         float k = UiRoot.TextScales[1], W = 1920 / k, H = 1032 / k, strip = UiRoot.BattleH / k;
-        foreach (float at in new[] { 0f, 150f, 732f }) // strip's bottom edge in px: docked, floating, at the top
-            foreach (float drag in new[] { 0f, -400f, -900f, 300f, 900f })
+        foreach (float at in new[] { 0f, 150f, 366f, 732f }) // strip's bottom edge in px: docked, floating, no room on either side, at the top
+        {
+            float s0 = at / k, s1 = s0 + strip;
+            var m = UiRoot.MenuHome(W, H, s0, s1);
+            string when = "menu opened with the strip at " + at;
+            Want(m.y >= 0 && m.y + m.height <= H, when + " leaves the screen: " + m);
+            if (H - s1 - 12 >= UiRoot.MenuMinH || s0 - 12 >= UiRoot.MenuMinH) Want(m.y >= s1 || m.y + m.height <= s0, when + " lies on the strip: " + m);
+        }
+
+        string[] keys = { "strip_edge", "strip_y", "strip_margin_l", "strip_margin_r", "menu_dropped", "menu_left", "menu_top" };
+        foreach (var key in keys) PlayerPrefs.DeleteKey(key);
+        var ui = FakeRuntime.All<UiRoot>().First();
+        bool runnerClear = ui.Runner.Transparent;
+        ui.Runner.Transparent = true;
+        Screen.width = 1920; Screen.height = 1032;
+        FakeRuntime.Run(0.4f);
+        ui = FakeRuntime.All<UiRoot>().First();
+        Want(ui.Runner.FullCanvas, "no full canvas to drag the strip in");
+        Func<Rect> menu = () => ScreenRect(FakeRuntime.All<RectTransform>().First(r => r.gameObject.name == "Menu"));
+        Func<Rect> battle = () => ScreenRect((RectTransform)FakeRuntime.All<BattleView>().First().transform);
+        Func<Rect, Rect, bool> same = (a, b) => Math.Abs(a.x - b.x) < 0.01f && Math.Abs(a.y - b.y) < 0.01f && Math.Abs(a.width - b.width) < 0.01f && Math.Abs(a.height - b.height) < 0.01f;
+        Action<string> dragStripAbout = what =>
+        {
+            var m0 = menu(); var b0 = battle();
+            var handle = FakeRuntime.All<WindowDragHandle>().First();
+            WindowTools.SimulatedCursorX = 900; WindowTools.SimulatedCursorY = 1000;
+            handle.OnPointerDown(null);
+            bool crossed = false;
+            for (int up = 50; up <= 700; up += 50)
             {
-                float s0 = at / k, s1 = s0 + strip;
-                var m = UiRoot.MenuSpot(W, H, s0, s1, 320 / k, 1600 / k, new Vector2(0, drag));
-                string when = "menu with the strip at " + at + ", dragged " + drag;
-                Want(m.y >= 0 && m.y + m.height <= H, when + " leaves the screen: " + m);
-                if (H - s1 - 12 >= UiRoot.MenuMinH || s0 - 12 >= UiRoot.MenuMinH) Want(m.y >= s1 || m.y + m.height <= s0, when + " lies on the strip: " + m);
+                WindowTools.SimulatedCursorY = 1000 - up;
+                handle.OnDrag(null);
+                FakeRuntime.Run(1f / 30f);
+                Want(same(menu(), m0), what + ": the menu moved with the strip " + up + " px up: " + m0 + " -> " + menu());
+                crossed |= Cross(menu(), battle());
             }
-        var aside = UiRoot.MenuSpot(3000, 700, 0, 300, 0, 1000, new Vector2(900, -900));
-        Want(aside.y < 300 && aside.x >= 1000, "a menu beside a short strip should stay where it was dragged: " + aside);
+            WindowTools.SimulatedCursorY = 1000 - 350;
+            handle.OnDrag(null);
+            handle.OnPointerUp(null);
+            FakeRuntime.Run(0.2f);
+            Want(crossed && Math.Abs(battle().y - b0.y - 350) < 1.5f, what + ": the strip was not dragged under the menu, it is at " + battle());
+            Want(same(menu(), m0), what + ": the menu moved when the strip was let go: " + m0 + " -> " + menu());
+        };
+        Action dockStrip = () => { foreach (var key in keys.Take(4)) PlayerPrefs.DeleteKey(key); FakeRuntime.Run(0.2f); };
+
+        ui.SetPanelOpen(true, 2);
+        FakeRuntime.Run(0.2f);
+        Want(!Cross(menu(), battle()), "a menu opens over the strip: " + menu() + " / " + battle());
+        dragStripAbout("a menu where it opened");
+        Shot("desk_clear_1920_strip_under_menu");
+        dockStrip();
+
+        // dropped by the user: it may lie on the strip, and is there again after closing, wherever the strip went meanwhile
+        var bar = FakeRuntime.All<MenuDrag>().First();
+        var home = menu();
+        bar.OnPointerDown(null);
+        bar.OnDrag(new UnityEngine.EventSystems.PointerEventData(null) { delta = new Vector2(-150, -200) });
+        FakeRuntime.Run(0.1f);
+        var dropped = menu();
+        Want(Math.Abs(dropped.x - (home.x - 150)) < 1.5f && Math.Abs(dropped.y - (home.y - 200)) < 1.5f, "the menu does not follow its title bar onto the strip: " + home + " -> " + dropped);
+        dragStripAbout("a dropped menu");
+        ui.SetPanelOpen(false, -1);
+        FakeRuntime.Run(0.1f);
+        dockStrip();
+        ui.SetPanelOpen(true, 2);
+        FakeRuntime.Run(0.1f);
+        var again = menu();
+        Want(Math.Abs(again.x - dropped.x) < 1.5f && Math.Abs(again.y - dropped.y) < 1.5f && Math.Abs(again.height - dropped.height) < 1.5f, "a dropped menu came back elsewhere: " + dropped + " -> " + again);
+
+        ui.SetPanelOpen(false, -1);
+        foreach (var key in keys) PlayerPrefs.DeleteKey(key);
+        ui.Runner.Transparent = runnerClear;
+        FakeRuntime.Run(0.3f);
     }
 
     /// <summary>A quiet fight must not leave much garbage a frame (12-25: 1.7 KB, a collection every few minutes for a game that sits there all day).</summary>

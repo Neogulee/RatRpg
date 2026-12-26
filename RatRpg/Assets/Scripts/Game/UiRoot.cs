@@ -357,18 +357,44 @@ namespace RatRpg.Unity
         private float _laidOver = -1;
         private WinRect _laidWorld;
 
-        /// <summary>Where the user dragged the menu to, as an offset from its home spot (kept between runs).</summary>
-        private static Vector2 MenuOffset
+        // The menu stands on the screen, not on the strip (user 12-26: moving the battle dragged the menu along). Its place
+        // is settled when it opens, when the user drags it, and when the window or the text size changes; never because the
+        // strip moved. The two may overlap: the menu is on top, and its own title bar and close button move it away.
+        private Rect _menuAt;              // in the menu canvas's units, origin bottom-left
+        private bool _menuPlaced;          // false while closed: the next opening finds a place
+        private Vector3 _menuPlacedFor;    // canvas width, height and scale it was placed for
+        private Vector2 _menuDrag;         // title bar's top-left in screen px, as far as the cursor asks (may be off the screen)
+
+        /// <summary>The spot the user dragged the menu to: its top-left corner in screen px (kept between runs), or null.</summary>
+        private static Vector2? MenuDropped
         {
-            get { return new Vector2(PlayerPrefs.GetInt("menu_dx", 0), PlayerPrefs.GetInt("menu_dy", 0)); }
-            set { PlayerPrefs.SetInt("menu_dx", Mathf.RoundToInt(value.x)); PlayerPrefs.SetInt("menu_dy", Mathf.RoundToInt(value.y)); PlayerPrefs.Save(); }
+            get
+            {
+                if (PlayerPrefs.GetInt("menu_dropped", 0) == 0) return null;
+                return new Vector2(PlayerPrefs.GetInt("menu_left", 0), PlayerPrefs.GetInt("menu_top", 0));
+            }
+            set
+            {
+                PlayerPrefs.SetInt("menu_dropped", value.HasValue ? 1 : 0);
+                if (value.HasValue) { PlayerPrefs.SetInt("menu_left", Mathf.RoundToInt(value.Value.x)); PlayerPrefs.SetInt("menu_top", Mathf.RoundToInt(value.Value.y)); }
+                PlayerPrefs.Save();
+            }
+        }
+
+        /// <summary>The title bar was pressed: a drag starts from where the menu is.</summary>
+        public void BeginMenuDrag()
+        {
+            float k = Mathf.Max(0.01f, OverScale);
+            _menuDrag = new Vector2(_menuAt.x * k, (_menuAt.y + _menuAt.height) * k);
         }
 
         /// <summary>The title bar was dragged by <paramref name="delta"/> screen pixels.</summary>
         public void DragMenu(Vector2 delta)
         {
             float k = Mathf.Max(0.01f, OverScale);
-            MenuOffset = MenuOffset + new Vector2(delta.x / k, delta.y / k);
+            _menuDrag += delta;
+            _menuAt = MenuAt(_overRoot.rect.width, _overRoot.rect.height, _menuAt.width, _menuAt.height, _menuDrag.x / k, _menuDrag.y / k);
+            MenuDropped = new Vector2(_menuAt.x * k, (_menuAt.y + _menuAt.height) * k);
             ApplyPanelLayout();
         }
 
@@ -387,31 +413,37 @@ namespace RatRpg.Unity
             if (open && tab >= 0) _panel.Select(tab);
         }
 
+        private const float MenuGap = 8f, MenuEdge = 4f;
+
         /// <summary>
-        /// Where the menu goes, in its own canvas's units: just above the strip, or just below it when the strip hangs at the
-        /// top or floats high; shorter rather than over the strip while it stays comfortable. Dragged somewhere the user
-        /// likes, it still never comes to rest on the strip: it slides to the nearer side (12-25: a menu once dragged down
-        /// covered the dock for good). Only when neither side has room does it lie over the battle.
+        /// Where a menu the user never moved opens, in its own canvas's units: just above the strip, or just below it when
+        /// the strip hangs at the top or floats high; shorter rather than over the strip while it stays comfortable. Only
+        /// when neither side has room does it open over the battle.
         /// </summary>
-        public static Rect MenuSpot(float W, float H, float strip0, float strip1, float left, float right, Vector2 off)
+        public static Rect MenuHome(float W, float H, float strip0, float strip1)
         {
-            const float gap = 8f, edge = 4f;
             float w = Mathf.Min(MenuW, W - 16), h = Mathf.Min(MenuH, H - 8);
-            float above = H - strip1 - gap - edge, below = strip0 - gap - edge;
-            bool roomAbove = above >= MenuMinH, roomBelow = below >= MenuMinH;
-            float home = H - h - edge;
-            if (roomAbove) { h = Mathf.Min(h, above); home = strip1 + gap; }
-            else if (roomBelow) { h = Mathf.Min(h, below); home = strip0 - gap - h; }
-            float x = Mathf.Clamp((W - w) / 2 + off.x, edge, Mathf.Max(edge, W - w - edge));
-            float y = Mathf.Clamp(home + off.y, edge, Mathf.Max(edge, H - h - edge));
-            bool over = y < strip1 + gap && y + h > strip0 - gap && x < right && x + w > left;
-            if (over && (roomAbove || roomBelow))
-            {
-                bool fitsBelow = below >= h;
-                float up = strip1 + gap, down = strip0 - gap - h;
-                y = roomAbove && (!fitsBelow || Mathf.Abs(up - y) <= Mathf.Abs(y - down)) ? up : down;
-            }
-            return new Rect(x, y, w, h);
+            float above = H - strip1 - MenuGap - MenuEdge, below = strip0 - MenuGap - MenuEdge;
+            float y = H - h - MenuEdge;
+            if (above >= MenuMinH) { h = Mathf.Min(h, above); y = strip1 + MenuGap; }
+            else if (below >= MenuMinH) { h = Mathf.Min(h, below); y = strip0 - MenuGap - h; }
+            return MenuAt(W, H, w, h, (W - w) / 2, y + h);
+        }
+
+        /// <summary>A menu of this size with its top-left corner here, kept whole on the screen.</summary>
+        public static Rect MenuAt(float W, float H, float w, float h, float left, float top)
+        {
+            return new Rect(Mathf.Clamp(left, MenuEdge, Mathf.Max(MenuEdge, W - w - MenuEdge)), Mathf.Clamp(top - h, MenuEdge, Mathf.Max(MenuEdge, H - h - MenuEdge)), w, h);
+        }
+
+        /// <summary>
+        /// A dropped menu's height: what fits beside a strip docked at the screen's edge, wherever the strip is now, so the
+        /// menu neither moves nor changes size with it.
+        /// </summary>
+        public static float MenuDroppedHeight(float H, float stripH)
+        {
+            float beside = H - stripH - MenuGap - MenuEdge;
+            return Mathf.Min(Mathf.Min(MenuH, H - 8), beside >= MenuMinH ? beside : MenuH);
         }
 
         private void ApplyPanelLayout()
@@ -439,10 +471,17 @@ namespace RatRpg.Unity
             float battleTop = (_battleRt.offsetMax.y > 0 && Runner != null && Runner.FullCanvas ? _battleRt.offsetMax.y : Mathf.Min(size.y, BattleH)) * UiZoom / OverScale;
             bool full = Runner != null && Runner.FullCanvas && _battleRt.offsetMax.y > 0;
             float strip0 = full ? _battleRt.offsetMin.y * UiZoom / OverScale : 0f;
-            float left = full ? _battleRt.offsetMin.x * UiZoom / OverScale : 0f, right = full ? _battleRt.offsetMax.x * UiZoom / OverScale : W;
-            var m = MenuSpot(W, H, strip0, battleTop, left, right, MenuOffset);
-            float x = m.x, y = m.y, w = m.width, h = m.height;
-            UiKit.PlaceAt(_menuRt, 0, 0, x, y, w, h, 0, 0);
+            var fits = new Vector3(W, H, OverScale);
+            if (!_menuPlaced || !fits.Equals(_menuPlacedFor))
+            {
+                var at = MenuDropped;
+                _menuAt = at.HasValue
+                    ? MenuAt(W, H, Mathf.Min(MenuW, W - 16), MenuDroppedHeight(H, battleTop - strip0), at.Value.x / OverScale, at.Value.y / OverScale)
+                    : MenuHome(W, H, strip0, battleTop);
+                _menuPlacedFor = fits;
+            }
+            _menuPlaced = open;
+            UiKit.PlaceAt(_menuRt, 0, 0, _menuAt.x, _menuAt.y, _menuAt.width, _menuAt.height, 0, 0);
             _menuRt.gameObject.SetActive(open);
             _laidOver = _overRoot.rect.width;
         }
@@ -868,9 +907,10 @@ namespace RatRpg.Unity
     }
 
     /// <summary>The menu window's title bar: drag to move it (the spot is remembered).</summary>
-    public sealed class MenuDrag : MonoBehaviour, IDragHandler
+    public sealed class MenuDrag : MonoBehaviour, IPointerDownHandler, IDragHandler
     {
         public UiRoot Ui;
+        public void OnPointerDown(PointerEventData eventData) { if (Ui != null) Ui.BeginMenuDrag(); }
         public void OnDrag(PointerEventData eventData) { if (Ui != null) Ui.DragMenu(eventData.delta); }
     }
 }
