@@ -690,6 +690,7 @@ public static partial class PreviewProgram
             if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Slot") != 18) throw new Exception("six rats, " + FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Slot") + " tiles");
             ExpectOnScreen(MemberDef.NameOf(g.SlotMember(4)), "the free seat's card");
             ExpectOnScreen(Loc.Get("stash_full"), "what a full stash does");
+            if (g.NextToMelt() == null || FakeRuntime.All<Image>().Count(i => i.gameObject.name == "NextToMelt") != 1) throw new Exception("a full stash should mark the one piece that goes next");
             if (!FakeRuntime.HoverNamed("Quality") && Active("Quality")) throw new Exception("no help on the roll");
             Named("Item", 1).onClick.Invoke(); FakeRuntime.Run(0.3f);
             if (FakeRuntime.All<Button>().Count(b => b.gameObject.name == "Equip") != 6) throw new Exception("one equip button per rat on the expedition");

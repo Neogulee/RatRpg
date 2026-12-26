@@ -198,6 +198,7 @@ namespace RatRpg.Unity
             float px = Fit(_list, 8 * 24, ListW - 8 * TileGap), tile = 24 * px;
             int perRow = Mathf.Max(1, (int)((ListW + TileGap) / (tile + TileGap)));
             RectTransform row = null;
+            _next = g.NextToMelt();
             for (int n = 0; n < Balance.InventoryCap; n++)
             {
                 if (n % perRow == 0) row = UiKit.Row("Bag", _list, tile + 2, UiKit.WithAlpha(UiKit.Bg, 0f));
@@ -206,6 +207,8 @@ namespace RatRpg.Unity
                 else UiKit.PlaceAt(UiKit.Image("Free", row, UiKit.WithAlpha(UiKit.Bg, 0.55f)).rectTransform, 0, 0, x + px, 1 + px, tile - 2 * px, tile - 2 * px, 0, 0);
             }
         }
+
+        private Item _next; // a full bag: the piece that makes room for the next better one
 
         private void TileButton(string name, Transform parent, Item it, ItemSlot slot, float px, float x, float y, bool inBag)
         {
@@ -225,6 +228,15 @@ namespace RatRpg.Unity
                 var ut = UiKit.Text("T", up.transform, "▲", side < 14 ? 7 : 11, TextAnchor.MiddleCenter, UiKit.Good);
                 UiKit.Place(ut.rectTransform, 0, 0, 1, 1, -1, -1, -1, -1);
             }
+            bool goes = inBag && it == _next;
+            if (goes)
+            {
+                // an ore lump in the free corner: this is what it will turn into
+                var mark = UiKit.Image("NextToMelt", b.transform, UiKit.Bg);
+                var lump = LootArt.Pic("Lump", mark.transform, "icon_ore", LootArt.Snap(mark.transform, 1));
+                UiKit.PlaceAt(mark.rectTransform, 0, 1, px, -px, lump.rectTransform.sizeDelta.x + 2, lump.rectTransform.sizeDelta.y + 2, 0, 1);
+                UiKit.PlaceAt(lump.rectTransform, 0.5f, 0.5f, 0, 0, lump.rectTransform.sizeDelta.x, lump.rectTransform.sizeDelta.y);
+            }
             if (it.Pinned)
             {
                 var pin = UiKit.Image("Pinned", b.transform, UiKit.Bg); // same dark corner: put on by hand, stays
@@ -233,7 +245,7 @@ namespace RatRpg.Unity
                 UiKit.PlaceAt(art.rectTransform, 0.5f, 0.5f, 0, 0, art.rectTransform.sizeDelta.x, art.rectTransform.sizeDelta.y);
             }
             if (it.Id == _flashId) TileFlash.On(b.transform);
-            UiKit.Tooltip(b, () => Describe(it, _ui.Game.ForgeMult) + (it.Pinned ? "\n" + UiKit.Rich(Loc.Get("gear_pinned"), UiKit.Accent) : ""));
+            UiKit.Tooltip(b, () => Describe(it, _ui.Game.ForgeMult) + (it.Pinned ? "\n" + UiKit.Rich(Loc.Get("gear_pinned"), UiKit.Accent) : "") + (goes ? "\n" + UiKit.Rich(Loc.F("next_to_melt", NumberFormat.Short(_ui.Game.SalvageValue(it))), UiKit.Accent) : ""));
         }
 
         /// <summary>The item's name without its rarity word ("약초 지팡이"): the tile's frame colour already says the rarity.</summary>

@@ -101,6 +101,7 @@ namespace RatRpg.Core
             Add("roll_3", "잘 뜸", "good");
             Add("roll_4", "아주 잘 뜸", "superb");
             Add("roll_tip", "막대가 길수록 잘 뜬 수치예요. 굴림은 장비를 얻을 때 정해지고 그대로 남아요", "The longer the bar, the better the roll. Rolls are set when gear is found and stay for good");
+            Add("next_to_melt", "더 좋은 것이 오면 이것이 녹아요 · 광석 +{0}", "Melts when something better comes · +{0} ore");
             Add("stash_full", "가득: 낮은 것부터 녹아요", "Full: the lowest melts first");
             Add("stash_tip", "{0} 이상과 키워드 장비만 여기 남고, 나머지는 광석이 돼요\n가득 차면 값어치가 가장 낮은 것이 자리를 내주고 광석이 돼요\n값어치: 등급과 별이 높을수록, 키워드가 있으면 높아요. 옵션을 바꾼 장비와 주력 태그 조각은 끝까지 남아요", "Only {0} and up, and keyword gear, stay here; the rest becomes ore\nIn a full stash the least worthy piece makes room and becomes ore\nWorth: rarity, stars and keywords. Rerolled gear and pieces of the build tag go last");
             Add("migrate_along", "함께 가요", "You keep");
