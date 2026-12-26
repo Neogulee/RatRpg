@@ -85,7 +85,7 @@ namespace RatRpg.Unity
                     _stageCleared = true; // the next layout plants the new flag with a drop
                     break;
                 case GameEventType.EnemyKilled:
-                    Float("+" + NumberFormat.Short(e.V), GoldAnchor != null ? ToFx(GoldAnchor()) : new Vector2(BossX + 40, GroundY + 110), UiKit.Accent); // over the dock's money sign
+                    Float("+" + NumberFormat.Short(e.V), GoldAnchor != null ? ToFx(GoldAnchor()) : new Vector2(BossSpot + 40, GroundY + 110), UiKit.Accent, 1, true); // over the dock's money sign
                     break;
                 case GameEventType.NewZone:
                 case GameEventType.Prestige:
@@ -112,7 +112,7 @@ namespace RatRpg.Unity
                     _shake = 0.45f;
                     PartyHappy(1.6f);
                     // a burst on the boss itself instead of lighting the whole window rectangle
-                    var at = new Vector2(BossX, GroundY + 40);
+                    var at = new Vector2(BossSpot, GroundY + 40);
                     for (int k = 0; k < 8; k++)
                     {
                         float ang = k * Mathf.PI / 4f;
@@ -123,7 +123,7 @@ namespace RatRpg.Unity
                 case GameEventType.TrophyGained:
                 {
                     // the keepsake pops out where the boss fell and the party gets a ring of sparkles
-                    var at = new Vector2(BossX, GroundY + 40);
+                    var at = new Vector2(BossSpot, GroundY + 40);
                     Shoot(TrophyDef.IconKey(e.A), at, at + new Vector2(0, 70), 1.1f);
                     for (int k = 0; k < 10; k++)
                     {
@@ -138,7 +138,7 @@ namespace RatRpg.Unity
                     EnemyView bv = null;
                     foreach (var kv in _enemies) if (kv.Value.Boss && kv.Value.Dying <= 0) bv = kv.Value;
                     float taller = (EliteAffix)e.A == EliteAffix.Giant ? BossScale * 0.5f * EnemyArtH : 0; // its view may not exist yet this frame
-                    Float(Loc.Get(EliteDef.LocKey((EliteAffix)e.A)) + "!", new Vector2(bv != null ? bv.X : BossX, GroundY + 122 + taller), UiKit.BadText, 2); // above its clock
+                    Float(Loc.Get(EliteDef.LocKey((EliteAffix)e.A)) + "!", new Vector2(bv != null ? bv.X : BossSpot, GroundY + 122 + taller), UiKit.BadText, 2); // above its clock
                     break;
                 }
                 case GameEventType.EliteActed:
@@ -146,7 +146,7 @@ namespace RatRpg.Unity
                     // a twin stepping out, or a stubborn boss getting up: a word over its head and a puff of sparkles
                     EnemyView bv = null;
                     foreach (var kv in _enemies) if (kv.Value.Boss && kv.Value.Dying <= 0) bv = kv.Value;
-                    var at = new Vector2(bv != null ? bv.X : BossX, GroundY + 60);
+                    var at = new Vector2(bv != null ? bv.X : BossSpot, GroundY + 60);
                     Float(Loc.Get((EliteAffix)e.A == EliteAffix.Stubborn ? "elite_stood" : "elite_split"), at + new Vector2(0, 62), UiKit.BadText, 2);
                     for (int k = 0; k < 6; k++)
                     {
@@ -169,7 +169,7 @@ namespace RatRpg.Unity
                     // a ring of sparkles where it stands (caught: twice as many, plus the gold it carried)
                     EnemyView rv = null;
                     foreach (var kv in _enemies) if (kv.Value.U != null && kv.Value.U.Rare) rv = kv.Value;
-                    var at = new Vector2(rv != null ? rv.X : 560f, GroundY + 20);
+                    var at = new Vector2(rv != null ? rv.X : Mathf.Min(560f, FieldRight), GroundY + 20);
                     if (e.Type == GameEventType.RareEscaped) { Float(Loc.Get("rare_gone"), at + new Vector2(0, 26), UiKit.TextDim); break; }
                     int n = e.Type == GameEventType.RareCaught ? 12 : 6;
                     for (int k = 0; k < n; k++)
@@ -236,7 +236,7 @@ namespace RatRpg.Unity
         public System.Func<Vector2> GoldAnchor;
         private Vector2 ToFx(Vector2 canvas) { return new Vector2((canvas.x - SceneOffset) / Zoom, canvas.y / Zoom); }
 
-        private Floater Float(string text, Vector2 pos, Color c, int size = 1)
+        private Floater Float(string text, Vector2 pos, Color c, int size = 1, bool overDock = false)
         {
             if (_floaters.Count > 40) return null;
             Text t = _floaterPool.Count > 0 ? _floaterPool.Pop() : null;
@@ -244,13 +244,12 @@ namespace RatRpg.Unity
             {
                 t = UiKit.Text("Float", _fx, "", 11, TextAnchor.MiddleCenter);
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
-                var o = t.gameObject.AddComponent<Outline>();
-                o.effectColor = new Color(0, 0, 0, 0.8f);
+                UiKit.SetOutline(t, new Color(0, 0, 0, 0.8f));
             }
             t.gameObject.SetActive(true);
             t.color = c;
             UiKit.PlaceAt(t.rectTransform, 0, 0, pos.x, pos.y, 120, 16);
-            var f = new Floater { Text = t, T = 0, Start = pos, Born = Time.time };
+            var f = new Floater { Text = t, T = 0, Start = pos, WantX = pos.x, OverDock = overDock, Born = Time.time };
             Print(f, text, size);
             _floaters.Add(f); // newest last: it gets its spot, older ones make room (SpreadFloaters)
             SpreadFloaters();         // in the same frame: events may come after this frame's animation
@@ -265,6 +264,7 @@ namespace RatRpg.Unity
             f.Text.rectTransform.localScale = new Vector3(inv, inv, 1);
             f.W = (UiRoot.RoughWidth(text, 11) + 4f) * inv;
             f.H = 14f * inv;
+            f.Start.x = f.OverDock ? f.WantX : Mathf.Min(f.WantX, FieldRight + DockGap - f.W / 2f); // not behind the dock (UI-37)
         }
 
         private const float SumWindow = 0.3f; // hits this close together on one enemy add up into one number

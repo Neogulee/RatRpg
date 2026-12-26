@@ -862,6 +862,7 @@ public static partial class PreviewProgram
         GoldenRunaway();
         EliteTemperaments();
         StripMoments();
+        FieldOnShortStrips();
         EndingScene();
         GuideAndBubbles();
         DayAndNight();
@@ -1128,10 +1129,12 @@ public static partial class PreviewProgram
         {
             var view = FakeRuntime.All<RatRpg.Unity.BattleView>().First();
             var life = ((System.Collections.IList)typeof(RatRpg.Unity.BattleView).GetField("_life", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(view))[0];
+            // a quiet moment, whatever the fight was doing: nobody marching, fallen, cheering or mid-blow. Let a blow already
+            // in the air land first: its lunge got the rat straight back on its feet (seeds 1 and 8041)
+            Runner.enabled = false; g.Enemies.Clear(); g.TransitionTimer = 0; g.Heroes[0].Hp = g.Heroes[0].MaxHp; g.Heroes[0].Cooldown = 1;
+            FakeRuntime.Run(0.3f);
             life.GetType().GetField("IdleKind").SetValue(life, 4); life.GetType().GetField("IdleT").SetValue(life, 0f); life.GetType().GetField("IdleDur").SetValue(life, 3f);
             life.GetType().GetField("SinceAttack").SetValue(life, 9f);
-            // a quiet moment, whatever the fight was doing: nobody marching, fallen, cheering or mid-blow
-            Runner.enabled = false; g.Enemies.Clear(); g.TransitionTimer = 0; g.Heroes[0].Hp = g.Heroes[0].MaxHp; g.Heroes[0].Cooldown = 1;
             life.GetType().GetField("HappyT").SetValue(life, 0f); life.GetType().GetField("AtkShow").SetValue(life, 0f);
             FakeRuntime.Run(0.2f);
             bool sits = heroFrame("digger_sit");
@@ -1150,10 +1153,14 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.2f);
         if (FakeRuntime.All<UnityEngine.UI.Image>().Count(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Glow") < 1) throw new Exception("no frenzy glow under the party");
         // a burning enemy and a big hit on it; a level-up
-        for (int k = 0; k < 40 && !g.Enemies.Any(u => u.Alive); k++) FakeRuntime.Run(0.1f);
-        var foe = g.Enemies.FirstOrDefault(u => u.Alive);
-        if (foe == null) throw new Exception("no enemy to set on fire");
-        foe.Shield = 1e300; // it must outlive the next frames whatever the party hits for (seed 8703: it fell before its flame was drawn)
+        // one of our own in a fight that stands still: waiting for one depended on the seed (91901: nobody there for four
+        // seconds; 8703: it fell before its flame was drawn)
+        g.ResetCombat(); g.TransitionTimer = 0; g.FrenzyTimer = 10; g.Enemies.Clear();
+        foreach (var h in g.Heroes) h.Hp = h.MaxHp;
+        Runner.enabled = false;
+        var foe = new Unit { Key = "slug", SpriteKey = "slug", IsMinion = true, Hp = 1000, MaxHp = 1000, Interval = 9, Cooldown = 9, SpawnId = 800000001 };
+        g.Enemies.Add(foe);
+        FakeRuntime.Run(0.5f); // it hops down into place
         foe.BurnTimer = 3; foe.BurnDps = 0;
         Fire(new GameEvent { Type = GameEventType.EnemyBurning, V = 1, S = foe.SpawnId.ToString() });
         Fire(new GameEvent { Type = GameEventType.HeroAttack, A = 2, V = foe.MaxHp * 0.01, S = foe.SpawnId.ToString() });
@@ -1172,10 +1179,11 @@ public static partial class PreviewProgram
         if (arrows != 1) throw new Exception("level-up arrows: " + arrows + " (want one a second per hero)");
         Shot("desk_clear_1920_life");
         // a kill: smoke puff (C frames)
-        foe.Hp = 0;
+        foe.Hp = 0; g.Enemies.Remove(foe);
         bool smoke = false;
         for (int k = 0; k < 20 && !smoke; k++) { FakeRuntime.Run(0.05f); smoke = FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "FrameFx"); }
         if (SpriteFactory.Get("hd_fx_smoke0") != null && !smoke && !FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "FrameFx")) throw new Exception("no smoke where the enemy fell");
+        Runner.enabled = true;
         g.FrenzyTimer = 0;
         FakeRuntime.Run(0.3f);
         if (FakeRuntime.All<UnityEngine.UI.Image>().Any(im => im.gameObject.activeInHierarchy && im.gameObject.name == "Glow")) throw new Exception("frenzy glow stays after the frenzy");

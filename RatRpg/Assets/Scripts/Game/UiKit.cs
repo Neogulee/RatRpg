@@ -236,6 +236,15 @@ namespace RatRpg.Unity
             return t;
         }
 
+        /// <summary>One outline of this colour: the one see-through mode already gave the label, or a new one (two on top of
+        /// each other drew every letter 25 times and thickened small words).</summary>
+        public static void SetOutline(Text t, Color c)
+        {
+            var o = t.gameObject.GetComponent<Outline>();
+            if (o == null) o = t.gameObject.AddComponent<Outline>();
+            o.effectColor = c;
+        }
+
         /// <summary>Transparent mode: every label gets a dark outline so it reads on any desktop.</summary>
         public static bool OutlineText;
 

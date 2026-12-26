@@ -79,7 +79,7 @@ public static partial class PreviewProgram
         // PREVIEW_ONLY=strip: just the staged strip moments, for a quick look while working on them (CI runs everything)
         if (Environment.GetEnvironmentVariable("PREVIEW_ONLY") == "strip")
         {
-            Liveliness(); StripMoments(); EndingScene(); HitMaskCheck();
+            Liveliness(); StripMoments(); FieldOnShortStrips(); EndingScene(); HitMaskCheck();
             Console.WriteLine($"[preview] {_shots} shots, {FakeRuntime.Exceptions.Count} exceptions (strip only)");
             return FakeRuntime.Exceptions.Count == 0 ? 0 : 1;
         }

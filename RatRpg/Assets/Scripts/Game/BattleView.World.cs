@@ -166,8 +166,9 @@ namespace RatRpg.Unity
             var taken = new List<Vector2>(); // occupied [x0, x1] spans for the fillers
 
             // signpost right behind the party (R5 hangs the zone name and goal on it)
-            float signX = fieldL + 4;
-            _sign = Prop(WorldArt.Sign(), signX, feet);
+            var signSp = WorldArt.Sign();
+            float signX = Mathf.Max(fieldL + 4, signSp.rect.width * U * WorldArt.UnitScale(signSp) / 2f); // six rats on a short strip: it stands half behind the last one, not off the strip
+            _sign = Prop(signSp, signX, feet);
             _signIsHd = _sign.sprite != null && _sign.sprite.name.StartsWith("hd_sign"); // (a sprite's name is a new string each time)
             _sign.raycastTarget = true; // hover: zone, goal, status (R5: the header's words moved here)
             if (_sign.GetComponent<TooltipSource>() == null) UiKit.Tooltip(_sign, SignText);

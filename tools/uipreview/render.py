@@ -417,6 +417,15 @@ def render_one(d, path, issues, img, check):
             if ix > 1 and iy > 1:
                 issues.append(f"{os.path.basename(path)}: header text runs into {bn.split('/')[-1]}: {ts!r}")
                 break
+    # nobody fights behind the dock building (UI-37): enemies are drawn before it, so the overlap hides them
+    dock_at = next((i for i, op in enumerate(d["ops"]) if op["name"] == "DockArt"), None)
+    if dock_at is not None:
+        dx, dy, _, dh = d["ops"][dock_at]["r"]
+        for op in d["ops"][:dock_at]:
+            if op["t"] == "img" and op["name"] == "Sprite" and str(op.get("s", "")).startswith(("enemy_", "hd_enemy_")) and op["c"][3] > 0.95:
+                ex, ey, ew, eh = op["r"]
+                if ex + ew > dx + 1 and ey + eh > dy and ey < dy + dh:
+                    issues.append(f"{os.path.basename(path)}: {op['s']} stands {ex + ew - dx:.0f}px behind the dock")
     # actors drawn on top of each other are a layout bug (e.g. two enemies in one slot)
     actors = [op["r"] for op in d["ops"] if op["t"] == "img" and str(op.get("s", "")).startswith("enemy_") and op["c"][3] > 0.95]  # fading corpses may share a slot briefly
     for i in range(len(actors)):
