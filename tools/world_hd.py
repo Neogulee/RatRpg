@@ -317,6 +317,27 @@ def bush(biome):
     return c
 
 
+END_W, END_H, END_FEET = 40, 64, 24     # the feet line (BattleView.GroundY) is 24 rows above the picture's bottom row
+END_SINK = {'mushroom': 5}
+
+
+def end(biome):
+    """What stands where the strip ends (12-26, transparent mode: the ground and the far band stopped at a ruled vertical
+    line over the desktop). Generated pictures, 40x64, resting on the strip's bottom edge: a cairn with a flowering bush,
+    a toadstool stump, a broken sewer pillar with a drain pipe, an ivy-grown turret stub, a heap of tower blocks with a
+    starry fir. Their lower 26 rows stand in front of the cut of the ground slab, the rest in front of the far band's.
+    One picture a biome: the view mirrors it for the other end. Where to put it: notes/content.md, record 5."""
+    c = picture('end_%s.png' % biome, END_W, END_H)
+    sink = END_SINK.get(biome, 0)                           # root tips go below the strip's bottom edge, like the ground does
+    if sink:
+        c.g = [[None] * END_W for _ in range(sink)] + c.g[:END_H - sink]
+        for y in (END_H - 2, END_H - 1):                    # close the gaps between the roots where they are cut, so the
+            xs = [x for x in range(END_W) if c.g[y][x] is not None]          # ground's own cut never shows through one
+            for x in range(xs[0], xs[-1]):
+                if c.g[y][x] is None: c.g[y][x] = c.g[y - 1][x] if c.g[y - 1][x] not in (None, OUT) else c.g[y][x - 1]
+    return _outlined(c)
+
+
 GATE_FIX = {'sewer': {(252, 209, 180): None}}                  # a pink rim the backdrop removal left around the lamp
 
 
@@ -681,7 +702,7 @@ def build_all():
     for b in BIOMES:
         add('far_' + b, far(b)); add('mid_' + b, mid(b)); add('edge_' + b, edge(b))
         add('tree_' + b + '0', tree(b, 0)); add('tree_' + b + '1', tree(b, 1))
-        add('bush_' + b, bush(b)); add('gate_' + b, gate(b))
+        add('bush_' + b, bush(b)); add('gate_' + b, gate(b)); add('end_' + b, end(b))
     for bi in range(len(BUILDINGS)):
         for st in (-1, 0, 1, 2): add('house_%d_%d' % (bi, st), house(bi, st))
     for d in DECOS: add('prop_deco_' + d, deco(d))

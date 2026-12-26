@@ -148,6 +148,23 @@ exactly on the bottom edge, never cropped. On a plain [배경색] background, no
 나무: apple tree with red apples and white blossoms / cherry blossom tree with drifting petals / giant red toadstool with baby mushrooms and a fern / tall violet mushroom with a tiny hanging lantern / teal-gray iron standpipe with a brass valve wheel on a brick base / old iron street lamp post with a glowing lantern / ball-shaped topiary in a terracotta pot / topiary clipped into a sitting cat / short plump dark-teal fir with golden star ornaments / tall slender fir with a golden star on top. 덤불은 `A cute low … bush`로 같은 틀(36×22도 `rd_lite`로 잘 나왔다).
 
 
+## 띠 끝 조각 (40×64, `tools/world_src/end_<지역>.png`, 2안씩)
+띠가 끝나는 자리에 세워 땅과 원경이 수직으로 잘린 선을 가리는 그림(`world_hd.end`, `hd_end_<지역>`). 나무와 같은 틀에 두 가지를 더 적는다:
+**맨 아래가 캔버스 너비만큼 넓다**(땅 옆면 26줄을 가려야 한다)와 **캔버스 위 끝부터 아래 끝까지 꽉 찬다**.
+```
+A cute [tall heap of big rounded gray-beige boulders stacked like the broken end of an old dry-stone garden wall],
+front view, side-scrolling game background prop. [설명]. Soft warm pastel color palette, thick soft dark-brown outlines,
+simple flat two-tone cel shading, cute storybook look. The prop fills the canvas and stands exactly on the bottom edge,
+never cropped. On a plain [배경색] background, no ground, no shadow.
+```
+- 들판(하늘색 바탕) = 위 문장 + `The stones are as wide as the canvas at the bottom, green moss and ivy trail over them, and a leafy green bush with small pink flowers, tall grass tufts and white daisies grow on top.`
+- 버섯 숲(하늘색) = `big mossy tree stump with thick roots` / `… a cluster of red-capped and purple-capped toadstools with white spots and green ferns grows on top of it and out of its side, soft green moss on the bark.` 뿌리 끝이 갈라져 바닥에 틈이 생긴다 → `world_hd.END_SINK`로 5줄 내리고 남은 틈을 메운다.
+- 하수도(분홍) = `tall narrow broken pillar left standing from an old sewer wall built of teal-gray mossy bricks, much taller than wide` / `The pillar is widest at the bottom and its bricks crumble away in uneven steps toward the top, a round rusty-brown drain pipe sticks out of one side with one water drip, a small brass valve wheel on the bricks, green moss on the broken top.` + `fills the whole height of the canvas from the top edge to the bottom edge`
+- 고양이 성(하늘색) = `tall narrow broken corner tower stub left standing from a beige stone castle wall, much taller than wide` / `… two battlement teeth are left on top, green ivy with small pink roses climbs up one side, a red ball of yarn rests on a ledge.` + 같은 높이 문장
+- 부엉이 탑(연두) = `heap of big indigo-violet stone blocks fallen from an old tower` / `The blocks are stacked as wide as the canvas at the bottom, a short plump dark-teal fir sapling with tiny golden star ornaments grows on top, a small glowing golden lantern and two old books rest on the stones.`
+- 하수도·고양이 성은 처음에 `broken end of a … wall`로 뽑았더니 가로로 누운 낮은 벽(높이 41~42)이 나와 원경을 못 가렸다. "tall narrow … much taller than wide"와 높이 문장을 넣어 다시 뽑았다(57줄).
+- 2026-12-26: 14장(5지역 × 2안 + 하수도·성 다시 2안씩) × $0.05 = $0.70. 고른 것: 들판 1안, 버섯 2안, 하수도 다시 1안, 성 다시 1안, 부엉이 1안.
+
 ## 식구 머리 모양 (2026-12-26, 편집 도구 `inpainting`, RD Core, 장당 $0.12, 52×52)
 같은 직업 식구가 색만 달랐던 것 → 영웅 원본의 **머리카락 자리만** 다시 그린다. 얼굴·귀·머리 장식·몸·소품은 원본 픽셀 그대로라 `heroes_tea.py`가 만드는 프레임 28장이 전부 그대로 나온다. 순서는 `tools/hero_styles.py` 맨 위(prep → 인페인팅 → take → sheet).
 
