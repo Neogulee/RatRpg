@@ -174,6 +174,7 @@ namespace RatRpg.Core
             if (S.HeroLevels[0] <= 0) S.HeroLevels[0] = 1; // the digger is always with you
             S.BestHeroLevels[0] = Math.Max(S.BestHeroLevels[0], S.HeroLevels[0]); // as a load would make it
             S.EnsureFamily();
+            S.RememberHired();
             RefreshHeroStats(true);
             _lastProgressTime = S.PlayTime; // loading counts as progress: a run is only "stuck" by time played since then
             CartTimer = Rng.Range(Balance.CartIntervalMin, Balance.CartIntervalMax) * 0.5;
