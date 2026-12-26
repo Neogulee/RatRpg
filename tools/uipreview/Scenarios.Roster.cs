@@ -232,11 +232,13 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.4f);
         FakeRuntime.All<PanelView>().First().Select(0);
         FakeRuntime.Run(0.4f);
+        var undoWorst = RosterWorst();
         Shot("desk_clear_1920_roster_party_en");
         RosterButton("Swap", 0).onClick.Invoke();
         FakeRuntime.Run(0.3f);
         Shot("desk_clear_1920_roster_picker_en");
         FakeRuntime.Click(Loc.Get("roster_close"));
+        undoWorst();
         Runner.SetLanguage("ko");
         FakeRuntime.Run(0.3f);
         // the largest text size, cards and the list (Korean)
@@ -254,11 +256,13 @@ public static partial class PreviewProgram
             var cr = chip.rectTransform.WorldRect; var kr = cardRt.WorldRect;
             if (cr.x + cr.width > kr.x + kr.width + 0.5f) throw new Exception("roster: a chip runs past its card at the largest text size");
         }
+        undoWorst = RosterWorst();
         Shot("desk_clear_1920_roster_party_xl");
         RosterButton("Swap", 0).onClick.Invoke();
         FakeRuntime.Run(0.3f);
         Shot("desk_clear_1920_roster_picker_xl");
         FakeRuntime.Click(Loc.Get("roster_close"));
+        undoWorst();
         ui = FakeRuntime.All<UiRoot>().First();
         ui.TextSizeIndex = ts0;
         FakeRuntime.Run(0.3f);
@@ -335,13 +339,43 @@ public static partial class PreviewProgram
         }
     }
 
+    /// <summary>
+    /// Every rat in the house and on the board as long as rats get in this language: its class's longest name, the longest quirk,
+    /// the longest tag with its keyword, a star short of the top (so two of a class can merge: the longest board line and one more
+    /// button). An overflow used to show only when a seed happened to roll a long name (CI 92501, 93401). Call the result to undo.
+    /// </summary>
+    private static Action RosterWorst(bool fullBoard = false)
+    {
+        var board = G.S.Board.ToList();
+        for (int c = 0; fullBoard && c < HeroDef.Count && G.S.Board.Count < Balance.BoardSize; c++) // three cards are narrower than the two left after a hire
+            if (!G.S.Board.Any(m => (int)m.Class == HeroDef.Count - 1 - c)) G.S.Board.Add(new Member { Class = (HeroClass)(HeroDef.Count - 1 - c), Stars = 1, Look = 1234 });
+        var all = G.Members.Concat(G.Board).ToList();
+        var was = all.Select(m => m.Clone()).ToList();
+        Func<string, float> w = t => RosterKit.ChipWidth(t, 12);
+        var trait = Enumerable.Range(1, MemberDef.TraitCount - 1).Select(i => (MemberTrait)i).OrderByDescending(t => w(Loc.Get(MemberDef.TraitLocKey(t)) + Loc.Get(MemberDef.TraitDescLocKey(t)))).First();
+        var tag = Enumerable.Range(0, KeywordDef.TagCount).Select(i => (KeywordTag)i).OrderByDescending(t => w(RosterKit.TagWithInnate(t))).First();
+        foreach (var m in all)
+        {
+            m.NameIndex = Enumerable.Range(0, MemberDef.NameCount).OrderByDescending(n => w(MemberDef.NameOf(new Member { Class = m.Class, NameIndex = n }))).First();
+            m.Trait = trait; m.Tag = tag; m.Stars = MemberDef.MaxStars - 1;
+        }
+        FakeRuntime.Run(0.4f);
+        return () =>
+        {
+            G.S.Board.Clear(); G.S.Board.AddRange(board);
+            for (int i = 0; i < all.Count; i++) { all[i].NameIndex = was[i].NameIndex; all[i].Trait = was[i].Trait; all[i].Tag = was[i].Tag; all[i].Stars = was[i].Stars; }
+            FakeRuntime.Run(0.4f);
+        };
+    }
+
     /// <summary>Every board card says what hiring changes, whatever rat the seed put on it and however long its other lines are.</summary>
     private static void ExpectBoardLines(string where)
     {
         foreach (var m in G.Board)
         {
             int rest = G.Bench().Count(o => o.Class == m.Class);
-            ExpectText(Loc.F("roster_board_after", Loc.Get("class_" + (int)m.Class), rest, rest + 1), "what hiring changes, on the card (" + where + ")");
+            string brief = Loc.F("roster_board_after_s", rest, rest + 1);
+            if (!FakeRuntime.DrawList().Contains(brief)) ExpectText(Loc.F("roster_board_after", Loc.Get("class_" + (int)m.Class), rest, rest + 1), "what hiring changes, on the card (" + where + ")");
         }
     }
 
@@ -366,6 +400,7 @@ public static partial class PreviewProgram
                     ui = FakeRuntime.All<UiRoot>().First();
                     ui.TextSizeIndex = t;
                     FakeRuntime.Run(0.3f);
+                    var undo = RosterWorst(true);
                     FakeRuntime.All<PanelView>().First().Select(1); // a fresh party tab, nothing open over it
                     FakeRuntime.All<PanelView>().First().Select(0);
                     FakeRuntime.Run(0.4f);
@@ -382,6 +417,8 @@ public static partial class PreviewProgram
                     FakeRuntime.Run(0.3f);
                     ExpectWholeFaces("board " + at);
                     ExpectBoardLines(at);
+                    foreach (var im in FakeRuntime.All<UnityEngine.UI.Image>().Where(x => x.gameObject.name == "Face" && RosterAncestor(x.transform, "BoardCard") != null))
+                        if (im.rectTransform.WorldRect.width / im.sprite.rect.width < 2.99f) throw new Exception("roster: a rat on the board at only x" + (im.rectTransform.WorldRect.width / im.sprite.rect.width).ToString("0.0") + " (" + at + ")");
                     RosterSizeShot("board", at);
                     FakeRuntime.Click(Loc.Get("roster_close"));
                     RosterButton("Camp").onClick.Invoke();
@@ -394,7 +431,7 @@ public static partial class PreviewProgram
                     ExpectWholeFaces("swap list " + at);
                     RosterSizeShot("picker", at);
                     FakeRuntime.Click(Loc.Get("roster_close"));
-                    FakeRuntime.Run(0.2f);
+                    undo();
                 }
             }
         }
@@ -407,10 +444,10 @@ public static partial class PreviewProgram
         }
     }
 
-    /// <summary>Pictures for CI: the smallest and largest text in English (the longest words). ROSTER_ALL_SIZES=1 takes all of them.</summary>
+    /// <summary>Pictures for CI: the longest rats (RosterWorst) at three sizes in English and the largest in Korean. ROSTER_ALL_SIZES=1 takes all of them.</summary>
     private static void RosterSizeShot(string view, string at)
     {
-        if (at == "en_t0" || at == "en_t3" || Environment.GetEnvironmentVariable("ROSTER_ALL_SIZES") == "1") Shot("desk_clear_1920_roster_" + view + "_" + at);
+        if (at == "en_t0" || at == "en_t2" || at == "en_t3" || at == "ko_t3" || Environment.GetEnvironmentVariable("ROSTER_ALL_SIZES") == "1") Shot("desk_clear_1920_roster_" + view + "_" + at);
     }
 
     /// <summary>UI-29: a refresh of an open list that finds nothing new stays cheap (bytes made per refresh; the burrow full).</summary>
@@ -554,7 +591,10 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.3f);
         RosterButton("Board").onClick.Invoke();
         FakeRuntime.Run(0.3f);
+        var undoBoard = RosterWorst();
+        ExpectBoardLines("en");
         Shot("desk_clear_1920_roster_board_en");
+        undoBoard();
         Runner.SetLanguage("ko");
         FakeRuntime.Run(0.3f);
         FakeRuntime.All<PanelView>().First().Select(0);
@@ -682,7 +722,9 @@ public static partial class PreviewProgram
         FakeRuntime.Run(0.3f);
         RosterButton("Camp").onClick.Invoke();
         FakeRuntime.Run(0.3f);
+        var undoCamp = RosterWorst();
         Shot("desk_clear_1920_roster_camp_en");
+        undoCamp();
         Runner.SetLanguage("ko");
         FakeRuntime.Run(0.3f);
         FakeRuntime.All<PanelView>().First().Select(0);
@@ -816,6 +858,7 @@ public static partial class PreviewProgram
 
             // every text size, both languages at the largest
             int ts0 = ui.TextSizeIndex;
+            var undo = RosterWorst();
             for (int ts = 0; ts < UiRoot.TextScales.Length; ts++)
             {
                 ui.TextSizeIndex = ts;
@@ -831,6 +874,8 @@ public static partial class PreviewProgram
             Runner.SetLanguage("en");
             FakeRuntime.Run(0.4f);
             ui = FakeRuntime.All<UiRoot>().First();
+            undo();
+            undo = RosterWorst(); // the longest in English are others
             tab();
             CheckSlimCards("English, largest");
             Shot("desk_clear_1920_seats_six_en_xl");
@@ -838,6 +883,7 @@ public static partial class PreviewProgram
             FakeRuntime.Run(0.3f);
             tab();
             Shot("desk_clear_1920_seats_six_en");
+            undo();
             Runner.SetLanguage("ko");
             FakeRuntime.Run(0.4f);
             ui = FakeRuntime.All<UiRoot>().First();
