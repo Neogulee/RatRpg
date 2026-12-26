@@ -87,6 +87,7 @@ namespace RatRpg.Unity
                 UiKit.Tooltip(card.GetComponent<Image>(), () => Tip(mm));
                 bool tall = cols > 1 && ch >= 230;
                 var lines = About(g, m);
+                var now = g.SlotMember((int)m.Class); // About's last line but one, when somebody has the job
                 // the rat first (concept, 12-26): as big as whole screen pixels allow while its words keep their lines
                 float words = 40 + 6 + 15 * 4 + 6 + 52, k = tall ? RosterKit.FitScale(_cards, cw - 24, ch - 8 - 8 - words) : RosterKit.FitScale(_cards, cw * 0.4f, ch - 12);
                 float pw = RosterKit.FaceW * k, ph = RosterKit.FaceH * k;
@@ -105,15 +106,12 @@ namespace RatRpg.Unity
                 var sub = UiKit.Text("Info", card, "", 12, anchor);
                 float room = ch - top - 44 - 50, lineH = sub.fontSize * 1.25f;
                 UiKit.Place(sub.rectTransform, 0, 0, 1, 1, left, 50, 8, top + 44);
-                // quirk and tag always; then who does the job now, then what hiring changes, as long as there are lines
-                string info = "";
-                float used = 0;
-                for (int l = 0; l < lines.Count; l++)
-                {
-                    used += lineH * (float)Math.Ceiling((RosterKit.ChipWidth(lines[l], 12) - 12) / ((cw - left - 8) * 1.04f));
-                    if (l > 0 && used > room + 2) break;
-                    info += (l > 0 ? "\n" : "") + lines[l];
-                }
+                // short of lines: who has the job now goes first, then the quirk's description (both are in the tooltip or the cards);
+                // what hiring changes always stays
+                Func<int> need = () => { int c = 0; foreach (var l in lines) c += Math.Max(1, (int)Math.Ceiling((RosterKit.ChipWidth(l, sub.fontSize) - 12) / ((cw - left - 8) * 1.04f))); return c; };
+                if (need() * lineH > room + 2) { int at = lines.Count - 2; if (at > 0 && now != null) lines.RemoveAt(at); }
+                if (need() * lineH > room + 2) lines[0] = RosterKit.TraitName(m);
+                string info = string.Join("\n", lines.ToArray());
                 UiKit.SetText(sub, info);
                 var hire = UiKit.Button("Hire", card, "", null, 12);
                 int idx = i;

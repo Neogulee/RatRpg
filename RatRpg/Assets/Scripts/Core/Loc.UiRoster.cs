@@ -51,7 +51,7 @@ namespace RatRpg.Core
             Add("roster_board_full", "찻집이 가득 찼어요 ({0}/{1}) — 바꾸기 목록에서 쉬는 식구를 내보내면 자리가 나요", "The teahouse is full ({0}/{1}) — release a resting rat from a Swap list to make room");
             Add("roster_board_now", "지금 원정 {0}", "{0} on duty:");
             Add("roster_board_after", "쉬는 {0} {1}→{2}", "Resting {0}: {1}→{2}");
-            Add("roster_board_twin", "합치기 ★+1 가능", "can merge ★+1");
+            Add("roster_board_twin", "합치기 ★+1", "can merge ★+1");
             Add("roster_board_empty", "모두 데려왔어요. 새 얼굴을 기다려요.", "Everyone's hired. New faces will come.");
             Add("roster_toast_pup", "아기 쥐가 자라 찻집 식구가 됐어요: {0}", "A pup grew up and joined the teahouse: {0}");
             Add("roster_toast_join", "새 식구: {0}", "New rat in the teahouse: {0}");

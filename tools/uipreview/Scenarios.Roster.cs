@@ -335,6 +335,16 @@ public static partial class PreviewProgram
         }
     }
 
+    /// <summary>Every board card says what hiring changes, whatever rat the seed put on it and however long its other lines are.</summary>
+    private static void ExpectBoardLines(string where)
+    {
+        foreach (var m in G.Board)
+        {
+            int rest = G.Bench().Count(o => o.Class == m.Class);
+            ExpectText(Loc.F("roster_board_after", Loc.Get("class_" + (int)m.Class), rest, rest + 1), "what hiring changes, on the card (" + where + ")");
+        }
+    }
+
     // every text size in both languages: cards, board, jobs and the swap list keep whole-pixel faces; the longest words are pictured
     private static void RosterTextSizes()
     {
@@ -371,6 +381,7 @@ public static partial class PreviewProgram
                     RosterButton("Board").onClick.Invoke();
                     FakeRuntime.Run(0.3f);
                     ExpectWholeFaces("board " + at);
+                    ExpectBoardLines(at);
                     RosterSizeShot("board", at);
                     FakeRuntime.Click(Loc.Get("roster_close"));
                     RosterButton("Camp").onClick.Invoke();
@@ -517,7 +528,12 @@ public static partial class PreviewProgram
         s.Acorns = 1000;
         FakeRuntime.Run(0.3f);
         ExpectText(Loc.Get("roster_board_hire"), "hire button");
-        ExpectText(Loc.F("roster_board_after", Loc.Get("class_" + (int)g.Board[0].Class), 0, 1), "what hiring changes, on the card");
+        // the offer is the seed's; make the first card the longest one: a twin to merge with, the longest quirk, a tag
+        var twin0 = g.Board[0];
+        twin0.Stars = g.SlotMember((int)twin0.Class).Stars; twin0.Trait = MemberTrait.Timid; twin0.Tag = KeywordTag.Ember;
+        FakeRuntime.Run(0.3f);
+        ExpectBoardLines("normal");
+        ExpectText(Loc.Get("roster_board_twin"), "two of the same stars can merge, on the card");
         Shot("desk_clear_1920_roster_board");
         // hire the first: it joins the burrow (notice), the board keeps the other two
         var first = g.Board[0];
