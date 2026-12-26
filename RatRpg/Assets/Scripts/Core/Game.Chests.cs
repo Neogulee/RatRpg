@@ -45,7 +45,7 @@ namespace RatRpg.Core
         private void Take(Item it)
         {
             if (it.Rarity == Rarity.Legendary) S.LegendariesFound++;
-            if (TryAutoEquip(it)) return;
+            if (EquipFind(it)) return;
             PutAway(it, true);
         }
 

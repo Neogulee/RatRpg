@@ -176,7 +176,8 @@ namespace RatRpg.Sim
                 {
                     string[] names = { "EnemyHpGrowth", "EnemyAtkGrowth", "GoldGrowth", "HeroCostGrowth", "MilestoneDmgMult", "MilestoneHpMult",
                         "BossHpMult", "BossAtkMult", "BossTimeLimit", "AcornExponent", "AcornDmgBonus", "ItemDropChance", "ItemMainPerZonePct",
-                        "KillsPerStage", "FarmRetrySeconds", "TalentDmgPerLevel", "SlingerMarkPerMilestone", "EmberAuraPerMilestone", "HerbAuraPerMilestone", "HerbHastePerMilestone" };
+                        "KillsPerStage", "FarmRetrySeconds", "TalentDmgPerLevel", "SlingerMarkPerMilestone", "EmberAuraPerMilestone", "HerbAuraPerMilestone", "HerbHastePerMilestone",
+                        "StarChance", "StarMult", "BuildTagScoreMult", "KeywordScorePerZone", "SalvageOrePerZone", "MigrationOrePerZone" };
                     BalanceReport.Silent = true;
                     var sb = new System.Text.StringBuilder();
                     sb.AppendLine("# 밸런스 민감도 (각 값을 ±10% 바꿨을 때 벗어나는 지표)");

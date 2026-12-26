@@ -25,7 +25,7 @@ namespace RatRpg.Core
 
         // ---------- Enemies ----------
         public static double EnemyHpBase = 9;
-        public static double EnemyHpGrowth = 1.227;      // per stage. 12-26: 1.223 -> 1.227 with gear kept through migrations (casual ending 6.2 -> 8.8 h, `endings casual 48`)
+        public static double EnemyHpGrowth = 1.2325;     // per stage. 12-26: 1.223 -> 1.227 gear kept through migrations; 12-27: -> 1.2325 stars and auto-equip by who hits (+0.001 = +0.5 / +0.7 / +1.0 h of active / casual / idle ending)
         public static double EnemyAtkBase = 1.0;
         public static double EnemyAtkGrowth = 1.125;     // per stage
         public static double EnemyAtkInterval = 1.6;
@@ -134,8 +134,8 @@ namespace RatRpg.Core
         public static double KeywordScoreBase = 10, KeywordScorePerZone = 2; // auto-equip "value" of one keyword
         // auto-equip's score (12-27): damage numbers count by who does the hitting, so the best goes to the main damage dealer and
         // what it replaces is handed on. Before, they went to whoever's gear was oldest: the active ending was 1.1 h slower for it
-        public static double[] ScoreDmgWeight = { 1.0, 0.45, 0.03, 0.05 }; // by class, while its hero is not hired in this run
-        public static double ScoreShareFloor = 0.03;   // hired: its gearless damage a second over the party's best, never below this
+        public static double[] ScoreDmgWeight = { 1.0, 0.45, 0.03, 0.05 }; // by class, before its hero was ever hired
+        public static double ScoreShareFloor = 0.03;   // after that: its gearless damage a second (at its best level ever) over the party's best, never below this
         public static double[] ScoreHpWeight = { 1.0, 0.3, 0.3, 0.3 };     // by class
         public static double BuildTagScoreMult = 1.0;  // a piece with the build tag (chosen, else the party's main) scores x (1 + this): about 1.7 stars
         public static double GearUpgradeNotice = 1.10; // an auto-equip that lifts the party's damage or hp (sheet) this much is news (GearUpgraded)
