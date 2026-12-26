@@ -193,7 +193,7 @@ namespace RatRpg.Unity
             if (!ReferenceEquals(gold, _goldSaid))
             {
                 _goldSaid = gold;
-                UiKit.SetText(_gold, gold + UiKit.Rich(" +" + NumberFormat.Short(g.GoldPerSecEma) + Loc.Get("per_sec"), UiKit.TextDim));
+                GearTab.OneLine(_gold, TabColumnW - 30, 12, gold + UiKit.Rich(" +" + NumberFormat.Short(g.GoldPerSecEma) + Loc.Get("per_sec"), UiKit.TextDim)); // 1.25e38 +3.68e23/s is long
             }
             _refresh -= Time.unscaledDeltaTime;
             if (_refresh > 0) return;

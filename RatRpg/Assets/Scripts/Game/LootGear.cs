@@ -541,7 +541,7 @@ namespace RatRpg.Unity
         /// Keeps a label on one line: its size, else a smaller one, else the next wording the same way (measured with the
         /// face it really gets, <see cref="RosterKit.TextWidth"/>).
         /// </summary>
-        private static void OneLine(Text t, float width, int size, params string[] wordings)
+        public static void OneLine(Text t, float width, int size, params string[] wordings)
         {
             foreach (var says in wordings)
                 foreach (int s in new[] { size, 9 })

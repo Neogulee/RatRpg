@@ -101,7 +101,7 @@ namespace RatRpg.Unity
             var box = Child(layer.GetChild(layer.childCount - 1), "Box");
             var body = box != null ? Child(box, "Body") : null;
             if (body == null) return;
-            const float grow = 40, Wide = 356; // the box has some air under five lines of words already
+            const float grow = 48, Wide = 356; // the box has some air under five lines of words already
             box.sizeDelta = new Vector2(box.sizeDelta.x, box.sizeDelta.y + grow);
             body.offsetMin = new Vector2(body.offsetMin.x, body.offsetMin.y + Height + 8); // above the strip
             var row = UiKit.Rect("Keeps", box);
