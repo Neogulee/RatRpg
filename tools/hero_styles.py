@@ -138,6 +138,10 @@ OPTS = {('herbalist', 2): dict(skin=1)}
 # by-hand touch-ups after the snap, per (key, style): (x, y, colour) in the 52x52 frame; 'h' / 'H' = her hair tone / shade, None = empty
 FIX = {
     ('slinger', 1): [(19, 13, 'h'), (19, 14, 'h'), (26, 14, 'H'), (27, 14, 'H'), (28, 14, 'H'), (45, 27, None)],   # red specks in the fringe (only the bow is red), a stray outline cell
+    ('slinger', 2): [(x, y, 'h') for (x, y) in ((30, 9), (28, 10), (29, 10), (31, 10), (28, 12), (36, 13), (33, 13), (33, 14), (36, 14), (37, 14), (33, 15), (35, 15), (32, 16), (34, 17))]   # the hairband: one clean arc
+                    + [(x, 11, 'd9475a') for x in (27, 28, 29, 30)]                                                   #   from her temple over the crown ...
+                    + [(x, y, 'd9475a') for y in (11, 13) for x in (31, 32, 34, 35)] + [(31, 12, 'd9475a'), (35, 12, 'd9475a')]   #   ... to a small bow: two loops,
+                    + [(32, 12, 'a8283a'), (33, 12, 'a8283a'), (34, 12, 'a8283a'), (32, 14, 'a8283a'), (34, 14, 'a8283a')],        #   a knot and two tails
     ('herbalist', 1): [(12, 16, None)],                                                                               # a green speck beside her ear
 }
 
