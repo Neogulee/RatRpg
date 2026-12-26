@@ -270,7 +270,7 @@ namespace RatRpg.Core
             }
             else
             {
-                var it = ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck + 2 + luckBonus, false);
+                var it = ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck + 2 + luckBonus, false, null, _starRng);
                 Emit(GameEventType.CartClicked, 2, (int)it.Rarity);
                 ReceiveItem(it);
             }

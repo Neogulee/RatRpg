@@ -67,16 +67,15 @@ namespace RatRpg.Core
         public bool TryAutoEquip(Item it)
         {
             // one find can move several pieces (the replaced one goes to whoever it suits): the whole chain is one upgrade
-            if (_equipDepth > 0) return EquipBest(it);
+            if (_equipDepth > 0) return _equipDepth <= 40 && EquipBest(it); // (every step raises the sum of scores, so chains end long before)
+            PrepareScores();
             double dps = PartyDps(), ehp = PartyEhp();
-            _equipDepth++;
             bool worn = EquipBest(it);
-            _equipDepth--;
             if (!worn) return false;
             double d = dps > 0 ? PartyDps() / dps : 1, h = ehp > 0 ? PartyEhp() / ehp : 1;
             if (Math.Max(d, h) >= Balance.GearUpgradeNotice)
                 for (int i = 0; i < PartySlots; i++)
-                    if (S.GetEquippedAt(i, it.Slot) == it) { EmitHero(GameEventType.GearUpgraded, i, Math.Max(d, h), it.Id + ":0:" + (d >= h ? "d" : "h")); break; }
+                    if (S.GetEquippedAt(i, it.Slot) == it) { EmitHero(GameEventType.GearUpgraded, i, Math.Max(d, h), it.Id + ":" + it.Stars + ":" + (d >= h ? "d" : "h")); break; }
             return true;
         }
         private int _equipDepth;
@@ -88,48 +87,67 @@ namespace RatRpg.Core
             for (int i = 0; i < PartySlots; i++)
             {
                 if (!S.IsHiredAt(i)) continue;
-                var h = Heroes[i].Class;
                 var cur = S.GetEquippedAt(i, it.Slot);
                 if (cur != null && cur.Pinned) continue; // the player's own pick stays
                 if (cur != null && BreaksSynergy(cur, it)) continue;
-                double gain = EquipScore(it, h) - (cur == null ? 0 : EquipScore(cur, h));
+                double gain = SlotScore(i, it) - SlotScore(i, cur);
                 if (gain > bestGain) { bestGain = gain; best = i; }
             }
             if (best < 0) return false;
+            _equipDepth++;
             EquipSlotAuto(best, it);
+            _equipDepth--;
             return true;
         }
 
+        // what a piece is worth on each seat. Fixed for a whole chain of hand-me-downs: moving weights could swap two pieces for ever
+        private readonly double[] _dmgWeight = new double[GameState.MaxPartySlots];
+        private KeywordTag? _buildTag;
+
+        private void PrepareScores()
+        {
+            _buildTag = ChestTag();
+            double top = 0;
+            for (int i = 0; i < PartySlots; i++)
+            {
+                var c = SlotClass(i);
+                _dmgWeight[i] = !S.IsHiredAt(i) ? -1 : BaseHeroDmg(c, S.HeroLevels[i]) * StarMult(i) / HeroDef.Get(c).AttackInterval * (c == HeroClass.EmberMage ? 1.8 : c == HeroClass.Herbalist ? 0.5 : 1); // as PartyDps weighs them
+                top = Math.Max(top, _dmgWeight[i]);
+            }
+            for (int i = 0; i < PartySlots; i++)
+                _dmgWeight[i] = _dmgWeight[i] < 0 || top <= 0 ? (IsHomeSlot(i) ? Balance.ScoreDmgWeight[i] : Balance.ScoreShareFloor) : Math.Max(Balance.ScoreShareFloor, _dmgWeight[i] / top);
+        }
+
+        private double SlotScore(int slot, Item it)
+        {
+            if (it == null) return 0;
+            double s = it.Score(SlotClass(slot), _dmgWeight[slot]);
+            return _buildTag.HasValue && TagsOn(it, _buildTag.Value) > 0 ? s * (1 + Balance.BuildTagScoreMult) : s;
+        }
+
+        /// <summary>What auto-equip thinks a seat would gain by wearing this instead of what it wears (its score, about "% stronger").</summary>
+        public double SlotGain(int slot, Item it)
+        {
+            PrepareScores();
+            return SlotScore(slot, it) - SlotScore(slot, S.GetEquippedAt(slot, it.Slot));
+        }
+
         /// <summary>
-        /// CORE-05: would putting <paramref name="it"/> over <paramref name="cur"/> leave the party with fewer synergy tiers? Gear
-        /// stays for good now, so a build is worth keeping: auto-equip never does that. Tags the player did not ask for may give
-        /// way to a piece of the tag they did (the focus tag).
+        /// CORE-05: would putting <paramref name="it"/> over <paramref name="cur"/> lower the synergy tier of the build tag? Auto-equip
+        /// never does that. Only that tag: chests keep bringing fresh pieces of it, while guarding every tag would let pieces
+        /// many stars behind sit there for good.
         /// </summary>
         private bool BreaksSynergy(Item cur, Item it)
         {
-            if (Balance.AutoEquipKeepsTiers == 0 || !cur.HasKeywords) return false;
-            int change = 0;
-            for (int t = 0; t < KeywordDef.TagCount; t++)
-            {
-                var tag = (KeywordTag)t;
-                int off = TagsOn(cur, tag), on = TagsOn(it, tag);
-                if (off == on) continue;
-                int count = BuildTagCount(tag), now = KeywordDef.Tier(count), then = KeywordDef.Tier(count - off + on); // the build, not who happens to be hired yet
-                if (S.FocusTag >= 0 && t != S.FocusTag && then < now && TagsOn(it, (KeywordTag)S.FocusTag) > 0) continue;
-                change += then - now;
-            }
-            return change < 0;
+            if (Balance.AutoEquipKeepsTiers == 0 || !_buildTag.HasValue) return false;
+            int off = TagsOn(cur, _buildTag.Value), on = TagsOn(it, _buildTag.Value);
+            if (off <= on) return false;
+            int count = BuildTagCount(_buildTag.Value); // the build, not who happens to be hired yet (QA2-01)
+            return KeywordDef.Tier(count - off + on) < KeywordDef.Tier(count);
         }
 
-        /// <summary>Item.Score as auto-equip sees it: keywords of the player's focus tag count extra.</summary>
-        public double EquipScore(Item it, HeroClass h)
-        {
-            double s = it.Score(h);
-            if (S.FocusTag < 0 || it.Recruit != null) return s;
-            foreach (var k in it.Keywords)
-                if (k != Keyword.None && (int)KeywordDef.TagOf(k) == S.FocusTag) s += KeywordDef.ScoreOf(k, it.Zone) * Balance.FocusTagScoreBonus;
-            return s;
-        }
+        /// <summary>Item.Score for a class, wherever it stands (screens; auto-equip itself goes by <see cref="SlotGain"/>).</summary>
+        public double EquipScore(Item it, HeroClass h) { return it.Score(h); }
 
         public void Equip(HeroClass h, Item it) { EquipSlot((int)h, it); }
 
@@ -143,8 +161,8 @@ namespace RatRpg.Core
             var old = S.GetEquippedAt(slot, it.Slot);
             if (old == it) return;
             ItemGen.Rescale(it, S.GearZone);
-            var h = Heroes[slot].Class;
-            it.Pinned = old != null && EquipScore(it, h) < EquipScore(old, h);
+            PrepareScores();
+            it.Pinned = old != null && SlotScore(slot, it) < SlotScore(slot, old); // what auto-equip would undo
             Wear(slot, it);
             if (old != null)
             {
@@ -221,8 +239,8 @@ namespace RatRpg.Core
             return rank;
         }
 
-        /// <summary>How good a spare piece is: rarity, a keyword about as much as one rarity.</summary>
-        private static int Worth(Item it) { return (int)it.Rarity * 2 + (it.HasKeywords ? 2 : 0) + (it.Keywords.Count > 1 ? 1 : 0); }
+        /// <summary>How good a spare piece is: rarity and stars, a keyword about as much as one of either.</summary>
+        private static int Worth(Item it) { return (int)it.Rarity * 2 + it.Stars * 2 + (it.HasKeywords ? 2 : 0) + (it.Keywords.Count > 1 ? 1 : 0); }
 
         public void SalvageFromInventory(Item it)
         {

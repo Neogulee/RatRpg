@@ -171,7 +171,7 @@ namespace RatRpg.Sim
                     var a2 = it.Affixes[ix];
                     A.True(!kinds.Contains(a2.Type), "a kind the item did not have: " + a2.Type);
                     A.True(a2.Roll >= Balance.AffixRollMin && a2.Roll <= Balance.AffixRollMax, "roll " + a2.Roll);
-                    A.Eq(Math.Round(ItemGen.AffixValue(a2.Type, g.S.GearZone, Balance.RarityStatMult[(int)it.Rarity]) * a2.Roll, 1), a2.Value);
+                    A.Eq(Math.Round(ItemGen.AffixValue(a2.Type, g.S.GearZone, Balance.RarityStatMult[(int)it.Rarity]) * (a2.Type == AffixType.DmgPct || a2.Type == AffixType.HpPct || a2.Type == AffixType.GoldPct ? ItemGen.StarsMult(it.Stars) : 1) * a2.Roll, 1), a2.Value);
                     A.True(others.SequenceEqual(it.Affixes.Where((a, k) => k != ix).Select(a => a.Type + ":" + a.Roll.ToString("R") + ":" + a.Value.ToString("R"))), "the other options are as they were");
                     A.True(kw == string.Join(",", it.Keywords) && leg == it.Legendary && q == it.MainRoll && main == it.MainPct, "keywords, power and the main number too");
                     done++;
@@ -253,7 +253,7 @@ namespace RatRpg.Sim
         {
             var g = Kit.Mighty(3, 255, 300, 500);
             g.S.Prestiges = 3; g.S.ExpeditionTable = 2; g.S.AutoLevel = false;
-            for (int s = 0; s < 4; s++) foreach (var slot in new[] { ItemSlot.Weapon, ItemSlot.Armor, ItemSlot.Charm }) g.EquipSlot(s, Piece(g, Rarity.Legendary, slot));
+            for (int s = 0; s < 4; s++) foreach (var slot in new[] { ItemSlot.Weapon, ItemSlot.Armor, ItemSlot.Charm }) { var it = Piece(g, Rarity.Legendary, slot); if (slot == ItemSlot.Charm) it.Affixes.Add(new Affix(AffixType.GoldPct, 0, 1)); it.Zone = 0; g.EquipSlot(s, it); }
             var first = g.AddMember(HeroClass.Slinger, 3, MemberTrait.None, null);
             A.True(g.PlaceMember(first, 4));
             var hers = new[] { Piece(g, Rarity.Epic, ItemSlot.Weapon, Keyword.EmberKindling, Keyword.EmberOnCrit), Piece(g, Rarity.Epic, ItemSlot.Armor), Piece(g, Rarity.Epic, ItemSlot.Charm) };
@@ -348,6 +348,7 @@ namespace RatRpg.Sim
                 long id = 1;
                 for (int i = 0; i < 18; i++) { var it = ItemGen.GenerateKeyworded(rng, rng, id++, rng.Range(1, 70), rng.Range(0, 20)); it.Slot = (ItemSlot)(i % 3); if (it.Slot == ItemSlot.Charm) { it.MainPct = 0; it.MainRoll = 0; } else if (it.MainRoll <= 0) { it.MainRoll = 1; it.MainPct = Math.Round(ItemGen.MainValue(it.Zone, Balance.RarityStatMult[(int)it.Rarity]), 1); } worn.Add(it); }
                 for (int i = 0; i < Balance.InventoryCap; i++) { var it = ItemGen.Generate(rng, id++, rng.Range(1, 70), rng.Range(0, 20), rng.Chance(0.5)); if (i % 5 == 0) it.Rerolls = 1 + i % 3; bag.Add(it); }
+                foreach (var it in worn.Concat(bag)) { int z = it.Zone; it.Stars = 0; it.Zone = 0; ItemGen.Rescale(it, z); } // there were no stars then
                 worn[4].Pinned = true;
                 string json = "{\"v\":5,\"stage\":" + stage + ",\"maxStage\":" + stage + ",\"best\":700,\"gold\":10,\"heroes\":[50,50,50,50,0,0],\"prestiges\":3,\"nextItem\":" + id
                     + ",\"equipped\":[" + string.Join(",", worn.Take(12).Select(V5)) + "],\"inventory\":[" + string.Join(",", bag.Select(V5)) + "]}";

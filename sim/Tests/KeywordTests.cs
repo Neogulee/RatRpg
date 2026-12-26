@@ -417,9 +417,10 @@ namespace RatRpg.Sim
             A.Eq(KeywordTag.Stone, g.ChestTag().Value);
             // auto-equip values the chosen tag's keywords more; other gear scores as before
             var stone = keyed[0];
-            A.True(g.EquipScore(stone, HeroClass.Digger) > stone.Score(HeroClass.Digger), "focus keywords count extra");
-            g.SetFocusTag(KeywordTag.Ember);
-            A.Near(stone.Score(HeroClass.Digger), g.EquipScore(stone, HeroClass.Digger), 1e-9);
+            g.S.SetEquippedAt(0, stone.Slot, null); g.RefreshHeroStats(false);
+            double wanted = g.SlotGain(0, stone);
+            g.SetFocusTag(KeywordTag.Ember); g.S.SetEquippedAt(0, stone.Slot, null); g.RefreshHeroStats(false);
+            A.Near(wanted, g.SlotGain(0, stone) * (1 + Balance.BuildTagScoreMult), wanted * 1e-9, "a piece of the chosen tag counts double");
             // saved, and "auto" goes back to the party's main tag
             var s2 = SaveCodec.Deserialize(SaveCodec.Serialize(g.S));
             A.Eq((int)KeywordTag.Ember, s2.FocusTag);

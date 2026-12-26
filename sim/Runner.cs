@@ -168,6 +168,7 @@ namespace RatRpg.Sim
                     if (e.A != (int)Rarity.Legendary) return null;
                     int c = e.S == null ? -1 : e.S.LastIndexOf(':');
                     return "legendary:" + (c >= 0 ? e.S.Substring(c + 1) : "?"); // a new legendary power
+                case GameEventType.GearUpgraded: { int st = int.Parse(e.S.Split(':')[1]); return st >= 2 ? "star:" + st : null; } // the first piece of every star count worn
                 case GameEventType.HatUnlocked: return "hat:" + e.A;
                 case GameEventType.TrophyGained: return "trophy:" + e.A + ":" + e.V; // a boss trophy, and each better one
                 case GameEventType.SlotUnlocked: return "slot:" + e.A; // a new seat in the party
@@ -216,6 +217,7 @@ namespace RatRpg.Sim
                 case GameEventType.WallCloser:
                 case GameEventType.RelicFound:
                 case GameEventType.SlotUnlocked:
+                case GameEventType.GearUpgraded:
                     return true;
                 case GameEventType.BuildingUp:
                 case GameEventType.TalentUp:

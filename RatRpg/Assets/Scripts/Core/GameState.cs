@@ -6,7 +6,7 @@ namespace RatRpg.Core
     /// <summary>Everything that is saved. Runtime-only combat state lives in <see cref="Game"/>.</summary>
     public sealed class GameState
     {
-        public const int CurrentVersion = 6; // 2: item keywords (L1), 3: burrow family members (F1), 4: party slots (F3b), 5: expedition table, orders, housekeeping, 6: gear stays through migrations (rolls saved, heirloom gone)
+        public const int CurrentVersion = 7; // 2: item keywords (L1), 3: burrow family members (F1), 4: party slots (F3b), 5: expedition table, orders, housekeeping, 6: gear stays through migrations (rolls saved, heirloom gone), 7: gear stars
         public int Version = CurrentVersion;
 
         // currencies
@@ -267,6 +267,7 @@ namespace RatRpg.Core
                 a.Value = Math.Min(Num(a.Value), 1e9); a.Roll = Num(a.Roll);
                 it.Affixes[i] = a;
             }
+            it.Stars = Clamp(it.Stars, 0, ItemGen.StarCap(Balance.WorldEndZone));
             // the rolls are what the numbers come from (saves up to v5 have only the numbers): inside what the dice can give
             ItemGen.ReadRolls(it);
             it.MainRoll = it.Slot == ItemSlot.Charm ? 0 : Math.Min(Balance.ItemMainRollMax, Math.Max(Balance.ItemMainRollMin, it.MainRoll));

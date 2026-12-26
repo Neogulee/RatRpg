@@ -549,7 +549,7 @@ namespace RatRpg.Core
             if (PartyHasLegendary(LegendaryEffect.Fortune)) drop *= 1.5;
             drop *= (1 + Luck) * TreasureDropMult;
             if (Rng.Chance(drop))
-                ReceiveItem(ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck, e.IsBoss));
+                ReceiveItem(ItemGen.Generate(Rng, S.NextItemId++, S.Zone, Luck, e.IsBoss, null, _starRng));
 
             if (e.IsBoss)
             {

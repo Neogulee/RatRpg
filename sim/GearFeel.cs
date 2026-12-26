@@ -20,9 +20,9 @@ namespace RatRpg.Sim
         private sealed class One { public RunResult R; public double AllLegend = -1, FirstLegend = -1, AllEpic = -1; public Snap[] At = new Snap[4]; }
 
         // the only places here that know about stars
-        private static int StarsOf(Item it) { return 0; }
-        private static double TopStarMult(int bestZone) { return 1; }
-        private static double StarMultOf(Item it) { return 1; }
+        private static int StarsOf(Item it) { return it.Stars; }
+        private static double TopStarMult(int bestZone) { return ItemGen.StarsMult(ItemGen.StarCap(bestZone)); }
+        private static double StarMultOf(Item it) { return ItemGen.StarsMult(it.Stars); }
 
         /// <summary>The best this slot could find (top rarity, stars and roll at the best zone so far) over what it wears now.</summary>
         private static double RoomIn(Item it, int bestZone)

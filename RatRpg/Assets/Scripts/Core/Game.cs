@@ -136,6 +136,7 @@ namespace RatRpg.Core
         private readonly Rng _pupRng;
         public double RareTimer;         // until the next golden runaway (online only)
         private readonly Rng _rareRng;
+        private readonly Rng _starRng;   // stars of finds: never shifts the fight's or the keywords' dice
         private readonly Rng _kwRng;     // keyword dice (follow-ups, ore) and chest keyword rolls: never shifts the fight's stream    // own stream: a pup never shifts the fight's dice
         public double FrenzyTimer;
         public double ReviveTimer;
@@ -194,6 +195,7 @@ namespace RatRpg.Core
                 CartTimer = S.CartTimer; PupTimer = S.PupTimer; RareTimer = S.RareTimer;
                 FrenzyTimer = S.FrenzyTimer; GoldPerSecEma = S.GoldPerSecEma;
             }
+            _starRng = new Rng((seed ?? state.RngState) ^ 0x94D049BB133111EBUL);
             _orderRng = new Rng((seed ?? state.RngState) ^ 0x27D4EB2F165667C5UL);
             ClearEmptySeats(); // saves up to v6 could leave gear on one
             SettleLegacyChests();

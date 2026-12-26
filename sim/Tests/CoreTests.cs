@@ -745,6 +745,7 @@ namespace RatRpg.Sim
                 A.True(leg.Affixes.Count >= 3);
                 var com = ItemGen.Generate(r, i, 10, 0, false, Rarity.Common);
                 com.Slot = leg.Slot;
+                A.Eq(leg.Stars, com.Stars); // more stars can make up for a rarity
                 A.True(leg.Score(HeroClass.Slinger) > com.Score(HeroClass.Slinger));
             }
         }

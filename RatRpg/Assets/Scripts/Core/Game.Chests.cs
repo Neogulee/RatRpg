@@ -36,7 +36,7 @@ namespace RatRpg.Core
             var main = ChestTag();
             var tag = main ?? (KeywordTag)_kwRng.Range(0, KeywordDef.TagCount);
             var it = ItemGen.GenerateKeyworded(_kwRng, _kwRng, S.NextItemId++, Math.Max(Math.Max(1, zone), S.Zone),
-                Luck + Balance.ChestLuck + CampScoutLuck, null, tag, main.HasValue ? Balance.ChestMainTagKeywords : 0);
+                Luck + Balance.ChestLuck + CampScoutLuck, null, tag, main.HasValue ? Balance.ChestMainTagKeywords : 0, _starRng);
             if (LootEnabled) Take(it);
             Emit(GameEventType.ChestOpened, 0, 1, it.Keywords.Count > 0 ? ((int)KeywordDef.TagOf(it.Keywords[0])).ToString() : "-1");
         }
@@ -72,7 +72,7 @@ namespace RatRpg.Core
 
         /// <summary>
         /// The build tag the player chose (12-25, a visit to the gear tab — not a pick the game holds out), or null = follow
-        /// the party. Chests bring gear of it and auto-equip values its keywords more (Balance.FocusTagScoreBonus).
+        /// the party. Chests bring gear of it and auto-equip counts its pieces double (Balance.BuildTagScoreMult).
         /// </summary>
         public KeywordTag? FocusTag { get { return S.FocusTag >= 0 && S.FocusTag < KeywordDef.TagCount ? (KeywordTag)S.FocusTag : (KeywordTag?)null; } }
 
