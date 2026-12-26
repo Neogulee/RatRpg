@@ -379,6 +379,9 @@ namespace RatRpg.Unity
             return StatsH(r, some) <= room || buff == null ? some : nums;
         }
 
+        /// <summary>How a card writes damage and HP; the preview puts the longest number there is in its place.</summary>
+        public static Func<double, string> StatNumber = NumberFormat.Short;
+
         private static string PartyBuff(Game g, HeroClass h)
         {
             switch (h)
@@ -532,7 +535,7 @@ namespace RatRpg.Unity
                 else
                 {
                     int next = (L / Balance.MilestoneEvery + 1) * Balance.MilestoneEvery;
-                    string nums = Loc.F("dps", NumberFormat.Short(g.SlotDmg(r.Slot))) + "  " + Loc.F("hp", NumberFormat.Short(g.SlotMaxHp(r.Slot))); // damage and HP share a line
+                    string nums = Loc.F("dps", StatNumber(g.SlotDmg(r.Slot))) + "  " + Loc.F("hp", StatNumber(g.SlotMaxHp(r.Slot))); // damage and HP share a line
                     if (RosterKit.Lines(r.Stats, nums, r.StatsW) > 1) nums = nums.Replace("  ", "\n"); // too wide: HP under damage, not cut in the middle
                     string buff = PartyBuff(g, r.H);
                     // three to a row: the effect's numbers without its name when that saves a line (the name's tooltip has it whole)

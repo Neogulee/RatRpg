@@ -367,9 +367,21 @@ public static partial class PreviewProgram
             m.NameIndex = Enumerable.Range(0, MemberDef.NameCount).OrderByDescending(n => w(MemberDef.NameOf(new Member { Class = m.Class, NameIndex = n }))).First();
             m.Trait = trait; m.Tag = tag; m.Stars = MemberDef.MaxStars - 1;
         }
+        // the longest damage and HP of the three ways to write numbers ("8888불가사의", "8.89e188"), whatever this seed's game has reached
+        int style0 = NumberFormat.Style;
+        string longest = "";
+        for (NumberFormat.Style = 0; NumberFormat.Style < 3; NumberFormat.Style++)
+            for (int e = 3; e < 300; e++)
+            {
+                string n = NumberFormat.Short(8.888 * Math.Pow(10, e));
+                if (RosterKit.TextWidth(n, null, 12) > RosterKit.TextWidth(longest, null, 12)) longest = n;
+            }
+        NumberFormat.Style = style0;
+        PartyTab.StatNumber = v => longest;
         FakeRuntime.Run(0.4f);
         return () =>
         {
+            PartyTab.StatNumber = NumberFormat.Short;
             G.S.Board.Clear(); G.S.Board.AddRange(board);
             for (int i = 0; i < all.Count; i++) { all[i].NameIndex = was[i].NameIndex; all[i].Trait = was[i].Trait; all[i].Tag = was[i].Tag; all[i].Stars = was[i].Stars; }
             FakeRuntime.Run(0.4f);
